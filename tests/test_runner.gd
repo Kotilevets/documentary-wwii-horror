@@ -1218,6 +1218,13 @@ func _test_perception_acts() -> void:
 				if foe == null and not (n is Dog):
 					foe = n as Enemy
 		await frames(2)
+		# The level bakes its navmesh in one long frame a few frames in (RuntimeNavRegion; Act II 0.7-1.6 s,
+		# longer under load): measured inside the 2 s below, that frame alone ran the wait out.
+		var t0 := Time.get_ticks_msec()
+		for nav in get_tree().get_nodes_in_group("runtime_nav"):
+			while level.is_ancestor_of(nav) and not (nav as RuntimeNavRegion).is_baked \
+					and Time.get_ticks_msec() - t0 < 15000:
+				await get_tree().physics_frame
 		for pair in [[0.0, illusion * low], [1.0, illusion]]:
 			PanicSystem.floor_level = float(pair[0])
 			PanicSystem.level = float(pair[0])
@@ -5012,9 +5019,11 @@ func _test_comfort() -> void:
 	while Time.get_ticks_msec() < until:
 		await get_tree().process_frame
 	await get_tree().process_frame
+	# What is left is whole milliseconds / 1000 kept in a float32 Vector3: a frame on the very millisecond of
+	# the resume leaves 1.12, stored as 1.1200000048, so the edge gets one millisecond.
 	check(GameState._rumble_resume == 0 and GameState.motor_starts == starts + 1
 			and is_equal_approx(GameState.last_motors.x, 0.25) and is_equal_approx(GameState.last_motors.y, 0.05)
-			and GameState.last_motors.z > 0.5 and GameState.last_motors.z <= 1.12,
+			and GameState.last_motors.z > 0.5 and GameState.last_motors.z <= 1.121,
 			"the warning comes back after the beat, for what is left of it", GameState.last_motors)
 	GameState._stop_rumble()
 
