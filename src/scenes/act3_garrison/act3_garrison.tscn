@@ -59,6 +59,7 @@ ending_title = "Конец Акта III. Партизанский отряд"
 next_level = "res://src/scenes/epilogue/epilogue.tscn"
 night_sight = 0.75
 start_hunger = 0.15
+illusion_factor = 0.5
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("Env_night")

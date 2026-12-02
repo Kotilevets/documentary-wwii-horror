@@ -1,6 +1,8 @@
 // Local auxiliary police (Hilfspolizei): a cracked plaster mask instead of a
 // face. The mask exists only in distorted perception: it shrinks to nothing
-// as distortion falls, revealing the ordinary face mesh underneath.
+// as distortion falls, revealing the ordinary face mesh underneath. The act's
+// floor keeps it whole in Act I and almost whole in Act II: only a document
+// in his hands takes it away there (docs/ARCHITECTURE.md).
 shader_type spatial;
 
 #include "res://src/rendering/shaders/enemy_distort.gdshaderinc"

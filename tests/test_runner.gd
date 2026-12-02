@@ -62,6 +62,7 @@ func _run() -> void:
 	await _group(_test_panic)
 	await _group(_test_heartbeat)
 	await _group(_test_perception)
+	await _group(_test_perception_acts)
 	await _group(_test_archive)
 	await _group(_test_items)
 	await _group(_test_color_mask)
@@ -1135,6 +1136,44 @@ func _test_perception() -> void:
 	Perception.push_suppression()
 	check(Perception.target_distortion() == 0.0, "document inspection removes distortion")
 	Perception.pop_suppression()
+	# The act's look (docs/ARCHITECTURE.md, "Искажённое восприятие"):
+	# IllusionFactor x max(floor, panic).
+	PanicSystem.floor_level = 0.0
+	PanicSystem.level = 0.0
+	Perception.set_act(0.55, 1.0)
+	check(is_equal_approx(Perception.target_distortion(), 0.55), "a calm boy sees the act's floor",
+			Perception.target_distortion())
+	check(is_equal_approx(Perception.distortion, 0.55), "the act's look is there at once, not grown from zero",
+			Perception.distortion)
+	PanicSystem.level = 0.9
+	check(is_equal_approx(Perception.target_distortion(), 0.9), "above the floor it follows panic",
+			Perception.target_distortion())
+	PanicSystem.level = 0.0
+	Perception.set_act(0.55, 0.5)
+	check(is_equal_approx(Perception.target_distortion(), 0.275), "IllusionFactor scales the floor too",
+			Perception.target_distortion())
+	Perception.set_act(0.0, 0.5)
+	PanicSystem.level = 0.6
+	check(is_equal_approx(Perception.target_distortion(), 0.3), "the garrison: half of what panic draws",
+			Perception.target_distortion())
+	PanicSystem.level = 0.0
+	Perception.set_act(0.55, 1.0)
+	Perception.push_suppression()
+	check(Perception.target_distortion() == 0.0, "a document in his hands takes the floor away too")
+	Perception.pop_suppression()
+	# A reveal under way (as just before a restart) stops.
+	Perception.set_illusion_factor(0.0, 0.3)
+	Perception.set_act(0.0, 0.5)
+	await _wait(0.5)
+	check(is_equal_approx(Perception.illusion_factor, 0.5), "a new act stops the old reveal",
+			Perception.illusion_factor)
+	Perception.set_act(0.55, 1.0)
+	Perception.set_illusion_factor(0.0, 0.3)
+	Perception.reset()
+	await _wait(0.5)
+	check(is_equal_approx(Perception.illusion_factor, 1.0) and Perception.distortion_floor == 0.0
+			and Perception.target_distortion() == 0.0, "reset: floor 0, IllusionFactor 1, the old reveal stopped",
+			[Perception.illusion_factor, Perception.distortion_floor])
 	Perception.enter_safe_zone()
 	# Wait by time, not by frames: headless frame rate is not fixed.
 	var t0 := Time.get_ticks_msec()
@@ -1143,6 +1182,62 @@ func _test_perception() -> void:
 	check(Perception.sepia > 0.5, "sepia rises in a safe zone", Perception.sepia)
 	Perception.reset()
 	PanicSystem.reset()
+
+
+## How each level draws its enemies (docs/ARCHITECTURE.md, "Искажённое
+## восприятие"): the act's floor and IllusionFactor, there from the first
+## frame; the face a captor shows a calm and a terrified boy.
+func _test_perception_acts() -> void:
+	# No distant shots: they would move panic under the check.
+	var was_muted := GunfireAmbience.muted
+	GunfireAmbience.muted = true
+	# [scene, floor, IllusionFactor]
+	for row in [[LEVEL, 0.55, 1.0], [NIGHT, 0.55, 1.0], [ACT2, 0.4, 1.0], [ACT3, 0.0, 0.5]]:
+		var scene := row[0] as PackedScene
+		var act := scene.resource_path.get_file()
+		var low := float(row[1])
+		var illusion := float(row[2])
+		PanicSystem.reset()
+		Perception.reset()
+		var level := scene.instantiate()
+		level.play_intro = false
+		add_child(level)
+		level.next_level = ""
+		level._ending = true
+		check(is_equal_approx(Perception.distortion_floor, low) and is_equal_approx(Perception.illusion_factor, illusion),
+				"%s: floor %.2f, IllusionFactor %.2f" % [act, low, illusion],
+				[Perception.distortion_floor, Perception.illusion_factor])
+		check(absf(Perception.distortion - illusion * low) < 0.01, "%s: the act's look is there from the first frame" % act,
+				Perception.distortion)
+		# Enemies stand still: nobody sees or catches him while panic is set.
+		var foe: Enemy = null
+		for n in get_tree().get_nodes_in_group("enemies"):
+			if level.is_ancestor_of(n):
+				n.process_mode = Node.PROCESS_MODE_DISABLED
+				if foe == null and not (n is Dog):
+					foe = n as Enemy
+		await frames(2)
+		for pair in [[0.0, illusion * low], [1.0, illusion]]:
+			PanicSystem.floor_level = float(pair[0])
+			PanicSystem.level = float(pair[0])
+			var d := float(pair[1])
+			await _until(func() -> bool: return absf(Perception.distortion - d) < 0.005, 2.0)
+			check(absf(Perception.target_distortion() - d) < 0.001 and absf(Perception.distortion - d) < 0.005,
+					"%s: panic %.0f draws them at %.3f" % [act, pair[0], d],
+					[Perception.target_distortion(), Perception.distortion])
+			if foe != null:
+				# The face he looks at when caught (Enemy.drawn_point; head at 1.62 m).
+				var face := foe.drawn_point(foe.global_position + Vector3.UP * 1.62).y - foe.global_position.y
+				check(absf(face - PhantomFigure.drawn_height(1.62, d)) < 0.02,
+						"%s, panic %.0f: the captor's face at %.2f m" % [act, pair[0], PhantomFigure.drawn_height(1.62, d)],
+						face)
+		check(foe != null or scene == NIGHT, "%s: an enemy to look at" % act)
+		level.queue_free()
+		await frames(2)
+	GunfireAmbience.muted = was_muted
+	PanicSystem.reset()
+	Perception.reset()
+	GameState.reset()
 
 
 func _test_archive() -> void:
@@ -2579,6 +2674,9 @@ func _looks_at(player: Player, point: Vector3, tolerance: float = 0.95) -> bool:
 
 
 func _test_capture() -> void:
+	# A level loaded before (_test_hearing_walls) leaves its act's look behind:
+	# the face must be stretched by this fear, not by the act's floor.
+	Perception.reset()
 	var sounds := {}
 	var on_sound := func(id: String, p: AudioStreamPlayer3D) -> void: sounds[id] = p.bus
 	var w := await _search_world()
@@ -7450,6 +7548,8 @@ func _test_act3_resume() -> void:
 	check(level.stage == level.Stage.INTERROGATION and it.running and player.is_seated,
 			"after a failure the interrogation begins again", level.stage)
 	check(level.chosen_pass == "pass_a" and not it.pass_valid, "with the same pass")
+	check(Perception.illusion_factor > 0.99, "the resumed interrogation is the full nightmare, not the garrison's 0.5",
+			Perception.illusion_factor)
 	it._finish()
 	level.queue_free()
 	await frames(2)

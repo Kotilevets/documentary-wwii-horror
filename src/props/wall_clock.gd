@@ -6,9 +6,10 @@ extends Node3D
 ## memory at the burned house and in the interrogation room.
 ## The boy's perception bends it:
 ##   - panic makes the ticking louder (in the silence he hears nothing else);
-##   - with stretch_with_illusion (the interrogation) the nightmare slows
-##     time down: at IllusionFactor 1 the clock beats at slow_rate, when the
-##     shell falls it is an ordinary clock again;
+##   - with stretch_with_illusion (the interrogation office) the nightmare
+##     slows time down: it follows IllusionFactor (the act's 0.5 in the Act
+##     III garrison, 1 from the start of the interrogation); at 1 the clock
+##     beats at slow_rate, when the shell falls it is an ordinary clock again;
 ##   - `stretch` (0..1) is set by a scene directly (the dream after Act I
 ##     slows the clock with every return to the room).
 ## Built facing +Z; hang it on a wall and turn it to the room.

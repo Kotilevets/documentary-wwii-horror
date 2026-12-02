@@ -23,6 +23,7 @@ script = ExtResource("1_level")
 ending_title = ""
 has_wind = false
 next_level = "res://src/scenes/act2_road/act2_road.tscn"
+distortion_floor = 0.55
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("Env_dream")

@@ -1,6 +1,7 @@
 class_name LevelBase
 extends Node3D
-## Shared level logic: resets the autoloads, reloads on capture, ends the
+## Shared level logic: resets the autoloads and sets how the enemies look in
+## the act (distortion_floor, illusion_factor), reloads on capture, ends the
 ## slice in the forest once nobody follows, debug arguments for renders.
 ## Story levels override _start_story() and _resume_checkpoint().
 ##
@@ -8,6 +9,8 @@ extends Node3D
 ##   --spawn=<Marker name under Spawns>   start position
 ##   --look=<node path | x,y,z>          turn the player towards a node or a point
 ##   --panic=<0..1>                       hold panic at least at this level
+##                                        (below distortion_floor the enemies
+##                                        look the same)
 ##   --hide=<HideSpot path>               start inside a hiding spot
 ##   --sepia                              force safe-zone sepia
 ##   --crouch                             hold the crouch action
@@ -47,6 +50,12 @@ static var _retry_opening := false
 ## seen in open moonlight, 0..1 (Stealth.set_night, "Свет и тень").
 @export var night_sight: float = 0.5
 @export var wind_gain_db: float = 0.0
+## How the boy sees the enemies in this act (docs/ARCHITECTURE.md,
+## "Искажённое восприятие"; Perception.set_act): never less distorted than
+## distortion_floor however calm he is, and IllusionFactor outside the
+## scenes that set their own (the Act III interrogation).
+@export_range(0.0, 1.0) var distortion_floor: float = 0.0
+@export_range(0.0, 1.0) var illusion_factor: float = 1.0
 ## {"scene", "index", "items": [[path, count]], "documents", "taken", "hunger",
 ## "bleeding", "bled_for"}
 static var _checkpoint: Dictionary = {}
@@ -81,6 +90,8 @@ func _ready() -> void:
 	GameState.log_scene(self)
 	PanicSystem.reset()
 	Perception.reset()
+	# Before the story starts: a resumed interrogation sets its own at once.
+	Perception.set_act(distortion_floor, illusion_factor)
 	Inventory.clear()
 	Stealth.clear_scent()
 	Stealth.reset_cover()

@@ -104,6 +104,8 @@ func start(initial_suspicion: float, valid_pass: bool) -> void:
 	claims = {}
 	outcomes = []
 	q_index = -1
+	# The full nightmare comes back in the office (the garrison draws them at
+	# the act's 0.5).
 	Perception.set_illusion_factor(1.0)
 	if shell != null:
 		shell.crack = 0.0

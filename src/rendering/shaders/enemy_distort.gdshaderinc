@@ -1,7 +1,8 @@
 // "Distorted perception" of enemies (docs/GAMEPLAY_AND_SHADERS.md, 2).
 // Grotesque in the spirit of Otto Dix "Der Krieg" (1924): unnaturally tall,
 // angular silhouettes, helmet fused with the skull, thin torso, twitching.
-// Strength = g_distortion (panic * IllusionFactor) * per-instance grotesque.
+// Strength = g_distortion (IllusionFactor * max(act floor, panic); 0 while a
+// document is inspected - Perception) * per-instance grotesque.
 
 global uniform float g_distortion;
 // Feet of the enemy in world space; set by enemy.gd every frame.

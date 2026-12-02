@@ -182,8 +182,8 @@ func looked_at(cam: Camera3D) -> bool:
 	return false
 
 
-## How strongly the figure is drawn: as panic draws the enemies, but never
-## weaker than MIN_DRAWN.
+## How strongly the figure is drawn: as Perception draws the enemies (the
+## act's floor included), but never weaker than MIN_DRAWN.
 func drawn_distortion() -> float:
 	return maxf(clampf(Perception.distortion, 0.0, 1.0), MIN_DRAWN)
 
