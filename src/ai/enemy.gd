@@ -79,6 +79,15 @@ var _caught := false
 var _visuals: Array[GeometryInstance3D] = []
 ## Hiding spot a dog pointed at; checked on arrival.
 var _target_spot: HideSpot = null
+## That spot when he is going round to it: the dog led him to the far side
+## of a wall (_check_target_spot). Checked once more there, then given up.
+var _rounding_spot: HideSpot = null
+## How much of the distortion the height stretch may take here (1 - all of
+## it): under a ceiling the figure stops at it (docs/ARCHITECTURE.md, "Под
+## потолком фигура в него упирается"). The shader (instance uniform
+## stretch_cap) and drawn_point() take the same value.
+var stretch_cap := 1.0
+var _cap_set := false
 var _speech_timer := randf_range(6.0, 20.0)
 ## Story control / sentries: while true and no scripted route, the enemy
 ## stands at its post (where it was placed) in PATROL and returns there
@@ -196,24 +205,44 @@ func torch_light_at(point: Vector3) -> float:
 
 
 ## Another enemy (a dog) raises the alarm: come and look at `pos`.
-## If `spot` is given, the hiding spot there is searched on arrival.
+## If `spot` is given, the hiding spot there is searched on arrival. A bark
+## about the spot he is already going round to keeps him on his way round.
 func alert_to(pos: Vector3, amount: float, spot: HideSpot = null) -> void:
 	if _caught:
 		return
 	suspicion = maxf(suspicion, amount)
-	last_known = pos
-	if spot != null:
-		_target_spot = spot
+	if spot != null and spot == _rounding_spot:
+		last_known = spot.stand_point()
+	else:
+		last_known = pos
+		if spot != null:
+			_target_spot = spot
+			_rounding_spot = null
 	if state == State.PATROL or state == State.SEARCH:
 		_set_state(State.SUSPICIOUS)
 
 
-func _check_target_spot() -> void:
+## On arrival where the dog pointed: an occupied spot in reach is grabbed -
+## from the same room, no wall between (_can_grab), as by ear. Within 2.2 m
+## but behind a wall (there is no navmesh behind the stove, and its nearest
+## point can be outside the back wall of the izba) he goes round to the
+## spot's stand_point and checks again there; if that too ends behind the
+## wall (a shut door), he gives the spot up. True while he is going round:
+## the caller walks on instead of searching.
+func _check_target_spot() -> bool:
 	if _target_spot == null:
-		return
-	if global_position.distance_to(_target_spot.global_position) < 2.2 			and _target_spot.occupant != null:
-		_catch()
+		return false
+	var spot := _target_spot
+	if global_position.distance_to(spot.global_position) < 2.2 and spot.occupant != null:
+		if _can_grab(spot.global_position):
+			_catch()
+		elif _rounding_spot != spot:
+			_rounding_spot = spot
+			last_known = spot.stand_point()
+			return true
 	_target_spot = null
+	_rounding_spot = null
+	return false
 
 
 ## Story control: walk these points in order (only while in PATROL; an
@@ -273,6 +302,7 @@ func reveal(duration: float = 2.5) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_update_stretch_cap(delta)
 	_update_visual_params()
 	if _caught:
 		_face_captive(delta)
@@ -342,7 +372,8 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 			if _move_towards(last_known, walk_speed, delta):
 				if _go_to_obvious_spot():
 					return
-				_check_target_spot()
+				if _check_target_spot():
+					return
 				_begin_search(6.0)
 		State.SEARCH:
 			_search_time -= delta
@@ -363,7 +394,8 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 			elif _move_towards(last_known, chase_speed * 0.8, delta):
 				if _go_to_obvious_spot():
 					return
-				_check_target_spot()
+				if _check_target_spot():
+					return
 				suspicion = 0.8
 				_begin_search(8.0)
 
@@ -545,6 +577,10 @@ func _on_noise(noise_pos: Vector3, loudness: float, source: Node) -> void:
 		return
 	suspicion = minf(suspicion + (1.0 - dist / radius) * loudness * 0.9, 1.0)
 	last_known = noise_pos
+	# Going round to the spot the boy is heard from: its stand point stays the
+	# goal (the nearest navmesh point to the boy is behind the wall).
+	if _rounding_spot != null and source is Player and (source as Player).current_hide_spot == _rounding_spot:
+		last_known = _rounding_spot.stand_point()
 	# A door, a lid, hay heard plainly (no wall between): he comes to look.
 	if source is Player and Stealth.noise_is_action and state != State.ALERT and not walled:
 		suspicion = maxf(suspicion, SUSPICIOUS_AT)
@@ -563,6 +599,13 @@ func _on_noise(noise_pos: Vector3, loudness: float, source: Node) -> void:
 func _can_reach(pos: Vector3) -> bool:
 	var room := Stealth.room_at(pos)
 	return room == null or room == Stealth.room_at(global_position)
+
+
+## A boy hidden at `pos` can be grabbed from where he stands: the same room
+## and no wall or shut door between (docs/ARCHITECTURE.md, "Слух сквозь
+## стены", "И по лаю овчарки сквозь стену не ловят").
+func _can_grab(pos: Vector3) -> bool:
+	return _can_reach(pos) and not Stealth.sound_walled(self, eye_height, pos, [get_rid()])
 
 
 func _catch() -> void:
@@ -744,9 +787,10 @@ func _relax_torch(delta: float) -> void:
 
 ## Where a point of this body is drawn: the height stretch of the
 ## distortion (enemy_distort.gdshaderinc, dix_distort_world; the twitch and
-## the facets are left out). The caught boy looks at the face he sees.
+## the facets are left out), up to a ceiling over him (stretch_cap). The
+## caught boy looks at the face he sees.
 func drawn_point(p: Vector3) -> Vector3:
-	var d := clampf(Perception.distortion * grotesque, 0.0, 1.0)
+	var d := minf(clampf(Perception.distortion * grotesque, 0.0, 1.0), stretch_cap)
 	var rel := p - global_position
 	var h := maxf(rel.y, 0.0)
 	var head := smoothstep(1.35, 1.6, h)
@@ -758,3 +802,54 @@ func _update_visual_params() -> void:
 	for gi in _visuals:
 		gi.set_instance_shader_parameter("feet_origin", global_position)
 		gi.set_instance_shader_parameter("grotesque", grotesque)
+		gi.set_instance_shader_parameter("stretch_cap", stretch_cap)
+
+
+## The ceiling is looked for this far over the feet (m): above any table or
+## bench he stands by, up past the tallest figure (the investigator's shell
+## at full distortion, 3.98 m).
+const CEILING_FROM := 1.0
+const CEILING_TO := 4.2
+## The top of the figure stays this far under a ceiling (m).
+const CEILING_GAP := 0.06
+## How fast stretch_cap follows a new ceiling (per second): through the izba
+## door (lintel 2.0 m) he stoops and straightens again, never in a jump.
+const STRETCH_CAP_RATE := 2.0
+
+
+## stretch_cap follows ceiling_stretch_cap(): at once the first time (a
+## level may start with him indoors), then at STRETCH_CAP_RATE.
+func _update_stretch_cap(delta: float) -> void:
+	var want := ceiling_stretch_cap()
+	stretch_cap = move_toward(stretch_cap, want, STRETCH_CAP_RATE * delta) if _cap_set else want
+	_cap_set = true
+
+
+## How much of the distortion the height stretch may take under what is
+## over him: the top of the figure (figure_top) stays CEILING_GAP under a
+## ceiling; 1 under the open sky. The stretch grows linearly with the
+## distortion (PhantomFigure.drawn_height), so the limit is a share of it.
+func ceiling_stretch_cap() -> float:
+	if not is_inside_tree():
+		return 1.0
+	var feet := global_position
+	var q := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * CEILING_FROM, feet + Vector3.UP * CEILING_TO, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or (hit["normal"] as Vector3).y > -0.5:
+		return 1.0
+	var top := figure_top()
+	var grow := PhantomFigure.drawn_height(top, 1.0) - top
+	if grow <= 0.0:
+		return 1.0
+	return clampf(((hit["position"] as Vector3).y - feet.y - CEILING_GAP - top) / grow, 0.0, 1.0)
+
+
+## Height of the top of the figure over the feet as it stands now, before
+## the distortion: the highest visible part - a helmet, a cap, the crest of
+## the investigator's shell (its geometry is among _visuals).
+func figure_top() -> float:
+	var top := 0.0
+	for gi in _visuals:
+		if is_instance_valid(gi) and gi.is_visible_in_tree():
+			top = maxf(top, (gi.global_transform * gi.get_aabb()).end.y - global_position.y)
+	return top

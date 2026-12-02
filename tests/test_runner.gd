@@ -1599,13 +1599,57 @@ func _test_navigation_and_dog() -> void:
 	check(dog.suspicion == 0.0, "the cellar hides the scent at 1.6 m", dog.suspicion)
 	hatch.interact(player)
 
+	# Led by a bark to the far side of a wall he does not grab through it
+	# (frames of 02.12.2026: the road soldier stood outside the back wall of the
+	# izba, a metre from the boy behind the stove, and pulled him out through the
+	# logs). He goes round to the spot's stand_point and grabs from there; if the
+	# way round ends behind the wall too, he gives the spot up.
+	var road := level.get_node("SoldierRoad") as Enemy
+	var nook := level.get_node("IzbaA/StoveNook") as HideSpot
+	var to_level := Callable(level, "_on_caught")
+	road.player_caught.disconnect(to_level)  # no cut and reload here
+	var behind_wall := Vector3(2.5, 0, 8.98)  # where he stood in those frames
+	road.global_position = behind_wall
+	player.global_position = nook.stand_point()
+	nook.admit(player)
+	await frames(2)
+	road.global_position = behind_wall
+	road.alert_to(nook.global_position, 0.7, nook)
+	check(road._target_spot == nook and road.global_position.distance_to(nook.global_position) < 2.2,
+			"a bark sends him to the place behind the stove; outside the back wall he is within 2.2 m of it",
+			road.global_position.distance_to(nook.global_position))
+	var going_round := road._check_target_spot()
+	check(not road._caught and going_round and road._target_spot == nook
+			and road.last_known.distance_to(nook.stand_point()) < 0.01,
+			"through the logs he does not grab: he goes round to the stand point, inside the izba",
+			[road._caught, going_round, road.last_known])
+	road.alert_to(nook.global_position, 0.7, nook)  # the dog barks on
+	var heard_before := road.suspicion
+	road._on_noise(player.global_position, 0.5, player)  # and the boy is heard in there
+	check(road._rounding_spot == nook and road.last_known.distance_to(nook.stand_point()) < 0.01
+			and road.suspicion > heard_before,
+			"on his way round neither a bark about that spot nor the boy heard in it turns him back to the wall",
+			[road.last_known, road.suspicion - heard_before])
+	road.global_position = nook.stand_point()
+	road._check_target_spot()
+	check(road._caught, "at the stand point, in the room, he pulls the boy out")
+	road.stand_down()
+	road.global_position = behind_wall
+	road.alert_to(nook.global_position, 0.7, nook)
+	road._check_target_spot()
+	var again := road._check_target_spot()  # the way round ended behind the wall
+	check(not road._caught and not again and road._target_spot == null,
+			"if the way round ends behind the wall too (a shut door), he gives the spot up",
+			[road._caught, again, road._target_spot])
+	nook.eject(player)
+	road.player_caught.connect(to_level)
+
 	# Bark calls soldiers to the spot; a soldier at an occupied spot pulls the player out.
 	player.global_position = hay.global_position + Vector3(1.2, 0, 0)
 	await frames(2)
 	hay.interact(player)
 	dog.global_position = hay.global_position + Vector3(-1.6, 0, 0)
 	dog.smell(0.5)
-	var road := level.get_node("SoldierRoad") as Enemy
 	road.global_position = hay.global_position + Vector3(0, 0, 8)
 	road.state = Enemy.State.PATROL
 	dog._bark_cooldown = 0.0
@@ -2818,6 +2862,72 @@ func _test_capture() -> void:
 	check(AudioServer.get_bus_volume_db(world) < -30.0 and Sfx.bus_of("breath_gasp") == "Master",
 			"only his own heart and breath are left", AudioServer.get_bus_volume_db(world))
 	level.queue_free()  # before the reload: the tests are the current scene
+	await frames(2)
+
+	# In the izba, under its ceiling (2.7 m), at full panic: the figure stops at
+	# the ceiling, and the boy pulled out from behind the stove sees the face -
+	# under the ceiling, in the upper part of the view, nothing between his eyes
+	# and it (frames of 02.12.2026: drawn at 2.81 m, the face was above it).
+	PanicSystem.reset()
+	Perception.reset()
+	var izba := LEVEL.instantiate()
+	izba.play_intro = false
+	add_child(izba)
+	await frames(3)
+	var ip := izba.get_node("Player") as Player
+	ip.get_node("BreathControl").set_physics_process(false)
+	var nook := izba.get_node("IzbaA/StoveNook") as HideSpot
+	var holder := izba.get_node("SoldierRoad") as Enemy
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if izba.is_ancestor_of(e) and e != holder:
+			e.process_mode = Node.PROCESS_MODE_DISABLED
+	holder.passive = true  # he stands and is drawn; he neither sees nor grabs
+	holder.global_position = nook.stand_point()
+	ip.global_position = nook.stand_point() + Vector3(-0.1, 0, -0.9)
+	PanicSystem.floor_level = 1.0
+	PanicSystem.level = 1.0
+	await _until(func() -> bool: return Perception.distortion > 0.99 and holder.stretch_cap < 0.6, 3.0)
+	var top := PhantomFigure.drawn_height(holder.figure_top(), minf(Perception.distortion, holder.stretch_cap))
+	check(Perception.distortion > 0.99 and top <= 2.7 - 0.05 and top > 2.55,
+			"under the izba ceiling (2.7 m) the figure, at full panic, stops at it",
+			[Perception.distortion, top, holder.stretch_cap])
+	var told := not holder._visuals.is_empty()
+	for gi in holder._visuals:
+		told = told and absf(float(gi.get_instance_shader_parameter("stretch_cap")) - holder.stretch_cap) < 0.001
+	check(told, "and its shader is told so: stretch_cap on every part of it", holder.stretch_cap)
+	var distort := FileAccess.get_file_as_string("res://src/rendering/shaders/enemy_distort.gdshaderinc")
+	check(distort.contains("instance uniform float stretch_cap = 1.0;")
+			and distort.contains("float dv = min(d, stretch_cap);")
+			and distort.contains("rel.y = h * (1.0 + 0.55 * dv);")
+			and distort.contains("rel.y += head * (h - 1.35) * 1.1 * dv;"),
+			"the shader stretches the height as drawn_point does: up to the ceiling")
+	ip.seized_by(holder)
+	await _wait(0.35)
+	await _passes()
+	var held_face := Player.seize_face(holder)
+	var eyes := ip.camera.global_position
+	var between := ip.get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(eyes, held_face, 1))
+	check(held_face.y < 2.7 - 0.2 and between.is_empty() and _looks_at(ip, held_face),
+			"pulled out from behind the stove he sees the face: under the ceiling, nothing between his eyes and it",
+			[held_face, between.get("collider")])
+	var ahead := -ip.camera.global_transform.basis.z
+	check((held_face - eyes).normalized().y > ahead.y + 0.05, "in the izba too the face hangs in the upper part of the view",
+			[ahead, held_face])
+	# Out under the sky he is as tall as before, and grows back at a pace: a
+	# new ceiling (or none) is followed, never jumped to.
+	var cap_in := holder.stretch_cap
+	holder.global_position = Vector3(5, 0, -6)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(holder.stretch_cap > cap_in and holder.stretch_cap - cap_in <= Enemy.STRETCH_CAP_RATE * 3.0 / 60.0 + 0.001,
+			"out of the izba he straightens at a pace, not in a jump", [cap_in, holder.stretch_cap])
+	await _until(func() -> bool: return holder.stretch_cap > 0.999, 2.0)
+	var sky_face := Player.seize_face(holder).y - holder.global_position.y
+	check(holder.stretch_cap > 0.999 and absf(sky_face - PhantomFigure.drawn_height(1.62, Perception.distortion)) < 0.02,
+			"under the open sky the face is as high as before (2.81 m at full panic)", [holder.stretch_cap, sky_face])
+	ip.release()
+	izba.queue_free()
 	await frames(2)
 	LevelBase._resume_after_intro = false
 	Sfx.set_muffle(Sfx.OPEN_AIR, 0.0, 0.0)

@@ -60,6 +60,8 @@ MUTANTS = [
      "edits": [(INT, "\tPerception.set_illusion_factor(1.0)\n", "")],
      "run": RESUME},
     {"name": "V16 the captor's face follows panic alone, not what the boy sees",
-     "edits": [(EN, "\tvar d := clampf(Perception.distortion * grotesque, 0.0, 1.0)\n",
-                "\tvar d := clampf(PanicSystem.level * grotesque, 0.0, 1.0)\n")]},
+     "edits": [(EN, "\tvar d := minf(clampf(Perception.distortion * grotesque, 0.0, 1.0), stretch_cap)\n",
+                "\tvar d := minf(clampf(PanicSystem.level * grotesque, 0.0, 1.0), stretch_cap)\n")],
+     "note": "02.12.2026: the line gained the ceiling limit (stretch_cap, «Под потолком фигура в него упирается»); "
+             "the breakage is the same"},
 ]
