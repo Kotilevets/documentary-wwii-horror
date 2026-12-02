@@ -30,12 +30,23 @@ const ACTS: Array[Dictionary] = [
 ]
 const MENU_SCENE := "res://src/ui/main_menu.tscn"
 ## "keys": action -> physical keycode, only the keys changed by the player
-## (Controls, the "Управление" screen).
+## (Controls, the "Управление" screen). From "fov" on - the «Удобство» screen
+## (ComfortPanel; docs/ARCHITECTURE.md, «Удобство»): by default the game as
+## it was before 02.12.2026.
 const DEFAULT_SETTINGS := {"mouse_sensitivity": 1.0, "volume": 0.8, "fullscreen": false, "keys": {},
-		"brightness": 1.0, "brightness_checked": false, "sound_delay_ms": 0}
+		"brightness": 1.0, "brightness_checked": false, "sound_delay_ms": 0,
+		"fov": 75.0, "world_volume": 1.0, "invert_y": false, "crouch_toggle": false, "vibration": true,
+		"reduce_motion": false, "heart_double": false, "strong_items": false}
 ## Range of the brightness (the gamma lift in film_common.gdshaderinc).
 const BRIGHTNESS_MIN := 0.7
 const BRIGHTNESS_MAX := 1.6
+## Range of the vertical field of view («Удобство»); 75 - Player.base_fov, as
+## the game had it.
+const FOV_MIN := 60.0
+const FOV_MAX := 90.0
+## «Меньше движения кадра»: this much of what moves the camera besides the
+## player (Player: the panic's narrowing, starts, sway, tremble, rolls).
+const MOTION_REDUCED := 0.25
 
 ## Tests point this elsewhere.
 var save_path := SAVE_PATH
@@ -58,6 +69,20 @@ var _frames_scene := ""
 var _frames := FrameStats.new()
 var _frame_usec := 0
 var _frames_skip := 0
+## Gamepad rumbles that passed the «Вибрация» switch so far, and the last
+## one: weak, strong, seconds (tests: headless has no gamepad).
+var rumbles := 0
+var last_rumble := Vector3.ZERO
+## What the motors were last asked for, and how often (tests: headless has no
+## gamepad).
+var motor_starts := 0
+var last_motors := Vector3.ZERO
+## The longest rumble running: its motors and when it ends (Time msec);
+## after a shorter one laid over it, it comes back at _rumble_resume.
+var _rumble_weak := 0.0
+var _rumble_strong := 0.0
+var _rumble_end := 0
+var _rumble_resume := 0
 
 
 func _ready() -> void:
@@ -137,6 +162,12 @@ func _log_frames() -> void:
 ## The time between frames by the real clock (not the game's, which pauses and
 ## scales); frames while the window is not in focus are not counted.
 func _process(_delta: float) -> void:
+	# The longer rumble, back after a short one over it (rumble()).
+	if _rumble_resume > 0 and Time.get_ticks_msec() >= _rumble_resume:
+		_rumble_resume = 0
+		var left := (_rumble_end - Time.get_ticks_msec()) / 1000.0
+		if left > 0.02:
+			_start_rumble(_rumble_weak, _rumble_strong, left)
 	if _frames_scene == "":
 		return
 	if DisplayServer.get_name() != "headless" and not get_window().has_focus():
@@ -226,6 +257,14 @@ func apply_settings() -> void:
 	var vol := clampf(float(settings.get("volume", 0.8)), 0.0, 1.0)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(vol, 0.0001)))
 	AudioServer.set_bus_mute(0, vol <= 0.001)
+	# «Удобство»: the world after the muffle, the teal pass's tint; a beat shown
+	# is drawn by HeartCue, and off it leaves nothing behind (even on the pause).
+	Sfx.set_world_volume(world_volume())
+	RenderingServer.global_shader_parameter_set("g_strong_items", 1.0 if flag("strong_items") else 0.0)
+	if not flag("heart_double"):
+		RenderingServer.global_shader_parameter_set("g_beat_dim", 0.0)
+	if not flag("vibration"):
+		_stop_rumble()
 	if DisplayServer.get_name() != "headless":
 		var fs: bool = settings.get("fullscreen", false)
 		var mode := DisplayServer.window_get_mode()
@@ -259,6 +298,66 @@ const SOUND_DELAY_MAX_MS := 300.0
 ## The player's extra sound delay, in seconds (0..0.3).
 func sound_delay() -> float:
 	return clampf(float(settings.get("sound_delay_ms", 0)), 0.0, SOUND_DELAY_MAX_MS) / 1000.0
+
+
+## «Удобство» (docs/ARCHITECTURE.md): the vertical field of view, degrees.
+func fov() -> float:
+	return clampf(float(settings.get("fov", 75.0)), FOV_MIN, FOV_MAX)
+
+
+## «Громкость окружения»: the World bus after the hiding place's muffle, 0..1.
+func world_volume() -> float:
+	return clampf(float(settings.get("world_volume", 1.0)), 0.0, 1.0)
+
+
+## A yes/no setting; anything but true or false in the file reads as its default.
+func flag(key: String) -> bool:
+	var v = settings.get(key)
+	if typeof(v) == TYPE_BOOL:
+		return v
+	return bool(DEFAULT_SETTINGS.get(key, false))
+
+
+## How much of the camera's own motion is shown: 1, or MOTION_REDUCED with
+## «Меньше движения кадра».
+func motion_scale() -> float:
+	return MOTION_REDUCED if flag("reduce_motion") else 1.0
+
+
+## Gamepad rumble: every rumble of the game goes through here, so that
+## «Вибрация: нет» stills all of it. A shorter rumble over a longer one does
+## not cut it short: both at the stronger motors, then the longer one again
+## for what is left of it.
+func rumble(weak: float, strong: float, sec: float) -> void:
+	if not flag("vibration") or sec <= 0.0:
+		return
+	rumbles += 1
+	last_rumble = Vector3(weak, strong, sec)
+	var end := Time.get_ticks_msec() + int(sec * 1000.0)
+	if end >= _rumble_end:
+		_rumble_weak = weak
+		_rumble_strong = strong
+		_rumble_end = end
+		_rumble_resume = 0
+		_start_rumble(weak, strong, sec)
+	else:
+		_start_rumble(maxf(weak, _rumble_weak), maxf(strong, _rumble_strong), sec)
+		_rumble_resume = end
+
+
+func _start_rumble(weak: float, strong: float, sec: float) -> void:
+	motor_starts += 1
+	last_motors = Vector3(weak, strong, sec)
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		Input.start_joy_vibration(pads[0], weak, strong, sec)
+
+
+func _stop_rumble() -> void:
+	_rumble_end = 0
+	_rumble_resume = 0
+	for pad in Input.get_connected_joypads():
+		Input.stop_joy_vibration(pad)
 
 
 ## Renders and headless runs neither write the player's real progress nor put it aside.

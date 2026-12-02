@@ -231,7 +231,17 @@ func fade_from_black() -> void:
 
 
 func _apply_debug_args() -> void:
+	# --comfort before the rest: GameState.apply_settings binds the keys anew,
+	# and that lets go of an action an argument pressed (--crouch), and puts
+	# back the saved brightness over --brightness.
+	var args: Array[String] = []
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--comfort="):
+			args.append(arg)
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("--comfort="):
+			args.append(arg)
+	for arg in args:
 		var kv := arg.trim_prefix("--").split("=", true, 1)
 		var key := kv[0]
 		var value := kv[1] if kv.size() > 1 else ""
@@ -311,6 +321,18 @@ func _apply_debug_args() -> void:
 				# Only the picture: the player's saved setting is left alone.
 				RenderingServer.global_shader_parameter_set("g_brightness",
 						clampf(value.to_float(), GameState.BRIGHTNESS_MIN, GameState.BRIGHTNESS_MAX))
+			"comfort":
+				# Frames: «Удобство» for this run, only a scripted one - it never saves
+				# (a run in a window could write it into the player's progress.json):
+				# flags by name, numbers as key:value - --comfort=strong_items,fov:90.
+				if Player.is_scripted_run():
+					for item in value.split(",", false):
+						var pair := item.split(":", true, 1)
+						if pair.size() > 1:
+							GameState.settings[pair[0]] = pair[1].to_float()
+						else:
+							GameState.settings[pair[0]] = true
+					GameState.apply_settings()
 			_:
 				_debug_arg(key, value)
 

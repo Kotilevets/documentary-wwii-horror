@@ -28,6 +28,9 @@ const OCCLUDED_BUS := "Occluded"
 ## Through a log wall or a closed door: the low part only, and quieter.
 const OCCLUDED_HZ := 700.0
 const OCCLUDED_DB := -7.0
+## «Громкость окружения» (settings «Удобство»): its gain sits in this effect
+## slot of World, after the muffle's low-pass (slot 0).
+const WORLD_GAIN_SLOT := 1
 ## What stops sound: the walls of buildings and shut doors; one room has no
 ## walls in it - the same rule as for enemies' ears (src/audio/sound_walls.gd).
 ## Rays look at the world (layer 1) and doors (layer 5); not people, the boy,
@@ -51,6 +54,8 @@ var _rng := RandomNumberGenerator.new()
 ## Current muffling of the World bus (tests, debug).
 var muffle_hz := OPEN_AIR
 var muffle_db := 0.0
+## «Громкость окружения», 0..1 (set_world_volume; GameState sets it).
+var world_volume := 1.0
 var _muffle_tween: Tween = null
 ## World sounds playing now, checked for walls between them and the boy.
 var _world_players: Array[AudioStreamPlayer3D] = []
@@ -76,6 +81,9 @@ func _ensure_world_bus() -> void:
 		lp.cutoff_hz = OPEN_AIR
 		AudioServer.add_bus_effect(i, lp)
 		AudioServer.set_bus_effect_enabled(i, 0, false)
+		# «Громкость окружения»: a gain after the muffle, off at 1 (set_world_volume).
+		AudioServer.add_bus_effect(i, AudioEffectAmplify.new())
+		AudioServer.set_bus_effect_enabled(i, WORLD_GAIN_SLOT, false)
 	# After World: a bus may only send to one before it.
 	if AudioServer.get_bus_index(OCCLUDED_BUS) < 0:
 		AudioServer.add_bus()
@@ -183,6 +191,23 @@ func _apply_muffle(hz: float, db: float) -> void:
 	(AudioServer.get_bus_effect(i, 0) as AudioEffectLowPassFilter).cutoff_hz = hz
 	AudioServer.set_bus_effect_enabled(i, 0, is_muffled())
 	AudioServer.set_bus_volume_db(i, db)
+
+
+## «Громкость окружения» (docs/ARCHITECTURE.md, «Удобство»): the world
+## quieter without touching the muffle (the bus's own volume) or the walls
+## (Occluded, upstream); the boy's body and heart are on Master, not here.
+## 1 - the slot is off, as before; 0 - the world is silent.
+func set_world_volume(v: float) -> void:
+	world_volume = clampf(v, 0.0, 1.0)
+	var i := AudioServer.get_bus_index(WORLD_BUS)
+	if i < 0 or AudioServer.get_bus_effect_count(i) <= WORLD_GAIN_SLOT:
+		return
+	var gain := AudioServer.get_bus_effect(i, WORLD_GAIN_SLOT) as AudioEffectAmplify
+	if gain == null:
+		return
+	gain.volume_db = linear_to_db(maxf(world_volume, 0.0001))
+	AudioServer.set_bus_effect_enabled(i, WORLD_GAIN_SLOT, world_volume < 0.999)
+	AudioServer.set_bus_mute(i, world_volume <= 0.001)
 
 
 ## Bus of a sound: the boy's own body on Master, the rest on World.

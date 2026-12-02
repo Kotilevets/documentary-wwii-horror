@@ -1,8 +1,8 @@
 class_name SettingsPanel
 extends VBoxContainer
 ## Settings shared by the main menu and the pause menu: mouse sensitivity,
-## volume, «Задержка звука» (wireless headphones), full screen, brightness (BrightnessPanel), the controls
-## (ControlsPanel). Stored in GameState (user://progress.json).
+## volume, «Задержка звука» (wireless headphones), full screen, brightness (BrightnessPanel),
+## «Удобство» (ComfortPanel), the controls (ControlsPanel). Stored in GameState (user://progress.json).
 
 signal closed
 
@@ -16,6 +16,8 @@ var _controls_button: Button
 var _controls: ControlsPanel
 var _brightness_button: Button
 var _brightness: BrightnessPanel
+var _comfort_button: Button
+var _comfort: ComfortPanel
 ## The brightness screen was opened straight from the main menu (the first
 ## start): closing it closes the settings too.
 var _brightness_only := false
@@ -45,6 +47,9 @@ func _ready() -> void:
 	_brightness_button = MenuStyle.button("Яркость", 26)
 	_brightness_button.pressed.connect(show_brightness)
 	add_child(_brightness_button)
+	_comfort_button = MenuStyle.button("Удобство", 26)
+	_comfort_button.pressed.connect(show_comfort)
+	add_child(_comfort_button)
 	_controls_button = MenuStyle.button("Управление", 26)
 	_controls_button.pressed.connect(show_controls)
 	add_child(_controls_button)
@@ -59,6 +64,10 @@ func _ready() -> void:
 	_brightness.visible = false
 	_brightness.closed.connect(_close_brightness)
 	add_child(_brightness)
+	_comfort = ComfortPanel.new()
+	_comfort.visible = false
+	_comfort.closed.connect(_hide_sub)
+	add_child(_comfort)
 
 
 func show_controls() -> void:
@@ -81,6 +90,15 @@ func is_showing_brightness() -> bool:
 	return _brightness.visible
 
 
+func show_comfort() -> void:
+	_show_sub(_comfort)
+	_comfort.focus()
+
+
+func is_showing_comfort() -> bool:
+	return _comfort.visible
+
+
 func _show_sub(panel: Control) -> void:
 	for c in get_children():
 		(c as CanvasItem).visible = c == panel
@@ -93,11 +111,13 @@ func _hide_sub() -> void:
 		was = _controls_button
 	elif _brightness.visible:
 		was = _brightness_button
+	elif _comfort.visible:
+		was = _comfort_button
 	if was == null:
 		return
 	_controls.waiting = ""
 	for c in get_children():
-		(c as CanvasItem).visible = c != _controls and c != _brightness
+		(c as CanvasItem).visible = c != _controls and c != _brightness and c != _comfort
 	was.grab_focus()
 
 
@@ -116,7 +136,7 @@ func back() -> bool:
 	if _brightness.visible:
 		_close_brightness()
 		return true
-	if _controls.visible:
+	if _controls.visible or _comfort.visible:
 		_hide_sub()
 		return true
 	return false

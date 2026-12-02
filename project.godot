@@ -149,3 +149,15 @@ g_brightness={
 "type": "float",
 "value": 1.0
 }
+g_beat_dim={
+"type": "float",
+"value": 0.0
+}
+g_beat_wide={
+"type": "float",
+"value": 0.0
+}
+g_strong_items={
+"type": "float",
+"value": 0.0
+}

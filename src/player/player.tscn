@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://src/player/player.gd" id="1_player"]
 [ext_resource type="PackedScene" path="res://src/rendering/post_process.tscn" id="2_post"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://src/audio/phantom_sounds.gd" id="8_phantom"]
 [ext_resource type="Script" path="res://src/player/hunger.gd" id="9_hunger"]
 [ext_resource type="Script" path="res://src/player/wound.gd" id="10_wound"]
+[ext_resource type="Script" path="res://src/player/heart_cue.gd" id="11_heartcue"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule_body"]
 resource_local_to_scene = true
@@ -62,6 +63,9 @@ script = ExtResource("10_wound")
 
 [node name="Heartbeat" type="AudioStreamPlayer" parent="."]
 script = ExtResource("4_heart")
+
+[node name="HeartCue" type="Node" parent="."]
+script = ExtResource("11_heartcue")
 
 [node name="HideOverlay" type="CanvasLayer" parent="."]
 

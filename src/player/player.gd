@@ -129,6 +129,7 @@ var _return_transform: Transform3D
 
 func _ready() -> void:
 	Stealth.player = self
+	base_fov = GameState.fov()
 	camera.fov = base_fov
 	hide_overlay.visible = false
 	_view_mask = camera.cull_mask
@@ -137,6 +138,22 @@ func _ready() -> void:
 		if pass_node is VisualInstance3D:
 			(pass_node as VisualInstance3D).layers |= POST_LAYER
 	_capture_mouse(true)
+	GameState.settings_changed.connect(_on_settings_changed)
+
+
+## «Удобство» changed - on the pause too, where nothing else moves: the field
+## of view at once. Only the player's own field of view moves the camera here:
+## the panic's narrowing keeps easing in, and another setting leaves it be.
+func _on_settings_changed() -> void:
+	var old := base_fov
+	base_fov = GameState.fov()
+	camera.fov += base_fov - old
+
+
+## The field of view he would have now: the player's, narrowed by the panic
+## (a quarter as much with «Меньше движения кадра»).
+func _wanted_fov() -> float:
+	return base_fov - PanicSystem.level * panic_fov_narrowing * GameState.motion_scale()
 
 
 func _exit_tree() -> void:
@@ -181,7 +198,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_update_startle()
 	_update_rummage()
-	camera.v_offset = _flinch_dip + breath_sway + (hunger.tremor_offset() if hunger != null else 0.0)
+	# «Меньше движения кадра» scales only what reaches the camera (GameState.motion_scale).
+	camera.v_offset = (_flinch_dip + breath_sway + (hunger.tremor_offset() if hunger != null else 0.0)) \
+			* GameState.motion_scale()
 	if seized:
 		_hold_gaze()
 		return
@@ -222,6 +241,8 @@ func _pick_in_satchel() -> void:
 ## `relative` in mouse pixels; `scaled`: times the mouse sensitivity setting
 ## (the stick is not: docs/ARCHITECTURE.md, «Управление»).
 func _look(relative: Vector2, scaled := true) -> void:
+	if GameState.flag("invert_y"):  # «Инверсия по вертикали», mouse and stick
+		relative.y = -relative.y
 	if scaled:
 		relative *= GameState.mouse_factor()
 	if is_hidden or is_seated:
@@ -312,7 +333,8 @@ func use_item(item: ItemData) -> bool:
 # --- movement ----------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	camera.fov = lerpf(camera.fov, base_fov - PanicSystem.level * panic_fov_narrowing, 4.0 * delta)
+	camera.fov = lerpf(camera.fov, _wanted_fov(), 4.0 * delta)
+	_track_crouch_press()
 	_update_torch_leak(delta)
 	_update_dust(delta)
 	if is_hidden or is_seated or is_input_locked() or busy():
@@ -326,7 +348,7 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 
-	_update_crouch(Input.is_action_pressed("crouch"))
+	_update_crouch(_crouch_wanted())
 	var run := Input.is_action_pressed("sprint") and not is_crouching
 	var speed := crouch_speed if is_crouching else (run_speed() if run else walk_speed)
 
@@ -427,7 +449,7 @@ func _set_lean(offset: Vector3) -> void:
 	_lean = offset
 	head.position.x = offset.x
 	head.position.z = offset.z
-	head.rotation.z = -offset.x / LEAN_SIDE * LEAN_ROLL
+	head.rotation.z = -offset.x / LEAN_SIDE * LEAN_ROLL * GameState.motion_scale()
 
 
 ## Loudness of his steps for Stealth (enemies hear 0..1 x HEARING_RANGE).
@@ -454,6 +476,28 @@ func run_speed() -> float:
 	var w: float = breath.winded if breath != null else 0.0
 	var k := clampf((w - WINDED_SLOW) / (1.0 - WINDED_SLOW), 0.0, 1.0)
 	return lerpf(sprint_speed, 0.5 * (sprint_speed + walk_speed), k)
+
+
+## «Присесть: нажатием» (settings «Удобство»): a press crouches him, the next
+## one stands him up. Presses are counted before anything that stops him
+## moving, so one in a hiding place or seated counts too (care()). Holding
+## (the default), the latch just follows the button.
+var _crouch_held := false
+var _crouch_latched := false
+
+
+func _track_crouch_press() -> void:
+	var down := Input.is_action_pressed("crouch")
+	if not GameState.flag("crouch_toggle"):
+		_crouch_latched = down
+	elif Input.is_action_just_pressed("crouch"):  # a tap within one frame counts too
+		_crouch_latched = not _crouch_latched
+	_crouch_held = down
+
+
+## Whether he means to crouch: the button held now, or the latch of «нажатием».
+func _crouch_wanted() -> bool:
+	return _crouch_latched if GameState.flag("crouch_toggle") else Input.is_action_pressed("crouch")
 
 
 func _update_crouch(want_crouch: bool) -> void:
@@ -500,12 +544,13 @@ func _footsteps(delta: float, running: bool) -> void:
 
 ## Doors, the cellar lid, hay: crouched, he does it slowly and carefully -
 ## half as loud (docs/ARCHITECTURE.md, "Шум от действий"). Hidden or seated,
-## crouch is not tracked: the button held now counts.
+## crouch is not tracked: the button held now counts (with «Присесть:
+## нажатием» - whether a press crouched him).
 const CAREFUL := 0.5
 
 
 func care() -> float:
-	var crouched := Input.is_action_pressed("crouch") if is_hidden or is_seated else is_crouching
+	var crouched := _crouch_wanted() if is_hidden or is_seated else is_crouching
 	return CAREFUL if crouched else 1.0
 
 
@@ -759,10 +804,13 @@ func seized_by(captor: Node3D) -> void:
 	_seize_from = Vector2(rotation.y, _pitch)
 	_seize_k = 0.0
 	var turn := create_tween()
-	turn.tween_property(self, "_seize_k", 1.0, SEIZE_TURN) 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# «Меньше движения кадра»: the same turn without the overshoot.
+	var trans: Tween.TransitionType = Tween.TRANS_BACK if GameState.motion_scale() >= 1.0 else Tween.TRANS_SINE
+	turn.tween_property(self, "_seize_k", 1.0, SEIZE_TURN).set_trans(trans).set_ease(Tween.EASE_OUT)
 	_hold_gaze()
 	var roll := create_tween()
-	roll.tween_property(camera, "rotation:z", SEIZE_ROLL if randf() < 0.5 else -SEIZE_ROLL, 0.07)
+	var roll_to := SEIZE_ROLL * GameState.motion_scale()
+	roll.tween_property(camera, "rotation:z", roll_to if randf() < 0.5 else -roll_to, 0.07)
 	roll.tween_property(camera, "rotation:z", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
 
 

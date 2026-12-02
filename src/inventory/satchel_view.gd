@@ -64,12 +64,19 @@ func set_rummaging(on: bool) -> void:
 		_dark.visible = on
 
 
+## The narrowest view the game had before «Удобство» (75 degrees less the
+## panic's 22): narrower still - a narrow field of view chosen in the settings,
+## and panic - the satchel is drawn smaller, so that it stays in the frame.
+const FIT_FOV := 53.0
+
+
 ## Held low in the view whatever the FOV: panic narrows it (tunnel vision),
 ## and the satchel must not slip out of the bottom of the frame.
 func _process(_delta: float) -> void:
 	var cam := get_parent() as Camera3D
 	if is_open and cam != null:
 		position.y = -absf(position.z) * tan(deg_to_rad(cam.fov) * 0.5) * 0.65
+		scale = Vector3.ONE * minf(1.0, tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(FIT_FOV) * 0.5))
 
 
 func toggle() -> void:

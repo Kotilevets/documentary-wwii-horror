@@ -393,7 +393,7 @@ MUTANTS = [
      "edits": [('src/player/player.gd', 'Input.get_action_strength("move_forward")).limit_length(1.0)', 'Input.get_axis("move_back", "move_forward")).limit_length(1.0)')],
      "run": LEAN},
     {"name": 'P108u the head does not roll (lean tests)',
-     "edits": [('src/player/player.gd', '\thead.rotation.z = -offset.x / LEAN_SIDE * LEAN_ROLL\n', '\thead.rotation.z = 0.0\n')],
+     "edits": [('src/player/player.gd', '\thead.rotation.z = -offset.x / LEAN_SIDE * LEAN_ROLL * GameState.motion_scale()\n', '\thead.rotation.z = 0.0\n')],
      "run": LEAN},
     {"name": 'P109u closed doors do not stop the head (lean tests)',
      "edits": [('src/player/player.gd', 'const LEAN_BLOCK_MASK := 1 | 1 << 4 | 1 << 5\n', 'const LEAN_BLOCK_MASK := 1 | 1 << 5\n')],

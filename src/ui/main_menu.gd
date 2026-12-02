@@ -4,7 +4,7 @@ extends Control
 ## settings, exit. Black and white with archive film grain.
 ## Before the first game it opens on the brightness screen (BrightnessPanel).
 ## Renders: `-- --demo-progress` (GameState), `-- --show-controls`,
-## `-- --show-brightness`.
+## `-- --show-brightness`, `-- --show-comfort`.
 
 const MENU_DATA := "res://assets/data/ui/menu.json"
 const ARCHIVE_UI := preload("res://src/ui/archive_ui.gd")
@@ -35,6 +35,9 @@ func _ready() -> void:
 	if Player.is_scripted_run() and args.has("--show-controls"):
 		_show(_settings)
 		_settings.show_controls()
+	elif Player.is_scripted_run() and args.has("--show-comfort"):
+		_show(_settings)
+		_settings.show_comfort()
 	elif wants_brightness_check() or (Player.is_scripted_run() and args.has("--show-brightness")):
 		_show(_settings)
 		_settings.show_brightness(true)

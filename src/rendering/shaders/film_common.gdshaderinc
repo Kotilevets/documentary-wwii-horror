@@ -12,6 +12,11 @@ global uniform float g_air;
 // The player's brightness (Настройки -> Яркость, GameState.brightness()):
 // a gamma lift of the dark tones, 1.0 = as graded.
 global uniform float g_brightness;
+// «Показывать удары сердца» (Настройки -> Удобство, HeartCue): how far a beat
+// darkens the frame now (0 - off), and 1 - the whole frame (through the gaps
+// of a hiding place) rather than its edges.
+global uniform float g_beat_dim;
+global uniform float g_beat_wide;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 
@@ -83,6 +88,8 @@ float frame_darkening(vec2 uv, float l) {
 	float radius = mix(0.62, 0.3, g_panic);
 	float calm = smoothstep(radius + 0.38, radius, r);
 	float beat = smoothstep(radius - g_heartbeat + 0.38, radius - g_heartbeat, r);
+	// The beat seen as well as heard: in `beat`, so held to PULSE_DY with it.
+	beat *= 1.0 - g_beat_dim * mix(smoothstep(0.15, 0.6, r), 1.0, g_beat_wide);
 	float air_dark = smoothstep(1.0, 0.0, g_air) * smoothstep(0.15, 0.6, r);
 	float air = 1.0 - 0.8 * air_dark;
 	float lit = max(l * air, 0.0001);

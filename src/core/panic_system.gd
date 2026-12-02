@@ -107,3 +107,9 @@ func _process(delta: float) -> void:
 	var pulse := exp(-beat_phase * 9.0)
 	RenderingServer.global_shader_parameter_set("g_panic", level)
 	RenderingServer.global_shader_parameter_set("g_heartbeat", pulse * pulse_depth())
+
+
+## The pulse after each beat: 1 on the beat, fading before the next - the
+## vignette's shape, and the beat shown by «Показывать удары сердца» (HeartCue).
+func beat_pulse() -> float:
+	return exp(-beat_phase * 9.0)

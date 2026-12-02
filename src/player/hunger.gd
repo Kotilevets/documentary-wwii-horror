@@ -74,9 +74,8 @@ func _process(delta: float) -> void:
 	if not _warned and timer <= WARNING:
 		_warned = true
 		Sfx.play_at("stomach_rumble", player.global_position, 1.0, player)
-		var pads := Input.get_connected_joypads()
-		if not pads.is_empty():
-			Input.start_joy_vibration(pads[0], 0.25, 0.05, WARNING)
+		# The gamepad too, unless «Вибрация: нет» (GameState.rumble).
+		GameState.rumble(0.25, 0.05, WARNING)
 	tremor = clampf(1.0 - timer / WARNING, 0.0, 1.0) if _warned else 0.0
 	if timer <= 0.0:
 		growl()

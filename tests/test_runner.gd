@@ -124,6 +124,7 @@ func _run() -> void:
 	await _group(_test_menus)
 	await _group(_test_controls)
 	await _group(_test_brightness)
+	await _group(_test_comfort)
 	await _group(_test_flashes)
 	# A misspelt group would run nothing and pass.
 	for g in _only:
@@ -4911,6 +4912,368 @@ func _test_brightness() -> void:
 	GameState.apply_settings()
 
 
+## «Удобство» (docs/ARCHITECTURE.md): eight settings; by default the game as it was.
+func _test_comfort() -> void:
+	GameState.reset()
+	GameState.apply_settings()
+	var fresh := PLAYER_SCENE.instantiate() as Player
+	var default_fov := fresh.base_fov
+	fresh.free()
+	check(is_equal_approx(GameState.fov(), default_fov) and is_equal_approx(GameState.world_volume(), 1.0)
+			and not GameState.flag("invert_y") and not GameState.flag("crouch_toggle") and GameState.flag("vibration")
+			and not GameState.flag("reduce_motion") and not GameState.flag("heart_double")
+			and not GameState.flag("strong_items") and GameState.motion_scale() == 1.0,
+			"by default «Удобство» leaves the game as it was (the field of view is Player.base_fov)", default_fov)
+	var declared := true
+	for g in ["g_beat_dim", "g_beat_wide", "g_strong_items"]:
+		var d = ProjectSettings.get_setting("shader_globals/" + g)
+		declared = declared and typeof(d) == TYPE_DICTIONARY and d.get("type") == "float" \
+				and is_zero_approx(float(d.get("value", 1.0)))
+	check(declared, "its shader parameters are declared and 0 by default: the picture as it was")
+	GameState.settings["fov"] = 10.0
+	var lo := GameState.fov()
+	GameState.settings["fov"] = 500.0
+	var hi := GameState.fov()
+	GameState.settings["world_volume"] = -1.0
+	var wl := GameState.world_volume()
+	GameState.settings["world_volume"] = 3.0
+	var wh := GameState.world_volume()
+	GameState.settings["heart_double"] = "yes"
+	var odd := GameState.flag("heart_double")
+	GameState.settings["vibration"] = 0
+	var odd2 := GameState.flag("vibration")
+	check(lo == GameState.FOV_MIN and hi == GameState.FOV_MAX and wl == 0.0 and wh == 1.0 and not odd and odd2,
+			"a value out of range is held to it; anything but yes or no reads as the default", [lo, hi, wl, wh, odd, odd2])
+
+	# Kept between games; a file from before them reads as the game was.
+	GameState.reset()
+	for key in ["invert_y", "crouch_toggle", "reduce_motion", "heart_double", "strong_items"]:
+		GameState.settings[key] = true
+	GameState.settings["vibration"] = false
+	GameState.settings["fov"] = 88.0
+	GameState.settings["world_volume"] = 0.35
+	GameState.save()
+	GameState.reset()
+	GameState.load_progress()
+	var kept := not GameState.flag("vibration") and is_equal_approx(GameState.fov(), 88.0) \
+			and is_equal_approx(GameState.world_volume(), 0.35)
+	for key in ["invert_y", "crouch_toggle", "reduce_motion", "heart_double", "strong_items"]:
+		kept = kept and GameState.flag(key)
+	check(kept, "every «Удобство» setting is kept between games")
+	_write_file(GameState.save_path, JSON.stringify({"version": 1, "reached": 1, "settings": {"volume": 0.3}}))
+	GameState.reset()
+	GameState.load_progress()
+	check(is_equal_approx(GameState.fov(), default_fov) and not GameState.flag("heart_double")
+			and GameState.flag("vibration") and is_equal_approx(GameState.world_volume(), 1.0),
+			"a file from before «Удобство» reads with all of it as the game was")
+	GameState.reset()
+	GameState.apply_settings()
+
+	# «Громкость окружения»: a gain on World after the muffle.
+	var bus := AudioServer.get_bus_index(Sfx.WORLD_BUS)
+	var gain := AudioServer.get_bus_effect(bus, Sfx.WORLD_GAIN_SLOT) as AudioEffectAmplify
+	check(gain != null and AudioServer.get_bus_effect(bus, 0) is AudioEffectLowPassFilter
+			and not AudioServer.is_bus_effect_enabled(bus, Sfx.WORLD_GAIN_SLOT) and not AudioServer.is_bus_mute(bus),
+			"«Громкость окружения» is a gain after the muffle on World, off at 100 %")
+	var master_db := AudioServer.get_bus_volume_db(0)
+	GameState.set_setting("world_volume", 0.5)
+	Sfx.set_muffle(1000.0, -12.0, 0.0)
+	check(gain != null and AudioServer.is_bus_effect_enabled(bus, Sfx.WORLD_GAIN_SLOT)
+			and absf(gain.volume_db - linear_to_db(0.5)) < 0.01
+			and absf(AudioServer.get_bus_volume_db(bus) + 12.0) < 0.01 and is_equal_approx(Sfx.muffle_db, -12.0)
+			and absf(AudioServer.get_bus_volume_db(0) - master_db) < 0.01,
+			"at 50 % the world is 6 dB quieter on top of a hiding place's muffle; the body and the heart are not",
+			gain.volume_db if gain != null else 0.0)
+	Sfx.set_muffle(Sfx.OPEN_AIR, 0.0, 0.0)
+	GameState.set_setting("world_volume", 0.0)
+	check(AudioServer.is_bus_mute(bus), "at 0 the world is silent")
+	GameState.set_setting("world_volume", 1.0)
+	check(not AudioServer.is_bus_mute(bus) and not AudioServer.is_bus_effect_enabled(bus, Sfx.WORLD_GAIN_SLOT)
+			and absf(AudioServer.get_bus_volume_db(bus)) < 0.01, "back at 100 % the world sounds as before")
+
+	# «Вибрация»: every rumble through one switch; a short one over a long one.
+	var n := GameState.rumbles
+	GameState.rumble(0.2, 0.1, 0.5)
+	check(GameState.rumbles == n + 1 and GameState.last_rumble.is_equal_approx(Vector3(0.2, 0.1, 0.5)),
+			"a rumble goes to the gamepad")
+	GameState.set_setting("vibration", false)
+	GameState.rumble(0.2, 0.1, 0.5)
+	check(GameState.rumbles == n + 1 and GameState._rumble_end == 0, "«Вибрация: нет» stills it")
+	GameState.set_setting("vibration", true)
+	GameState.rumble(0.25, 0.05, 1.2)
+	GameState.rumble(0.1, 0.6, 0.08)
+	check(GameState._rumble_resume > 0 and is_equal_approx(GameState._rumble_weak, 0.25),
+			"a beat over the stomach's warning does not cut the warning short")
+	check(GameState.last_motors.is_equal_approx(Vector3(0.25, 0.6, 0.08)),
+			"the two together, at the stronger of each motor", GameState.last_motors)
+	var starts := GameState.motor_starts
+	# The motors run on the real clock, whatever the game's time does.
+	var until := Time.get_ticks_msec() + 200
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+	await get_tree().process_frame
+	check(GameState._rumble_resume == 0 and GameState.motor_starts == starts + 1
+			and is_equal_approx(GameState.last_motors.x, 0.25) and is_equal_approx(GameState.last_motors.y, 0.05)
+			and GameState.last_motors.z > 0.5 and GameState.last_motors.z <= 1.12,
+			"the warning comes back after the beat, for what is left of it", GameState.last_motors)
+	GameState._stop_rumble()
+
+	GameState.settings["fov"] = 70.0
+	var p70 := PLAYER_SCENE.instantiate() as Player
+	add_child(p70)
+	check(is_equal_approx(p70.base_fov, 70.0) and is_equal_approx(p70.camera.fov, 70.0),
+			"a player starts with the field of view of the settings", p70.camera.fov)
+	p70.queue_free()
+	GameState.reset()
+	await frames(1)
+	var w := await _search_world()
+	var player := w.player as Player
+	(w.soldier as Enemy).process_mode = Node.PROCESS_MODE_DISABLED
+	var hunger := player.hunger
+	n = GameState.rumbles
+	hunger.level = 1.0
+	hunger._warned = false
+	hunger.timer = Hunger.WARNING - 0.01
+	hunger._process(0.0)
+	check(GameState.rumbles == n + 1 and is_equal_approx(GameState.last_rumble.z, Hunger.WARNING),
+			"the stomach's warning rumbles through the same switch")
+	GameState.set_setting("vibration", false)
+	hunger._warned = false
+	hunger.timer = Hunger.WARNING - 0.01
+	hunger._process(0.0)
+	check(GameState.rumbles == n + 1, "and is still with «Вибрация: нет»")
+	GameState.set_setting("vibration", true)
+	hunger.level = 0.0
+	hunger._process(0.0)
+
+	# «Инверсия по вертикали».
+	player._look(Vector2(0, 100))
+	var down := player._pitch
+	GameState.set_setting("invert_y", true)
+	player._look(Vector2(0, 100))
+	var up := player._pitch - down
+	GameState.set_setting("invert_y", false)
+	player.look_towards(player.head.global_position + Vector3(0, 0, -5))
+	check(down < -0.01 and up > 0.01, "the mouse pulled down looks down; with «Инверсия по вертикали» - up", [down, up])
+
+	# The field of view, and «Меньше движения кадра».
+	PanicSystem.reset()
+	player.camera.fov = player.base_fov
+	GameState.set_setting("fov", 88.0)
+	check(is_equal_approx(player.base_fov, 88.0) and is_equal_approx(player.camera.fov, 88.0),
+			"the field of view changes at once, on the pause too", player.camera.fov)
+	# Another setting changed (on the pause) leaves the view where the panic's
+	# easing has it.
+	player.camera.fov = 60.0
+	GameState.apply_settings()
+	check(is_equal_approx(player.camera.fov, 60.0), "another setting changed leaves the view where it is easing",
+			player.camera.fov)
+	player.camera.fov = player.base_fov
+	PanicSystem.floor_level = 1.0
+	PanicSystem.level = 1.0
+	var narrowed := player._wanted_fov()
+	GameState.set_setting("reduce_motion", true)
+	var less := player._wanted_fov()
+	check(is_equal_approx(narrowed, 88.0 - player.panic_fov_narrowing)
+			and is_equal_approx(less, 88.0 - player.panic_fov_narrowing * GameState.MOTION_REDUCED),
+			"panic narrows the view from there; with «Меньше движения кадра» a quarter as much", [narrowed, less])
+	PanicSystem.reset()
+	GameState.set_setting("fov", default_fov)
+	GameState.set_setting("reduce_motion", false)
+	player._flinch_dip = -0.04
+	for i in 2:
+		await get_tree().process_frame
+	var full_dip := player.camera.v_offset
+	GameState.set_setting("reduce_motion", true)
+	for i in 2:
+		await get_tree().process_frame
+	var less_dip := player.camera.v_offset
+	player._set_lean(Vector3(Player.LEAN_SIDE, 0, 0))
+	var roll_less := player.head.rotation.z
+	player._set_lean(Vector3.ZERO)
+	check(absf(full_dip + 0.04) < 0.001 and absf(less_dip + 0.04 * GameState.MOTION_REDUCED) < 0.001
+			and absf(roll_less + Player.LEAN_ROLL * GameState.MOTION_REDUCED) < 0.001 and player._flinch_dip == -0.04,
+			"«Меньше движения кадра»: a start dips the view and a lean rolls it a quarter as far; the start itself is the same",
+			[full_dip, less_dip, roll_less])
+	player._flinch_dip = 0.0
+
+	# «Присесть: нажатием».
+	GameState.set_setting("crouch_toggle", true)
+	Input.action_press("crouch")
+	await frames(3)
+	Input.action_release("crouch")
+	await frames(3)
+	var stays := player.is_crouching
+	Input.action_press("crouch")
+	await frames(3)
+	Input.action_release("crouch")
+	await frames(3)
+	check(stays and not player.is_crouching, "«Присесть: нажатием»: a press crouches him, the next stands him up")
+	# A tap let go before the next physics frame counts too.
+	Input.action_press("crouch")
+	Input.action_release("crouch")
+	await frames(3)
+	var tapped := player.is_crouching
+	Input.action_press("crouch")
+	Input.action_release("crouch")
+	await frames(3)
+	check(tapped and not player.is_crouching, "a tap pressed and let go within one frame counts too")
+	var hatch := w.hatch as HideSpot
+	hatch.admit(player)
+	await frames(2)
+	Input.action_press("crouch")
+	await frames(2)
+	Input.action_release("crouch")
+	await frames(2)
+	var careful := player.care()
+	GameState.set_setting("crouch_toggle", false)
+	await frames(1)
+	check(is_equal_approx(careful, Player.CAREFUL) and is_equal_approx(player.care(), 1.0),
+			"in a hiding place a press counts as care; holding, only the button held does", [careful, player.care()])
+	GameState.set_setting("crouch_toggle", true)
+	var stale := player._crouch_wanted()
+	GameState.set_setting("crouch_toggle", false)
+	check(not stale, "switched to «нажатием» with the button up, he is not left crouching from before")
+
+	# «Показывать удары сердца».
+	var cue := player.get_node("HeartCue") as HeartCue
+	var breath := player.breath
+	PanicSystem.beat_phase = 0.0
+	cue._process(0.0)
+	check(cue != null and cue.dim == 0.0 and cue.wide == 0.0, "off, a beat darkens nothing")
+	GameState.set_setting("heart_double", true)
+	PanicSystem.beat_phase = 0.0
+	cue._process(0.0)
+	var on_beat := cue.dim
+	var hidden_wide := cue.wide
+	PanicSystem.beat_phase = 0.6
+	cue._process(0.0)
+	check(on_beat >= HeartCue.DIM * 0.5 - 0.001 and on_beat <= HeartCue.DIM + 0.001 and hidden_wide == 1.0
+			and cue.dim < on_beat * 0.01,
+			"on a beat the view through the gaps darkens, and lets go before the next", [on_beat, hidden_wide, cue.dim])
+	# Light or dust in the gaps lies over the frame and would make a beat's step
+	# larger on the screen: the beat shown gives way to it.
+	PanicSystem.beat_phase = 0.0
+	player.torch_leak = 1.0
+	cue._process(0.0)
+	var under_light := cue.dim
+	player.torch_leak = 0.0
+	player.dust = 1.0
+	cue._process(0.0)
+	var under_dust := cue.dim
+	player.dust = 0.0
+	cue._process(0.0)
+	check(under_light == 0.0 and under_dust == 0.0 and cue.dim > 0.0,
+			"with a torch's light or dust in the gaps the beat shown gives way: the frame as without it",
+			[under_light, under_dust, cue.dim])
+	PanicSystem.beat_phase = 0.6
+	cue._process(0.0)
+	var r0 := GameState.rumbles
+	breath.holding = false
+	cue._on_heartbeat()
+	var free_breath := GameState.rumbles
+	breath.holding = true
+	cue._on_heartbeat()
+	check(free_breath == r0 and GameState.rumbles == r0 + 1 and GameState.last_rumble.is_equal_approx(HeartCue.BEAT_RUMBLE),
+			"each beat rumbles while the breath is held, not while he breathes")
+	GameState.set_setting("vibration", false)
+	cue._on_heartbeat()
+	check(GameState.rumbles == r0 + 1, "and not with «Вибрация: нет»")
+	GameState.set_setting("vibration", true)
+	breath.holding = false
+	var shown := cue.catches_shown
+	breath.catches += 1
+	cue._process(0.0)
+	check(cue.catches_shown == shown + 1 and GameState.last_rumble.is_equal_approx(HeartCue.CATCH_RUMBLE)
+			and player._flinch_tween != null and player._flinch_tween.is_running(),
+			"the catch of breath: a jolt of the gamepad and a start of the view")
+	hatch.eject(player)
+	await frames(2)
+	PanicSystem.beat_phase = 0.0
+	cue._process(0.0)
+	check(cue.wide == 0.0 and cue.dim > 0.0, "in the open a beat darkens only the edges")
+	GameState.set_setting("heart_double", false)
+	breath.catches += 1
+	cue._process(0.0)
+	check(cue.catches_shown == shown + 1 and cue.dim == 0.0 and cue.wide == 0.0, "off again: nothing shown")
+
+	# The capture's jerk and roll.
+	var seized_k := 0.0
+	var seized_roll := 0.0
+	player.seized_by(w.soldier as Enemy)
+	for i in 16:
+		await frames(1)
+		seized_k = maxf(seized_k, player._seize_k)
+		seized_roll = maxf(seized_roll, absf(player.camera.rotation.z))
+	check(seized_roll > 0.001 and seized_roll <= Player.SEIZE_ROLL * GameState.MOTION_REDUCED + 0.001
+			and seized_k <= 1.0001 and seized_k > 0.99,
+			"«Меньше движения кадра»: caught, the head turns without overshooting and the view rolls a quarter as far",
+			[seized_k, seized_roll])
+	player.release()
+	GameState.reset()
+	GameState.apply_settings()
+	(w.root as Node).queue_free()
+	await frames(2)
+
+	# «Сильнее выделять предметы»: only the teal pass's tint and lift, towards grey-blue.
+	var teal := FileAccess.get_file_as_string("res://src/rendering/shaders/post_teal.gdshader")
+	var strong_key := "uniform vec3 tint_floor_strong = vec3("
+	var at := teal.find(strong_key)
+	var rgb := teal.substr(at + strong_key.length()).get_slice(")", 0).split_floats(",") if at >= 0 else PackedFloat64Array()
+	check(teal.contains("global uniform float g_strong_items;") and teal.contains("float lift_k = mix(lift, lift_strong, k);")
+			and teal.contains("mix(tint_floor, tint_floor_strong, k), mix(tint_floor_amount, tint_floor_amount_strong, k)")
+			and rgb.size() == 3 and rgb[2] > rgb[1] and rgb[1] > rgb[0],
+			"«Сильнее выделять предметы» moves only the teal pass's tint (bluer than green: grey-blue) and lift", rgb)
+	var gs_src := FileAccess.get_file_as_string("res://src/core/game_state.gd")
+	check(gs_src.contains('RenderingServer.global_shader_parameter_set("g_strong_items", 1.0 if flag("strong_items") else 0.0)')
+			and gs_src.contains('\tif not flag("heart_double"):\n\t\tRenderingServer.global_shader_parameter_set("g_beat_dim", 0.0)'),
+			"GameState hands «Сильнее выделять предметы» to the shaders, and clears a beat shown when it is off")
+
+	# The screen in the settings.
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var sp := SettingsPanel.new()
+	layer.add_child(sp)
+	var other := SettingsPanel.new()
+	layer.add_child(other)
+	await frames(2)
+	sp.focus()
+	await frames(1)
+	var list_bottom := 380.0 + sp.get_combined_minimum_size().y
+	sp._comfort_button.pressed.emit()
+	await frames(2)
+	var panel := sp._comfort
+	check(sp.is_showing_comfort() and not sp._back.visible and panel.fov.has_focus() and panel.fov.step == 1.0,
+			"«Удобство» opens on its own screen, the field of view in hand")
+	var comfort_bottom := 380.0 + sp.get_combined_minimum_size().y
+	check(list_bottom <= 1080.0 and comfort_bottom <= 1080.0,
+			"the settings list and the «Удобство» screen fit under the menu's title at 1080", [list_bottom, comfort_bottom])
+	panel.fov.value = 82.0
+	panel.world.value = 0.6
+	(panel.switches["heart_double"] as Button).pressed.emit()
+	check(is_equal_approx(GameState.fov(), 82.0) and panel._fov_label.text.contains("82")
+			and is_equal_approx(GameState.world_volume(), 0.6) and panel._world_label.text.contains("60")
+			and GameState.flag("heart_double") and (panel.switches["heart_double"] as Button).text.ends_with(": да"),
+			"the sliders and a switch change their settings at once and say so")
+	(panel.switches["crouch_toggle"] as Button).pressed.emit()
+	check(GameState.flag("crouch_toggle") and (panel.switches["crouch_toggle"] as Button).text.contains("нажатием"),
+			"«Присесть: нажатием» says how")
+	other.show_comfort()
+	check(is_equal_approx(other._comfort.fov.value, 82.0) and is_equal_approx(other._comfort.world.value, 0.6)
+			and (other._comfort.switches["heart_double"] as Button).text.ends_with(": да"),
+			"the other menu's settings show the change when opened")
+	check(sp.back() and not sp.is_showing_comfort() and sp._back.visible and sp._comfort_button.has_focus(),
+			"Esc / B goes back to the settings list, onto «Удобство»")
+	check(not sp.back(), "from the list there is nothing to go back from")
+	sp.show_comfort()
+	panel._back.pressed.emit()
+	check(not sp.is_showing_comfort() and sp._back.visible, "«Назад» on the screen goes back to the list too")
+	layer.queue_free()
+	await frames(2)
+	GameState.reset()
+	GameState.apply_settings()
+
+
 static func _key_event(code: Key, pressed: bool) -> InputEventKey:
 	var k := InputEventKey.new()
 	k.physical_keycode = code
@@ -6458,7 +6821,9 @@ func _test_hunger() -> void:
 	check((player.satchel.get_node("Item_bread") as Node3D).get_child_count() == 1 and player.satchel.is_open,
 			"the satchel stays open with one bread left")
 	# Panic narrows the view: the satchel stays in the frame.
-	for fov in [player.base_fov, player.base_fov - player.panic_fov_narrowing]:
+	# Also at the ends of the «Удобство» field of view (narrowed, and wide).
+	for fov in [player.base_fov, player.base_fov - player.panic_fov_narrowing,
+			GameState.FOV_MIN - player.panic_fov_narrowing, GameState.FOV_MAX]:
 		player.camera.fov = fov
 		player.satchel._process(0.0)
 		var inside := true
@@ -9469,6 +9834,10 @@ func _test_flashes() -> void:
 	var worst_dy := 0.0
 	var dark_kept := 1.0
 	var bright_cut := 1.0
+	# «Показывать удары сердца» (HeartCue) at its deepest, on the edges and on
+	# the whole frame: into `beat`, before the clamp.
+	var worst_shown := 0.0
+	var lighter := 0.0
 	for p in [0.2, 0.5, 0.75, 1.0]:
 		var radius := lerpf(0.62, 0.3, p)
 		var shift: float = 0.05 * (0.25 + 0.75 * p) * (0.4 + p)
@@ -9483,6 +9852,11 @@ func _test_flashes() -> void:
 				var floor_v := pow(maxf(y_calm - pulse_dy, 0.0), 1.0 / 2.2) / lit
 				var v := maxf(beat, minf(floor_v, calm))
 				worst_dy = maxf(worst_dy, y_calm - pow(clampf(lit * v, 0.0, 1.0), 2.2))
+				for wide in [0.0, 1.0]:
+					var mask := lerpf(smoothstep(0.15, 0.6, r), 1.0, wide)
+					var vs := maxf(beat * (1.0 - HeartCue.DIM * mask), minf(floor_v, calm))
+					worst_shown = maxf(worst_shown, y_calm - pow(clampf(lit * vs, 0.0, 1.0), 2.2))
+					lighter = maxf(lighter, vs - calm)
 				if calm - beat > 0.01:
 					var kept := (calm - v) / (calm - beat)
 					if l <= 0.4:
@@ -9493,6 +9867,48 @@ func _test_flashes() -> void:
 			worst_dy)
 	check(dark_kept > 0.999, "on a dark pixel (0.4 and below) the pulse keeps its whole depth", dark_kept)
 	check(bright_cut < 0.5, "on a white pixel at full panic it throbs less than half as deep", bright_cut)
+	var frame_dark := film.substr(film.find("float frame_darkening("))
+	var shown_at := frame_dark.find("beat *= 1.0 - g_beat_dim * mix(smoothstep(0.15, 0.6, r), 1.0, g_beat_wide);")
+	check(shown_at > frame_dark.find("float beat = ")
+			and shown_at < frame_dark.find("float v = max(beat, min(floor_v, calm));")
+			and HeartCue.DIM > 0.0 and HeartCue.DIM <= 1.0
+			and worst_shown <= pulse_dy + 0.0001 and lighter <= 0.0,
+			"a beat shown on the frame goes through the same clamp: with the tunnel's pulse no pixel darkens "
+			+ "by more than PULSE_DY, and none lightens", [shown_at, worst_shown, lighter])
+	# In a hiding place the light of the gaps (0.92) or their dust (0.62) lies over
+	# the frame in sRGB (HideOverlay), and a step of the frame comes out larger
+	# on the screen. The beat shown on the whole view gives way to them
+	# (HeartCue.GAP_FADE; the share is at least the overlay's alpha - the light,
+	# or GAP_DUST x the dust, which gives at most 1.22 of it): wherever a point
+	# of the screen steps by the 0.1 of a flash with it, it does without it too
+	# (the tunnel's pulse under a torch, as before 02.12.2026).
+	var gap_over := 0.0
+	for p in [0.2, 0.5, 0.75, 1.0]:
+		var radius := lerpf(0.62, 0.3, p)
+		var shift: float = 0.05 * (0.25 + 0.75 * p) * (0.4 + p)
+		for li in range(1, 21):
+			var lit := li / 20.0
+			for k in range(0, 451, 3):
+				var r := k / 500.0
+				var calm := _tunnel(r, radius)
+				var beat := _tunnel(r, radius - shift)
+				var y_calm := pow(clampf(lit * calm, 0.0, 1.0), 2.2)
+				var floor_v := pow(maxf(y_calm - pulse_dy, 0.0), 1.0 / 2.2) / lit
+				var v_off := clampf(lit * maxf(beat, minf(floor_v, calm)), 0.0, 1.0)
+				var s_calm := clampf(lit * calm, 0.0, 1.0)
+				for ai in range(1, 21):
+					var a := ai / 20.0
+					for over: Vector2 in [Vector2(0.92, a), Vector2(0.62, HeartCue.GAP_DUST * a / 1.22)]:
+						var fade := 1.0 - smoothstep(0.0, HeartCue.GAP_FADE, over.y)
+						var v_on := clampf(lit * maxf(beat * (1.0 - HeartCue.DIM * fade), minf(floor_v, calm)), 0.0, 1.0)
+						var top := pow(over.x * a + (1.0 - a) * s_calm, 2.2)
+						var step_on := top - pow(over.x * a + (1.0 - a) * v_on, 2.2)
+						if step_on > 0.1:
+							var step_off := top - pow(over.x * a + (1.0 - a) * v_off, 2.2)
+							gap_over = maxf(gap_over, step_on - maxf(step_off, 0.1))
+	check(gap_over <= 0.0001 and HeartCue.GAP_FADE > 0.0 and HeartCue.GAP_DUST >= 1.22,
+			"under the light or dust of the gaps the beat shown gives way: no point of the screen steps by "
+			+ "a flash's 0.1 that would not without it", gap_over)
 	check(FileAccess.get_file_as_string("res://src/core/panic_system.gd")
 			.contains("global_shader_parameter_set(\"g_heartbeat\", pulse * pulse_depth())"),
 			"the shader is given the pulse by pulse_depth()")
