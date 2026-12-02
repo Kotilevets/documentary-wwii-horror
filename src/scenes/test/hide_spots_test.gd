@@ -6,7 +6,10 @@ extends Node3D
 ## If he finds the boy he lets go after a pause and the round starts again.
 ## Arguments after `--`: --hide=<spot node name> starts in that spot,
 ## --silent switches off breath sounds (renders), --watch lets the boy stand
-## in the room unnoticed (Stealth.cover) to watch the search from outside.
+## in the room unnoticed (Stealth.cover) to watch the search from outside,
+## --panic=<0..1> holds the panic at least there and --brightness=<value>
+## sets the picture's brightness, as in a level (frames of the torch in the
+## gaps at panic 1, docs/ARCHITECTURE.md, «Вспышки и мерцание»).
 
 @onready var soldier: Enemy = $Soldier
 @onready var player: Player = $Player
@@ -26,6 +29,12 @@ func _ready() -> void:
 			player.get_node("BreathControl").set_physics_process(false)
 		elif arg == "--watch":
 			Stealth.cover = true
+		elif arg.begins_with("--panic="):
+			PanicSystem.floor_level = clampf(arg.get_slice("=", 1).to_float(), 0.0, 1.0)
+			PanicSystem.level = PanicSystem.floor_level
+		elif arg.begins_with("--brightness="):
+			RenderingServer.global_shader_parameter_set("g_brightness", clampf(
+					arg.get_slice("=", 1).to_float(), GameState.BRIGHTNESS_MIN, GameState.BRIGHTNESS_MAX))
 	_next_round()
 
 
