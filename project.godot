@@ -123,6 +123,10 @@ answer_3={
 3d_physics/layer_5="doors"
 3d_physics/layer_6="see_through"
 
+[rendering]
+
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+
 [shader_globals]
 
 g_panic={

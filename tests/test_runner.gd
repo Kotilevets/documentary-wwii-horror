@@ -9912,6 +9912,12 @@ func _test_flashes() -> void:
 	check(FileAccess.get_file_as_string("res://src/core/panic_system.gd")
 			.contains("global_shader_parameter_set(\"g_heartbeat\", pulse * pulse_depth())"),
 			"the shader is given the pulse by pulse_depth()")
+	# Between two scenes (the reload after a capture, the next level) one frame has no scene in the tree and
+	# the screen shows the clear colour: black, as the cut it falls into. Godot's grey (0.3) flashed in the
+	# black hold after every capture (frames of 02.12.2026).
+	var clear: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color",
+			Color(0.3, 0.3, 0.3))
+	check(clear.is_equal_approx(Color.BLACK), "the frame between two scenes is black, not Godot's grey", clear)
 
 	# The air the frame shows: eased, so a key tapped fast cannot flash it.
 	var w := await _search_world()

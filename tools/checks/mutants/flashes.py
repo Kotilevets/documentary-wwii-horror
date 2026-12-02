@@ -9,7 +9,9 @@ limiter: the earlier F9 «pulse not capped», F10 «cap at 0.03» and F12 «shad
 earlier on 26.11.2026, 27 of 27 caught) were rewritten in place into the present F9, F10 and F12 (scratch
 upd_mutants.py); their old text is in no saved script, and the code they broke (the PULSE_MAX cap, the
 shader's own pulse scaling) is gone, so they could only be stale.
-Run 26.11.2026 by tools/checks/mutate.py on today's code: 29 of 29 caught."""
+Run 26.11.2026 by tools/checks/mutate.py on today's code: 29 of 29 caught.
+F30-F31 (02.12.2026): the frame between two scenes, where no scene is in the tree and the clear colour shows,
+is black (project.godot) - left at Godot's grey or set to a dark grey, each must fail _test_flashes."""
 
 RUN = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_flashes"], "timeout": 600}
 
@@ -75,4 +77,8 @@ MUTANTS = [
      "edits": [('src/core/panic_system.gd', 'return 0.05 * (0.25 + 0.75 * level) * (0.4 + level)', 'return minf(0.05 * (0.25 + 0.75 * level) * (0.4 + level), 0.012)')]},
     {"name": 'F29 beat floor in perceptual tone',
      "edits": [('src/rendering/shaders/film_common.gdshaderinc', 'pow(max(y_calm - PULSE_DY, 0.0), 1.0 / 2.2) / lit;', 'max(lit * calm - PULSE_DY, 0.0) / lit;')]},
+    {"name": "F30 the frame between scenes left at Godot's grey",
+     "edits": [('project.godot', '[rendering]\n\nenvironment/defaults/default_clear_color=Color(0, 0, 0, 1)\n\n', '')]},
+    {"name": 'F31 the frame between scenes a dark grey',
+     "edits": [('project.godot', 'default_clear_color=Color(0, 0, 0, 1)', 'default_clear_color=Color(0.1, 0.1, 0.1, 1)')]},
 ]
