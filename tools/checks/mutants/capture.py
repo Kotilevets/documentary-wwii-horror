@@ -13,7 +13,7 @@ SH = "src/rendering/shaders/enemy_distort.gdshaderinc"
 
 MUTANTS = [
     {"name": "S1 the dog-led grab through the wall again",
-     "edits": [(EN, "\t\tif _can_grab(spot.global_position):\n\t\t\t_catch()\n", "\t\tif true:\n\t\t\t_catch()\n")]},
+     "edits": [(EN, "\t\tif _can_grab(spot.global_position):\n", "\t\tif true:\n")]},
     {"name": "S2 behind the wall he gives up at once (no going round)",
      "edits": [(EN, "\t\telif _rounding_spot != spot:\n", "\t\telif false:\n")]},
     {"name": "S3 he goes round for ever",

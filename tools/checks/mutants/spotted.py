@@ -1,9 +1,16 @@
 """Breakages of «Заметили» (docs/ARCHITECTURE.md, «Заметили»; 26.11.2026): each must fail _test_spotted or
 the knock check in _test_invasion. Sound mutants rebake the placeholders; A26 changes the synthesizer without
 rebaking and must fail _test_sound_bank.
-Run 26.11.2026 by tools/checks/mutate.py on today's code: 31 of 31 caught."""
+Run 26.11.2026 by tools/checks/mutate.py on today's code: 31 of 31 caught.
+03.12.2026 (the tester's feedback, docs/playtest/AUTHOR_NOTES.md): E1-E5 the far edge of night sight
+(_test_far_edge); E6-E9 and K1-K3 the sentries at their post, the crater by Wire1 and the Act II checkpoint
+lines (_test_posted, _test_act2, _test_act2_checkpoints)."""
 
 RUN = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_invasion,_test_spotted"], "timeout": 600}
+POSTED = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_posted"], "timeout": 300}
+ACT2 = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_act2"], "timeout": 600}
+CPS = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_act2_checkpoints"], "timeout": 600}
+EDGE = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_far_edge"], "timeout": 300}
 BANK = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_sound_bank,_test_spotted"], "timeout": 600}
 
 MUTANTS = [
@@ -72,4 +79,36 @@ MUTANTS = [
      "edits": [('src/story/invasion_sequence.gd', '\tSfx.play_at("de_door", soldier.global_position', '\tSfx.play_at("de_shout", soldier.global_position')]},
     {"name": 'A31 no voice at the knock',
      "edits": [('src/story/invasion_sequence.gd', '\tSfx.play_at("de_door", soldier.global_position + Vector3.UP * 1.6)\n', '')]},
+    # 03.12.2026: the far edge of night sight (_test_far_edge).
+    {"name": "E1 the old rate: by view_distance only",
+     "edits": [("src/ai/enemy.gd", "var rate := notice_rate(dist, view_distance, sight_distance() if exposed else view_distance)",
+                "var rate := lerpf(1.8, 0.35, clampf(dist / view_distance, 0.0, 1.0))")], "run": EDGE},
+    {"name": "E2 the taper from the enemy himself",
+     "edits": [("src/ai/enemy.gd", "\tvar edge := clampf(2.0 * dist / sight - 1.0, 0.0, 1.0)\n", "\tvar edge := clampf(dist / sight, 0.0, 1.0)\n")],
+     "run": EDGE},
+    {"name": "E3 no taper: the far edge as quick as before",
+     "edits": [("src/ai/enemy.gd", "\tvar edge := clampf(2.0 * dist / sight - 1.0, 0.0, 1.0)\n", "\tvar edge := 0.0\n")], "run": EDGE},
+    {"name": "E4 the night range already inside half of it",
+     "edits": [("src/ai/enemy.gd", "\tvar day := lerpf(1.8, 0.35, clampf(dist / view, 0.0, 1.0))\n",
+                "\tvar day := lerpf(1.8, 0.35, clampf(dist / sight, 0.0, 1.0))\n")], "run": EDGE},
+    {"name": "E5 under cover (staring) the night edge too",
+     "edits": [("src/ai/enemy.gd", "sight_distance() if exposed else view_distance)", "sight_distance())")], "run": EDGE},
+    # 03.12.2026, after the review: sentries at their post, Act II checkpoints by line, the crater.
+    {"name": "E6 a dog's bark takes a sentry off his post",
+     "edits": [("src/ai/dog.gd", " or (e as Enemy).posted:\n", ":\n")], "run": POSTED},
+    {"name": "E7 the tower calls the sentries at their post",
+     "edits": [("src/props/searchlight_tower.gd", "return not e.posted and ", "return ")], "run": ACT2},
+    {"name": "E8 the barricade's sentries not posted",
+     "edits": [("src/scenes/act2_road/act2_road.tscn", "kind = 1\nhold_position = true\nposted = true\n", "kind = 1\nhold_position = true\n")],
+     "run": ACT2},
+    {"name": "E9 the crater back on Wire1's edge",
+     "edits": [("src/scenes/act2_road/act2_layout.gd", "spent.position = Vector3(7.0, 0, -48.2)", "spent.position = Vector3(7.5, 0, -47.6)")],
+     "run": ACT2},
+    {"name": "K1 Act II back to checkpoint circles",
+     "edits": [("src/scenes/act2_road/act2_road.tscn", "checkpoint_lines = true\n", "")], "run": CPS},
+    {"name": "K2 a checkpoint saved between touching a wire and the blast",
+     "edits": [("src/scenes/level_base.gd", "if player.busy() or _mine_tripped():", "if player.busy():")], "run": CPS},
+    {"name": "K3 the checkpoint line faces back",
+     "edits": [("src/scenes/level_base.gd", "(p - marker.origin).dot(ahead.normalized()) >= 0.0",
+                "(p - marker.origin).dot(ahead.normalized()) <= 0.0")], "run": CPS},
 ]

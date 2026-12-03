@@ -23,7 +23,7 @@ The scripts give no date of a full run, and none is recorded. The docs date the 
 18.11), P37-P42 18.11, P48-P59u, P60u-P65 and P66-P68u 19.11, P43-P47, P92, P93, the twelve scene breakages and
 P69u-P84u 20.11; P60u, P64u and P100u-P125 20.11 (the last, play/mutations_summary.txt: all caught). Expected to
 survive (docs): P48 and P55 (their act3 run; P48u and P55u catch them), P61, P62, P63 (the shoulders decide nothing
-on today's routes), P92.
+on today's routes), P92; since 03.12.2026 also P8 (the summons is off the policeman's round).
 
 Run in full on 26-27.11.2026 (about five hours): 121 of 129 caught, the six above KNOWN, P5 and P53 SURVIVED. P5 on gap is
 equivalent (no beam meets him there even when he never waits): its run is camp now. P53: the whole act met the patrol at
@@ -85,7 +85,10 @@ MUTANTS = [
     {"name": 'P8 bot ignores the village policeman',
      "edits": [('tests/act2_bot.gd', 'func danger(w: Watcher, p: Vector3, pose: Array, posture: int, moving := false) -> bool:\n', 'func danger(w: Watcher, p: Vector3, pose: Array, posture: int, moving := false) -> bool:\n\tif w.enemy.name == "VillagePolizei": return false\n')],
      "run": PLAY['whole'],
-     "note": 'updated 26.11.2026: danger() in tests/act2_bot.gd gained the parameter `moving := false`; the same line is put first in it'},
+     "note": 'updated 26.11.2026: danger() in tests/act2_bot.gd gained the parameter `moving := false`; the same line is put first in it',
+     "survives": 'since 03.12.2026 the summons hangs 12 m east of his round (docs/ARCHITECTURE.md, Act II, 1): no careful '
+                 'route comes into his sight, so the bot never needs its eye for him; his own eyes and ears - P10, P11 '
+                 'and the street run'},
     {"name": 'P9 the game stays paused after the document',
      "edits": [('src/ui/archive_ui.gd', '\tPerception.pop_suppression()\n\tget_tree().paused = false\n', '\tPerception.pop_suppression()\n')],
      "run": PLAY['whole']},

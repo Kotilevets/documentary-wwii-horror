@@ -3,11 +3,15 @@
 lines themselves (print - the tests do not read the output; their text is GameState.log_text, which
 _test_game_state checks) and the guard of the player's own file in headless runs (_real_file_kept: a mutant there
 would run with the real user data; _test_progress_file checks the guard directly). The builder's stamp
-(tools/make_playtest_build.py) is Python, outside these runs."""
+(tools/make_playtest_build.py) is Python, outside these runs. R1-R8 (03.12.2026): the capture and mine
+lines - who noticed the boy, how and how far off, where he was - must fail _test_failure_log."""
 
 RUN = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_run_log,_test_progress_file"], "timeout": 300}
 
 GS = "src/core/game_state.gd"
+FAIL = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_failure_log"], "timeout": 300}
+EN = "src/ai/enemy.gd"
+LB = "src/scenes/level_base.gd"
 FS = "src/core/frame_stats.gd"
 
 MUTANTS = [
@@ -48,4 +52,25 @@ MUTANTS = [
      "edits": [(GS, "\tif FileAccess.get_file_as_string(tmp) != text:\n", "\tif false:\n")],
      "survives": "no test can make a write come out short (a full disk): the read-back is only read, never "
                  "tripped (docs/ARCHITECTURE.md, «Прогресс»)"},
+    # 03.12.2026: why and where a capture or a mine ended an attempt (_test_failure_log).
+    {"name": "R1 the capture line loses the boy's place",
+     "edits": [(LB, 'return "%s %s %s boy %d %d %s" % [what, scene_name, by, roundi(boy.x), roundi(boy.z), hidden]',
+                'return "%s %s %s %s" % [what, scene_name, by, hidden]')], "run": FAIL},
+    {"name": "R2 x and z swapped",
+     "edits": [(LB, "roundi(boy.x), roundi(boy.z), hidden]", "roundi(boy.z), roundi(boy.x), hidden]")], "run": FAIL},
+    {"name": "R3 the cause is taken at every change of state, not on leaving the round",
+     "edits": [(EN, "\tif s != State.PATROL and state == State.PATROL:\n\t\tnoticed_how = _cause\n",
+                "\tif s != State.PATROL:\n\t\tnoticed_how = _cause\n")], "run": FAIL},
+    {"name": "R4 sight is not named",
+     "edits": [(EN, '\t\t_cause = "seen"\n', "")], "run": FAIL},
+    {"name": "R5 hearing is not named",
+     "edits": [(EN, '\t_cause = "heard" if source is Player else "noise"\n', "")], "run": FAIL},
+    {"name": "R6 the alarm's own name is dropped",
+     "edits": [(EN, "\t\treturn\n\t_cause = why\n", '\t\treturn\n\t_cause = "alarm"\n')], "run": FAIL},
+    {"name": "R7 the tower does not name itself",
+     "edits": [("src/props/searchlight_tower.gd", 'alert_to(pos, 1.0, null, "searchlight")', "alert_to(pos, 1.0)")],
+     "run": FAIL},
+    {"name": "R8 no distance at the moment he left the round",
+     "edits": [(EN, "noticed_dist = global_position.distance_to(boy.global_position) if boy != null else -1.0",
+                "noticed_dist = -1.0")], "run": FAIL},
 ]

@@ -92,6 +92,7 @@ func smell(delta: float) -> void:
 		radius *= 1.0 - spot.scent_blocking
 	if global_position.distance_to(p.global_position) < radius:
 		suspicion = minf(suspicion + 1.2 * delta, 1.0)
+		_cause = "scent"
 		last_known = p.global_position
 		_scent_spot = spot
 
@@ -125,6 +126,7 @@ func _follow_trail(delta: float) -> void:
 		_trail_pos = at
 		last_known = at
 		suspicion = maxf(suspicion, SUSPICIOUS_AT + 0.1)
+		_cause = "trail"
 		_set_state(State.SUSPICIOUS)
 	_trail_bark -= delta
 	if _trail_bark <= 0.0:
@@ -140,10 +142,10 @@ func bark() -> void:
 	barks += 1
 	Sfx.play_at("dog_bark", global_position + Vector3.UP * 0.6)
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if e == self or e is Dog:
+		if e == self or e is Dog or (e as Enemy).posted:
 			continue
 		if (e as Enemy).global_position.distance_to(global_position) < alarm_radius:
-			(e as Enemy).alert_to(last_known, 0.7, _scent_spot)
+			(e as Enemy).alert_to(last_known, 0.7, _scent_spot, "dog")
 	var p := Stealth.player as Player
 	if p != null and p.global_position.distance_to(global_position) < 20.0:
 		PanicSystem.spike(0.06)

@@ -62,6 +62,14 @@ const SHOULDER_HALF := 0.15
 
 var state: State = State.PATROL
 var suspicion: float = 0.0
+## What had raised his suspicion when he left his round, and how far the boy
+## was then (-1: no boy) - for the run log after a capture (docs/ARCHITECTURE.md,
+## "Метки в журнале запуска"): seen, heard, noise, dog, searchlight, scent,
+## trail, searched, alarm; "-" while he has not left it.
+var noticed_how := "-"
+var noticed_dist := -1.0
+## What last raised his suspicion (the same words).
+var _cause := "-"
 var last_known: Vector3
 ## Per-enemy distortion multiplier (1 = monster, 0 = ordinary person).
 var grotesque: float = 1.0
@@ -93,6 +101,11 @@ var _speech_timer := randf_range(6.0, 20.0)
 ## stands at its post (where it was placed) in PATROL and returns there
 ## after a search.
 @export var hold_position := false
+## A sentry at his post (Act II: the barricade on the road): neither the
+## tower's alarm nor a dog's bark takes him off it - only what he sees and
+## hears himself (docs/ARCHITECTURE.md, Act II, 3). Not hold_position: in
+## Act I a soldier holds still through the search, and a bark must call him.
+@export var posted := false
 var _post: Transform3D
 var _script_route: Array[Vector3] = []
 var torch: SpotLight3D
@@ -207,9 +220,10 @@ func torch_light_at(point: Vector3) -> float:
 ## Another enemy (a dog) raises the alarm: come and look at `pos`.
 ## If `spot` is given, the hiding spot there is searched on arrival. A bark
 ## about the spot he is already going round to keeps him on his way round.
-func alert_to(pos: Vector3, amount: float, spot: HideSpot = null) -> void:
+func alert_to(pos: Vector3, amount: float, spot: HideSpot = null, why := "alarm") -> void:
 	if _caught:
 		return
+	_cause = why
 	suspicion = maxf(suspicion, amount)
 	if spot != null and spot == _rounding_spot:
 		last_known = spot.stand_point()
@@ -235,6 +249,7 @@ func _check_target_spot() -> bool:
 	var spot := _target_spot
 	if global_position.distance_to(spot.global_position) < 2.2 and spot.occupant != null:
 		if _can_grab(spot.global_position):
+			_cause = "searched"
 			_catch()
 		elif _rounding_spot != spot:
 			_rounding_spot = spot
@@ -317,13 +332,14 @@ func _physics_process(delta: float) -> void:
 	var noticed := sees and (exposed or Stealth.staring)
 	if noticed:
 		var dist := global_position.distance_to(p.global_position)
-		var rate := lerpf(1.8, 0.35, clampf(dist / view_distance, 0.0, 1.0))
+		var rate := notice_rate(dist, view_distance, sight_distance() if exposed else view_distance)
 		if p.is_crouching:
 			rate *= 0.45
 		rate *= lerpf(DARK_RATE, 1.0, seen_light())
 		if not exposed:
 			rate *= Stealth.STARING_RATE
 		suspicion = minf(suspicion + rate * delta, 1.0)
+		_cause = "seen"
 		last_known = p.global_position
 	elif state == State.PATROL:
 		suspicion = maxf(suspicion - 0.12 * delta, 0.0)
@@ -515,6 +531,19 @@ func _apply_gravity_only(delta: float) -> void:
 	move_and_slide()
 
 
+## How fast suspicion grows seeing the boy `dist` metres off, before crouch
+## and darkness: 1.8/s close, 0.35/s at `view` (his daylight reach). At night
+## his sight ends sooner (`sight`), and so does his certainty: from half of
+## it on, the rate eases down to the daylight far-edge one at its edge
+## (docs/ARCHITECTURE.md, "Свет и тень", "Край ночного зрения"). By day
+## (sight == view) it is the plain daylight rate. Under cover (Act III,
+## staring) the caller passes `view` for `sight`.
+static func notice_rate(dist: float, view: float, sight: float) -> float:
+	var day := lerpf(1.8, 0.35, clampf(dist / view, 0.0, 1.0))
+	var edge := clampf(2.0 * dist / sight - 1.0, 0.0, 1.0)
+	return lerpf(day, lerpf(1.8, 0.35, clampf(dist / sight, 0.0, 1.0)), edge)
+
+
 ## How lit the boy looks to this enemy (0..1).
 func seen_light() -> float:
 	var k := Stealth.player_light
@@ -576,6 +605,7 @@ func _on_noise(noise_pos: Vector3, loudness: float, source: Node) -> void:
 	if radius <= 0.0 or dist > radius:
 		return
 	suspicion = minf(suspicion + (1.0 - dist / radius) * loudness * 0.9, 1.0)
+	_cause = "heard" if source is Player else "noise"
 	last_known = noise_pos
 	# Going round to the spot the boy is heard from: its stand point stays the
 	# goal (the nearest navmesh point to the boy is behind the wall).
@@ -647,6 +677,10 @@ func _face_captive(delta: float) -> void:
 
 
 func _set_state(s: State) -> void:
+	if s != State.PATROL and state == State.PATROL:
+		noticed_how = _cause
+		var boy := Stealth.player
+		noticed_dist = global_position.distance_to(boy.global_position) if boy != null else -1.0
 	if s == State.PATROL and state != State.PATROL and not searches_hiding_spots:
 		_forget_checked()
 	if s != state:
@@ -707,6 +741,7 @@ func _inspect(noticed: bool, delta: float) -> bool:
 	if spot.search_check == HideSpot.SearchCheck.OPEN and spot.occupant != null \
 			and spot.check_time - _inspect_left >= spot.open_delay:
 		_end_inspection()
+		_cause = "searched"
 		_catch()  # the door is open: the boy is standing in front of him
 		return true
 	if _inspect_left <= 0.0:

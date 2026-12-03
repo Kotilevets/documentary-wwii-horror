@@ -44,6 +44,10 @@ static var _retry_opening := false
 ## world. "Начать акт заново" and a new start clear it.
 @export var checkpoints: Array[String] = []
 @export var checkpoint_radius: float = 4.5
+## Saved on crossing the checkpoint's line across the strip (crossed()),
+## wherever he crosses it, not only within checkpoint_radius; he still comes
+## back to the marker itself. Act II (docs/ARCHITECTURE.md, Act II).
+@export var checkpoint_lines := false
 ## Wind outside (AmbienceBed); the dream turns it off.
 @export var has_wind: bool = true
 ## Night (a DirectionalLight3D named "Moon" in the level): how well the boy is
@@ -172,9 +176,20 @@ func _on_pickup_taken(_by: Node, path: NodePath) -> void:
 
 
 ## Is the boy at the next checkpoint, calm? Then remember it. Not while
-## his hands are busy (under the wire, binding the wound).
+## his hands are busy (under the wire, binding the wound), nor between
+## touching a wire and its blast. With checkpoint_lines: the furthest one
+## whose line he has crossed or whose circle he is in.
 func _check_checkpoints() -> void:
-	if player.busy():
+	if player.busy() or _mine_tripped():
+		return
+	if checkpoint_lines:
+		for i in range(checkpoints.size() - 1, checkpoint_index, -1):
+			var line := get_node_or_null("Spawns/" + checkpoints[i]) as Node3D
+			if line != null and (crossed(line.global_transform, player.global_position)
+					or player.global_position.distance_to(line.global_position) < checkpoint_radius):
+				if not _pursued() and not player.is_hidden:
+					save_checkpoint(i)
+				return
 		return
 	for i in range(checkpoint_index + 1, checkpoints.size()):
 		var m := get_node_or_null("Spawns/" + checkpoints[i]) as Node3D
@@ -182,6 +197,22 @@ func _check_checkpoints() -> void:
 			if not _pursued() and not player.is_hidden:
 				save_checkpoint(i)
 			return
+
+
+## Past the line through a checkpoint marker, across the way it faces (-Z).
+static func crossed(marker: Transform3D, p: Vector3) -> bool:
+	var ahead := -marker.basis.z
+	ahead.y = 0.0
+	return (p - marker.origin).dot(ahead.normalized()) >= 0.0
+
+
+## A wire touched and about to go off (TripwireMine.TRIP_DELAY).
+func _mine_tripped() -> bool:
+	for m in get_tree().get_nodes_in_group("mines"):
+		var mine := m as TripwireMine
+		if mine.is_tripped and not mine.is_detonated and is_ancestor_of(mine):
+			return true
+	return false
 
 
 func save_checkpoint(i: int) -> void:
@@ -354,6 +385,7 @@ func _on_caught(enemy: Enemy) -> void:
 	if _ending:
 		return
 	_ending = true
+	_log_failure("caught", "by %s (%s, %d m)" % [enemy.name, enemy.noticed_how, roundi(enemy.noticed_dist)])
 	_resume_after_intro = _restarts_at_checkpoint()
 	_retry_opening = not _resume_after_intro and _retries_opening()
 	player.seized_by(enemy)
@@ -371,11 +403,26 @@ func cut_to_black() -> void:
 	Sfx.set_muffle(180.0, -40.0, 0.06)
 
 
+## A capture or a mine in the run log (docs/ARCHITECTURE.md, "Метки в журнале
+## запуска"): the playtest logs then show why and where an act restarted, not
+## only how often. Not in headless runs and renders.
+static func failure_text(what: String, scene_name: String, by: String, boy: Vector3, hidden: String) -> String:
+	return "%s %s %s boy %d %d %s" % [what, scene_name, by, roundi(boy.x), roundi(boy.z), hidden]
+
+
+func _log_failure(what: String, by: String) -> void:
+	if Player.is_scripted_run():
+		return
+	var spot: String = str(player.current_hide_spot.name) if player.is_hidden and player.current_hide_spot != null else "open"
+	GameState.log_line(failure_text(what, scene_file_path.get_file().get_basename(), by, player.global_position, spot))
+
+
 ## A mine: a hard cut to black and ringing, then the reload.
-func _on_mine(_mine: TripwireMine) -> void:
+func _on_mine(mine: TripwireMine) -> void:
 	if _ending:
 		return
 	_ending = true
+	_log_failure("mine", str(mine.name) if mine != null else "-")
 	_resume_after_intro = _restarts_at_checkpoint()
 	_retry_opening = not _resume_after_intro and _retries_opening()
 	fade.modulate.a = 1.0

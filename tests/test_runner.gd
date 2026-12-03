@@ -96,6 +96,9 @@ func _run() -> void:
 	await _group(_test_hearing_walls)
 	await _group(_test_capture)
 	await _group(_test_spotted)
+	await _group(_test_failure_log)
+	await _group(_test_far_edge)
+	await _group(_test_posted)
 	await _group(_test_winded)
 	await _group(_test_hunger)
 	await _group(_test_wound)
@@ -2937,6 +2940,109 @@ func _test_capture() -> void:
 
 
 # --- spotted ----------------------------------------------------------------------
+
+## The run log after a capture or a mine (docs/ARCHITECTURE.md, "Метки в журнале
+## запуска"): what had noticed the boy, how far off, where he was.
+func _test_failure_log() -> void:
+	check(LevelBase.failure_text("caught", "act2_road", "by Policeman (seen, 9 m)", Vector3(3.4, 0, -29.6), "open")
+			== "caught act2_road by Policeman (seen, 9 m) boy 3 -30 open", "the capture line: the act, who and how, where")
+	check(LevelBase.failure_text("mine", "act2_road", "Wire1", Vector3(8.6, 0, -47.2), "open")
+			== "mine act2_road Wire1 boy 9 -47 open", "the mine line: which wire, where")
+	var w := await _search_world()
+	var player := w.player as Player
+	var soldier := w.soldier as Enemy
+	check(soldier.noticed_how == "-", "on his round nothing has noticed the boy", soldier.noticed_how)
+	player.global_position = soldier.global_position + Vector3(0, 0, -6)
+	await _until(func() -> bool: return soldier.state != Enemy.State.PATROL, 6.0)
+	check(soldier.noticed_how == "seen" and absf(soldier.noticed_dist - 6.0) < 0.6,
+			"seen six metres off: so the log says", [soldier.noticed_how, soldier.noticed_dist])
+	(w.root as Node).queue_free()
+	await frames(2)
+	# Heard behind his back: the sound, not the sight that follows, left the round.
+	w = await _search_world()
+	player = w.player as Player
+	soldier = w.soldier as Enemy
+	player.global_position = soldier.global_position + Vector3(0, 0, 4)
+	await frames(2)
+	soldier._on_noise(player.global_position, 1.0, player)
+	await _until(func() -> bool: return soldier.state != Enemy.State.PATROL, 2.0)
+	await frames(20)
+	soldier.set_physics_process(false)
+	check(soldier.noticed_how == "heard" and absf(soldier.noticed_dist - 4.0) < 0.6,
+			"heard four metres behind him: heard, even if he then sees him", [soldier.noticed_how, soldier.noticed_dist])
+	soldier._cause = "seen"
+	soldier._set_state(Enemy.State.ALERT)
+	check(soldier.noticed_how == "heard", "seen once he has come to look: the log keeps what made him come",
+			soldier.noticed_how)
+	soldier._set_state(Enemy.State.PATROL)
+	soldier.alert_to(soldier.global_position + Vector3(3, 0, 0), 1.0, null, "searchlight")
+	check(soldier.noticed_how == "searchlight", "the tower's alarm is named in the log", soldier.noticed_how)
+	(w.root as Node).queue_free()
+	await frames(2)
+	check(FileAccess.get_file_as_string("res://src/props/searchlight_tower.gd").contains('alert_to(pos, 1.0, null, "searchlight")')
+			and FileAccess.get_file_as_string("res://src/ai/dog.gd").contains('alert_to(last_known, 0.7, _scent_spot, "dog")'),
+			"the tower and the dog name themselves when they raise the alarm")
+	check(FileAccess.get_file_as_string("res://src/scenes/level_base.gd").contains(
+			'_log_failure("caught", "by %s (%s, %d m)" % [enemy.name, enemy.noticed_how, roundi(enemy.noticed_dist)])'),
+			"a capture writes who caught him and how he had noticed him")
+	await _wait(1.0)  # his last step dies away before the next group (or the exit)
+
+
+## The far edge of night sight (docs/ARCHITECTURE.md, "Свет и тень"): slow
+## at its edge as by day at the edge of daylight sight, unchanged within half
+## of it and by day.
+func _test_far_edge() -> void:
+	var same_by_day := true
+	for d: float in [0.0, 4.0, 8.0, 12.0, 16.0, 20.0]:
+		same_by_day = same_by_day and is_equal_approx(Enemy.notice_rate(d, 16.0, 16.0), lerpf(1.8, 0.35, clampf(d / 16.0, 0.0, 1.0)))
+	check(same_by_day, "by day nothing changes")
+	check(is_equal_approx(Enemy.notice_rate(5.0, 16.0, 10.4), lerpf(1.8, 0.35, 5.0 / 16.0))
+			and is_equal_approx(Enemy.notice_rate(2.0, 16.0, 4.8), lerpf(1.8, 0.35, 2.0 / 16.0)),
+			"within half of his night sight, as quick as before")
+	check(is_equal_approx(Enemy.notice_rate(10.4, 16.0, 10.4), 0.35),
+			"at the edge of his night sight, as slow as at the edge of daylight sight", Enemy.notice_rate(10.4, 16.0, 10.4))
+	var falls := true
+	var was := INF
+	for k in 105:
+		var r := Enemy.notice_rate(0.1 * k, 16.0, 10.4)
+		falls = falls and r <= was + 1e-6 and r <= lerpf(1.8, 0.35, 0.1 * k / 16.0) + 1e-6
+		was = r
+	check(falls, "the further, the slower, and never quicker than before")
+	# Moonlit, standing: the alarm at the edge takes over four seconds (was 1.8 s).
+	var moon := lerpf(Enemy.DARK_RATE, 1.0, 0.5)
+	var t_edge := 1.0 / (Enemy.notice_rate(10.4, 16.0, 10.4) * moon)
+	check(t_edge > 4.0 and t_edge < 5.0, "under the moon, at the edge of sight: some four seconds to the alarm", t_edge)
+	var src := FileAccess.get_file_as_string("res://src/ai/enemy.gd")
+	check(src.contains("var rate := notice_rate(dist, view_distance, sight_distance() if exposed else view_distance)"),
+			"the enemy uses it: the night edge when the boy is exposed, by day's rule under cover")
+
+
+## Sentries at their post (Enemy.posted; docs/ARCHITECTURE.md, Act II, 3):
+## a dog's bark does not take them off it; anyone else it calls.
+func _test_posted() -> void:
+	var w := await _search_world()
+	var soldier := w.soldier as Enemy
+	soldier.set_physics_process(false)
+	var dog := (load("res://src/ai/dog.tscn") as PackedScene).instantiate() as Dog
+	dog.hold_position = true
+	(w.root as Node).add_child(dog)
+	dog.global_position = soldier.global_position + Vector3(5, 0, 0)
+	await frames(3)
+	dog.set_physics_process(false)
+	dog.last_known = soldier.global_position + Vector3(5, 0, -3)
+	soldier.posted = true
+	dog._bark_cooldown = 0.0
+	dog.bark()
+	check(soldier.state == Enemy.State.PATROL and soldier.suspicion < Enemy.SUSPICIOUS_AT,
+			"a sentry at his post stays at it when a dog barks", [soldier.state, soldier.suspicion])
+	soldier.posted = false
+	dog._bark_cooldown = 0.0
+	dog.bark()
+	check(soldier.state == Enemy.State.SUSPICIOUS and soldier.noticed_how == "dog",
+			"anyone else the bark calls, as before (Act I)", [soldier.state, soldier.noticed_how])
+	(w.root as Node).queue_free()
+	await _wait(1.0)  # the bark dies away
+
 
 ## "Spotted" (docs/ARCHITECTURE.md, "Заметили"): an enemy who raises the
 ## alarm breaks into a run (a world sound, never noise for Stealth) and his
@@ -6549,7 +6655,53 @@ func _test_act2() -> void:
 
 	# Tripwires: invisible standing, seen crouched and close, deadly to touch.
 	var mines := get_tree().get_nodes_in_group("mines")
-	check(mines.size() == 10, "ten tripwires in the field", mines.size())
+	check(mines.size() == 11, "eleven tripwires in the field", mines.size())
+	# The way in teaches the field (03.12.2026): the checkpoint in the lane by the
+	# hedge, its first ten metres clear, a spent wire in sight ahead; deeper in
+	# a live wire crosses the lane - no free way round.
+	var fm := (level.get_node("Spawns/Field") as Node3D).global_position
+	var lane_clear := true
+	var crossed := false
+	for k in 41:
+		var lp := Vector3(fm.x, 0, fm.z - 0.25 * k)
+		for m in mines:
+			lane_clear = lane_clear and (m as TripwireMine)._distance_to_wire(lp) > 0.9
+	for k in 120:
+		var lp := Vector3(fm.x, 0, fm.z - 10.0 - 0.25 * k)
+		for m in mines:
+			crossed = crossed or (m as TripwireMine)._distance_to_wire(lp) < 0.15  # samples 0.25 m apart
+	var spent := level.get_node_or_null("Layout/Minefield/SpentWire") as Node3D
+	check(fm.x > 6.1 and fm.x < 8.4 and lane_clear, "the field checkpoint is in the lane by the hedge, ten metres clear ahead", fm)
+	check(spent != null and spent.global_position.z < fm.z and spent.global_position.distance_to(fm) < 4.0
+			and absf(spent.global_position.x - fm.x) < 1.0, "a spent wire lies just ahead of it",
+			spent.global_position if spent != null else Vector3.INF)
+	check(crossed, "deeper in, a live wire crosses the lane")
+	var crater_clear := INF
+	if spent != null:
+		for m in mines:
+			crater_clear = minf(crater_clear, (m as TripwireMine)._distance_to_wire(spent.global_position) - 0.125 - 1.15)
+	# His body (0.25 m) and a step to spare (0.25 m); in the first layout the rim reached 7 cm into Wire1's trigger.
+	check(crater_clear > 0.25 + 0.25, "standing anywhere on the crater, a step to spare, he touches no live wire", crater_clear)
+	# Blue-green on the real way (03.12.2026): the summons away from the
+	# policeman's round, the bandage in the lane by the crater.
+	var seg := func(p: Vector3, a: Vector3, b: Vector3) -> float:
+		var ab := Vector2(b.x - a.x, b.z - a.z)
+		var ap := Vector2(p.x - a.x, p.z - a.z)
+		var t := clampf(ap.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		return (ap - ab * t).length()
+	var summons := level.get_node("Layout/Pickup_doc_arbeitsamt_summons") as Node3D
+	var pts: Array[Vector3] = []
+	for c in level.get_node("VillageRoute").get_children():
+		pts.append((c as Node3D).global_position)
+	var off_round := INF
+	for k in pts.size():
+		var d: float = seg.call(summons.global_position, pts[k], pts[(k + 1) % pts.size()])
+		off_round = minf(off_round, d)
+	check(pts.size() == 4 and off_round > 10.0, "the summons hangs away from the policeman's round", off_round)
+	var bandage := level.get_node("Layout/Pickup_bandage") as Node3D
+	check(bandage.global_position.x > 6.1 and bandage.global_position.x < 8.4
+			and bandage.global_position.distance_to(fm) < 6.0, "the bandage lies in the lane, by the crater",
+			bandage.global_position)
 	var mine := mines[0] as TripwireMine
 	var near := mine.global_transform * Vector3(mine.length * 0.5, 0, 1.5)
 	player.set_physics_process(false)  # keep the crouch the test sets
@@ -6565,10 +6717,18 @@ func _test_act2() -> void:
 	check(not mine.wire.visible, "from afar the wire is invisible again")
 	var blown := [false]
 	mine.detonated.connect(func(_m: TripwireMine) -> void: blown[0] = true)
-	player.global_position = mine.global_transform * Vector3(mine.length * 0.5, 0, 0)
-	await frames(4)
-	check(blown[0] and PanicSystem.level > 0.9, "touching the wire sets the mine off")
 	player.is_crouching = false
+	player.global_position = mine.global_transform * Vector3(mine.length * 0.5, 0, 0)
+	await _until(func() -> bool: return mine.is_tripped, 1.0)
+	check(mine.is_tripped and mine.wire.visible and not blown[0],
+			"touched standing, the wire flashes in the light first: he sees what he touched")
+	await _until(func() -> bool: return blown[0], 2.0)
+	await frames(2)
+	check(blown[0] and PanicSystem.level > 0.9 and not mine.wire.visible, "then the mine goes off")
+	var named := true
+	for k in mines.size():
+		named = named and level.get_node_or_null("Layout/Minefield/Wire%d" % (k + 1)) is TripwireMine
+	check(named, "the wires are named Wire1..Wire11 for the run log")
 	player.set_physics_process(true)
 	PanicSystem.reset()
 
@@ -6611,6 +6771,15 @@ func _test_act2() -> void:
 	check(alarm[0], "standing in the beam raises the alarm")
 	var guard := level.get_node("CampGuard") as Enemy
 	check(guard.suspicion >= 1.0 or guard.state != Enemy.State.PATROL, "the camp guard is called", guard.suspicion)
+	# The barricade's sentries hold their post (03.12.2026): the tower raises the
+	# camp, not the road - before, the barricade 23 m off ran to the wire gap.
+	var gap_at := Vector3(13, 0, -84)
+	var posted: Array[Enemy] = [level.get_node("SentryFeldgendarm") as Enemy, level.get_node("SentrySoldier") as Enemy]
+	check(posted[0].global_position.distance_to(gap_at) < tower.alarm_radius and not tower.calls(posted[0], gap_at)
+			and not tower.calls(posted[1], gap_at) and tower.calls(guard, gap_at)
+			and tower.calls(level.get_node("CampDog") as Enemy, gap_at) and posted[0].posted and posted[1].posted
+			and FileAccess.get_file_as_string("res://src/props/searchlight_tower.gd").contains("\t\tif calls(e as Enemy, pos):\n"),
+			"the alarm by the wire gap calls the camp guard and his dog, not the barricade's sentries at their post")
 	tower.set_physics_process(false)
 	tower._lock = 0.0
 	# Behind a haystack, between the lamp and the boy.
@@ -7114,9 +7283,24 @@ func _test_act2_checkpoints() -> void:
 	player.global_position = (level.get_node("Spawns/Field") as Node3D).global_position
 	await frames(3)
 	check(level.checkpoint_index == 0, "no checkpoint while chased")
+	# Act II saves on crossing a checkpoint's line, wherever (03.12.2026): the
+	# field entered east of the lane, from the summons, saves Field too.
+	var fmt := (level.get_node("Spawns/Field") as Node3D).global_transform
+	check(level.checkpoint_lines and LevelBase.crossed(fmt, Vector3(15, 0, -45.5))
+			and not LevelBase.crossed(fmt, Vector3(15, 0, -44.0)) and LevelBase.crossed(fmt, fmt.origin),
+			"the field's line runs across the whole strip")
 	player.hunger.level = 0.33
 	player.wound.cut()  # through the wire on the way, say
 	player.wound.bled_for = 100.0
+	# A wire touched, its blast still to come: no checkpoint in that moment.
+	var wire := level.get_node("Layout/Minefield/Wire1") as TripwireMine
+	wire.detonated.disconnect(level._on_mine)
+	wire.trip()
+	patrol._set_state(Enemy.State.PATROL)
+	await frames(3)
+	check(level.checkpoint_index == 0, "a wire touched, the blast to come: no checkpoint", level.checkpoint_index)
+	await _until(func() -> bool: return wire.is_detonated, 2.0)
+	PanicSystem.reset()
 	patrol._set_state(Enemy.State.PATROL)
 	await frames(3)
 	check(level.checkpoint_index == 1, "calm again at the field: saved", level.checkpoint_index)
@@ -7476,6 +7660,10 @@ func _test_wire_gap() -> void:
 				marked = marked and ColorMask.channel_of((c as CSGBox3D).material) == ColorMask.Channel.INTERACTIVE
 	check(marked and gap.global_position.distance_to(WIRE_GAP) < 0.01,
 			"a gap is dug under it, the stick propping the strand blue-green")
+	var scrape: CSGBox3D = (gap.get_node_or_null("Scrape") as CSGBox3D) if gap != null else null
+	check(scrape != null and ColorMask.channel_of(scrape.material) == ColorMask.Channel.INTERACTIVE
+			and scrape.size.z >= 1.0 and absf(scrape.global_position.y) < 0.05,
+			"and the earth scraped out under the strand, part of the gap, blue-green too")
 	if gap == null:
 		level._ending = true
 		level.queue_free()
@@ -7504,6 +7692,9 @@ func _test_wire_gap() -> void:
 	player.global_position = Vector3(WIRE_GAP.x, 0, WIRE_GAP.z + 1.2)
 	player.look_towards(WIRE_GAP + Vector3.UP * 0.2)
 	await frames(2)
+	# By the gap he is past the field's line (checkpoint_lines): Field may be
+	# saved already; nothing new while he crawls.
+	var before: int = level.checkpoint_index
 	heard.clear()
 	sounds.clear()
 	t0 = Time.get_ticks_msec()
@@ -7526,8 +7717,8 @@ func _test_wire_gap() -> void:
 			"the barbs catch his arm: torn cloth, a hiss, and it bleeds", sounds)
 	await frames(3)
 	check(player.wound.drops >= 1, "the first drop falls as he gets up", player.wound.drops)
-	check(saved == -1 and level.checkpoint_index == -1, "nothing is saved on the way under the wire",
-			[saved, level.checkpoint_index])
+	check(before <= 1 and saved == before and level.checkpoint_index == before, "nothing is saved on the way under the wire",
+			[before, saved, level.checkpoint_index])
 	# Past the wire, by a haystack mid-field: saved - not while his hands
 	# are busy - and the checkpoint keeps the wound.
 	var camp := (level.get_node("Spawns/Camp") as Node3D).global_position
@@ -7541,7 +7732,7 @@ func _test_wire_gap() -> void:
 	var saved_busy: int = level.checkpoint_index
 	player.crawling = false
 	await frames(3)
-	check(saved_busy == -1 and level.checkpoint_index == 2 and bool(LevelBase._checkpoint.get("bleeding", false)),
+	check(saved_busy == before and level.checkpoint_index == 2 and bool(LevelBase._checkpoint.get("bleeding", false)),
 			"past the wire the camp checkpoint is saved, not while busy, and it keeps the wound",
 			[saved_busy, level.checkpoint_index])
 	# A drop on the road lies on top of it, not hidden under it.

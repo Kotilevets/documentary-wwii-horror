@@ -173,10 +173,12 @@ func _burned_village() -> void:
 		var smoke := SmoulderSmoke.new()
 		smoke.position = pos
 		smoke_all.add_child(smoke)
-	# A notice post by the road with the summons; the bread in the cold stove
-	# of the house he remembers.
-	_cyl(0.12, 2.4, Vector3(2.8, 0, -30), "wood", village)
-	_pickup(SUMMONS, Vector3(2.8, 1.5, -29.86))
+	# A notice post with the summons at the east edge of the village, where
+	# the way into the field opens - 12 m from the policeman's round, not on
+	# it (docs/ARCHITECTURE.md, Act II, 1); the bread in the cold stove of the
+	# house he remembers.
+	_cyl(0.12, 2.4, Vector3(15, 0, -32), "wood", village)
+	_pickup(SUMMONS, Vector3(15, 1.5, -31.86))
 	_pickup(BREAD, bread_at)
 	# A memory: one house stands again, whole.
 	var mem := MemoryFlash.new()
@@ -229,7 +231,11 @@ func _checkpoint_and_field() -> void:
 	_box(Vector3(18.6, 1.3, 0.6), Vector3(-3.7, 0.65, -62), "wood", true, 0.0, cp)
 	# Hedge between the road and the field: the sentries cannot see past it.
 	_box(Vector3(1.2, 2.0, 42), Vector3(5.5, 1.0, -61), "hedge", true, 0.0, cp)
-	# Tripwires in the field (x 7..29, z -44..-82); a crouching boy sees them.
+	# Tripwires in the field (x 6..29, z -44..-82); a crouching boy sees them.
+	# The lane by the hedge (x 6.1..8.4) is clear for its first metres - the
+	# way in, with a spent wire to learn from - then the last wire crosses it
+	# from the hedge, so it is no free way round the field (docs/ARCHITECTURE.md,
+	# Act II, 2).
 	var field := Node3D.new()
 	field.name = "Minefield"
 	add_child(field)
@@ -239,16 +245,63 @@ func _checkpoint_and_field() -> void:
 		[Vector3(18, 0, -62), 0.1, 4.5], [Vector3(25, 0, -66), -1.0, 3.5],
 		[Vector3(9, 0, -69), -0.4, 4.0], [Vector3(16, 0, -73), 0.9, 3.5],
 		[Vector3(23, 0, -77), 0.2, 4.0], [Vector3(12, 0, -80), -1.3, 3.0],
+		[Vector3(6.15, 0, -64), 0.2, 3.6],
 	]
-	for w in wires:
+	for i in wires.size():
+		var w: Array = wires[i]
 		var mine := TripwireMine.new()
+		mine.name = "Wire%d" % (i + 1)  # the run log names the wire
 		mine.position = w[0]
 		mine.rotation.y = w[1]
 		mine.length = w[2]
 		field.add_child(mine)
-	# A dead horse-cart in the field: cover, and a bandage on it.
+	# A dead horse-cart in the field: cover. The bandage lies by the spent
+	# wire's crater, in the lane - on the way, not a lure into the wires.
 	_box(Vector3(1.6, 0.8, 2.8), Vector3(19, 0.4, -57), "charred", true, 0.5, field)
-	_pickup(BANDAGE, Vector3(19, 0.85, -57))
+	_pickup(BANDAGE, Vector3(6.8, 0.05, -49.7))
+	_spent_wire(field)
+
+
+## Where the lane enters the field, a wire that has already gone off: a
+## crater, the stakes torn out, the strand lying in the grass, always in
+## sight (no explosive left). The field teaches itself without a word; the
+## Field checkpoint stands just south of it. Placed for the game.
+func _spent_wire(parent: Node) -> void:
+	var spent := Node3D.new()
+	spent.name = "SpentWire"
+	spent.position = Vector3(7.0, 0, -48.2)  # its edge 0.67 m clear of Wire1's trigger: more than his body
+	parent.add_child(spent)
+	for ring in [[1.15, 0.05, "earth"], [0.75, 0.07, "charred"]]:
+		var c := CSGCylinder3D.new()
+		c.radius = ring[0]
+		c.height = ring[1]
+		c.sides = 14
+		c.position = Vector3(0, float(ring[1]) * 0.5, 0)
+		c.material = _mat(ring[2])
+		c.use_collision = true
+		c.collision_layer = Wound.SURFACE_LAYER
+		c.collision_mask = 0
+		spent.add_child(c)
+	# The stakes: one torn half out and leaning, one thrown down.
+	var lean := _box(Vector3(0.04, 0.3, 0.04), Vector3(-0.95, 0.11, 0.45), "wood", false, 0.0, spent)
+	lean.rotation = Vector3(0.0, 0.4, 0.9)
+	var down := _box(Vector3(0.04, 0.3, 0.04), Vector3(1.25, 0.03, -0.55), "wood", false, 0.0, spent)
+	down.rotation = Vector3(1.5, 0.6, 0.0)
+	# The strand, broken, curling from the leaning stake over the crater's edge.
+	for seg in [[Vector3(-0.95, 0.03, 0.45), Vector3(-0.2, 0.08, 0.95)],
+			[Vector3(-0.2, 0.08, 0.95), Vector3(0.7, 0.03, 0.6)],
+			[Vector3(0.7, 0.03, 0.6), Vector3(0.95, 0.02, 1.2)]]:
+		var a: Vector3 = seg[0]
+		var b: Vector3 = seg[1]
+		var strand := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(a.distance_to(b), 0.012, 0.012)
+		strand.mesh = sm
+		strand.position = (a + b) * 0.5
+		strand.rotation.y = atan2(-(b.z - a.z), b.x - a.x)
+		strand.material_override = TripwireMine.wire_material()
+		strand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		spent.add_child(strand)
 
 
 ## Barbed wire across the north end of the field, thicket to thicket
@@ -275,11 +328,13 @@ func _field_wire() -> void:
 			_box(Vector3(len, 0.02, 0.02), mid + Vector3.UP * h, "wire", false, 0.0, fence)
 		# Wire cannot be climbed: an invisible wall, seen and heard through.
 		_invisible(_box(Vector3(len, 2.6, 0.3), mid + Vector3.UP * 1.3, "wire", true, 0.0, fence))
-	# The gap: the earth scraped out under the lowest strand.
-	_surface(_box(Vector3(0.9, 0.02, 1.4), Vector3(WIRE_GAP_X, 0.011, FIELD_WIRE_Z), "ash", false, 0.0, fence))
+	# The gap. The earth scraped out under the lowest strand is part of it,
+	# blue-green like the stick: seen from further off than a stick alone.
 	var gap := WireGap.new()
 	gap.name = "WireGap"
 	gap.position = Vector3(WIRE_GAP_X, 0, FIELD_WIRE_Z)
+	var scrape := _surface(_box(Vector3(0.9, 0.02, 1.4), Vector3(0, 0.011, 0), "ash", false, 0.0, gap))
+	scrape.name = "Scrape"
 	fence.add_child(gap)
 	var stack := _box(Vector3(2.2, 1.7, 2.2), GAP_STACK + Vector3.UP * 0.85, "hedge", true, 0.3, fence)
 	stack.name = "GapStack"

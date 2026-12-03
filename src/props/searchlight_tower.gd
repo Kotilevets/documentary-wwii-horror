@@ -172,6 +172,13 @@ func raise_alarm(pos: Vector3) -> void:
 	if boy != null:
 		boy.startle(lamp.global_position, true)
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if (e as Node3D).global_position.distance_to(pos) < alarm_radius:
-			(e as Enemy).alert_to(pos, 1.0)
+		if calls(e as Enemy, pos):
+			(e as Enemy).alert_to(pos, 1.0, null, "searchlight")
 	alarm_raised.emit(pos)
+
+
+## Whom the alarm calls: every enemy within alarm_radius but a sentry at his
+## post (Enemy.posted - the barricade on the road): the tower raises the
+## camp, not the road (docs/ARCHITECTURE.md, Act II, 3).
+func calls(e: Enemy, pos: Vector3) -> bool:
+	return not e.posted and e.global_position.distance_to(pos) < alarm_radius
