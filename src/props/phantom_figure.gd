@@ -137,11 +137,14 @@ func _process(delta: float) -> void:
 	try_show(p)
 
 
-## Shows the figure if it may: panic, distance, nobody else shown, the place
-## not in view. Returns whether it did (tests call it directly).
+## Shows the figure if it may: panic, distance, nobody else shown, his head
+## not turned by a start, the place not in view. Returns whether it did
+## (tests call it directly).
 func try_show(p: Player) -> bool:
 	if shown or _cool > 0.0 or PanicSystem.level < threshold or not _holds():
 		return false
+	if p.startle_turn() != Vector2.ZERO:
+		return false  # his head jerked at an alarm: not where he was looking («Заметили», «Голова»)
 	for other in get_tree().get_nodes_in_group(GROUP):
 		if other != self and (other as PhantomFigure).shown:
 			return false

@@ -450,9 +450,9 @@ func _route(name: String, at: String, bleeding: bool, items: Array, make: Callab
 	bot.release_all()
 	var took := Stealth.clock - clock0
 	var p := bot.player
-	print("--- %s: %.0f s, walked %.0f m, waited %.0f s (longest %.0f s), frozen %.0f s, beam exposure %.2f, drops %d, bound %s"
+	print("--- %s: %.0f s, walked %.0f m, waited %.0f s (longest %.0f s), frozen %.0f s, beam exposure %.2f, drops %d, bound %s, startles %d"
 			% [name, took, bot.walked, bot.waited, bot.longest_wait, bot.frozen, bot.max_exposure,
-			p.wound.drops, bot.bound])
+			p.wound.drops, bot.bound, p.startles])
 	var closest := ""
 	for key in bot.peak:
 		if float(bot.peak[key]) > 0.0:
@@ -821,8 +821,8 @@ func _escape() -> void:
 	var nearest := INF
 	for q in bot.trace:
 		nearest = minf(nearest, bot.from_beat(q))
-	print("--- the escape: %.0f s, walked %.0f m, waited %.0f s (longest %.0f s), frozen %.0f s, slipped away %d times, nearest the dog's beat %.2f m, creaks %d, flare light on him %.2f"
-			% [took, bot.walked, bot.waited, bot.longest_wait, bot.frozen, bot.dodges, nearest, p.creaks, bot.flare_lit])
+	print("--- the escape: %.0f s, walked %.0f m, waited %.0f s (longest %.0f s), frozen %.0f s, slipped away %d times, nearest the dog's beat %.2f m, creaks %d, flare light on him %.2f, startles %d"
+			% [took, bot.walked, bot.waited, bot.longest_wait, bot.frozen, bot.dodges, nearest, p.creaks, bot.flare_lit, p.startles])
 	var closest := ""
 	for key in bot.peak:
 		if float(bot.peak[key]) > 0.0:

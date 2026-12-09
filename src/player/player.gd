@@ -197,6 +197,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_update_startle()
+	_update_startle_turn(delta)
 	_update_rummage()
 	# «Меньше движения кадра» scales only what reaches the camera (GameState.motion_scale).
 	camera.v_offset = (_flinch_dip + breath_sway + (hunger.tremor_offset() if hunger != null else 0.0)) \
@@ -265,8 +266,7 @@ func _swaps_view_on_interact() -> bool:
 		return true
 	if is_seated:
 		return false
-	interact_ray.force_raycast_update()
-	var target := interact_ray.get_collider()
+	var target := _aimed_collider()
 	return target is HideSpot and (target as HideSpot).can_interact(self)
 
 
@@ -276,16 +276,32 @@ func try_interact() -> bool:
 	if is_hidden:
 		current_hide_spot.interact(self)
 		return true
-	interact_ray.force_raycast_update()
-	var target := interact_ray.get_collider()
+	var target := _aimed_collider()
 	if target is Interactable and (target as Interactable).can_interact(self):
 		(target as Interactable).interact(self)
 		return true
 	return false
 
 
-## Turn body (yaw) and head (pitch) towards a world point.
+## What E reaches: the ray from his head as it stands straight - where the
+## player aims, not where a start has jerked it (docs/ARCHITECTURE.md,
+## «Заметили», «Голова»): diving into the hiding place in front of him is the
+## first thing a spotted boy does.
+func _aimed_collider() -> Object:
+	var turned := Vector2(head.rotation.y, camera.rotation.x)
+	head.rotation.y = 0.0
+	camera.rotation.x = 0.0
+	interact_ray.force_raycast_update()
+	var target := interact_ray.get_collider()
+	head.rotation.y = turned.x
+	camera.rotation.x = turned.y
+	return target
+
+
+## Turn body (yaw) and head (pitch) towards a world point; a start's turn of
+## the head ends (the view is exactly on the point).
 func look_towards(point: Vector3) -> void:
+	_end_startle_turn()
 	if is_seated:
 		var local := _seat.global_transform.affine_inverse() * point
 		_hide_yaw = clampf(atan2(-local.x, -local.z), -deg_to_rad(seated_yaw_limit), deg_to_rad(seated_yaw_limit))
@@ -557,6 +573,7 @@ func care() -> float:
 # --- hiding ------------------------------------------------------------------
 
 func enter_hide_spot(spot: HideSpot) -> void:
+	_end_startle_turn()  # the view through the slits
 	is_hidden = true
 	current_hide_spot = spot
 	_return_transform = global_transform
@@ -689,12 +706,15 @@ const STARTLE_FLINCH := 0.8
 var startles := 0
 var _startle_at := -INF
 var _startle_due := -1.0
+## Where the alarm came from: his head turns there with the start.
+var _startle_from := Vector3.ZERO
 
 
 ## An alarm he takes as "they have seen me": an enemy's (Enemy._update_state;
 ## the dog's too) or the searchlight's (`always`: he is in its beam). No
 ## noise for the enemies, no panic on top of the alarm's own; his breath,
-## held or not, is not touched - held, only the flinch.
+## held or not, is not touched - held, only the flinch. With the start his head
+## jerks towards `from` (_begin_startle_turn; «Заметили», «Голова»).
 func startle(from: Vector3, always := false) -> void:
 	if seized or Stealth.clock - _startle_at < STARTLE_REARM:
 		return
@@ -702,6 +722,7 @@ func startle(from: Vector3, always := false) -> void:
 		return
 	_startle_at = Stealth.clock
 	_startle_due = Stealth.clock + STARTLE_DELAY
+	_startle_from = from
 
 
 func _update_startle() -> void:
@@ -712,8 +733,103 @@ func _update_startle() -> void:
 		return  # caught meanwhile: the grab and its gasp, not this
 	startles += 1
 	flinch(STARTLE_FLINCH)
+	_begin_startle_turn(_startle_from)
 	if breath == null or (breath.cues and not breath.holding):
 		Sfx.play_at("breath_startle", camera.global_position, 1.0, self)
+
+
+## "Spotted", the head (docs/ARCHITECTURE.md, «Заметили», «Голова»): with the
+## start his head jerks towards whoever raised the alarm (a searchlight: its
+## lamp) and comes back. Only the head turns (Head.rotation.y) and the view
+## nods (Camera3D.rotation.x): his body, his way and the player's own look
+## stay under it. Seconds out (easing out, never past the mark - «Вспышки и
+## мерцание»), held, back; together less than STARTLE_REARM.
+const STARTLE_TURN_OUT := 0.12
+const STARTLE_TURN_HOLD := 0.25
+const STARTLE_TURN_BACK := 0.45
+## The most it turns, radians: sideways about 50 degrees, up or down about 30
+## from where he looked. A man within 50 degrees of his look ends up in the
+## middle of the view; farther round, the turn only shows the side.
+const STARTLE_TURN_YAW := 0.87
+const STARTLE_TURN_PITCH := 0.52
+## Straight behind him (within this, radians): over his right shoulder,
+## always - else the sign of a zero would choose.
+const STARTLE_TURN_TIE := 0.01
+## Seconds into the turn (-1: none) and where it goes: (to his left, up),
+## already scaled for «Меньше движения кадра» when it began.
+var _turn_t := -1.0
+var _turn_to := Vector2.ZERO
+
+
+## How far out the turn is, 0..1, `t` s after it began; 0 before and after.
+static func startle_turn_k(t: float) -> float:
+	if t <= 0.0:
+		return 0.0
+	if t < STARTLE_TURN_OUT:
+		return sin(0.5 * PI * t / STARTLE_TURN_OUT)
+	if t < STARTLE_TURN_OUT + STARTLE_TURN_HOLD:
+		return 1.0
+	var back := t - STARTLE_TURN_OUT - STARTLE_TURN_HOLD
+	if back < STARTLE_TURN_BACK:
+		return 0.5 + 0.5 * cos(PI * back / STARTLE_TURN_BACK)
+	return 0.0
+
+
+## The start's turn of his head as the view shows it now: (yaw to his left,
+## pitch up), radians; zero when there is none.
+func startle_turn() -> Vector2:
+	return _turn_to * startle_turn_k(_turn_t)
+
+
+## Sets the turn off towards `from`, from where his body faces and his head is
+## pitched, no further than STARTLE_TURN_YAW and _PITCH: behind him, over the
+## shoulder on that side. None hidden (the slits) or seated (the stool).
+func _begin_startle_turn(from: Vector3) -> void:
+	if is_hidden or is_seated:
+		return
+	var to := from - head.global_position
+	var flat := Vector2(to.x, to.z).length()
+	if flat < 0.01:
+		return
+	var yaw := angle_difference(rotation.y, atan2(-to.x, -to.z))
+	if absf(yaw) > PI - STARTLE_TURN_TIE:
+		yaw = -PI
+	_turn_to = Vector2(clampf(yaw, -STARTLE_TURN_YAW, STARTLE_TURN_YAW),
+			clampf(atan2(to.y, flat) - _pitch, -STARTLE_TURN_PITCH, STARTLE_TURN_PITCH))
+	_turn_to *= GameState.motion_scale()
+	_turn_t = 0.0
+
+
+func _update_startle_turn(delta: float) -> void:
+	if _turn_t < 0.0:
+		return
+	_turn_t += delta
+	if _turn_t >= STARTLE_TURN_OUT + STARTLE_TURN_HOLD + STARTLE_TURN_BACK:
+		_end_startle_turn()
+		return
+	var turn := startle_turn()
+	head.rotation.y = turn.x
+	camera.rotation.x = turn.y
+
+
+## No turn: the head straight on his shoulders. A story turn, a hiding place
+## and the stool end it.
+func _end_startle_turn() -> void:
+	_turn_t = -1.0
+	head.rotation.y = 0.0
+	if not camera.top_level:
+		camera.rotation.x = 0.0
+
+
+## Seized in the middle of the turn: where his head has turned is where he
+## looks now (body and pitch), and the turn to the face sets out from there.
+## The lean is undone already: no roll on the head, so the view stays exact.
+func _settle_startle_turn() -> void:
+	var turn := startle_turn()
+	_end_startle_turn()
+	rotation.y += turn.x
+	_pitch = clampf(_pitch + turn.y, deg_to_rad(-80), deg_to_rad(80))
+	head.rotation.x = _pitch
 
 
 ## Panic added when a kicked-in door leaf strikes him.
@@ -739,6 +855,7 @@ func sit_at(seat: Node3D) -> void:
 	seized = false
 	is_seated = true
 	_seat = seat
+	_end_startle_turn()
 	velocity = Vector3.ZERO
 	_set_lean(Vector3.ZERO)
 	collision.disabled = true
@@ -790,6 +907,7 @@ func seized_by(captor: Node3D) -> void:
 	seized = true
 	velocity = Vector3.ZERO
 	_set_lean(Vector3.ZERO)
+	_settle_startle_turn()
 	if satchel.is_open:
 		satchel.close()
 	if is_hidden:

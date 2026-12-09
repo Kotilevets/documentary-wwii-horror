@@ -4,7 +4,10 @@ rebaking and must fail _test_sound_bank.
 Run 26.11.2026 by tools/checks/mutate.py on today's code: 31 of 31 caught.
 03.12.2026 (the tester's feedback, docs/playtest/AUTHOR_NOTES.md): E1-E5 the far edge of night sight
 (_test_far_edge); E6-E9 and K1-K3 the sentries at their post, the crater by Wire1 and the Act II checkpoint
-lines (_test_posted, _test_act2, _test_act2_checkpoints)."""
+lines (_test_posted, _test_act2, _test_act2_checkpoints).
+09.12.2026 (the tester's feedback, item 8): J1-J28 the head turns towards whoever spotted him («Голова»):
+each must fail _test_startle_turn; J17 (the beam) and J27 (grabbed meanwhile) fail _test_spotted. Run 09.12.2026: 28 of
+28 caught."""
 
 RUN = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_invasion,_test_spotted"], "timeout": 600}
 POSTED = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_posted"], "timeout": 300}
@@ -12,6 +15,7 @@ ACT2 = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_act2"], "ti
 CPS = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_act2_checkpoints"], "timeout": 600}
 EDGE = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_far_edge"], "timeout": 300}
 BANK = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_sound_bank,_test_spotted"], "timeout": 600}
+TURN = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_startle_turn"], "timeout": 300}
 
 MUTANTS = [
     {"name": 'A1 start from _set_state (a grab too)',
@@ -111,4 +115,63 @@ MUTANTS = [
     {"name": "K3 the checkpoint line faces back",
      "edits": [("src/scenes/level_base.gd", "(p - marker.origin).dot(ahead.normalized()) >= 0.0",
                 "(p - marker.origin).dot(ahead.normalized()) <= 0.0")], "run": CPS},
+    # 09.12.2026: the head turns towards whoever spotted him (_test_startle_turn; «Заметили», «Голова»).
+    {"name": 'J1 no turn of the head at all',
+     "edits": [('src/player/player.gd', '\tflinch(STARTLE_FLINCH)\n\t_begin_startle_turn(_startle_from)\n', '\tflinch(STARTLE_FLINCH)\n')], "run": TURN},
+    {"name": 'J2 the turn as a story turn: the body turns and stays',
+     "edits": [('src/player/player.gd', '\t_begin_startle_turn(_startle_from)\n', '\tlook_towards(_startle_from)\n')], "run": TURN},
+    {"name": 'J3 the turn at the alarm, before the start',
+     "edits": [('src/player/player.gd', '\tflinch(STARTLE_FLINCH)\n\t_begin_startle_turn(_startle_from)\n', '\tflinch(STARTLE_FLINCH)\n'),
+                ('src/player/player.gd', '\t_startle_from = from\n', '\t_startle_from = from\n\t_begin_startle_turn(from)\n')], "run": TURN},
+    {"name": 'J4 away from the one who saw him',
+     "edits": [('src/player/player.gd', 'angle_difference(rotation.y, atan2(-to.x, -to.z))', 'angle_difference(atan2(-to.x, -to.z), rotation.y)')], "run": TURN},
+    {"name": 'J5 no limit aside',
+     "edits": [('src/player/player.gd', 'clampf(yaw, -STARTLE_TURN_YAW, STARTLE_TURN_YAW)', 'yaw')], "run": TURN},
+    {"name": 'J6 no limit up or down',
+     "edits": [('src/player/player.gd', 'clampf(atan2(to.y, flat) - _pitch, -STARTLE_TURN_PITCH, STARTLE_TURN_PITCH)', 'atan2(to.y, flat) - _pitch')], "run": TURN},
+    {"name": 'J7 past the mark on the way out',
+     "edits": [('src/player/player.gd', 'return sin(0.5 * PI * t / STARTLE_TURN_OUT)', 'return sin(0.75 * PI * t / STARTLE_TURN_OUT) / sin(0.75 * PI)')], "run": TURN},
+    {"name": 'J8 held, then snapped back',
+     "edits": [('src/player/player.gd', 'return 0.5 + 0.5 * cos(PI * back / STARTLE_TURN_BACK)', 'return 1.0')], "run": TURN},
+    {"name": 'J9 back slower than the rearm',
+     "edits": [('src/player/player.gd', 'const STARTLE_TURN_BACK := 0.45', 'const STARTLE_TURN_BACK := 3.0')], "run": TURN},
+    {"name": 'J10 a turn in a hiding place too',
+     "edits": [('src/player/player.gd', '\tif is_hidden or is_seated:\n\t\treturn\n\tvar to := from - head.global_position\n', '\tif is_seated:\n\t\treturn\n\tvar to := from - head.global_position\n')], "run": TURN},
+    {"name": 'J11 a turn on the stool too',
+     "edits": [('src/player/player.gd', '\tif is_hidden or is_seated:\n\t\treturn\n\tvar to := from', '\tif is_hidden:\n\t\treturn\n\tvar to := from')], "run": TURN},
+    {"name": 'J12 «Меньше движения кадра» ignored',
+     "edits": [('src/player/player.gd', '\t_turn_to *= GameState.motion_scale()\n', '')], "run": TURN},
+    {"name": 'J13 the scale read every frame: the turn jumps when it is switched',
+     "edits": [('src/player/player.gd', '\t_turn_to *= GameState.motion_scale()\n', ''),
+                ('src/player/player.gd', 'return _turn_to * startle_turn_k(_turn_t)', 'return _turn_to * startle_turn_k(_turn_t) * GameState.motion_scale()')], "run": TURN},
+    {"name": 'J14 a story turn keeps the head turned',
+     "edits": [('src/player/player.gd', 'func look_towards(point: Vector3) -> void:\n\t_end_startle_turn()\n', 'func look_towards(point: Vector3) -> void:\n')], "run": TURN},
+    {"name": 'J15 seized in mid-turn, the view snaps straight',
+     "edits": [('src/player/player.gd', '\t_set_lean(Vector3.ZERO)\n\t_settle_startle_turn()\n', '\t_set_lean(Vector3.ZERO)\n\t_end_startle_turn()\n')], "run": TURN},
+    {"name": 'J16 seized in mid-turn, the turn runs on over the held gaze',
+     "edits": [('src/player/player.gd', '\t_set_lean(Vector3.ZERO)\n\t_settle_startle_turn()\n', '\t_set_lean(Vector3.ZERO)\n')], "run": TURN},
+    {"name": "J17 the beam's start from the boy's own place",
+     "edits": [('src/props/searchlight_tower.gd', 'boy.startle(lamp.global_position, true)', 'boy.startle(boy.global_position, true)')]},
+    {"name": 'J18 the end leaves the head turned',
+     "edits": [('src/player/player.gd', '\t_turn_t = -1.0\n\thead.rotation.y = 0.0\n', '\t_turn_t = -1.0\n')], "run": TURN},
+    {"name": 'J19 into a hiding place, the turn runs on',
+     "edits": [('src/player/player.gd', '\t_end_startle_turn()  # the view through the slits\n', '')], "run": TURN},
+    {"name": 'J20 onto the stool, the turn runs on',
+     "edits": [('src/player/player.gd', '\t_seat = seat\n\t_end_startle_turn()\n', '\t_seat = seat\n')], "run": TURN},
+    {"name": 'J21 the turn moves the head aside',
+     "edits": [('src/player/player.gd', '\thead.rotation.y = turn.x\n', '\thead.rotation.y = turn.x\n\thead.position.x = -sin(turn.x) * 0.1\n')], "run": TURN},
+    {"name": 'J22 up or down from the horizon, not from his look',
+     "edits": [('src/player/player.gd', 'clampf(atan2(to.y, flat) - _pitch, ', 'clampf(atan2(to.y, flat), ')], "run": TURN},
+    {"name": 'J23 straight behind by the sign of a zero',
+     "edits": [('src/player/player.gd', '\tif absf(yaw) > PI - STARTLE_TURN_TIE:\n\t\tyaw = -PI\n', '')], "run": TURN},
+    {"name": 'J24 E by the turned head',
+     "edits": [('src/player/player.gd', '\tvar target := _aimed_collider()\n\tif target is Interactable', '\tinteract_ray.force_raycast_update()\n\tvar target := interact_ray.get_collider()\n\tif target is Interactable')], "run": TURN},
+    {"name": "J25 a hiding place's view swap asked by the turned head",
+     "edits": [('src/player/player.gd', '\tvar target := _aimed_collider()\n\treturn target is HideSpot', '\tinteract_ray.force_raycast_update()\n\tvar target := interact_ray.get_collider()\n\treturn target is HideSpot')], "run": TURN},
+    {"name": "J26 E's ray leaves the head straight",
+     "edits": [('src/player/player.gd', '\thead.rotation.y = turned.x\n\tcamera.rotation.x = turned.y\n\treturn target\n', '\treturn target\n')], "run": TURN},
+    {"name": 'J27 a turn though grabbed meanwhile',
+     "edits": [('src/player/player.gd', '\tif seized:\n\t\treturn  # caught meanwhile: the grab and its gasp, not this\n\tstartles += 1\n\tflinch(STARTLE_FLINCH)\n\t_begin_startle_turn(_startle_from)\n', '\t_begin_startle_turn(_startle_from)\n\tif seized:\n\t\treturn  # caught meanwhile: the grab and its gasp, not this\n\tstartles += 1\n\tflinch(STARTLE_FLINCH)\n')]},
+    {"name": 'J28 a figure from the corner of his eye while his head is turned',
+     "edits": [('src/props/phantom_figure.gd', '\tif p.startle_turn() != Vector2.ZERO:\n\t\treturn false', '\tif false:\n\t\treturn false')], "run": TURN},
 ]

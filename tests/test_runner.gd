@@ -96,6 +96,7 @@ func _run() -> void:
 	await _group(_test_hearing_walls)
 	await _group(_test_capture)
 	await _group(_test_spotted)
+	await _group(_test_startle_turn)
 	await _group(_test_went_to_look)
 	await _group(_test_failure_log)
 	await _group(_test_far_edge)
@@ -3255,6 +3256,8 @@ func _test_spotted() -> void:
 	check(player.seized and ids.has("seize_grab") and ids.has("breath_gasp") and not ids.has("breath_startle")
 			and player.startles == 0,
 			"caught as he is seen: a hand at his collar and its gasp, not a start", [ids, player.startles])
+	check(player.startle_turn() == Vector2.ZERO and player._turn_t < 0.0,
+			"and no turn of his head from a start: the hand turns it", player._turn_t)
 	soldier.player_caught.disconnect(seize)
 	player.release()
 	(w.root as Node).queue_free()
@@ -3402,7 +3405,16 @@ func _test_spotted() -> void:
 	tower.alarm_raised.connect(on_raised)
 	heard.clear()
 	var from_lamp := player.global_position.distance_to(tower.lamp.global_position)
+	var body_fwd := -player.global_transform.basis.z
+	var to_lamp := (tower.lamp.global_position - player.camera.global_position).normalized()
 	tower.raise_alarm(player.global_position)
+	# His head jerks towards the lamp («Заметили», «Голова»): looked at in its hold.
+	var hold_end := Player.STARTLE_TURN_OUT + Player.STARTLE_TURN_HOLD
+	var in_hold := func() -> bool: return player._turn_t >= Player.STARTLE_TURN_OUT and player._turn_t < hold_end
+	var holding := await _until(in_hold, 1.0)
+	var lamp_closer := body_fwd.angle_to(to_lamp) - _cam_fwd(player).angle_to(to_lamp)
+	check(holding and lamp_closer > 0.6 and player.startle_turn().y >= 0.0,
+			"in the beam his head jerks towards the lamp", [lamp_closer, player.startle_turn()])
 	await _until(func() -> bool: return patrol.state == Enemy.State.ALERT, 2.0)
 	await _wait(0.4)
 	await _passes()
@@ -3425,6 +3437,372 @@ func _test_spotted() -> void:
 	Stealth.noise_emitted.disconnect(on_noise)
 	PanicSystem.reset()
 	await _wait(1.0)  # let the last sounds end before the next test
+
+
+# --- spotted: the head ------------------------------------------------------------
+
+## One frame of the boy's own, by hand (his _process off): the clock and him.
+func _turn_step(player: Player, dt: float = 1.0 / 60.0) -> void:
+	Stealth.clock += dt
+	player._process(dt)
+
+
+## Starts him at `from` (past any rearm) and steps him into the hold of his
+## head's turn.
+func _turn_to_hold(player: Player, from: Vector3) -> void:
+	Stealth.clock += Player.STARTLE_REARM + 0.1
+	player.startle(from, true)
+	for i in int((Player.STARTLE_DELAY + Player.STARTLE_TURN_OUT + 0.1) * 60.0):
+		_turn_step(player)
+
+
+## Steps him on for `sec` s, past the end of a turn; the largest turn seen.
+func _turn_out(player: Player, sec: float = 1.0) -> float:
+	var most := 0.0
+	for i in int(sec * 60.0):
+		_turn_step(player)
+		most = maxf(most, player.startle_turn().length())
+	return most
+
+
+## Where his view looks with his head straight: his body and his own pitch.
+func _straight_fwd(player: Player) -> Vector3:
+	return Basis.from_euler(Vector3(player._pitch, player.rotation.y, 0.0)) * Vector3.FORWARD
+
+
+func _cam_fwd(player: Player) -> Vector3:
+	return -player.camera.global_transform.basis.z
+
+
+## "Spotted", the head (docs/ARCHITECTURE.md, «Заметили», «Голова»): with the
+## start his head jerks towards whoever raised the alarm - no further than 50
+## degrees aside and 30 up or down - and comes back. His body, his way, the
+## player's look and E stay his; none hidden or seated; a grab takes the turned
+## view as it is; a quarter with «Меньше движения кадра»; no figure from the
+## corner of his eye meanwhile.
+func _test_startle_turn() -> void:
+	PanicSystem.reset()
+	var total := Player.STARTLE_TURN_OUT + Player.STARTLE_TURN_HOLD + Player.STARTLE_TURN_BACK
+	check(is_equal_approx(Player.STARTLE_TURN_OUT, 0.12) and is_equal_approx(Player.STARTLE_TURN_HOLD, 0.25)
+			and is_equal_approx(Player.STARTLE_TURN_BACK, 0.45)
+			and absf(rad_to_deg(Player.STARTLE_TURN_YAW) - 50.0) < 0.5
+			and absf(rad_to_deg(Player.STARTLE_TURN_PITCH) - 30.0) < 0.5 and total < Player.STARTLE_REARM,
+			"the head's turn: 0.12 s out, 0.25 s held, 0.45 s back, at most 50 degrees aside and 30 up or down; over before another start can come",
+			[total, rad_to_deg(Player.STARTLE_TURN_YAW), rad_to_deg(Player.STARTLE_TURN_PITCH)])
+	var inside := true
+	var up := true
+	var held := true
+	var down := true
+	var rests := true
+	var prev := 0.0
+	for i in 200:
+		var t := -0.1 + 1.1 * i / 199.0
+		var k := Player.startle_turn_k(t)
+		inside = inside and k >= 0.0 and k <= 1.0
+		if t <= 0.0 or t >= total:
+			rests = rests and k == 0.0
+		elif t <= Player.STARTLE_TURN_OUT:
+			up = up and k >= prev
+		elif t < Player.STARTLE_TURN_OUT + Player.STARTLE_TURN_HOLD:
+			held = held and k == 1.0
+		else:
+			down = down and k <= prev
+		prev = k
+	var early := Player.startle_turn_k(0.06)
+	var mid_back := Player.startle_turn_k(0.595)
+	check(inside and up and held and down and rests and early > 0.6 and absf(mid_back - 0.5) < 0.01,
+			"it goes out fast and easing, never past the mark, holds, and comes smoothly back to nothing",
+			[inside, up, held, down, rests, early, mid_back])
+
+	# A real alarm: the soldier six metres off, straight to his left.
+	var w := await _search_world()
+	var player := w.player as Player
+	var soldier := w.soldier as Enemy
+	var noise := [0]
+	var on_noise := func(_pos: Vector3, _loud: float, source: Node) -> void:
+		if source is Player:
+			noise[0] += 1
+	Stealth.noise_emitted.connect(on_noise)
+	var alarm := {"at": -1.0, "pos": Vector3.ZERO}
+	var on_state := func(s: int) -> void:
+		if s == Enemy.State.ALERT and float(alarm["at"]) < 0.0:
+			alarm["at"] = Stealth.clock
+			alarm["pos"] = soldier.global_position
+	soldier.state_changed.connect(on_state)
+	player.global_position = soldier.global_position + Vector3(0, 0, -6)
+	player.rotation.y = PI / 2.0
+	await _until(func() -> bool: return soldier.state == Enemy.State.ALERT, 6.0)
+	soldier.set_physics_process(false)  # he would come and take him
+	var head_at := player.head.global_position
+	var first_at := -1.0
+	var starts_then := -1
+	var peak := Vector2.ZERO
+	var peak_fwd := Vector3.ZERO
+	var peak_head := Vector3.INF
+	var peak_yaw := INF
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 1500:
+		await get_tree().process_frame
+		var now := player.startle_turn()
+		if now != Vector2.ZERO and first_at < 0.0:
+			first_at = Stealth.clock
+			starts_then = player.startles
+		if absf(now.x) > absf(peak.x):
+			peak = now
+			peak_fwd = _cam_fwd(player)
+			peak_head = player.head.global_position
+			peak_yaw = player.rotation.y
+		if first_at >= 0.0 and now == Vector2.ZERO:
+			break
+	var chest: Vector3 = alarm["pos"] + Vector3.UP * 1.1
+	var delay := first_at - float(alarm["at"])
+	check(first_at >= 0.0 and delay >= 0.1 and delay <= 0.3 and starts_then == 1,
+			"spotted: his head turns with the start, a moment after the alarm", [delay, starts_then])
+	var off := rad_to_deg(peak_fwd.angle_to(chest - peak_head))
+	check(peak.x >= 0.99 * Player.STARTLE_TURN_YAW and absf(angle_difference(peak_yaw, PI / 2.0)) < 1e-4
+			and peak_head.distance_to(head_at) < 1e-3 and absf(off - 40.0) < 2.0,
+			"towards the soldier on his left, 50 degrees: he is 40 degrees off the middle, not 90; the body has not turned, the head has not moved",
+			[rad_to_deg(peak.x), peak_yaw, peak_head.distance_to(head_at), off])
+	check(first_at >= 0.0 and player.startle_turn() == Vector2.ZERO and player.head.rotation.y == 0.0
+			and player.camera.rotation.x == 0.0 and _cam_fwd(player).dot(_straight_fwd(player)) > 0.9999
+			and absf(angle_difference(player.rotation.y, PI / 2.0)) < 1e-4,
+			"and back within a second: the view where his body faces and he looked", [player.head.rotation.y, player.rotation.y])
+	check(noise[0] == 0, "the turn of his head is no noise for the enemies", noise[0])
+	soldier.state_changed.disconnect(on_state)
+	Stealth.noise_emitted.disconnect(on_noise)
+	(w.root as Node).queue_free()
+	await frames(2)
+
+	# Frame by frame, by hand: where it goes and how far.
+	w = await _search_world()
+	player = w.player as Player
+	soldier = w.soldier as Enemy
+	var hatch := w.hatch as HideSpot
+	soldier.set_physics_process(false)
+	player.set_physics_process(false)
+	player.set_process(false)
+	player.global_position = Vector3(0, 0, 10)
+	player.rotation.y = 0.0
+	var eye := player.head.global_position
+	player.look_towards(eye + Vector3.FORWARD * 6.0)
+	var right20 := eye + Vector3(sin(deg_to_rad(20.0)), 0.0, -cos(deg_to_rad(20.0))) * 6.0
+	_turn_to_hold(player, right20)
+	var turn := player.startle_turn()
+	check(absf(rad_to_deg(turn.x) + 20.0) < 0.5 and absf(turn.y) < 0.01 and _looks_at(player, right20, 0.9995),
+			"a man 20 degrees to his right: the head turns right onto him, he is in the middle of the view",
+			rad_to_deg(turn.x))
+	_turn_out(player)
+	var sides: Array[float] = []
+	_turn_to_hold(player, eye + Vector3(0, 0, 6))
+	sides.append(rad_to_deg(player.startle_turn().x))
+	_turn_out(player)
+	for deg: float in [180.0, 179.7, 179.0, 150.0, -150.0]:
+		var a := deg_to_rad(deg)
+		_turn_to_hold(player, eye + Vector3(-sin(a), 0.0, -cos(a)) * 6.0)
+		sides.append(rad_to_deg(player.startle_turn().x))
+		_turn_out(player)
+	var cap := rad_to_deg(Player.STARTLE_TURN_YAW)
+	var want: Array[float] = [-cap, -cap, -cap, cap, cap, -cap]
+	var sided := sides.size() == want.size()
+	for i in mini(sides.size(), want.size()):
+		sided = sided and absf(sides[i] - want[i]) < 0.1
+	check(sided, "behind him: 50 degrees over the shoulder on that side; straight behind, over the right one",
+			sides)
+	player.look_towards(eye + Vector3(0, -1.4, -1.2))
+	_turn_to_hold(player, eye + Vector3.FORWARD * 6.0)
+	turn = player.startle_turn()
+	check(absf(turn.x) < 0.01 and is_equal_approx(turn.y, Player.STARTLE_TURN_PITCH),
+			"looking at the ground, a man ahead at eye level: the head comes up 30 degrees, no more",
+			rad_to_deg(turn.y))
+	_turn_out(player)
+	player.look_towards(eye + Vector3.FORWARD * 6.0)
+	_turn_to_hold(player, player.global_position + Vector3(38, 6, 0))
+	turn = player.startle_turn()
+	check(is_equal_approx(turn.x, -Player.STARTLE_TURN_YAW) and turn.y > 0.05 and turn.y < 0.2,
+			"the lamp of a searchlight far to his right: 50 degrees right and a little up",
+			[rad_to_deg(turn.x), rad_to_deg(turn.y)])
+
+	# The player's own control: the mouse on top of it.
+	var yaw0 := player.rotation.y
+	player._look(Vector2(-400, 0))
+	var turned_by := angle_difference(yaw0, player.rotation.y)
+	check(is_equal_approx(turned_by, 400.0 * player.mouse_sensitivity * GameState.mouse_factor())
+			and player.startle_turn() == turn and is_equal_approx(player.head.rotation.y, turn.x),
+			"the mouse works on top of it: the body turns by the mouse alone, the head's turn stays as it was",
+			[turned_by, turn])
+	_turn_out(player)
+	check(player.head.rotation.y == 0.0 and _cam_fwd(player).dot(_straight_fwd(player)) > 0.9999
+			and is_equal_approx(angle_difference(yaw0, player.rotation.y), turned_by),
+			"when it is over, the view is where the player turned it", player.rotation.y)
+
+	# Leaning out: the head turns where it is.
+	player.rotation.y = 0.0
+	player.look_towards(eye + Vector3.FORWARD * 6.0)
+	player._set_lean(Vector3(Player.LEAN_SIDE, 0, 0))
+	var lean_head := player.head.global_position
+	var roll := player.head.rotation.z
+	var lean_off := player.lean_offset()
+	_turn_to_hold(player, eye + Vector3.LEFT * 6.0)
+	turn = player.startle_turn()
+	check(turn.x > 0.8 and is_equal_approx(player.head.position.x, Player.LEAN_SIDE)
+			and is_equal_approx(player.head.rotation.z, roll) and player.lean_offset().is_equal_approx(lean_off)
+			and is_equal_approx(player.head.rotation.y, turn.x) and player.head.global_position.distance_to(lean_head) < 1e-4,
+			"leaning out, the head turns where it is: the lean and its roll stay, the head is not moved",
+			[turn, player.head.position])
+	_turn_out(player)
+	player._set_lean(Vector3.ZERO)
+
+	# A story turn ends it at once.
+	_turn_to_hold(player, eye + Vector3.LEFT * 6.0)
+	var aim := eye + Vector3(2.0, 0.5, -6.0)
+	player.look_towards(aim)
+	check(player.startle_turn() == Vector2.ZERO and player.head.rotation.y == 0.0 and player.camera.rotation.x == 0.0
+			and _looks_at(player, aim, 0.9999),
+			"a story turn ends it at once: the view exactly on the point", player.head.rotation.y)
+
+	# E takes what the player aims at, not what the turned head shows: in
+	# mid-turn he still dives into the cellar in front of him, and the turn ends.
+	var shape := hatch.get_node_or_null("Shape") as Node3D
+	var mark := shape.global_position if shape != null else hatch.global_position
+	player.global_position = hatch.global_position + Vector3(0, 0, 1.0)
+	player.rotation.y = 0.0
+	eye = player.head.global_position
+	player.look_towards(mark)
+	var aimed := player._aimed_collider() == hatch
+	_turn_to_hold(player, eye + Vector3.LEFT * 6.0)
+	turn = player.startle_turn()
+	player.interact_ray.force_raycast_update()
+	var shown := player.interact_ray.get_collider()
+	var swaps := player._swaps_view_on_interact()
+	var kept := is_equal_approx(player.head.rotation.y, turn.x)
+	var went := player.try_interact()
+	var view := hatch.view_transform().basis
+	check(aimed and turn.x > 0.8 and shown != hatch and swaps and kept and went and player.is_hidden,
+			"his head jerked aside, E still takes the hatch he aimed at: into the cellar",
+			[aimed, shown, swaps, kept, went])
+	check(player.startle_turn() == Vector2.ZERO and player.camera.global_transform.basis.is_equal_approx(view),
+			"and in the cellar the turn is over: the view through the boards", player.startle_turn())
+	var starts := player.startles
+	Stealth.clock += Player.STARTLE_REARM + 0.1
+	player.startle(eye + Vector3.LEFT * 6.0, true)
+	var most := _turn_out(player, 0.6)
+	check(player.startles == starts + 1 and most == 0.0 and player.camera.global_transform.basis.is_equal_approx(view),
+			"hidden he starts, but his head does not turn: the view stays the boards'", [player.startles - starts, most])
+	hatch.interact(player)
+	check(not player.is_hidden and player.head.rotation.y == 0.0 and _cam_fwd(player).dot(_straight_fwd(player)) > 0.9999,
+			"out again, his head is straight: the view where he faces", player.head.rotation.y)
+
+	# Seated on the stool: no turn; sitting down ends one.
+	var seat := Node3D.new()
+	(w.root as Node).add_child(seat)
+	seat.global_position = Vector3(0, 1.0, 12)
+	player.sit_at(seat)
+	starts = player.startles
+	Stealth.clock += Player.STARTLE_REARM + 0.1
+	player.startle(seat.global_position + Vector3.LEFT * 6.0, true)
+	most = _turn_out(player, 0.6)
+	check(player.startles == starts + 1 and most == 0.0
+			and player.camera.global_transform.basis.is_equal_approx(seat.global_transform.basis),
+			"seated on the stool he starts, his head does not turn", [player.startles - starts, most])
+	player.stand_up(Transform3D(Basis(), Vector3(0, 0, 10)))
+	eye = player.head.global_position
+	_turn_to_hold(player, eye + Vector3.LEFT * 6.0)
+	turn = player.startle_turn()
+	player.sit_at(seat)
+	check(turn.x > 0.8 and player.startle_turn() == Vector2.ZERO and player.head.rotation.y == 0.0,
+			"sat down in the middle of it: it ends", turn)
+	player.stand_up(Transform3D(Basis(), Vector3(0, 0, 10)))
+
+	# Seized in mid-turn: the view stays, the turn to the face sets out from it.
+	eye = player.head.global_position
+	player.look_towards(eye + Vector3.FORWARD * 6.0)
+	_turn_to_hold(player, eye + Vector3.LEFT * 6.0)
+	turn = player.startle_turn()
+	var yaw_before := player.rotation.y
+	var fwd_before := _cam_fwd(player)
+	player.seized_by(soldier)
+	var fwd_after := _cam_fwd(player)
+	check(turn.x > 0.8 and fwd_before.dot(fwd_after) > 0.9999 and player.startle_turn() == Vector2.ZERO
+			and player.head.rotation.y == 0.0 and absf(angle_difference(yaw_before + turn.x, player.rotation.y)) < 1e-4,
+			"seized in the middle of it: the view stays where his head had turned, his body turned that way",
+			[fwd_before.dot(fwd_after), player.rotation.y])
+	player.set_process(true)
+	await _wait(0.4)
+	await _passes()
+	check(_looks_at(player, Player.seize_face(soldier)),
+			"and from there the turn to the face of the one who caught him, as ever", player.rotation.y)
+	player.release()
+	player.set_process(false)
+
+	# «Меньше движения кадра»: a quarter, in the same time, its size kept.
+	eye = player.head.global_position
+	player.look_towards(eye + Vector3.FORWARD * 6.0)
+	GameState.set_setting("reduce_motion", true)
+	Stealth.clock += Player.STARTLE_REARM + 0.1
+	player.startle(eye + Vector3.LEFT * 6.0, true)
+	var small := 0.0
+	var steps := 0
+	var began := false
+	while steps < 120:
+		_turn_step(player)
+		steps += 1
+		small = maxf(small, player.startle_turn().x)
+		began = began or player.startle_turn() != Vector2.ZERO
+		if began and player.startle_turn() == Vector2.ZERO:
+			break
+	GameState.set_setting("reduce_motion", false)
+	var took := steps / 60.0
+	check(small > 0.2 * Player.STARTLE_TURN_YAW and small <= 0.25 * Player.STARTLE_TURN_YAW + 1e-3
+			and took >= total and took <= Player.STARTLE_DELAY + total + 2.0 / 60.0,
+			"with «Меньше движения кадра» the head turns a quarter as far, in the same time", [small, took])
+	_turn_to_hold(player, eye + Vector3.LEFT * 6.0)
+	turn = player.startle_turn()
+	GameState.set_setting("reduce_motion", true)
+	_turn_step(player)
+	var toggled := player.startle_turn()
+	GameState.set_setting("reduce_motion", false)
+	_turn_out(player)
+	check(turn.x > 0.8 and toggled.is_equal_approx(turn),
+			"switched on in the pause in the middle of it, the turn keeps its size: no jump", [turn, toggled])
+	(w.root as Node).queue_free()
+	await frames(2)
+
+	# No figure from the corner of his eye while his head is turned.
+	Perception.reset()
+	check(get_tree().get_nodes_in_group("enemies").is_empty(),
+			"no enemy left: the side of a real enemy reads the whole tree")
+	var root := Node3D.new()
+	var ground := CSGBox3D.new()
+	ground.size = Vector3(80, 1, 80)
+	ground.position = Vector3(0, -0.5, 0)
+	ground.use_collision = true
+	root.add_child(ground)
+	player = PLAYER_SCENE.instantiate() as Player
+	root.add_child(player)
+	var post := PhantomFigure.new()
+	post.chance = 1.0
+	post.position = Vector3(0, 0, -15)
+	root.add_child(post)
+	add_child(root)
+	await frames(3)
+	player.set_physics_process(false)
+	player.set_process(false)
+	player.get_node("BreathControl").set_physics_process(false)
+	player.get_node("PhantomSounds").set_process(false)
+	player.global_position = Vector3.ZERO
+	post._check = 1e9
+	PanicSystem.floor_level = 0.9
+	PanicSystem.level = 0.9
+	player.look_towards(Vector3(0, 1.35, 15))
+	_turn_to_hold(player, Vector3(-6, 1.35, 0))
+	var during := post.try_show(player)
+	_turn_out(player)
+	var after := post.try_show(player)
+	check(not during and after,
+			"no figure from the corner of his eye while his head is turned by a start; after it, as ever", [during, after])
+	PanicSystem.reset()
+	root.queue_free()
+	await frames(2)
 
 
 # --- goes to look, gave up -------------------------------------------------------
