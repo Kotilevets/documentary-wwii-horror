@@ -12,7 +12,9 @@ Lost: none of the v7 ids. The first list (on heartbeat_audio_v2.gd, 25.11.2026 m
 only heart/logs/mutate_quick.log and mutate_probe.log name them) had M9 «synthesized anew each push»,
 M11 «no cap on the speed-up» and probe P2 «synthesized anew each push», whose edits are nowhere; from v3 on
 those ids name other breakages (the same breakage as that P2 is now P4, the whole first-fix file).
-Run 26.11.2026 by tools/checks/mutate.py on today's code: 7 of 7 caught, the control green five times of five."""
+Run 26.11.2026 by tools/checks/mutate.py on today's code: 7 of 7 caught, the control green five times of five.
+09.12.2026: P8, the click far too loud («Щелчок удара»): caught (exit 5); the control with the real click green
+five times of five."""
 
 RUN = {"godot_args": ["--display-driver", "headless", "--audio-driver", "WASAPI"],
        "args": ["--script", "res://tools/heart_sync_probe.gd"], "timeout": 180, "verdict": "exit", "controls": 5}
@@ -34,4 +36,6 @@ MUTANTS = [
      "edits": [('src/player/heartbeat_audio.gd', 'return maxf(AudioServer.get_time_to_next_mix(), 0.0) + engine_lag(', 'return engine_lag(')]},
     {"name": "P7 driver time without the engine's lag",
      "edits": [('src/player/heartbeat_audio.gd', ' + engine_lag(AudioServer.get_mix_rate()) + latency', ' + latency')]},
+    {"name": 'P8 the click far too loud (docs/ARCHITECTURE.md, «Щелчок удара», 09.12.2026)',
+     "edits": [('src/player/heartbeat_audio.gd', 'const CLICK := 0.065', 'const CLICK := 0.5')]},
 ]

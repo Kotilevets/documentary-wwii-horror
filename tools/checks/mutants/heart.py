@@ -14,7 +14,9 @@ M11 «no cap on the speed-up» and probe P2 «synthesized anew each push», whos
 those ids name other breakages (the same breakage as that P2 is now P4, the whole first-fix file).
 M12 «jump without a fade» (first list and v3) and v3's M19 «fade cut at the end of a push» broke the
 _fade_left code that v4 removed: retired, and their ids name other breakages from v4 on.
-Run 26.11.2026 by tools/checks/mutate.py on today's code: 72 of 72 caught."""
+Run 26.11.2026 by tools/checks/mutate.py on today's code: 72 of 72 caught.
+09.12.2026: M72-M78, the click small speakers play («Щелчок удара»), 7 of 7 caught; M7, M7b, M15, M17 and M47,
+whose edits sit next to it, rerun on that code: caught. 79 in all."""
 
 RUN = {"args": ["res://tests/test_runner.tscn", "--", "--only=_test_panic,_test_heartbeat"], "timeout": 600}
 
@@ -163,4 +165,20 @@ MUTANTS = [
      "edits": [('src/player/heartbeat_audio.gd', '\ttrack_rate(now)\n', '')]},
     {"name": "M71 the pause not left out of the pace's date",
      "edits": [('src/player/heartbeat_audio.gd', '\tif _rate_usec != 0:\n\t\t_rate_usec += held\n', '')]},
+    # The click small speakers play (docs/ARCHITECTURE.md, «Щелчок удара», 09.12.2026).
+    {"name": 'M72 no click',
+     "edits": [('src/player/heartbeat_audio.gd', ' + (_click(t) if t <= CLICK_AT + CLICK_LEN else 0.0)\n', '\n')]},
+    {"name": "M73 the click at the beat's onset, on the thump's steepest",
+     "edits": [('src/player/heartbeat_audio.gd', 'const CLICK_AT := 0.0024', 'const CLICK_AT := 0.0')]},
+    {"name": 'M74 the click too loud for the seam bound',
+     "edits": [('src/player/heartbeat_audio.gd', 'const CLICK := 0.065', 'const CLICK := 0.13')]},
+    {"name": 'M75 a click on the second sound too',
+     "edits": [('src/player/heartbeat_audio.gd', ' + (_click(t) if t <= CLICK_AT + CLICK_LEN else 0.0)\n',
+                ' + (_click(t) if t <= CLICK_AT + CLICK_LEN else 0.0) + 0.7 * _click(t - dub)\n')]},
+    {"name": 'M76 a long click, past CUT_HEARD',
+     "edits": [('src/player/heartbeat_audio.gd', 'const CLICK_LEN := 0.005', 'const CLICK_LEN := 0.02')]},
+    {"name": 'M77 a click too low for small speakers',
+     "edits": [('src/player/heartbeat_audio.gd', 'const CLICK_HZ := 700.0', 'const CLICK_HZ := 120.0')]},
+    {"name": 'M78 the skip past the click cuts it in the middle',
+     "edits": [('src/player/heartbeat_audio.gd', 'if t <= CLICK_AT + CLICK_LEN else 0.0', 'if t <= CLICK_AT + 0.5 * CLICK_LEN else 0.0')]},
 ]

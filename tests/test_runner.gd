@@ -266,6 +266,54 @@ func _test_heartbeat() -> void:
 			"at 165 bpm the second sound follows close behind, the rest of the beat is quiet",
 			[_peak(buf, int((dub + 0.151) * mix), int((racing - 0.001) * mix))])
 
+	# The click small speakers play (docs/ARCHITECTURE.md, «Щелчок удара»): on
+	# the thump's crest, never steeper than the thump starts (the seam bound of
+	# these tests and of the probe stands); only in the first sound; over before
+	# CUT_HEARD; and it is what a laptop or a phone plays of the beat. The
+	# numbers are the docs', not the code's constants.
+	var ck_bound := TAU * 48.0  # the steepest a thump starts, per second at loudness 1
+	var ck_fine := 8.0 * mix
+	var ck_steep := 0.0
+	var ck_was: float = HEARTBEAT_AUDIO.beat_sound(0.0, 0.18)
+	for ci in range(1, int(0.03 * ck_fine)):
+		var cv: float = HEARTBEAT_AUDIO.beat_sound(ci / ck_fine, 0.18)
+		ck_steep = maxf(ck_steep, absf(cv - ck_was) * ck_fine)
+		ck_was = cv
+	var ck_frame := 0.0
+	for ck_dub: float in [0.18, 0.08]:
+		ck_was = HEARTBEAT_AUDIO.beat_sound(0.0, ck_dub)
+		for ci in range(1, int(0.4 * mix)):
+			var cv: float = HEARTBEAT_AUDIO.beat_sound(ci / mix, ck_dub)
+			ck_frame = maxf(ck_frame, absf(cv - ck_was) * mix)
+			ck_was = cv
+	check(ck_steep <= ck_bound and ck_frame <= ck_bound,
+			"the click is no steeper than the thump starts: the seam bound stands",
+			"%.4f and %.4f of it" % [ck_steep / ck_bound, ck_frame / ck_bound])
+	var ck_in := 0.0
+	var ck_out := 0.0
+	var ck_full := PackedFloat32Array()
+	var ck_bare := PackedFloat32Array()
+	for ci in int(0.4 * mix):
+		var ct := ci / mix
+		var cv: float = HEARTBEAT_AUDIO.beat_sound(ct, 0.08)
+		var cb0: float = HEARTBEAT_AUDIO._thump(ct) + 0.7 * HEARTBEAT_AUDIO._thump(ct - 0.08)
+		if ct >= 0.0024 and ct <= 0.0074:
+			ck_in = maxf(ck_in, absf(cv - cb0))
+		else:
+			ck_out = maxf(ck_out, absf(cv - cb0))
+		var cf: float = HEARTBEAT_AUDIO.beat_sound(ct, 0.18)
+		var cr: float = HEARTBEAT_AUDIO._thump(ct) + 0.7 * HEARTBEAT_AUDIO._thump(ct - 0.18)
+		ck_full.append(cf)
+		ck_bare.append(cr)
+	check(ck_in > 0.06 and ck_in < 0.0651 and ck_out < 1e-6 and float(HEARTBEAT_AUDIO.CUT_HEARD) > 0.0074,
+			"a click of 0.065 from 2.4 to 7.4 ms into the first sound, none on the second, over before CUT_HEARD",
+			[ck_in, ck_out])
+	var laptop := 10.0 * log(_high_passed(ck_full, 300.0, mix) / _high_passed(ck_bare, 300.0, mix)) / log(10.0)
+	var phone := 10.0 * log(_high_passed(ck_full, 700.0, mix) / _high_passed(ck_bare, 700.0, mix)) / log(10.0)
+	check(laptop >= 5.0 and phone >= 7.0,
+			"small speakers play the click: the beat is louder from 300 Hz up (a laptop's) and from 700 Hz up (a phone's)",
+			"%+.2f dB, %+.2f dB" % [laptop, phone])
+
 	var saved = GameState.settings.get("sound_delay_ms", null)
 	GameState.settings["sound_delay_ms"] = 120
 	var with_delay: float = HEARTBEAT_AUDIO.lead_time(2205, 0.03)
@@ -466,7 +514,7 @@ func _test_heartbeat() -> void:
 	# few ms, differently each frame. The beat clock closes the gap by moving
 	# the next beat; the sound of a beat always starts at its beginning and
 	# goes on untouched. A big gap is leapt: only which beat comes next changes.
-	var steepest := TAU * 48.0 / mix  # the steepest a thump starts, per frame at loudness 1
+	var steepest := TAU * 48.0 / mix  # the steepest a thump starts, per frame at loudness 1 (its click stays under it: checked above)
 	var fade: int = HEARTBEAT_AUDIO.FADE_FRAMES
 	PanicSystem.beat_phase = 0.0
 	_afresh(heart)
@@ -1128,6 +1176,28 @@ static func _peak(buf: PackedVector2Array, from: int, to: int) -> float:
 	for i in range(maxi(from, 0), mini(to, buf.size())):
 		m = maxf(m, absf(buf[i].x))
 	return m
+
+
+## Energy of `buf` after four one-pole high-passes at `hz` - roughly what a
+## small speaker plays of it: y[n] = k (y[n-1] + x[n] - x[n-1]).
+static func _high_passed(buf: PackedFloat32Array, hz: float, rate: float) -> float:
+	var rc := 1.0 / (TAU * hz)
+	var k := rc / (rc + 1.0 / rate)
+	var x := buf
+	for stage in 4:
+		var y := PackedFloat32Array()
+		y.resize(x.size())
+		var px := 0.0
+		var py := 0.0
+		for i in x.size():
+			py = k * (py + x[i] - px)
+			px = x[i]
+			y[i] = py
+		x = y
+	var e := 0.0
+	for v: float in x:
+		e += v * v
+	return e
 
 
 func _test_perception() -> void:
@@ -6410,6 +6480,8 @@ func _test_phantoms() -> void:
 func _test_phantom_figures() -> void:
 	PanicSystem.reset()
 	Perception.reset()
+	check(get_tree().get_nodes_in_group("enemies").is_empty(),
+			"no enemy left from other groups: the side of a real enemy reads the whole tree")
 	var root := Node3D.new()
 	# As in a level: stops when the game is paused (the runner itself never does).
 	root.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -6662,6 +6734,89 @@ func _test_phantom_figures() -> void:
 			"%d on the enemy, %d on the figure" % [enemy_red, red])
 	Stealth.noise_emitted.disconnect(on_noise)
 	check(noises[0] == 0, "the figure never makes a sound", noises[0])
+
+	# Never on a real enemy's side (docs/ARCHITECTURE.md, «Фигура краем глаза»,
+	# «Не в стороне настоящего врага»): looked at and gone, a figure there would
+	# tell him that side is clear, or he would take the real one for it.
+	post._check = 1e9
+	if post.shown:
+		post._hide_figure(false)
+	post._cool = 0.0
+	other._cool = 0.0
+	PanicSystem.floor_level = 0.9
+	PanicSystem.level = 0.9
+	player.global_position = Vector3.ZERO
+	player.look_towards(away)
+	var real := ENEMY_SCENE.instantiate() as Enemy
+	real.hold_position = true
+	root.add_child(real)
+	real.set_physics_process(false)
+	real.set_process(false)
+	# Whether a figure comes with the real one standing at `at`; put back after.
+	var side_show := func(at: Vector3) -> bool:
+		real.global_position = at
+		var came := post.try_show(player)
+		if came:
+			post._hide_figure(false)
+		post._cool = 0.0
+		other._cool = 0.0
+		return came
+	check(not side_show.call(Vector3(0, 0, -30)), "a real enemy beyond it, on the same side: no figure")
+	check(not side_show.call(Vector3(-12, 0, -9)), "53 degrees off is still his side: no figure")
+	check(side_show.call(Vector3(-15, 0, -4)), "75 degrees off is another side: the figure may come")
+	player.global_position = Vector3(0, 0, -8)
+	player.look_towards(Vector3(0, 1.35, 10))
+	check(not side_show.call(Vector3(-5, 0, -10)), "a real one beside the place, though 68 degrees off: no figure")
+	player.global_position = Vector3.ZERO
+	player.look_towards(away)
+	check(side_show.call(Vector3(0, 0, -43)), "an enemy past 40 m does not close the side")
+	real.visible = false
+	check(side_show.call(Vector3(0, 0, -30)), "an enemy out of the scene (the squad before the flare) does not count")
+	real.visible = true
+	# Hidden from him behind a wall, he does not close the side - else a figure
+	# would tell where nobody hides; beside the place he does, hidden or not.
+	var screen := CSGBox3D.new()
+	screen.size = Vector3(3, 1.2, 0.3)
+	screen.position = Vector3(-6, 0.6, -4.5)
+	screen.use_collision = true
+	root.add_child(screen)
+	await frames(3)
+	check(not side_show.call(Vector3(-12, 0, -9)), "a real one behind a low wall, his head above it, is seen: no figure")
+	screen.size = Vector3(3, 5, 0.3)
+	screen.position = Vector3(-6, 2.5, -4.5)
+	await frames(3)
+	check(side_show.call(Vector3(-12, 0, -9)), "a real one behind a wall, out of his sight, does not close the side")
+	screen.position = Vector3(-5, 2.5, -10)
+	await frames(3)
+	check(not side_show.call(Vector3(-6, 0, -12)), "a real one hidden beside the place still keeps the figure away")
+	screen.queue_free()
+	await frames(2)
+	# A real one comes to the side of a standing figure: it goes as when the
+	# panic eases - only out of his view.
+	real.global_position = Vector3(-15, 0, -4)
+	var stood := post.try_show(player)
+	gone.clear()
+	real.global_position = Vector3(0, 0, -30)
+	for f in 3:
+		await get_tree().process_frame
+	check(stood and not post.shown and gone == [false],
+			"a real enemy comes to its side: the figure goes while he is not looking", gone)
+	post._cool = 0.0
+	other._cool = 0.0
+	real.global_position = Vector3(-15, 0, -4)
+	stood = post.try_show(player)
+	_look_aside(player, chest, 25.0)
+	real.global_position = Vector3(0, 0, -30)
+	for f in 5:
+		await get_tree().process_frame
+	var kept := stood and post.shown and post.in_view(player.camera)
+	gone.clear()
+	player.look_towards(away)
+	for f in 3:
+		await get_tree().process_frame
+	check(kept and not post.shown and gone == [false],
+			"in his view it does not vanish when a real enemy comes; it goes once he looks away", [kept, gone])
+	real.queue_free()
 	PanicSystem.reset()
 	root.queue_free()
 	await frames(2)

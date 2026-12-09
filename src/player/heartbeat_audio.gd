@@ -1,5 +1,6 @@
 extends AudioStreamPlayer
-## Synthesized heartbeat ("lub-dub") on PanicSystem's clock.
+## Synthesized heartbeat ("lub-dub") on PanicSystem's clock, with a click
+## small speakers play (CLICK).
 ## Placeholder until a recorded sound from docs/ASSETS_AND_REFS.md is chosen.
 ##
 ## A frame pushed into the generator is heard only after everything already
@@ -81,8 +82,8 @@ const MIX_BLOCK := 512  # output frames
 const HOLD_BLOCKS := 1024
 ## When the queue is (nearly) empty - the first push, or the first after it
 ## ran dry - the engine plays zeros until push_buffer, so every frame pushed is
-## heard as much later as synth() takes (0.7-0.8 us a frame on the laptop the
-## game is made on: 3 ms for the whole queue, more on a slower one). Then the
+## heard as much later as synth() takes (0.8-1 us a frame on the laptop the
+## game is made on: 4 ms for the whole queue, more on a slower one). Then the
 ## first HEAD_FRAMES go in at once, and the rest behind them.
 const HEAD_FRAMES := 512
 ## The queue ran dry less than this after the newest beat began to be heard:
@@ -91,6 +92,19 @@ const HEAD_FRAMES := 512
 const CUT_HEARD := 0.015
 ## A thump lasts this long.
 const THUMP_LEN := 0.15
+## The click of the first sound (docs/ARCHITECTURE.md, «Щелчок удара»): the
+## thump is 48 Hz, below what a laptop's or a phone's speaker plays (theirs
+## start around 300 and 700 Hz), so on them the heart was all but silent. A
+## short CLICK_HZ click on the thump's crest (4.9 ms in) is what they play.
+## There the thump's own slope is near nought, so the beat is never steeper
+## than the thump starts (TAU * 48 a second at loudness 1): the seam bound of
+## the tests and of tools/heart_sync_probe.gd stands (0.89 of it in the
+## click; 0.076 is the loudest that fits). It is over before CUT_HEARD: a beat
+## cut later was heard on any speaker.
+const CLICK := 0.065
+const CLICK_HZ := 700.0
+const CLICK_AT := 0.0024
+const CLICK_LEN := 0.005
 
 @onready var _player := get_parent() as Player
 
@@ -479,10 +493,12 @@ static func dub_delay(period: float) -> float:
 	return minf(DUB_DELAY, DUB_SHARE * period)
 
 
-## The heart's sound at loudness 1, `t` s after a beat: the thump and, `dub`
-## s later, the second, softer one.
+## The heart's sound at loudness 1, `t` s after a beat: the thump with its
+## click and, `dub` s later, the second, softer one (no click: the breath is
+## judged on the first, and two clicks would pass for two beats). Past the
+## click it is not called: synth() runs this for every voice of every frame.
 static func beat_sound(t: float, dub: float) -> float:
-	return _thump(t) + 0.7 * _thump(t - dub)
+	return _thump(t) + 0.7 * _thump(t - dub) + (_click(t) if t <= CLICK_AT + CLICK_LEN else 0.0)
 
 
 ## Loudness of the beats now: from the panic, and not below HOLD_AMP while
@@ -499,3 +515,13 @@ static func _thump(t: float) -> float:
 	if t < 0.0 or t > THUMP_LEN:
 		return 0.0
 	return sin(TAU * 48.0 * t) * exp(-t * 30.0)
+
+
+## The click, `t` s after a beat: CLICK_LEN of CLICK_HZ under a raised-cosine
+## (Hann) envelope from CLICK_AT on - it starts and ends at nought: no seam.
+static func _click(t: float) -> float:
+	var u := t - CLICK_AT
+	if u < 0.0 or u > CLICK_LEN:
+		return 0.0
+	var w := sin(PI * u / CLICK_LEN)
+	return CLICK * w * w * sin(TAU * CLICK_HZ * u)

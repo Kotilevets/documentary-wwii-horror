@@ -11,6 +11,8 @@ extends Node3D
 ##   behind something counts as out of view - so he never sees it appear.
 ##   One at a time in a level; after one is seen through the place keeps
 ##   quiet for a while, and so do the others.
+##   Never on the side of a real enemy he could see, nor near any enemy
+##   (enemy_side): looked at and gone, it would hide him, or pass for him.
 ##   A cut takes it away at once: safety or a memory begins (sepia), or a
 ##   document is in his hands - the picture changes anyway.
 ##   Only the boy sees it: no body, no noise, no light, nothing for Stealth,
@@ -62,6 +64,14 @@ const MIN_DRAWN := 0.5
 @export var level_quiet: float = 20.0
 ## Chance to show up each time it could; a miss waits a few seconds.
 @export_range(0.0, 1.0) var chance: float = 0.7
+## Never on a real enemy's side (docs/ARCHITECTURE.md, «Фигура краем глаза»,
+## «Не в стороне настоящего врага»): not within this many degrees, over the
+## ground from the boy's eyes, of an enemy he could see, nearer him than
+## enemy_range...
+@export var enemy_side_deg: float = 60.0
+@export var enemy_range: float = 40.0
+## ...and never this near any enemy, seen or not.
+@export var enemy_clear: float = 8.0
 
 var shown := false
 ## The ordinary thing (null for Disguise.NONE).
@@ -115,7 +125,7 @@ func _process(delta: float) -> void:
 		var d := cam.global_position.distance_to(global_position)
 		if d < too_close or looked_at(cam):
 			_hide_figure(true)
-		elif not _holds() and not in_view(cam):
+		elif (not _holds() or enemy_side(cam)) and not in_view(cam):
 			_hide_figure(false)
 		return
 	if _cool > 0.0 or not _holds() or PanicSystem.level < threshold:
@@ -137,7 +147,7 @@ func try_show(p: Player) -> bool:
 			return false
 	var cam := p.camera
 	var d := cam.global_position.distance_to(global_position)
-	if d < near or d > far or in_view(cam):
+	if d < near or d > far or enemy_side(cam) or in_view(cam):
 		return false
 	if _rng.randf() > chance:
 		_cool = 4.0
@@ -178,6 +188,40 @@ func looked_at(cam: Camera3D) -> bool:
 		if to.length() < 0.01:
 			return true
 		if ahead.angle_to(to) <= limit and _clear_sight(cam, point):
+			return true
+	return false
+
+
+## Is a real enemy on this place's side, seen from `cam`? One nearer the boy
+## than enemy_range whom he could see from there, within enemy_side_deg of the
+## place over the ground; or any enemy within enemy_clear of the place, seen or
+## not. Looked at and gone, a figure there would tell him that side is clear,
+## or he would take the real one for it. Enemies hidden from him do not close
+## the side - else a figure would tell where nobody hides; enemies out of the
+## scene (the squad before the flare: InvasionSequence._set_present) do not
+## count at all.
+func enemy_side(cam: Camera3D) -> bool:
+	var eye := cam.global_position
+	var flat := Vector3(1, 0, 1)
+	var to_place := (global_position - eye) * flat
+	var limit := deg_to_rad(enemy_side_deg)
+	for n in get_tree().get_nodes_in_group("enemies"):
+		var e := n as Enemy
+		if e == null or not e.is_visible_in_tree():
+			continue
+		if ((e.global_position - global_position) * flat).length() < enemy_clear:
+			return true
+		var to_enemy := (e.global_position - eye) * flat
+		if to_enemy.length() <= enemy_range and to_place.angle_to(to_enemy) < limit and _sees(cam, e):
+			return true
+	return false
+
+
+## Could the boy see `e` from `cam`, wherever he looks: the middle of the body
+## or the head as fear draws it, with nothing in between.
+func _sees(cam: Camera3D, e: Enemy) -> bool:
+	for h: float in [0.5 * e.eye_height, e.eye_height]:
+		if _clear_sight(cam, e.drawn_point(e.global_position + Vector3.UP * h)):
 			return true
 	return false
 

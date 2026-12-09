@@ -53,7 +53,9 @@ const QUIET := 0.15
 const SEAM := 2.0
 ## Steepest a thump starts, per second at loudness 1: sin(TAU * 48 t) *
 ## exp(-30 t) at t = 0. The second sound comes when the first has died to a
-## tenth, so the two never add up to much more.
+## tenth, so the two never add up to much more. The click on the thump's crest
+## (HeartbeatAudio.CLICK) stays under it (_test_heartbeat checks it), so this
+## bounds the whole beat.
 const STEEPEST := TAU * 48.0
 ## The heart's loudness glides and is heard ~0.2 s after it is pushed.
 const BOUND_S := 0.5
