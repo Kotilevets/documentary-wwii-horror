@@ -73,6 +73,17 @@ var _ending := false
 ## Seconds the player has spent in the forest with nobody on their heels.
 var _forest_calm := 0.0
 var _in_forest := false
+## Below this (m, his feet) the boy has fallen through a seam: every level's
+## floor is at y 0 (docs/ARCHITECTURE.md, «Уровни: общий класс», «Край карты
+## и падение»). Hiding places below it (a cellar) do not count: hidden, the
+## net does nothing.
+const FALL_Y := -2.0
+## How often the place he stands on is remembered (s).
+const GROUND_SAMPLE := 0.5
+## The last two places he stood on the ground, GROUND_SAMPLE apart.
+var _ground_last := Vector3.INF
+var _ground_prev := Vector3.INF
+var _ground_clock := 0.0
 var _documents_total := 0
 ## Index in `checkpoints` of the last one reached (-1: none).
 var checkpoint_index := -1
@@ -141,6 +152,7 @@ func _ready() -> void:
 		_restore_checkpoint()
 	else:
 		_checkpoint = {}
+	_reset_ground()
 	_apply_debug_args.call_deferred()
 
 
@@ -366,6 +378,8 @@ func _apply_debug_args() -> void:
 					GameState.apply_settings()
 			_:
 				_debug_arg(key, value)
+	# --spawn, --pos and the level's own arguments may have moved him.
+	_reset_ground()
 
 
 ## Level-specific debug arguments.
@@ -435,6 +449,7 @@ func _on_mine(mine: TripwireMine) -> void:
 func _physics_process(delta: float) -> void:
 	if _ending:
 		return
+	_watch_fall(delta)
 	_check_checkpoints()
 	if not _in_forest:
 		return
@@ -444,6 +459,46 @@ func _physics_process(delta: float) -> void:
 	_forest_calm += delta
 	if _forest_calm >= forest_calm_needed:
 		_on_reached_forest()
+
+
+## The fall net: a boy below FALL_Y comes back behind black to where he stood
+## a moment before. Not a capture: no reload, the checkpoint, the satchel and
+## the panic stay.
+func _watch_fall(delta: float) -> void:
+	if player.is_hidden or player.is_seated or player.seized:
+		return
+	if player.global_position.y < FALL_Y:
+		_return_from_fall()
+		return
+	_ground_clock += delta
+	if player.is_on_floor() and _ground_clock >= GROUND_SAMPLE:
+		_ground_clock = 0.0
+		_remember_ground(player.global_position)
+
+
+func _remember_ground(at: Vector3) -> void:
+	_ground_prev = _ground_last
+	_ground_last = at
+
+
+## The level has put him somewhere (start, checkpoint, --spawn, --pos): the
+## places he stood before are not his any more.
+func _reset_ground() -> void:
+	_ground_last = player.global_position
+	_ground_prev = Vector3.INF
+	_ground_clock = 0.0
+
+
+## Back to the earlier of the two places: the last may be the lip he fell from.
+func _return_from_fall() -> void:
+	var back: Vector3 = _ground_prev if _ground_prev != Vector3.INF else _ground_last
+	_log_failure("fell", "-")
+	player.velocity = Vector3.ZERO
+	player.global_position = back
+	_ground_last = back
+	_ground_prev = Vector3.INF
+	_ground_clock = 0.0
+	fade_from_black()
 
 
 ## May a memory break in now (TraumaEcho, docs/ARCHITECTURE.md, «Вторжение

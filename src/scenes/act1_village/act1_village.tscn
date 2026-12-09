@@ -1,4 +1,4 @@
-[gd_scene load_steps=39 format=3]
+[gd_scene load_steps=42 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/act1_village/act1_village.gd" id="1_level"]
 [ext_resource type="Script" path="res://src/props/board_floor.gd" id="bf_boards"]
@@ -55,7 +55,17 @@ size = Vector3(5, 2.6, 4)
 size = Vector3(4.4, 1.5, 5.6)
 
 [sub_resource type="BoxShape3D" id="Shape_forest_zone"]
-size = Vector3(44, 4, 8)
+size = Vector3(63, 4, 16.5)
+
+[sub_resource type="PlaneMesh" id="Mesh_far_ground"]
+material = ExtResource("m_ground")
+size = Vector2(240, 240)
+
+[sub_resource type="BoxShape3D" id="Shape_edge_side"]
+size = Vector3(1, 6, 74)
+
+[sub_resource type="BoxShape3D" id="Shape_edge_end"]
+size = Vector3(65, 6, 1)
 
 [node name="Act1Village" type="Node3D"]
 script = ExtResource("1_level")
@@ -363,7 +373,47 @@ position = Vector3(0, 1, -35)
 script = ExtResource("12_safe")
 
 [node name="Shape" type="CollisionShape3D" parent="ForestEdge"]
+position = Vector3(0, 0, -4.25)
 shape = SubResource("Shape_forest_zone")
+
+[node name="FarGround" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.05, -10)
+cast_shadow = 0
+mesh = SubResource("Mesh_far_ground")
+
+[node name="Edges" type="Node3D" parent="."]
+
+[node name="West" type="StaticBody3D" parent="Edges"]
+position = Vector3(-32, 3, -11.5)
+collision_layer = 32
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Edges/West"]
+shape = SubResource("Shape_edge_side")
+
+[node name="East" type="StaticBody3D" parent="Edges"]
+position = Vector3(32, 3, -11.5)
+collision_layer = 32
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Edges/East"]
+shape = SubResource("Shape_edge_side")
+
+[node name="North" type="StaticBody3D" parent="Edges"]
+position = Vector3(0, 3, -48)
+collision_layer = 32
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Edges/North"]
+shape = SubResource("Shape_edge_end")
+
+[node name="South" type="StaticBody3D" parent="Edges"]
+position = Vector3(0, 3, 25)
+collision_layer = 32
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Edges/South"]
+shape = SubResource("Shape_edge_end")
 
 [node name="SignalFlare" parent="." instance=ExtResource("11_flare")]
 position = Vector3(22, 0, -16)

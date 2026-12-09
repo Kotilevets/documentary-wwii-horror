@@ -112,6 +112,8 @@ func _run() -> void:
 	await _group(_test_phantom_figures)
 	await _group(_test_memory)
 	await _group(_test_forest_ending)
+	await _group(_test_map_edge)
+	await _group(_test_fall_back)
 	await _group(_test_night_dream)
 	await _group(_test_act2)
 	await _group(_test_act2_checkpoints)
@@ -3064,6 +3066,10 @@ func _test_failure_log() -> void:
 			== "caught act2_road by Policeman (seen, 9 m) boy 3 -30 open", "the capture line: the act, who and how, where")
 	check(LevelBase.failure_text("mine", "act2_road", "Wire1", Vector3(8.6, 0, -47.2), "open")
 			== "mine act2_road Wire1 boy 9 -47 open", "the mine line: which wire, where")
+	check(LevelBase.failure_text("fell", "act1_village", "-", Vector3(-33.4, -3, -10.2), "open")
+			== "fell act1_village - boy -33 -10 open", "the fall line: where he fell through")
+	check(FileAccess.get_file_as_string("res://src/scenes/level_base.gd").contains('\t_log_failure("fell", "-")\n'),
+			"a fall through a seam writes its line")
 	var w := await _search_world()
 	var player := w.player as Player
 	var soldier := w.soldier as Enemy
@@ -7685,6 +7691,175 @@ func _test_forest_ending() -> void:
 		await get_tree().process_frame
 	check(finished[0] and (level.get_node("Overlay/Caption") as Label).text.contains("из 2"),
 			"the end card counts the documents", (level.get_node("Overlay/Caption") as Label).text)
+	level.queue_free()
+	await frames(2)
+
+## The edges of Act I (docs/ARCHITECTURE.md, «Уровни: общий класс», «Край
+## карты и падение»): four invisible walls stop the boy and the enemies, not
+## sight or light; the ground goes on behind them as a picture only; the
+## forest zone reaches the north wall, so every way into the forest ends there.
+func _test_map_edge() -> void:
+	PanicSystem.reset()
+	Perception.reset()
+	var level := LEVEL.instantiate()
+	level.play_intro = false
+	level.forest_calm_needed = 1000.0
+	level.next_level = ""
+	add_child(level)
+	await frames(3)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.set_physics_process(false)
+	var player := level.get_node("Player") as Player
+	player.get_node("BreathControl").set_physics_process(false)
+	for side in ["West", "East", "North", "South"]:
+		var w := level.get_node_or_null("Edges/" + side) as StaticBody3D
+		var shapes := 0
+		var drawn := 0
+		if w != null:
+			for c in w.get_children():
+				if c is CollisionShape3D:
+					shapes += 1
+				elif c is VisualInstance3D:
+					drawn += 1
+		check(w != null and w.collision_layer == Stealth.SEE_THROUGH_LAYER and w.collision_mask == 0
+				and shapes == 1 and drawn == 0,
+				"Act I: the %s edge is an invisible barrier that sight and light pass" % side,
+				[w.collision_layer, w.collision_mask, shapes, drawn] if w != null else "missing")
+	# Rays out of the act at the boy's knees and chest: each meets its wall.
+	var space := (level as Node3D).get_world_3d().direct_space_state
+	var rays := {
+		"West": [[Vector3(-30, 0, 20), Vector3.LEFT], [Vector3(-30, 0, -10), Vector3.LEFT],
+				[Vector3(-30, 0, -45), Vector3.LEFT]],
+		"East": [[Vector3(30, 0, 20), Vector3.RIGHT], [Vector3(30, 0, -10), Vector3.RIGHT],
+				[Vector3(30, 0, -45), Vector3.RIGHT]],
+		"North": [[Vector3(-28, 0, -46), Vector3.FORWARD], [Vector3(0, 0, -46), Vector3.FORWARD],
+				[Vector3(28, 0, -46), Vector3.FORWARD]],
+		"South": [[Vector3(-28, 0, 23), Vector3.BACK], [Vector3(0, 0, 23), Vector3.BACK],
+				[Vector3(28, 0, 23), Vector3.BACK]],
+	}
+	for side in rays:
+		var held := true
+		var missed: Array = []
+		for r in rays[side]:
+			for h in [0.3, 1.0]:
+				var from: Vector3 = (r[0] as Vector3) + Vector3.UP * h
+				var q := PhysicsRayQueryParameters3D.create(from, from + (r[1] as Vector3) * 3.0, player.collision_mask)
+				var hit := space.intersect_ray(q)
+				if hit.is_empty() or hit.collider != level.get_node_or_null("Edges/" + side):
+					held = false
+					missed.append(from)
+		check(held, "Act I: the %s wall stops the boy all along the edge" % side, missed)
+	# Everything the act places stands inside the walls.
+	var outside: Array = []
+	var placed: Array[Node] = level.get_node("Spawns").get_children()
+	placed.append_array(get_tree().get_nodes_in_group("enemies"))
+	for n in level.get_children():
+		if str(n.name).begins_with("Patrol"):
+			placed.append_array(n.get_children())
+	for n in placed:
+		var p := (n as Node3D).global_position
+		if absf(p.x) > 31.0 or p.z < -47.0 or p.z > 24.0:
+			outside.append([n.name, p])
+	check(outside.is_empty() and placed.size() > 10, "Act I: every start, patrol point and enemy is inside the walls",
+			outside)
+	# The ground goes on behind the walls as a picture: no void, nothing to stand on.
+	var far := level.get_node_or_null("FarGround") as MeshInstance3D
+	var far_box := far.global_transform * far.get_aabb() if far != null else AABB()
+	check(far != null and far.find_children("*", "CollisionObject3D", true, false).is_empty()
+			and far_box.position.x < -80.0 and far_box.end.x > 80.0
+			and far_box.position.z < -90.0 and far_box.end.z > 70.0
+			and far_box.end.y < 0.0 and far_box.end.y > -0.1,
+			"Act I: behind the walls the ground goes on into the fog, a picture only, just under the real ground",
+			far_box)
+	# Enemies cannot be sent out either: a path to beyond the west wall stops at it.
+	var nav := level.get_node("Navigation") as RuntimeNavRegion
+	await _until(func() -> bool: return nav.is_baked, 20.0)
+	var path := NavigationServer3D.map_get_path(nav.get_navigation_map(), Vector3(0, 0, -10), Vector3(-40, 0, -10), true)
+	check(nav.is_baked and path.size() > 1 and path[path.size() - 1].x > -31.6,
+			"Act I: the navmesh ends at the wall, so nobody is sent beyond it",
+			path[path.size() - 1] if path.size() > 0 else "no path")
+	# Every way into the forest is in the forest zone, right up to the north wall.
+	var field := Vector3(0, 0.1, -25)
+	for p in [Vector3(-31, 0.1, -47), Vector3(31, 0.1, -47), Vector3(0, 0.1, -46.5),
+			Vector3(-31, 0.1, -32), Vector3(31, 0.1, -32), Vector3(20, 0.1, -35)]:
+		player.global_position = field
+		await frames(4)
+		var before: bool = level._in_forest
+		player.global_position = p
+		await frames(4)
+		check(not before and level._in_forest, "Act I: %s is in the forest, the field is not" % str(p),
+				[before, level._in_forest])
+	level.queue_free()
+	await frames(2)
+
+
+## The fall net (docs/ARCHITECTURE.md, «Уровни: общий класс», «Край карты и
+## падение»): through a seam below FALL_Y he comes back behind black to where he
+## stood a moment before; not a capture; nothing while hidden, seated or seized.
+func _test_fall_back() -> void:
+	PanicSystem.reset()
+	Perception.reset()
+	var level := LEVEL.instantiate()
+	level.play_intro = false
+	level.next_level = ""
+	add_child(level)
+	await frames(3)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.set_physics_process(false)
+	var player := level.get_node("Player") as Player
+	player.get_node("BreathControl").set_physics_process(false)
+	var fade := level.get_node("Overlay/Fade") as ColorRect
+	var center := (level.get_node("Spawns/Center") as Node3D).global_position
+	player.global_position = center
+	await _wait(1.6)
+	check(player.global_position.distance_to(center) < 0.1 and fade.modulate.a < 0.05
+			and Vector2(level._ground_last.x, level._ground_last.z).distance_to(Vector2(center.x, center.z)) < 0.1,
+			"on the ground he stays put, and the net remembers where he stands",
+			[player.global_position, fade.modulate.a, level._ground_last])
+	var a := center
+	var b := center + Vector3(1.0, 0, 0)
+	level._remember_ground(a)
+	level._remember_ground(b)
+	var cp: int = level.checkpoint_index
+	var calm: float = PanicSystem.level
+	player.global_position = b + Vector3(0, -3, 0)
+	player.velocity = Vector3(0, -20, 0)
+	await frames(2)
+	check(player.global_position.distance_to(a) < 0.3 and fade.modulate.a > 0.8,
+			"a fall brings him back behind black to where he stood before the last place (the lip)",
+			[player.global_position, fade.modulate.a])
+	check(not level._ending and level.checkpoint_index == cp and is_equal_approx(PanicSystem.level, calm),
+			"a fall is not a capture: no reload, the checkpoint and the panic stay",
+			[level._ending, level.checkpoint_index, PanicSystem.level])
+	player.global_position = a + Vector3(0, -3, 0)
+	await frames(2)
+	check(player.global_position.distance_to(a) < 0.3, "with no earlier place, back to the last one",
+			player.global_position)
+	for flag in ["is_hidden", "is_seated", "seized"]:
+		player.global_position = a
+		await frames(2)
+		player.set(flag, true)
+		player.global_position = a + Vector3(0, -3, 0)
+		await frames(3)
+		var stayed := player.global_position.y < -2.5
+		player.set(flag, false)
+		await frames(2)
+		check(stayed and player.global_position.distance_to(a) < 0.3,
+				"%s: the net leaves him be, and takes him back once it is over" % flag, player.global_position)
+	var c := center + Vector3(0, 0, 1.5)
+	player.global_position = c
+	level._reset_ground()
+	level._ground_prev = a
+	level._reset_ground()
+	player.global_position = c + Vector3(0, -3, 0)
+	await frames(2)
+	check(player.global_position.distance_to(c) < 0.3,
+			"where the level puts him is where a fall takes him back, not where he stood before",
+			player.global_position)
+	var src := FileAccess.get_file_as_string("res://src/scenes/level_base.gd")
+	check(src.contains("\t_reset_ground()\n\t_apply_debug_args.call_deferred()")
+			and src.contains("\t\t\t\t_debug_arg(key, value)\n\t# --spawn, --pos and the level's own arguments may have moved him.\n\t_reset_ground()\n"),
+			"the start, a checkpoint and --spawn or --pos reset the places the net remembers")
 	level.queue_free()
 	await frames(2)
 
