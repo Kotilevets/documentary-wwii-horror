@@ -844,6 +844,51 @@ static func synth(kind: String) -> AudioStreamWAV:
 				lp2 = lerpf(lp2, lp, 0.3)
 				var env := sin(PI * minf(t / 0.6, 0.5)) if t < 0.3 else maxf(1.0 - (t - 0.3) / 0.2, 0.0)
 				samples.append(lp2 * env * 1.6)
+		"pivot":
+			# A man turning on his heel to go and look (docs/ARCHITECTURE.md,
+			# "Идёт посмотреть и бросил искать"): the heel takes his weight - a
+			# soft low knock, under a step's - and the sole twists on the ground,
+			# a dull grind catching and slipping on grit for a quarter of a
+			# second, the coat swinging round. No metal (whether and how the
+			# boots were shod is unconfirmed), no voice, no breath. Mostly below
+			# 700 Hz: it comes through a wall or the cellar boards; the 190 Hz
+			# part carries on laptop speakers.
+			var g1 := 0.0
+			var g2 := 0.0
+			for i in int(0.34 * MIX_RATE):
+				var t := float(i) / MIX_RATE
+				g1 = lerpf(g1, rng.randf_range(-1, 1), 0.12)
+				g2 = lerpf(g2, g1, 0.12)
+				var x := sin(TAU * (88.0 - 30.0 * t) * t) * exp(-t * 34.0) * 0.45
+				var s := t - 0.03
+				if s >= 0.0:
+					var twist := minf(s / 0.04, 1.0) * (1.0 if t < 0.27 else maxf(1.0 - (t - 0.27) / 0.06, 0.0))
+					var grip := 0.55 + 0.45 * absf(sin(TAU * 17.0 * s + 2.0 * sin(TAU * 5.0 * s)))
+					x += (g2 * 4.2 + sin(TAU * 190.0 * t) * 0.08) * twist * grip
+				if t > 0.12 and t < 0.3:
+					x += (g1 - g2) * sin(PI * (t - 0.12) / 0.18) * 0.18
+				samples.append(x * 0.8)
+		"settle":
+			# A man giving the search up (docs/ARCHITECTURE.md, "Идёт посмотреть
+			# и бросил искать"): no breath, no voice - his body lets go: coat and
+			# kit sag back onto him in a slow rustle with two soft dull knocks,
+			# then his weight drops back on his heels. It swells in, unlike the
+			# shove of "lunge"; no named object. Mostly below 700 Hz, like the turn.
+			var g1 := 0.0
+			var g2 := 0.0
+			for i in int(0.62 * MIX_RATE):
+				var t := float(i) / MIX_RATE
+				g1 = lerpf(g1, rng.randf_range(-1, 1), 0.1)
+				g2 = lerpf(g2, g1, 0.1)
+				var x := g2 * 3.2 * sin(PI * minf(t / 0.5, 1.0)) * (0.7 + 0.3 * sin(TAU * 4.0 * t))
+				for tk: float in [0.2, 0.33]:
+					var u := t - tk
+					if u >= 0.0:
+						x += sin(TAU * 150.0 * u) * minf(u / 0.012, 1.0) * exp(-u * 30.0) * 0.35
+				var h := t - 0.42
+				if h >= 0.0:
+					x += sin(TAU * (80.0 - 25.0 * h) * h) * minf(h / 0.015, 1.0) * exp(-h * 26.0) * 0.4
+				samples.append(x * (1.0 if t < 0.58 else maxf(1.0 - (t - 0.58) / 0.04, 0.0)))
 		"lunge":
 			# A man breaking into a run (docs/ARCHITECTURE.md, "Заметили"): the
 			# shove off the ground, the sole grinding as it pushes, the dull

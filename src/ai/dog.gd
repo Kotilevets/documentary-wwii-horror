@@ -62,6 +62,19 @@ func _on_alerted() -> void:
 	bark()
 
 
+## Off its handler's heel to go and look: no heel to turn on and no stop -
+## its nose leads it (docs/ARCHITECTURE.md, "Идёт посмотреть и бросил
+## искать"). Its sign is its bark; whether it sniffs here is decided together
+## with a sniff and a whine before its trail bark.
+func _on_went_to_look() -> void:
+	pass
+
+
+## Back to heel after a search: no sound of its own (its paws trot back).
+func _on_gave_up() -> void:
+	pass
+
+
 func _gait_body() -> Gait.Body:
 	return Gait.Body.DOG
 

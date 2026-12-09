@@ -96,6 +96,7 @@ func _run() -> void:
 	await _group(_test_hearing_walls)
 	await _group(_test_capture)
 	await _group(_test_spotted)
+	await _group(_test_went_to_look)
 	await _group(_test_failure_log)
 	await _group(_test_far_edge)
 	await _group(_test_posted)
@@ -1538,6 +1539,45 @@ func _energy(pcm: PackedFloat32Array, from: float, to: float) -> float:
 	for i in range(a, b):
 		e += pcm[i] * pcm[i]
 	return e / maxf(b - a, 1)
+
+
+## Share of the whole sound's energy between two moments, seconds.
+func _energy_share(pcm: PackedFloat32Array, from: float, to: float) -> float:
+	var e_all := 0.0
+	var e_part := 0.0
+	for i in pcm.size():
+		var t := float(i) / Sfx.MIX_RATE
+		e_all += pcm[i] * pcm[i]
+		if t >= from and t < to:
+			e_part += pcm[i] * pcm[i]
+	return e_part / maxf(e_all, 1e-9)
+
+
+## Share of the energy left through a one-pole low-pass at Sfx.OCCLUDED_HZ:
+## above 0.5 the sound comes through a wall or the cellar boards, duller.
+func _low_share(pcm: PackedFloat32Array) -> float:
+	var low := 0.0
+	var whole := 0.0
+	var y := 0.0
+	var a := 1.0 - exp(-TAU * Sfx.OCCLUDED_HZ / float(Sfx.MIX_RATE))
+	for x: float in pcm:
+		y += (x - y) * a
+		low += y * y
+		whole += x * x
+	return low / maxf(whole, 1e-9)
+
+
+## Loudness of a placeholder as heard: the RMS of its loudest `win` seconds.
+func _loudest(pcm: PackedFloat32Array, win: float) -> float:
+	var n := maxi(int(win * Sfx.MIX_RATE), 1)
+	var e := 0.0
+	var best := 0.0
+	for i in pcm.size():
+		e += pcm[i] * pcm[i]
+		if i >= n:
+			e -= pcm[i - n] * pcm[i - n]
+		best = maxf(best, e)
+	return sqrt(maxf(best, 0.0) / n)
 
 
 func _test_navigation_and_dog() -> void:
@@ -3081,29 +3121,13 @@ func _test_spotted() -> void:
 	# the gasp is short and ends in silence.
 	var lunge := _pcm(Sfx.stream_for("enemy_break_run") as AudioStreamWAV)
 	var startle := _pcm(Sfx.stream_for("breath_startle") as AudioStreamWAV)
-	var low := 0.0
-	var whole := 0.0
-	var y := 0.0
-	var a := 1.0 - exp(-TAU * Sfx.OCCLUDED_HZ / float(Sfx.MIX_RATE))
-	for x: float in lunge:
-		y += (x - y) * a
-		low += y * y
-		whole += x * x
-	var share := func(pcm: PackedFloat32Array, from: float, to: float) -> float:
-		var e_all := 0.0
-		var e_part := 0.0
-		for i in pcm.size():
-			var t := float(i) / Sfx.MIX_RATE
-			e_all += pcm[i] * pcm[i]
-			if t >= from and t < to:
-				e_part += pcm[i] * pcm[i]
-		return e_part / maxf(e_all, 1e-9)
 	var lunge_len := lunge.size() / float(Sfx.MIX_RATE)
-	check(lunge_len >= 0.35 and lunge_len <= 0.5 and whole > 0.0 and low / whole > 0.5,
-			"the break into a run is low enough to come through a wall", [lunge_len, low / maxf(whole, 1e-9)])
+	var lunge_low := _low_share(lunge)
+	check(lunge_len >= 0.35 and lunge_len <= 0.5 and lunge_low > 0.5,
+			"the break into a run is low enough to come through a wall", [lunge_len, lunge_low])
 	# 0.2-0.34 s: the shove and the knocks of kit have died away, only the
 	# sole still grinds (4.3 % of the placeholder; a lone thud leaves ~0.1 %).
-	var grind: float = share.call(lunge, 0.2, 0.34)
+	var grind := _energy_share(lunge, 0.2, 0.34)
 	check(grind >= 0.02, "and it is no single step: the sole still grinds after the shove", grind)
 	check(startle.size() > 0 and startle.size() <= int(0.3 * Sfx.MIX_RATE) and absf(startle[startle.size() - 1]) < 0.01,
 			"his start is a short gasp that ends in silence", startle.size())
@@ -3327,6 +3351,337 @@ func _test_spotted() -> void:
 	scene.queue_free()
 	await frames(2)
 
+	Sfx.played.disconnect(on_sound)
+	Stealth.noise_emitted.disconnect(on_noise)
+	PanicSystem.reset()
+	await _wait(1.0)  # let the last sounds end before the next test
+
+
+# --- goes to look, gave up -------------------------------------------------------
+
+## Off his round to go and look, and giving the search up, are heard
+## (docs/ARCHITECTURE.md, "Идёт посмотреть и бросил искать"): a turn on his
+## heel at his feet and a stop to listen, uneven but the same every run; his
+## coat and kit settling when the search runs out. Not at an alarm, from a
+## search, at a staged stand-down, from a soldier off the scene or from the
+## dog; no noise for the enemies, no start; a hiding place waits for the stop,
+## and a check under way goes first.
+func _test_went_to_look() -> void:
+	PanicSystem.reset()
+	Stealth.clear_scent()
+	var heard: Array[Dictionary] = []
+	var on_sound := func(id: String, p: AudioStreamPlayer3D) -> void:
+		heard.append({"id": id, "bus": String(p.bus), "pos": p.global_position})
+	var of := func(id: String) -> Array[Dictionary]:
+		var out: Array[Dictionary] = []
+		for e: Dictionary in heard:
+			if e["id"] == id:
+				out.append(e)
+		return out
+	var noise := [0]  # anyone's but the boy's
+	var on_noise := func(_pos: Vector3, _loud: float, source: Node) -> void:
+		if not (source is Player):
+			noise[0] += 1
+	Sfx.played.connect(on_sound)
+	Stealth.noise_emitted.connect(on_noise)
+	var put := func(e: Enemy, pos: Vector3, yaw: float) -> void:
+		e.global_position = pos
+		e.rotation.y = yaw
+		e._post = e.global_transform
+
+	# The sounds: of the world, louder than a step and quieter than the run,
+	# through a wall; a twist of the sole, not a footfall; a settling that
+	# swells in, not a shove.
+	check(Sfx.bus_of("enemy_pivot") == Sfx.WORLD_BUS and Sfx.bus_of("enemy_settle") == Sfx.WORLD_BUS,
+			"the turn and the settling are sounds of the world: muffled in hiding, behind walls, under the ambience volume")
+	var pivot := _pcm(Sfx.stream_for("enemy_pivot") as AudioStreamWAV)
+	var settle := _pcm(Sfx.stream_for("enemy_settle") as AudioStreamWAV)
+	var lunge := _pcm(Sfx.stream_for("enemy_break_run") as AudioStreamWAV)
+	var boot := _pcm(Sfx.stream_for("step_boot") as AudioStreamWAV)
+	# As heard: the loudest tenth of a second at the bank's volume; a walking
+	# step plays at 0.6 of it (Gait._footfall).
+	var step_loud := _loudest(boot, 0.1) * db_to_linear(Sfx.volume_of("step_boot")) * 0.6
+	var pivot_loud := _loudest(pivot, 0.1) * db_to_linear(Sfx.volume_of("enemy_pivot"))
+	var settle_loud := _loudest(settle, 0.1) * db_to_linear(Sfx.volume_of("enemy_settle"))
+	var run_loud := _loudest(lunge, 0.1) * db_to_linear(Sfx.volume_of("enemy_break_run"))
+	check(step_loud < pivot_loud and pivot_loud < run_loud and settle_loud < pivot_loud,
+			"the turn is louder than a walking step and quieter than the run; the settling quieter than the turn",
+			[step_loud, pivot_loud, settle_loud, run_loud])
+	var pivot_low := _low_share(pivot)
+	var settle_low := _low_share(settle)
+	check(pivot_low > 0.5 and settle_low > 0.5, "both are low enough to come through a wall or the cellar boards",
+			[pivot_low, settle_low])
+	var pivot_len := pivot.size() / float(Sfx.MIX_RATE)
+	var twist := _energy_share(pivot, 0.1, 0.28)
+	var step_twist := _energy_share(boot, 0.1, 0.28)
+	check(pivot_len >= 0.25 and pivot_len <= 0.4 and twist >= 0.4 and twist >= 5.0 * step_twist,
+			"the turn is a twist of the sole, not a footfall: it still grinds after the heel",
+			[pivot_len, twist, step_twist])
+	var settle_len := settle.size() / float(Sfx.MIX_RATE)
+	var onset := _energy_share(settle, 0.0, 0.05)
+	var shove := _energy_share(lunge, 0.0, 0.05)
+	check(settle.size() > 0 and settle_len >= 0.5 and settle_len <= 0.8 and absf(settle[settle.size() - 1]) < 0.01
+			and onset < 0.05 and shove > 0.2,
+			"the settling swells in and ends in silence, unlike the shove of a run", [settle_len, onset, shove])
+	var fresh := ENEMY_SCENE.instantiate() as Enemy
+	check(Enemy.LISTEN_MIN > 0.0 and Enemy.LISTEN_MIN < Enemy.LISTEN_MAX and Enemy.LISTEN_MAX < fresh.wait_at_point,
+			"a stop to listen is always shorter than a stop on his round", [Enemy.LISTEN_MAX, fresh.wait_at_point])
+	fresh.free()
+
+	# Off his round at a lid heard plainly a step away.
+	var w := await _search_world()
+	var player := w.player as Player
+	var soldier := w.soldier as Enemy
+	var hatch := w.hatch as HideSpot
+	var nook := w.nook as HideSpot
+	put.call(soldier, hatch.global_position + Vector3(0, 0, -1.5), 0.0)  # facing away from the hatch
+	player.global_position = hatch.global_position + Vector3(0, 0, 1.0)
+	await frames(2)
+	heard.clear()
+	hatch.interact(player)
+	var drawn := soldier._listen_left
+	await frames(3)
+	var pivots: Array[Dictionary] = of.call("enemy_pivot")
+	check(soldier.state == Enemy.State.SUSPICIOUS and pivots.size() == 1 and drawn >= Enemy.LISTEN_MIN
+			and drawn <= Enemy.LISTEN_MAX and soldier.is_listening(),
+			"a lid heard plainly: he turns on his heel and stops to listen", [soldier.state, pivots.size(), drawn])
+	hatch.eject(player)
+	soldier.stand_down()
+
+	# Off his round at the boy seen eight metres off: the turn first, the run
+	# when he is sure.
+	put.call(soldier, Vector3(-6, 0, -1.2), 0.0)
+	player.global_position = soldier.global_position + Vector3(0, 0, -8)
+	heard.clear()
+	await _until(func() -> bool: return soldier.state == Enemy.State.ALERT, 8.0)
+	var ids: Array[String] = []
+	for e: Dictionary in heard:
+		ids.append(String(e["id"]))
+	check(soldier.noticed_how == "seen" and ids.count("enemy_pivot") == 1 and ids.has("enemy_break_run")
+			and ids.find("enemy_pivot") < ids.find("enemy_break_run"),
+			"the boy seen: he turns on his heel first and breaks into a run when he is sure", [soldier.noticed_how, ids])
+	player.global_position = Vector3(-15, 0, 15)
+	soldier.stand_down()
+	await _until(func() -> bool: return player.startles > 0, 1.0)  # that alarm's start comes 0.15 s later
+	await _passes()
+
+	# Off his round at a dog's call, the place behind him: the turn at his
+	# feet, the stop he drew, then he walks over.
+	put.call(soldier, Vector3(-6, 0, -1.2), 0.0)
+	await frames(2)
+	var startles := player.startles
+	heard.clear()
+	noise[0] = 0
+	var start := soldier.global_position
+	var place := start + Vector3(0, 0, 4)
+	soldier.alert_to(place, 0.7, null, "dog")
+	drawn = soldier._listen_left
+	var t := 0.0
+	var moved_at := -1.0
+	var yaw_off := INF
+	while t < drawn + 0.5:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		var at := soldier.global_position
+		if yaw_off == INF and t >= 0.3:
+			var to := place - at
+			yaw_off = rad_to_deg(absf(angle_difference(soldier.rotation.y, atan2(-to.x, -to.z))))
+		if Vector2(at.x - start.x, at.z - start.z).length() > 0.05:
+			moved_at = t
+			break
+	pivots = of.call("enemy_pivot")
+	var pivot_pos: Vector3 = pivots[0]["pos"] if pivots.size() == 1 else Vector3.INF
+	check(soldier.state == Enemy.State.SUSPICIOUS and pivots.size() == 1
+			and Sfx.is_world_bus(StringName(pivots[0]["bus"]))
+			and Vector2(pivot_pos.x - start.x, pivot_pos.z - start.z).length() < 0.3
+			and pivot_pos.y - start.y >= 0.0 and pivot_pos.y - start.y < 0.5,
+			"off his round: one turn on his heel, heard at his feet", pivots)
+	check(of.call("enemy_break_run").is_empty() and of.call("breath_startle").is_empty()
+			and player.startles == startles,
+			"no run and no start: he is not sure yet", [heard.size(), player.startles])
+	check(drawn >= Enemy.LISTEN_MIN and drawn <= Enemy.LISTEN_MAX and moved_at >= drawn and moved_at <= drawn + 0.15,
+			"he stands to listen for the stop he drew, then walks over", [drawn, moved_at])
+	check(yaw_off <= 15.0, "turned on his heel: facing the place within 0.3 s", yaw_off)
+	check(noise[0] == 0, "nothing of it is noise for the enemies", noise[0])
+
+	# Uneven, but the same every run: his own draws, seeded by his name.
+	var draws: Array = []
+	for k in 2:
+		var holder := Node3D.new()
+		(w.root as Node).add_child(holder)
+		var e := ENEMY_SCENE.instantiate() as Enemy
+		e.name = "Listener"
+		holder.add_child(e)
+		e.set_physics_process(false)
+		var seq: Array[float] = []
+		for i in 6:
+			e._set_state(Enemy.State.PATROL)
+			e.suspicion = 0.5
+			e._set_state(Enemy.State.SUSPICIOUS)
+			seq.append(e._listen_left)
+		draws.append(seq)
+		holder.queue_free()
+	var first: Array[float] = draws[0]
+	var second: Array[float] = draws[1]
+	var lo := INF
+	var hi := -INF
+	for v: float in first:
+		lo = minf(lo, v)
+		hi = maxf(hi, v)
+	check(lo >= Enemy.LISTEN_MIN and hi <= Enemy.LISTEN_MAX and hi - lo >= 0.15 and first == second,
+			"his stops are uneven, but every run the same: seeded by his name", [first, second])
+
+	# The alarm at once (the tower calls with 1.0): no turn, no stop - the run.
+	soldier.stand_down()
+	put.call(soldier, Vector3(-6, 0, -1.2), 0.0)
+	await frames(2)
+	heard.clear()
+	soldier.alert_to(start + Vector3(-3, 0, 0), 1.0, null, "searchlight")
+	var armed := soldier._listen_left > 0.0 or soldier._pivot_due
+	await _until(func() -> bool: return soldier.state == Enemy.State.ALERT, 2.0)
+	await frames(2)
+	check(not armed and soldier.state == Enemy.State.ALERT and of.call("enemy_pivot").is_empty()
+			and of.call("enemy_break_run").size() == 1,
+			"an alarm at once: no turn and no stop, he breaks into a run", [armed, heard.size()])
+	# Where he lost the boy he looks round: no settling yet. Then the search
+	# runs out: the settling, at his height, no noise.
+	await _until(func() -> bool: return soldier.state == Enemy.State.SEARCH, 4.0)
+	check(soldier.state == Enemy.State.SEARCH and of.call("enemy_settle").is_empty(),
+			"where he lost the boy he looks round: no settling yet", soldier.state)
+	noise[0] = 0
+	soldier._search_time = 0.05
+	await _until(func() -> bool: return soldier.state == Enemy.State.PATROL, 2.0)
+	var settles: Array[Dictionary] = of.call("enemy_settle")
+	var feet := soldier.global_position
+	var settle_pos: Vector3 = settles[0]["pos"] if settles.size() == 1 else Vector3.INF
+	check(settles.size() == 1 and Sfx.is_world_bus(StringName(settles[0]["bus"]))
+			and Vector2(settle_pos.x - feet.x, settle_pos.z - feet.z).length() < 0.5
+			and settle_pos.y - feet.y >= 0.6 and settle_pos.y - feet.y <= 1.4 and noise[0] == 0,
+			"his search runs out: his coat and kit settle as he goes back to his round", [settles, noise[0]])
+
+	# A search turned by a new sound: he is off his round already - no turn,
+	# no stop, he walks straight over.
+	soldier.stand_down()
+	put.call(soldier, Vector3(-6, 0, -1.2), 0.0)
+	await frames(2)
+	soldier.suspicion = 0.5
+	soldier._begin_search(6.0)
+	heard.clear()
+	start = soldier.global_position
+	soldier.alert_to(start + Vector3(0, 0, 4), 0.7)
+	var armed_search := soldier._listen_left > 0.0 or soldier._pivot_due
+	await frames(6)
+	var gone := Vector2(soldier.global_position.x - start.x, soldier.global_position.z - start.z).length()
+	check(soldier.state == Enemy.State.SUSPICIOUS and not armed_search and gone > 0.05
+			and of.call("enemy_pivot").is_empty(),
+			"a search turned by a new sound: no turn, no stop - he walks straight over", [armed_search, gone])
+
+	# A stop the alarm cut short is not carried into a later look.
+	soldier.stand_down()
+	put.call(soldier, Vector3(-6, 0, -1.2), 0.0)
+	await frames(2)
+	soldier.alert_to(soldier.global_position + Vector3(0, 0, 4), 0.7)
+	soldier.suspicion = 1.0
+	await frames(2)
+	var was_alert := soldier.state == Enemy.State.ALERT
+	soldier._begin_search(6.0)
+	soldier.alert_to(soldier.global_position + Vector3(0, 0, -4), 0.7)
+	check(was_alert and soldier.state == Enemy.State.SUSPICIOUS and not soldier.is_listening(),
+			"a stop cut short by the alarm is not carried into the next look", [was_alert, soldier._listen_left])
+
+	# A staged stand-down (Act III, "Отпустили") is no giving up.
+	soldier.stand_down()
+	soldier._begin_search(6.0)
+	heard.clear()
+	soldier.stand_down()
+	await frames(2)
+	check(soldier.state == Enemy.State.PATROL and of.call("enemy_settle").is_empty(),
+			"a staged stand-down is no giving up: no settling", heard.size())
+
+	# A soldier the story keeps off the scene (InvasionSequence._set_present)
+	# hears a bark: no turn and no stop armed for later.
+	soldier.visible = false
+	soldier.process_mode = Node.PROCESS_MODE_DISABLED
+	soldier.alert_to(soldier.global_position + Vector3(0, 0, 4), 0.7, null, "dog")
+	var absent_armed := soldier._listen_left > 0.0 or soldier._pivot_due
+	soldier.visible = true
+	soldier.process_mode = Node.PROCESS_MODE_INHERIT
+	soldier.stand_down()
+	check(not absent_armed, "a soldier off the scene does not turn on his heel at a bark", absent_armed)
+
+	# A hiding place within reach waits for the stop.
+	put.call(soldier, nook.stand_point(), PI)  # in front of its opening
+	await frames(2)
+	soldier.alert_to(nook.stand_point() + Vector3(0, 0, -4), 0.7)
+	var looked := false
+	var looked_early := false
+	var t1 := 0.0
+	while t1 < 2.0 and not looked:
+		await get_tree().physics_frame
+		t1 += get_physics_process_delta_time()
+		if soldier.is_inspecting():
+			looked = true
+			looked_early = soldier.is_listening()
+	check(looked and not looked_early,
+			"a hiding place within reach is looked into after the stop to listen, not instead of it",
+			[looked, looked_early])
+
+	# A house search: he is checking the place when he hears; the check goes
+	# on, and the turn, its sound and the stop come after it, together.
+	soldier.stand_down()
+	put.call(soldier, nook.stand_point(), PI)
+	soldier.searches_hiding_spots = true
+	await _until(func() -> bool: return soldier.is_inspecting() and not soldier._approaching, 2.0)
+	var checking := soldier.is_inspecting()
+	heard.clear()
+	soldier.alert_to(nook.stand_point() + Vector3(-4, 0, 0), 0.7)
+	var during := 0
+	var t2 := 0.0
+	while soldier.is_inspecting() and t2 < 5.0:
+		during += (of.call("enemy_pivot") as Array).size()
+		await get_tree().physics_frame
+		t2 += get_physics_process_delta_time()
+	await frames(3)
+	pivots = of.call("enemy_pivot")
+	feet = soldier.global_position
+	pivot_pos = pivots[0]["pos"] if pivots.size() == 1 else Vector3.INF
+	check(checking and during == 0 and pivots.size() == 1 and soldier.is_listening()
+			and Vector2(pivot_pos.x - feet.x, pivot_pos.z - feet.z).length() < 0.3,
+			"checking a hiding place when he hears: the check first, then the turn, its sound and the stop",
+			[checking, during, pivots.size(), soldier._listen_left])
+	soldier.searches_hiding_spots = false
+	soldier.stand_down()
+
+	# The dog: off its handler's heel no heel to turn on and no stop - its
+	# nose leads it; giving up, it trots back without a sound of its own.
+	soldier.set_physics_process(false)
+	var dog := (load("res://src/ai/dog.tscn") as PackedScene).instantiate() as Dog
+	dog.hold_position = true
+	(w.root as Node).add_child(dog)
+	dog.global_position = Vector3(8, 0, 10)
+	await frames(3)
+	dog.nav_agent = null
+	dog._post = dog.global_transform
+	await frames(2)
+	heard.clear()
+	var dog_start := dog.global_position
+	dog.alert_to(dog_start + Vector3(4, 0, 0), 0.5)
+	var dog_armed := dog._listen_left > 0.0 or dog._pivot_due
+	await frames(6)
+	var dog_gone := Vector2(dog.global_position.x - dog_start.x, dog.global_position.z - dog_start.z).length()
+	check(dog.state == Enemy.State.SUSPICIOUS and not dog_armed and dog_gone > 0.05
+			and of.call("enemy_pivot").is_empty(),
+			"the dog off its handler's heel: no heel to turn on, no stop - it goes", [dog_armed, dog_gone])
+	dog._begin_search(6.0)
+	dog._search_time = 0.05
+	heard.clear()
+	await _until(func() -> bool: return dog.state == Enemy.State.PATROL, 2.0)
+	await frames(2)
+	check(dog.state == Enemy.State.PATROL and of.call("enemy_settle").is_empty(),
+			"the dog gives up without a sound of its own", heard.size())
+
+	(w.root as Node).queue_free()
+	await frames(2)
 	Sfx.played.disconnect(on_sound)
 	Stealth.noise_emitted.disconnect(on_noise)
 	PanicSystem.reset()

@@ -36,6 +36,14 @@ const ALERT_LIGHT := 0.6
 ## passes it 0.15 m x that share off).
 const SHOULDER_DROP := 0.22
 const SHOULDER_HALF := 0.15
+## Off his round to go and look (docs/ARCHITECTURE.md, "Идёт посмотреть и
+## бросил искать"): he turns on his heel at HEEL_TURN (per second; walking he
+## turns at 6) and stops short to listen LISTEN_MIN..LISTEN_MAX s - his own
+## uneven run of lengths (_listen_rng, seeded from his name: every run plays
+## alike), always shorter than a stop on his round (wait_at_point, 2 s).
+const LISTEN_MIN := 0.5
+const LISTEN_MAX := 1.0
+const HEEL_TURN := 12.0
 
 @export var kind: Kind = Kind.SOLDIER
 ## Red armband (stencil 1). Set per character according to the historical brief.
@@ -90,6 +98,12 @@ var _target_spot: HideSpot = null
 ## That spot when he is going round to it: the dog led him to the far side
 ## of a wall (_check_target_spot). Checked once more there, then given up.
 var _rounding_spot: HideSpot = null
+## Seconds left of the stop to listen (_on_went_to_look); 0 when walking.
+## The turn on his heel is heard on the first frame of it (_listen), not when
+## his state changes: a hiding place being checked holds him till it is done.
+var _listen_left := 0.0
+var _pivot_due := false
+var _listen_rng := RandomNumberGenerator.new()
 ## How much of the distortion the height stretch may take here (1 - all of
 ## it): under a ceiling the figure stops at it (docs/ARCHITECTURE.md, "Под
 ## потолком фигура в него упирается"). The shader (instance uniform
@@ -146,6 +160,7 @@ func _ready() -> void:
 	collision_mask = 1 | Stealth.SEE_THROUGH_LAYER
 	last_known = global_position
 	_post = global_transform
+	_listen_rng.seed = hash(String(name))
 	Stealth.noise_emitted.connect(_on_noise)
 	_apply_kind()
 	if has_torch:
@@ -296,6 +311,22 @@ func _on_alerted() -> void:
 	Sfx.play_at("enemy_break_run", global_position + Vector3.UP * 0.5)
 
 
+## He leaves his round to go and look (docs/ARCHITECTURE.md, "Идёт
+## посмотреть и бросил искать"): a stop to listen, turned on his heel, before
+## he walks over (_listen; the turn is heard there). The dog has none (Dog).
+func _on_went_to_look() -> void:
+	_listen_left = _listen_rng.randf_range(LISTEN_MIN, LISTEN_MAX)
+	_pivot_due = true
+
+
+## He gives the search up and goes back to his round: his coat and kit
+## settle. No breath and no voice: the boy's exhale marks a checkpoint, and
+## breath is his own body's language. Only Sfx, never Stealth. The dog makes
+## no sound of it (Dog).
+func _on_gave_up() -> void:
+	Sfx.play_at("enemy_settle", global_position + Vector3.UP * 1.0)
+
+
 ## Act III "prozrenie": the monstrous shell falls away from this person.
 ## Back to calm patrol: after a staged scene (Act III: the boy has been
 ## released, the one who caught him forgets about him).
@@ -306,6 +337,8 @@ func stand_down() -> void:
 		captive_spill = null
 	suspicion = 0.0
 	_search_time = 0.0
+	_listen_left = 0.0
+	_pivot_due = false
 	_target_spot = null
 	_end_inspection()
 	_forget_checked()
@@ -385,6 +418,9 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 			else:
 				_patrol(delta)
 		State.SUSPICIOUS:
+			if is_listening():
+				_listen(delta)
+				return
 			if _move_towards(last_known, walk_speed, delta):
 				if _go_to_obvious_spot():
 					return
@@ -399,6 +435,7 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 			if _search_time <= 0.0:
 				suspicion = minf(suspicion, 0.2)
 				_set_state(State.PATROL)
+				_on_gave_up()
 		State.ALERT:
 			if sees:
 				_move_towards(p.global_position, chase_speed, delta)
@@ -424,6 +461,25 @@ func _begin_search(time: float) -> void:
 	to.y = 0.0
 	_search_yaw = atan2(-to.x, -to.z) if to.length() > 0.5 else rotation.y
 	_set_state(State.SEARCH)
+
+
+## Stopped short off his round (_on_went_to_look): standing, turned on his
+## heel towards where it came from, listening. Eyes and ears work as ever;
+## the alarm (_update_state) cuts it short.
+func _listen(delta: float) -> void:
+	if _pivot_due:
+		_pivot_due = false
+		Sfx.play_at("enemy_pivot", global_position + Vector3.UP * 0.1)
+	_listen_left -= delta
+	_apply_gravity_only(delta)
+	var to := last_known - global_position
+	if Vector2(to.x, to.z).length() > 0.05:
+		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), minf(1.0, HEEL_TURN * delta))
+
+
+## Standing to listen off his round (_listen).
+func is_listening() -> bool:
+	return state == State.SUSPICIOUS and _listen_left > 0.0
 
 
 func _patrol(delta: float) -> void:
@@ -683,9 +739,19 @@ func _set_state(s: State) -> void:
 		noticed_dist = global_position.distance_to(boy.global_position) if boy != null else -1.0
 	if s == State.PATROL and state != State.PATROL and not searches_hiding_spots:
 		_forget_checked()
+	# Off his round to go and look (docs/ARCHITECTURE.md, "Идёт посмотреть и
+	# бросил искать"); not when the alarm is already up (the tower calls with
+	# 1.0: ALERT and its run come next frame).
+	var went_to_look := s == State.SUSPICIOUS and state == State.PATROL and suspicion < 1.0
 	if s != state:
+		_listen_left = 0.0
+		_pivot_due = false
 		state = s
 		state_changed.emit(s)
+	# A bark reaches enemies the story keeps off the scene too
+	# (InvasionSequence._set_present hides them and stops their processing).
+	if went_to_look and not passive and is_visible_in_tree() and can_process():
+		_on_went_to_look()
 
 
 # --- checking hiding places (HideSpot.search_check) -----------------------------
@@ -714,7 +780,9 @@ func _inspect(noticed: bool, delta: float) -> bool:
 		_end_inspection()
 		return false
 	if _inspecting == null:
-		if noticed or not checks_hiding_spots() or not is_searching():
+		# Off his round he first stands and listens (_listen): a hiding place
+		# within reach is checked after that stop, not instead of it.
+		if noticed or not checks_hiding_spots() or not is_searching() or is_listening():
 			return false
 		_inspecting = _spot_in_reach()
 		if _inspecting == null:
