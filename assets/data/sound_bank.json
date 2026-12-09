@@ -376,6 +376,28 @@
     "max_distance": 16.0,
     "source_hint": "Sonniss GDC bundle / Freesound: принюхивающаяся крупная собака (короткие вдохи носом, фырканье), ASSETS_AND_REFS № 32–33"
   },
+  "dog_whine": {
+    "files": [],
+    "placeholder": "whine",
+    "volume_db": -2.0,
+    "max_distance": 30.0,
+    "source_hint": "Sonniss GDC bundle / Freesound: короткий скулёж крупной собаки (овчарки) носом, без лая, — взяла след; ASSETS_AND_REFS № 32–33. Скулит ли служебная собака на следу — знак игры, [НЕ ПОДТВЕРЖДЕНО]"
+  },
+  "flare_launch": {
+    "files": [],
+    "placeholder": "flarepop",
+    "volume_db": 4.0,
+    "max_distance": 150.0,
+    "source_hint": "Sonniss GDC bundle: пуск сигнальной ракеты ночью — глухой хлопок и шипение уходящей вверх звезды, без затвора и металла; ASSETS_AND_REFS № 33. Чем пускали ракеты над деревней — [НЕ ПОДТВЕРЖДЕНО] (в HISTORICAL_ARCHIVE.md источника нет), предмет не изображать"
+  },
+  "flare_burn": {
+    "files": [],
+    "placeholder": "flareburn",
+    "loop": true,
+    "volume_db": 0.0,
+    "max_distance": 90.0,
+    "source_hint": "Sonniss GDC bundle / Freesound: горящая сигнальная ракета — ровное шипение с потрескиванием, запись без начала и конца — зациклить; ASSETS_AND_REFS № 32–33"
+  },
   "wind": {
     "files": [],
     "placeholder": "wind",

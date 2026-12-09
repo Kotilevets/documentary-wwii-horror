@@ -85,6 +85,7 @@ func _run() -> void:
 	await _group(_test_hiding_sound)
 	await _group(_test_occlusion)
 	await _group(_test_light)
+	await _group(_test_flare_sounds)
 	await _group(_test_sight_points)
 	await _group(_test_lean)
 	await _group(_test_trauma_echo)
@@ -106,6 +107,7 @@ func _run() -> void:
 	await _group(_test_wound)
 	await _group(_test_board_steps)
 	await _group(_test_scent_trail)
+	await _group(_test_trail_cues)
 	await _group(_test_phantoms)
 	await _group(_test_phantom_figures)
 	await _group(_test_memory)
@@ -1860,6 +1862,9 @@ func _test_invasion() -> void:
 	Sfx.played.disconnect(on_sound)
 	check(safe_after_invasion, "no sepia after the flare")
 	check(fg.visible and seq.flare.autofire, "patrols and flares start with the invasion")
+	check(sounds.has("flare_launch") and sounds.has("flare_burn"),
+			"the flare that brings them is heard: a pop, then its hiss",
+			sounds.filter(func(id: String) -> bool: return id.begins_with("flare")))
 	check(door.is_open, "the door has been kicked in")
 	check(soldier.torch_on and soldier.torch.is_visible_in_tree(), "the soldier searches with a torch")
 	check(entered, "the soldier searched inside the izba (in the search, not only when he looks back in)")
@@ -6810,6 +6815,299 @@ func _test_scent_trail() -> void:
 	Stealth.clear_scent()
 	level.queue_free()
 	await frames(2)
+
+
+## A dog on the trail is heard before it barks (docs/ARCHITECTURE.md, "Нюхает
+## и скулит"): a sniff at once, a whine, the first bark first_bark_delay()
+## later - and only the bark calls the men; sniffs between barks, never into
+## one; one whine for one trail.
+func _test_trail_cues() -> void:
+	PanicSystem.reset()
+	Stealth.clear_scent()
+	var level := LEVEL.instantiate()
+	level.play_intro = false
+	add_child(level)
+	level._ending = true
+	var nav := level.get_node("Navigation") as RuntimeNavRegion
+	var t0 := Time.get_ticks_msec()
+	while not nav.is_baked and Time.get_ticks_msec() - t0 < 10000:
+		await get_tree().physics_frame
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.set_physics_process(false)
+	var player := level.get_node("Player") as Player
+	player.get_node("BreathControl").set_physics_process(false)
+	player.set_physics_process(false)
+	player.global_position = Vector3(-20, 0, 20)  # out of smell range
+	var dog := level.get_node("Shepherd") as Dog
+	var handler := level.get_node("SoldierRoad") as Enemy
+	var hz := float(Engine.physics_ticks_per_second)
+	# Times in physics frames (Stealth.clock runs in _process). A sound played
+	# in a frame gets that frame's number: the awaiting loop resumes on
+	# physics_frame, before the nodes' _physics_process.
+	var fr := [0]
+	var ev: Array[Dictionary] = []
+	var on_sound := func(id: String, p: AudioStreamPlayer3D) -> void:
+		if id == "dog_sniff" or id == "dog_whine" or id == "dog_bark":
+			ev.append({"id": id, "f": fr[0], "dog": p.get_parent() == dog, "world": Sfx.is_world_bus(p.bus)})
+	var at := func(id: String) -> Array[int]:
+		var out: Array[int] = []
+		for e: Dictionary in ev:
+			if e["id"] == id:
+				out.append(int(e["f"]))
+		return out
+	var noise := [0]
+	var on_noise := func(_pos: Vector3, _loud: float, source: Node) -> void:
+		if source == dog:
+			noise[0] += 1
+	var pick := [-1]  # the frame it took the trail (off PATROL)
+	var turn := [-1]  # the frame its handler first left PATROL
+	var on_dog := func(st: Enemy.State) -> void:
+		if pick[0] < 0 and st != Enemy.State.PATROL:
+			pick[0] = fr[0]
+	var on_handler := func(st: Enemy.State) -> void:
+		if turn[0] < 0 and st != Enemy.State.PATROL:
+			turn[0] = fr[0]
+	var reset := func() -> void:
+		for e: Enemy in [dog, handler]:
+			e.set_physics_process(false)
+			e.suspicion = 0.0
+			e._set_state(Enemy.State.PATROL)
+		dog.trail_seq = -1
+		dog._trail_end_seq = -1
+		dog._first_bark_in = -1.0
+		dog._bark_cooldown = 0.0
+		Stealth.clear_scent()
+		dog.global_position = Vector3(10.5, 0, 12)
+		handler.global_position = Vector3(12, 0, 12)
+		ev.clear()
+		pick[0] = -1
+		turn[0] = -1
+		noise[0] = 0
+	var run := func(n: int) -> void:
+		dog.set_physics_process(true)
+		handler.set_physics_process(true)
+		for f in n:
+			await get_tree().physics_frame
+			fr[0] += 1
+	Sfx.played.connect(on_sound)
+	Stealth.noise_emitted.connect(on_noise)
+	dog.state_changed.connect(on_dog)
+	handler.state_changed.connect(on_handler)
+	var delay := dog.first_bark_delay()
+	var set_to := dog.trail_first_bark
+	dog.trail_first_bark = 0.5
+	var shortest := dog.first_bark_delay()
+	dog.trail_first_bark = set_to
+	check(is_equal_approx(delay, set_to) and shortest >= Dog.WHINE_LEAD + Dog.SNIFF_LEN,
+			"room for a whole sniff, then the whine, before the first bark - even if it is set shorter",
+			[delay, set_to, shortest])
+	# The real lengths, at the lowest pitch Sfx gives a sound (0.93).
+	var sniff_len := _pcm(Sfx.stream_for("dog_sniff") as AudioStreamWAV).size() / float(Sfx.MIX_RATE) / 0.93
+	var whine_len := _pcm(Sfx.stream_for("dog_whine") as AudioStreamWAV).size() / float(Sfx.MIX_RATE) / 0.93
+	var bark_len := _pcm(Sfx.stream_for("dog_bark") as AudioStreamWAV).size() / float(Sfx.MIX_RATE) / 0.93
+	check(sniff_len <= Dog.SNIFF_LEN and whine_len <= Dog.WHINE_LEAD and bark_len <= Dog.SNIFF_AFTER_BARK,
+			"the gaps fit the sounds: sniff, whine and bark never run into each other", [sniff_len, whine_len, bark_len])
+
+	# A: a walk across open ground, west along z = 12 (as in _test_scent_trail).
+	reset.call()
+	for i in 12:
+		Stealth.lay_scent(Vector3(10.0 - i * 1.5, 0, 12))
+	await run.call(720)
+	var p0: int = pick[0]
+	var sniffs: Array[int] = at.call("dog_sniff")
+	var whines: Array[int] = at.call("dog_whine")
+	var barks: Array[int] = at.call("dog_bark")
+	var first := ev.filter(func(e: Dictionary) -> bool: return e["id"] == "dog_sniff")
+	check(p0 >= 0 and not sniffs.is_empty() and sniffs[0] - p0 >= 0 and sniffs[0] - p0 <= 1
+			and bool(first[0]["dog"]) and bool(first[0]["world"]),
+			"taking the trail, the dog sniffs at once - from itself, a sound of the world", [p0, sniffs])
+	var whine_due := p0 + roundi((delay - Dog.WHINE_LEAD) * hz)
+	var bark_due := p0 + roundi(delay * hz)
+	var whine_ev := ev.filter(func(e: Dictionary) -> bool: return e["id"] == "dog_whine")
+	check(whines.size() >= 1 and absi(whines[0] - whine_due) <= 2 and bool(whine_ev[0]["dog"])
+			and bool(whine_ev[0]["world"]) and not barks.is_empty() and absi(barks[0] - bark_due) <= 2,
+			"then a whine, then the first bark %.1f s on - not on the frame it took the trail" % delay,
+			[p0, whines, barks.slice(0, 2), whine_due, bark_due])
+	check(not barks.is_empty() and turn[0] >= barks[0] and noise[0] == 0,
+			"nobody comes to a sniff or a whine: the handler turns on the bark", [turn[0], barks.slice(0, 1), noise[0]])
+	var over := []
+	for sn in sniffs:
+		for b in barks:
+			if (b - sn >= 0 and b - sn < sniff_len * hz) or (sn - b >= 0 and sn - b < bark_len * hz):
+				over.append([sn, b])
+		if not whines.is_empty() and whines[0] - sn >= 0 and whines[0] - sn < sniff_len * hz:
+			over.append([sn, "whine"])
+	var between := sniffs.filter(func(sn: int) -> bool: return barks.size() >= 2 and sn > barks[0] and sn < barks[1])
+	var early := sniffs.filter(func(sn: int) -> bool: return sn > p0 + 2 and not barks.is_empty() and sn < barks[0])
+	check(over.is_empty() and between.size() >= 2 and early.is_empty()
+			and (barks.is_empty() or whines.is_empty() or barks[0] - whines[0] >= whine_len * hz),
+			"on the trail it sniffs between barks, never into a whine or a bark", [over, sniffs, barks, whines])
+	# Measured 09.12.2026 at 60 frames a second, from the frame it took the
+	# trail: sniff 0, whine 41, barks 77 and 318 (the handler turned on 77),
+	# sniffs 113, 173, 233 and 353, 413, 473. The 12-point trail ends at about
+	# 9 s, before a third bark (558).
+	check(whines.size() == 1 and barks.size() >= 2, "one whine for one trail", [whines, barks])
+
+	# B: a short trail (two steps) runs out before the first bark is due; then
+	# a step a little off it is taken up again, still before that bark.
+	reset.call()
+	Stealth.lay_scent(Vector3(10, 0, 12))
+	Stealth.lay_scent(Vector3(8.8, 0, 12))
+	var ended := -1
+	var again := -1
+	dog.set_physics_process(true)
+	handler.set_physics_process(true)
+	for f in 150:
+		await get_tree().physics_frame
+		fr[0] += 1
+		if ended < 0 and pick[0] >= 0 and dog.trail_seq < 0:
+			ended = fr[0] - 1
+			Stealth.lay_scent(dog.global_position + Vector3(0, 0, 1.2))
+		elif ended >= 0 and again < 0 and dog.trail_seq >= 0:
+			again = fr[0] - 1
+	whines = at.call("dog_whine")
+	barks = at.call("dog_bark")
+	var due: int = pick[0] + roundi(delay * hz)
+	check(pick[0] >= 0 and ended >= 0 and ended < due
+			and not barks.is_empty() and absi(barks[0] - due) <= 2 and not whines.is_empty() and whines[0] < barks[0],
+			"a short trail is still barked: the whine, then the bark when it is due", [pick[0], ended, whines, barks])
+	check(again > ended and again < due and barks.size() == 1 and whines.size() == 1,
+			"taken up again before that bark: the bark is not put off, no second whine", [ended, again, whines, barks])
+
+	# C: it finds him 0.3 s after taking the trail.
+	reset.call()
+	for i in 12:
+		Stealth.lay_scent(Vector3(10.0 - i * 1.5, 0, 12))
+	var alarm := -1
+	dog.set_physics_process(true)
+	handler.set_physics_process(true)
+	for f in 150:
+		await get_tree().physics_frame
+		fr[0] += 1
+		if alarm < 0 and pick[0] >= 0 and fr[0] - pick[0] >= roundi(0.3 * hz):
+			dog.suspicion = 1.0
+			dog._set_state(Enemy.State.ALERT)
+			alarm = fr[0]
+	whines = at.call("dog_whine")
+	check(alarm >= 0 and whines.is_empty() and dog._first_bark_in < 0.0,
+			"it has him: no whine and no trail bark pending after that", [alarm, whines, dog._first_bark_in])
+
+	for e: Enemy in [dog, handler]:
+		e.set_physics_process(false)
+	Sfx.played.disconnect(on_sound)
+	Stealth.noise_emitted.disconnect(on_noise)
+
+	# The whine: of the world, a short tone, low enough for a wall.
+	var whine := _pcm(Sfx.stream_for("dog_whine") as AudioStreamWAV)
+	var w_len := whine.size() / float(Sfx.MIX_RATE)
+	var w_low := _low_share(whine)
+	check(Sfx.bus_of("dog_whine") == Sfx.WORLD_BUS and not Sfx.is_loop("dog_whine"),
+			"the whine is a sound of the world: muffled in hiding, behind walls, under the ambience volume")
+	check(w_len >= 0.35 and w_len <= 0.7 and absf(whine[whine.size() - 1]) < 0.01,
+			"the whine is short and ends in silence", [w_len, whine[whine.size() - 1]])
+	# One-pole low-pass at the Occluded cut keeps 0.61 of it (measured
+	# 09.12.2026; the sniff 0.86-0.89, the gliding tone 420-620 Hz is higher).
+	check(w_low > 0.5, "the whine comes through a log wall and the cellar boards, duller", w_low)
+	Stealth.clear_scent()
+	level.queue_free()
+	await frames(2)
+
+
+## The signal flare is heard (docs/ARCHITECTURE.md, "Сигнальная ракета"): a
+## pop where it is fired, the hiss of the star under it while it burns,
+## fading with its light's level; no noise for enemies; the light as it was.
+func _test_flare_sounds() -> void:
+	PanicSystem.reset()
+	var root := Node3D.new()
+	add_child(root)
+	var flare := (load("res://src/props/signal_flare.tscn") as PackedScene).instantiate() as SignalFlare
+	flare.autofire = false
+	flare.position = Vector3(0, 0, -20)
+	root.add_child(flare)
+	await frames(2)
+	flare.set_process(false)
+	var heard: Array[Dictionary] = []
+	var on_sound := func(id: String, p: AudioStreamPlayer3D) -> void:
+		if id.begins_with("flare_"):
+			heard.append({"id": id, "p": p, "parent": p.get_parent(), "pos": p.global_position,
+					"world": Sfx.is_world_bus(p.bus)})
+	var noise := [0]
+	var on_noise := func(_pos: Vector3, _loud: float, _source: Node) -> void:
+		noise[0] += 1
+	var of := func(id: String) -> Array:
+		return heard.filter(func(e: Dictionary) -> bool: return e["id"] == id)
+	var under_star := func() -> int:
+		return flare.star.get_children().filter(func(c: Node) -> bool: return c is AudioStreamPlayer3D).size()
+	Sfx.played.connect(on_sound)
+	Stealth.noise_emitted.connect(on_noise)
+
+	flare.launch()
+	var pops: Array = of.call("flare_launch")
+	var burns: Array = of.call("flare_burn")
+	var launch_at := flare.global_position + Vector3.UP * SignalFlare.LAUNCH_HEIGHT
+	check(pops.size() == 1 and ((pops[0] as Dictionary)["pos"] as Vector3).distance_to(launch_at) < 0.01
+			and bool((pops[0] as Dictionary)["world"]),
+			"a flare goes up with a pop where it is fired, a sound of the world", pops)
+	check(burns.size() == 1 and (burns[0] as Dictionary)["parent"] == flare.star and Sfx.is_loop("flare_burn")
+			and bool((burns[0] as Dictionary)["world"]) and is_instance_valid(flare._hiss)
+			and flare._hiss == (burns[0] as Dictionary)["p"],
+			"and hisses under the star while it burns", burns)
+	flare._process(1.5)
+	var hiss := flare._hiss
+	check(hiss != null and is_instance_valid(hiss) and hiss.global_position.distance_to(flare.star.global_position) < 0.01
+			and flare.star.global_position.y > 20.0,
+			"the hiss climbs with the star", [hiss.global_position if hiss != null else null, flare.star.global_position])
+	var k1 := flare._burn / flare.burn_time
+	var v1 := hiss.volume_db if hiss != null else 0.0
+	flare._process(1.5)
+	var k2 := flare._burn / flare.burn_time
+	var v2 := hiss.volume_db if is_instance_valid(hiss) else 0.0
+	var base := Sfx.volume_of("flare_burn")
+	check(absf(v1 - (base + linear_to_db(1.0 - k1))) < 0.05 and absf(v2 - (base + linear_to_db(1.0 - k2))) < 0.05
+			and v2 < v1 - 3.0,
+			"it fades with the light's level, not its sway", [k1, v1, k2, v2])
+	var k := flare._burn / flare.burn_time
+	check(is_equal_approx(flare.light.light_energy, Flicker.light(6.0 * (1.0 - k), 0.15, flare._burn)),
+			"the light is as it was", flare.light.light_energy)
+	flare._process(3.1)
+	await _passes(2)
+	check(flare._hiss == null and under_star.call() == 0 and not flare.star.visible,
+			"burnt out, it is silent", under_star.call())
+	flare.launch()
+	flare.launch()
+	await _passes(2)
+	check(under_star.call() == 1 and of.call("flare_launch").size() == 3 and of.call("flare_burn").size() == 3,
+			"two in a row: two pops, one hiss", [under_star.call(), of.call("flare_launch").size()])
+	check(noise[0] == 0, "nobody comes to a flare: its sounds are no noise", noise[0])
+	Sfx.played.disconnect(on_sound)
+	Stealth.noise_emitted.disconnect(on_noise)
+	root.queue_free()
+	await frames(2)
+	PanicSystem.reset()
+
+	# The placeholders.
+	check(Sfx.bus_of("flare_launch") == Sfx.WORLD_BUS and Sfx.bus_of("flare_burn") == Sfx.WORLD_BUS
+			and not Sfx.is_loop("flare_launch"),
+			"the pop and the hiss are sounds of the world: muffled in hiding, behind walls, under the ambience volume")
+	var pop := _pcm(Sfx.stream_for("flare_launch") as AudioStreamWAV)
+	var pop_len := pop.size() / float(Sfx.MIX_RATE)
+	var head := _energy(pop, 0.0, 0.05)
+	var mid := _energy(pop, 0.3, 0.4)
+	var tail := _energy(pop, 0.6, 0.8)
+	check(pop_len >= 0.9 and pop_len <= 1.4 and head > 5.0 * _energy(pop, 0.4, 0.45),
+			"the pop is a pop: loud at once, then the star leaving", [pop_len, head])
+	# Measured 09.12.2026: e(0.6-0.8 s) is 0.09 of e(0.3-0.4 s) (a far
+	# shot's echo rolls on; the pop rolling on like it, 0.35); the first
+	# 0.12 s keeps 0.92 through the one-pole low-pass, 0.3-0.9 s loses 0.97.
+	check(tail < 0.2 * mid, "no rolling echo: not a far gunshot", [tail, mid])
+	var thud := _low_share(pop.slice(0, int(0.12 * Sfx.MIX_RATE)))
+	var fizz := 1.0 - _low_share(pop.slice(int(0.3 * Sfx.MIX_RATE), int(0.9 * Sfx.MIX_RATE)))
+	check(thud > 0.5, "through a wall the pop is a thud", thud)
+	check(fizz > 0.6, "the star leaving is a bright fizz", fizz)
+	var burn_low := _low_share(_pcm(Sfx.stream_for("flare_burn") as AudioStreamWAV))
+	# Measured 09.12.2026: 0.155 through the one-pole low-pass (a hiss lowered
+	# to come through walls, 0.33-0.35).
+	check(burn_low < 0.25, "a wall takes the hiss away", burn_low)
 
 
 ## Phantom sounds: only the boy hears them, only when panicking.

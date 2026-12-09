@@ -8,8 +8,10 @@ extends Enemy
 ## hiding spot pulls the player out. A dog that reaches a visible player bites
 ## (caught), like a soldier.
 ## The dog also picks up the player's trail (Stealth.scent_trail): it follows
-## it from older steps to newer ones, barking now and then, and the handler
-## follows the barking. The trail goes cold after Stealth.SCENT_LIFETIME.
+## it from older steps to newer ones, sniffing; it whines, and barks
+## trail_first_bark s after picking it up (docs/ARCHITECTURE.md, "Нюхает и
+## скулит"), then barks now and then, and the handler follows the barking.
+## The trail goes cold after Stealth.SCENT_LIFETIME.
 
 @export var handler: Enemy
 @export var smell_radius: float = 4.5
@@ -23,6 +25,13 @@ extends Enemy
 @export var blood_pickup_radius: float = 10.0
 ## Seconds between barks while following a trail.
 @export var trail_bark_interval: float = 4.0
+## Seconds from picking up a trail to its first bark: a sniff at once, a
+## whine WHINE_LEAD before the bark (docs/ARCHITECTURE.md, "Нюхает и
+## скулит"). Never less than WHINE_LEAD + SNIFF_LEN (first_bark_delay), or the
+## whine would run into the sniff.
+@export var trail_first_bark: float = 1.3
+## Seconds between sniffs while the nose is on a trail.
+@export var trail_sniff_every: float = 1.0
 
 var barks: int = 0
 var _bark_cooldown := 0.0
@@ -40,6 +49,24 @@ var _trail_pos := Vector3.ZERO
 ## old drop may be a step of a walk much later and far off.)
 const MAX_TRAIL_GAP := 3.0
 var _trail_bark := 0.0
+## The whine starts this long before the first bark of a trail (the whine is
+## 0.5 s: it ends 0.1 s before the bark).
+const WHINE_LEAD := 0.6
+## A sniff runs this long (placeholder 0.62 s, up to 0.67 s at the lowest
+## pitch Sfx gives it; raise it for a longer recording): one that would run
+## into a whine or a bark is left out.
+const SNIFF_LEN := 0.7
+## No sniff sooner than this after a bark starts (the bark is 0.5 s, up to
+## 0.54 s).
+const SNIFF_AFTER_BARK := 0.6
+## Where the sounds come from: the nose near the ground (the sniff behind the
+## corner is at 0.45 too), the throat (the bark is at 0.6).
+const NOSE := 0.45
+const THROAT := 0.6
+## Seconds to the first bark of the trail just picked up; < 0 - none due.
+var _first_bark_in := -1.0
+## Seconds to the next sniff on the trail.
+var _sniff_in := 0.0
 
 
 func _ready() -> void:
@@ -64,8 +91,9 @@ func _on_alerted() -> void:
 
 ## Off its handler's heel to go and look: no heel to turn on and no stop -
 ## its nose leads it (docs/ARCHITECTURE.md, "Идёт посмотреть и бросил
-## искать"). Its sign is its bark; whether it sniffs here is decided together
-## with a sniff and a whine before its trail bark.
+## искать"). Its sign is its bark. No sniff here: a sniff means its nose is
+## on the ground (behind the corner, on a trail - _trail_sounds); to a sound
+## its ears lead it.
 func _on_went_to_look() -> void:
 	pass
 
@@ -89,6 +117,7 @@ func _physics_process(delta: float) -> void:
 	if not _caught:
 		smell(delta)
 		_follow_trail(delta)
+		_trail_sounds(delta)
 	super(delta)
 	if not _caught and (state == State.ALERT or (state != State.PATROL and suspicion >= 0.7)):
 		bark()
@@ -124,7 +153,14 @@ func _follow_trail(delta: float) -> void:
 		# Start from the oldest live point nearby so the trail leads forward.
 		trail_seq = int(pt["seq"]) - 1
 		_trail_pos = pt["pos"]
-		_trail_bark = 0.0
+		# Nose first (docs/ARCHITECTURE.md, "Нюхает и скулит"): a sniff now,
+		# a whine, the first bark first_bark_delay() on (_trail_sounds); until
+		# 09.12.2026 it barked on this frame. Picked up again before that
+		# bark, the bark is not put off and there is no second whine.
+		_trail_bark = first_bark_delay() + trail_bark_interval
+		if _first_bark_in < 0.0:
+			_first_bark_in = first_bark_delay()
+			_sniff_in = 0.0
 	if state == State.SEARCH or state == State.PATROL \
 			or global_position.distance_to(last_known) < 0.6:
 		var next := Stealth.scent_after(trail_seq)
@@ -148,11 +184,48 @@ func _follow_trail(delta: float) -> void:
 		bark()
 
 
+## Seconds from picking up a trail to its first bark: trail_first_bark, but
+## room for a whole sniff before the whine.
+func first_bark_delay() -> float:
+	return maxf(trail_first_bark, WHINE_LEAD + SNIFF_LEN)
+
+
+## The trail heard before the bark (docs/ARCHITECTURE.md, "Нюхает и
+## скулит"): a sniff at once and every trail_sniff_every s while the nose is
+## on it, never into a whine or a bark; a whine WHINE_LEAD before the first
+## bark, which comes first_bark_delay() after the pickup even if the trail ran
+## out sooner (a short trail is still barked). Sounds of the world from the
+## dog itself (its children), never Stealth: nobody comes to a sniff or a
+## whine, only to the bark.
+func _trail_sounds(delta: float) -> void:
+	if state == State.ALERT:
+		_first_bark_in = -1.0  # it has him: _on_alerted barked, nothing pending
+		return
+	if trail_seq >= 0:
+		_sniff_in -= delta
+		var clear := _trail_bark > SNIFF_LEN and (_first_bark_in < 0.0 or _first_bark_in >= WHINE_LEAD + SNIFF_LEN)
+		if _sniff_in <= 0.0 and clear:
+			_sniff_in = trail_sniff_every
+			Sfx.play_at("dog_sniff", global_position + Vector3.UP * NOSE, 1.0, self)
+	if _first_bark_in < 0.0:
+		return
+	var was := _first_bark_in
+	_first_bark_in -= delta
+	if was > WHINE_LEAD and _first_bark_in <= WHINE_LEAD:
+		Sfx.play_at("dog_whine", global_position + Vector3.UP * THROAT, 1.0, self)
+	if _first_bark_in <= 0.0:
+		_first_bark_in = -1.0
+		_trail_bark = trail_bark_interval
+		_bark_cooldown = 0.0
+		bark()
+
+
 func bark() -> void:
 	if _bark_cooldown > 0.0:
 		return
 	_bark_cooldown = bark_interval
 	barks += 1
+	_sniff_in = maxf(_sniff_in, SNIFF_AFTER_BARK)  # no sniff into the bark
 	Sfx.play_at("dog_bark", global_position + Vector3.UP * 0.6)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e == self or e is Dog or (e as Enemy).posted:

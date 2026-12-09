@@ -45,7 +45,7 @@ const HIDDEN_EAR := 1.35
 signal played(id: String, player: AudioStreamPlayer3D)
 
 ## Placeholder kinds whose synthesized sound repeats seamlessly.
-const LOOP_KINDS := ["clock", "kettle", "wind", "ragged"]
+const LOOP_KINDS := ["clock", "kettle", "wind", "ragged", "flareburn"]
 
 var _bank: Dictionary = {}
 var _placeholders: Dictionary = {}  # kind -> AudioStreamWAV, filled lazily
@@ -458,6 +458,63 @@ static func synth(kind: String) -> AudioStreamWAV:
 					v += lp * 3.0 * env
 				prev = x
 				samples[i] = v
+		"flarepop":
+			# A signal flare fired (docs/ARCHITECTURE.md, "Сигнальная ракета"):
+			# a dull hollow pop - no rifle crack and no rolling echo (not
+			# "shot") - one slap off the walls at 0.17 s, and the star leaving:
+			# a fizz brightening as it climbs, fading. What fired it is not
+			# named ([НЕ ПОДТВЕРЖДЕНО]). The body is low: through a log wall
+			# it is a thud.
+			var dur := 1.2
+			var lp := 0.0
+			var prev := 0.0
+			for i in int(dur * MIX_RATE):
+				var t := float(i) / MIX_RATE
+				var x := rng.randf_range(-1, 1)
+				var v := sin(TAU * (150.0 - 80.0 * t) * t) * exp(-t * 30.0) * 0.9
+				v += sin(TAU * 300.0 * t) * exp(-t * 45.0) * 0.25  # the pop on laptop speakers
+				v += (x - prev) * exp(-t * 400.0) * 0.25
+				var te := t - 0.17
+				if te > 0.0:
+					v += sin(TAU * 140.0 * te) * exp(-te * 40.0) * 0.22  # the slap
+				lp = lerpf(lp, x, lerpf(0.5, 0.85, minf(t, 1.0)))
+				var ts := t - 0.06
+				if ts > 0.0:
+					v += (x - lp) * minf(ts / 0.05, 1.0) * exp(-ts * 2.6) * 0.3
+				prev = x
+				samples.append(v * 0.8 * minf((dur - t) / 0.03, 1.0))
+		"flareburn":
+			# A flare burning in the sky: a thin steady sizzle, sputters, a slow
+			# waver as the star swings. Mostly above 700 Hz: a wall or the cellar
+			# boards take it away (only the launch's pop comes through). A 3 s
+			# loop: the last 0.3 s cross-faded into the start, cut where two
+			# neighbouring samples are closest - no click at the seam of a hiss.
+			var raw := PackedFloat32Array()
+			var total := int(3.3 * MIX_RATE)
+			var lp := 0.0
+			var hp := 0.0
+			for i in total:
+				var t := float(i) / MIX_RATE
+				lp = lerpf(lp, rng.randf_range(-1, 1), 0.45)
+				hp = lerpf(hp, lp, 0.12)
+				var waver := 0.8 + 0.2 * sin(TAU * 0.9 * t) * sin(TAU * 0.37 * t + 1.0)
+				raw.append((lp - hp) * 0.3 * waver)
+			var tick := int(0.006 * MIX_RATE)
+			for b in 40:
+				var at := rng.randi_range(0, total - int(0.01 * MIX_RATE))
+				for i in tick:
+					raw[at + i] += rng.randf_range(-1, 1) * 0.3 * (1.0 - float(i) / tick)
+			var fade := int(0.3 * MIX_RATE)
+			var n := total - fade
+			for c in range(n - 200, n):
+				if absf(raw[c - 1] - raw[c]) < absf(raw[n - 1] - raw[n]):
+					n = c
+			for i in n:
+				if i < fade:
+					var w := float(i) / fade
+					samples.append(raw[i] * w + raw[n + i] * (1.0 - w))
+				else:
+					samples.append(raw[i])
 		"boot":
 			# A heavy boot on earth: a low heel thud, dull grit under the sole,
 			# then the sole itself.
@@ -546,6 +603,27 @@ static func synth(kind: String) -> AudioStreamWAV:
 					var te := t - 0.42
 					snort = minf(te * 40.0, 1.0) * exp(-te * 14.0) * 0.55
 				samples.append(air * (env * 1.3 + snort))
+		"whine":
+			# A big dog with a fresh scent (docs/ARCHITECTURE.md, "Нюхает и
+			# скулит"): one short whine through the nose, rising and falling,
+			# half a second, 420 -> 620 -> 400 Hz. Low for a whine: most of it
+			# comes through a log wall (Occluded, 700 Hz) and the cellar boards
+			# (650 Hz), duller; the second and third harmonics carry it on
+			# laptop speakers. A pitched tone with a little breath: never like
+			# the boy's sob or breath (air without pitch, on his body bus).
+			var dur := 0.5
+			var phase := 0.0
+			var lp := 0.0
+			for i in int(dur * MIX_RATE):
+				var t := float(i) / MIX_RATE
+				var u := t / dur
+				var f := 420.0 + 200.0 * sin(PI * minf(u * 1.4, 1.0)) - 20.0 * maxf(u - 0.7, 0.0) / 0.3
+				f *= 1.0 + 0.02 * sin(TAU * 6.0 * t)
+				phase += TAU * f / MIX_RATE
+				lp = lerpf(lp, rng.randf_range(-1, 1), 0.2)
+				var env := minf(t / 0.04, 1.0) * minf((dur - t) / 0.08, 1.0)
+				var tone := sin(phase) * 0.75 + sin(2.0 * phase) * 0.22 + sin(3.0 * phase) * 0.06
+				samples.append((tone + lp * 0.15) * env * 0.7)
 		"wind":
 			# Wind over open ground: a low rumble swelling in gusts, a faint
 			# howl riding on the strong ones. 10 s loop; the last 1.5 s is

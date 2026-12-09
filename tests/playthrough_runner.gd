@@ -950,7 +950,8 @@ func _escape_scent() -> void:
 	for e in bot.events:
 		print("      ", e)
 	# The run stops on the first frame anybody turns, so a dog in `noticed`
-	# turned on that frame (its bark turns the soldier on the same frame).
+	# turned on that frame (it turns as it takes the trail; its first bark,
+	# Dog.trail_first_bark later, turns the soldier).
 	var unseen := bot.saw.values().all(func(v: bool) -> bool: return not v)
 	check(bot.failed.begins_with("noticed by") and bot.noticed.has(dog) and bot.trail_when_turned and unseen,
 			"control, the escape: out to the dog's beat and back, the shepherd finds his trail, nobody sees him",
