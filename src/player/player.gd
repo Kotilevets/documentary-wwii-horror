@@ -545,12 +545,12 @@ func _footsteps(delta: float, running: bool) -> void:
 	else:
 		_step_timer = 0.55
 		last_step_loudness = STEP_WALK_NOISE
-	var boards := BoardFloor.at(get_tree(), global_position + Vector3.UP * 0.05) != null
-	if boards:
-		last_step_loudness *= BOARD_NOISE
+	var surf := StepSurface.sample(get_tree(), global_position + Vector3.UP * 0.05)
+	var boards := str(surf.get("id", "")) == "boards"
+	last_step_loudness *= float(surf.get("noise", 1.0))
 	Stealth.emit_noise(global_position, last_step_loudness, self)
 	Stealth.lay_scent(global_position)
-	Sfx.play_at("step_player_board" if boards else "step_player", global_position, last_step_loudness)
+	Sfx.play_at(str(surf.get("step_id", "step_player")), global_position, last_step_loudness)
 	var chance := board_creak_chance_crouched if is_crouching else board_creak_chance
 	if boards and step_rng.randf() < chance:
 		creaks += 1
@@ -594,6 +594,7 @@ func enter_hide_spot(spot: HideSpot) -> void:
 	Sfx.set_muffle(spot.muffle_hz, spot.muffle_db)
 	hide_overlay.visible = true
 	hidden_changed.emit(true)
+	GameState.note_hide(spot.story_id)
 
 
 func exit_hide_spot() -> void:

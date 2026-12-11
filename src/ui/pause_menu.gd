@@ -94,6 +94,10 @@ func close() -> void:
 
 
 func restart_act() -> void:
+	var scene := ""
+	if get_tree().current_scene != null:
+		scene = get_tree().current_scene.scene_file_path
+	GameState.clear_flags_from(maxi(GameState.act_index(scene), 0))
 	GameState.clear_run()
 	LevelBase._checkpoint = {}
 	TraumaEcho.forget_all()

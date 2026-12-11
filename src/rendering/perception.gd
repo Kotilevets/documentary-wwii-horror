@@ -28,6 +28,7 @@ var sepia: float = 0.0
 var _suppressions: int = 0
 var _safe_zones: int = 0
 var _illusion_tween: Tween
+var _sepia_tween: Tween
 
 
 func _ready() -> void:
@@ -57,6 +58,12 @@ func exit_safe_zone() -> void:
 
 ## Reality breaks in: sepia drops to zero at once instead of fading.
 func cut_sepia() -> void:
+	if GameState.flag("no_flash"):
+		if _sepia_tween != null:
+			_sepia_tween.kill()
+		_sepia_tween = create_tween()
+		_sepia_tween.tween_property(self, "sepia", 0.0, 0.4)
+		return
 	sepia = 0.0
 	RenderingServer.global_shader_parameter_set("g_sepia", 0.0)
 

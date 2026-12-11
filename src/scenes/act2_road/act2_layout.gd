@@ -392,6 +392,7 @@ func _gallows() -> void:
 	_box(Vector3(0.7, 0.45, 0.03), Vector3(-1.4, 1.6, 0.14), "board", false, 0.0, g)
 	var sight := DreadSight.new()
 	sight.name = "Sight"
+	sight.content_id = "dread.gallows"
 	sight.position = Vector3(0, 2.2, 0.6)
 	g.add_child(sight)
 	# Crossroads.

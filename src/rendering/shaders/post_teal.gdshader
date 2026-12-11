@@ -31,7 +31,9 @@ void fragment() {
 	float lift_k = mix(lift, lift_strong, k);
 	float l = graded_luma(src) * (1.0 - lift_k) + lift_k;
 	vec3 gb = vec3(min(src.r, l) * 0.8, max(src.g, l), max(src.b, l));
-	vec3 c = mix(vec3(l), gb, saturation);
+	float dull = clamp(g_panic, 0.0, 1.0) * (1.0 - 0.65 * k);
+	float sat_k = max(saturation * (1.0 - 0.45 * dull), saturation * 0.55);
+	vec3 c = mix(vec3(l), gb, sat_k);
 	c = mix(c, l * mix(tint_floor, tint_floor_strong, k), mix(tint_floor_amount, tint_floor_amount_strong, k));
 	ALBEDO = film_finish(c, SCREEN_UV, FRAGCOORD.xy, TIME);
 }

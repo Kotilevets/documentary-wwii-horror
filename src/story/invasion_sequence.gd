@@ -86,6 +86,7 @@ var _swing_t := 0.0
 
 
 func _ready() -> void:
+	add_to_group("invasion")
 	soldier.scripted_finished.connect(_on_route_finished)
 	door.opened.connect(_on_door_opened)
 

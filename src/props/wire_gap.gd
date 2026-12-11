@@ -124,6 +124,8 @@ func _crawl_step(k: float, a: Vector3, b: Vector3) -> void:
 		Sfx.play_at("cloth_tear", _player.global_position + Vector3.UP * 0.3, 1.0, _player)
 		if _player.wound != null:
 			_player.wound.cut()
+			GameState.set_story_flag("act2.route", "wire_gap")
+			GameState.set_story_flag("act2.wounded", true)
 
 
 func _finish() -> void:

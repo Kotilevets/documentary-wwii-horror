@@ -9,6 +9,11 @@ global uniform float g_panic;
 global uniform float g_sepia;
 global uniform float g_heartbeat;
 global uniform float g_air;
+// Breath of the frame (PanicLook.breath_amount, -1..1). 0 while he holds
+// his breath, in «без вспышек», or with «Меньше движения кадра».
+global uniform float g_breath;
+// 1 in «без вспышек»: grain is halved. 0 leaves the picture as it was.
+global uniform float g_no_flash;
 // The player's brightness (Настройки -> Яркость, GameState.brightness()):
 // a gamma lift of the dark tones, 1.0 = as graded.
 global uniform float g_brightness;
@@ -86,6 +91,7 @@ float frame_darkening(vec2 uv, float l) {
 	d.x *= 1.35;
 	float r = length(d);
 	float radius = mix(0.62, 0.3, g_panic);
+	radius += g_breath * 0.03;
 	float calm = smoothstep(radius + 0.38, radius, r);
 	float beat = smoothstep(radius - g_heartbeat + 0.38, radius - g_heartbeat, r);
 	// The beat seen as well as heard: in `beat`, so held to PULSE_DY with it.
@@ -108,6 +114,7 @@ vec3 brightness_lift(vec3 c) {
 vec3 film_finish(vec3 c, vec2 uv, vec2 frag, float time) {
 	c = brightness_lift(c);
 	float amount = mix(grain_calm, grain_panic, g_panic) * (0.4 + 0.6 * luma(c));
+	amount *= mix(1.0, 0.5, clamp(g_no_flash, 0.0, 1.0));
 	c += film_grain(frag, time) * amount;
 	c *= frame_darkening(uv, max(max(c.r, c.g), c.b));
 	return to_linear(clamp(c, 0.0, 1.0));

@@ -131,6 +131,7 @@ func _run() -> void:
 	await _group(_test_run_log)
 	await _group(_test_progress_file)
 	await _group(_test_telemetry)
+	await _group(_test_story_systems)
 	await _group(_test_menus)
 	await _group(_test_controls)
 	await _group(_test_brightness)
@@ -10983,10 +10984,12 @@ func _test_trauma_echo() -> void:
 const BREATH_SCENE := preload("res://src/scenes/test/breath_test.tscn")
 const HEARTBEAT_AUDIO := preload("res://src/player/heartbeat_audio.gd")
 const BREATH_DT := 1.0 / 60.0
-## The fixed run of steps in _test_breath_cues as the BreathControl of before
-## 21.11.2026 counted it: every 30th step [step, exposure, air, panic] in
-## millionths, and the sounds he made [step, kind] (pants left out).
-const BREATH_GOLDEN_MARKS := [[29, 511437, 1000000, 0], [59, 996625, 1000000, 0], [89, 506533, 1000000, 100000], [119, 506533, 913567, 100000], [149, 671033, 1000000, 100000], [179, 745762, 954811, 150000], [209, 190040, 1000000, 250000], [239, 415040, 1000000, 250000], [269, 481706, 972789, 250000], [299, 381706, 1000000, 250000], [329, 231706, 1000000, 250000]]
+## The fixed run of steps in _test_breath_cues: every 30th step
+## [step, exposure, air, panic] in millionths, and the sounds he made
+## [step, kind] (pants left out). The sounds are those of before 21.11.2026.
+## Panic, and with it the count and the air, moved on 11.12.2026: a held
+## breath in hiding adds BreathControl.HOLD_PANIC_RATE.
+const BREATH_GOLDEN_MARKS := [[29, 511437, 1000000, 0], [59, 996625, 1000000, 0], [89, 506533, 1000000, 100000], [119, 506533, 913547, 100901], [149, 671556, 1000000, 100901], [179, 746431, 954767, 151652], [209, 190370, 1000000, 251652], [239, 415645, 1000000, 251652], [269, 482312, 972761, 252028], [299, 382312, 1000000, 252404], [329, 232312, 1000000, 252404]]
 const BREATH_GOLDEN_EVENTS := [[60, "sob"], [120, "sip"], [175, "exhale"], [197, "sob"]]
 
 
@@ -11894,3 +11897,159 @@ func _test_flashes() -> void:
 	(w.root as Node).queue_free()
 	await frames(2)
 	await _wait(1.5)  # the wardrobe's creak and his panting die away before the runner quits
+
+
+func _test_story_systems() -> void:
+	GameState.reset()
+	var flags := {"act2.wounded": false, "act3.scouted": 1}
+	check(not Story.matches({"act2.wounded": true}, flags), "a bool that does not hold fails the condition")
+	check(Story.matches({"act2.wounded": false, "act3.scouted": {"min": 1, "max": 2}}, flags),
+			"equality and min/max together")
+	check(not Story.matches({"act3.scouted": {"min": 2}}, flags), "below min fails")
+	check(Story.line("как было", flags) == "как было", "a plain line stays")
+	var pending: Variant = {"text": "текст автора", "text_status": "pending", "when": {"act2.wounded": true}}
+	check(Story.line(pending, {"act2.wounded": true}, "как было") == "как было",
+			"a pending author slot does not replace the line")
+	check(not Story.question_fits({"text_status": "pending", "text": "текст автора"}, flags),
+			"a pending question is not asked")
+	check(not Story.question_fits({"text": "Что с рукой?", "when": {"act2.wounded": true}}, flags),
+			"a question whose condition fails is skipped")
+	check(Story.question_fits({"text": "Откуда?"}, flags), "a question without a condition is asked")
+	var ready := {"lines": ["как было"], "variants": [
+		{"id": "slot", "text_status": "pending", "when": {"act2.wounded": true}, "lines": ["текст автора"]},
+		{"id": "ready", "when": {"act2.wounded": true}, "lines": ["другая строка"]},
+	]}
+	check(str(Epilogue.select_variant(ready, {"act2.wounded": true})[0]) == "другая строка",
+			"the first ready variant wins")
+	check(str(Epilogue.select_variant({"lines": ["как было"], "variants": [pending]}, {"act2.wounded": true})[0]) == "как было",
+			"only a pending slot: the epilogue keeps its lines")
+
+	GameState.set_story_flag("act2.wounded", true)
+	GameState.reset()
+	GameState.load_progress()
+	check(GameState.story_flag("act2.wounded") == true, "a choice flag survives the progress file")
+	var dropped: Array = []
+	var clean := GameState.sanitize({"version": 3, "flags": {"act2.wounded": "yes", "nope": true}}, dropped)
+	check(not (clean["flags"] as Dictionary).has("act2.wounded") and not (clean["flags"] as Dictionary).has("nope"),
+			"a wrong type and an unknown flag are dropped", dropped)
+	GameState.reset()
+
+	check(ArchiveDB.check_entry({"photo": {"names_real_people": true, "author_approved": false}}) == "error",
+			"real names without the author's approval are refused")
+	check(ArchiveDB.check_entry({"photo": {"status": "ready", "file": "res://missing.png", "license": "x", "source_url": "https://a"}}) == "error",
+			"a ready photo needs a file that loads")
+	check(str(ArchiveDB.get_document("act1_kommandantur_order").get("text_status", "")) == "pending",
+			"the order's text is still the author's")
+	var img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.8, 0.1, 0.1))
+	check(ArchiveDB.grayscale(img).get_format() == Image.FORMAT_L8, "a photograph is shown in grey")
+	var paper := ArchiveUI.new()
+	add_child(paper)
+	await frames(1)
+	check(paper._tabs.is_tab_hidden(2), "the photo tab stays hidden until the game is finished")
+	check(ArchiveUI.render_photo(ArchiveDB.get_document("act1_kommandantur_order")).contains("Фотография не внесена"),
+			"an empty photo slot says so")
+	GameState.finished = true
+	paper._sync_photo_tab()
+	check(not paper._tabs.is_tab_hidden(2), "after the epilogue the photo tab is there")
+	paper.queue_free()
+	GameState.finished = false
+	await frames(1)
+
+	var boy := PLAYER_SCENE.instantiate() as Player
+	add_child(boy)
+	boy.set_physics_process(false)
+	var breath := boy.get_node("BreathControl") as BreathControl
+	breath.set_physics_process(false)
+	PanicSystem.reset()
+	boy.is_hidden = true
+	for i in 3:
+		breath.step(1.0, true, 20.0)
+	var held: float = PanicSystem.level
+	PanicSystem.reset()
+	boy.is_hidden = false
+	for i in 3:
+		breath.step(1.0, true, 20.0)
+	check(held > 0.002 and PanicSystem.level == 0.0, "holding the breath costs panic only in a hiding place",
+			[held, PanicSystem.level])
+	boy.queue_free()
+	await frames(1)
+
+	check(is_equal_approx(float(StepSurface.row("boards").get("noise", 0.0)), Player.BOARD_NOISE)
+			and str(StepSurface.row("boards").get("step_id", "")) == "step_player_board",
+			"boards keep the old loudness and the old step")
+	check(is_equal_approx(float(StepSurface.row("ground").get("dog_bias", 0.0)), 1.0),
+			"open ground does not make a dog listen harder")
+	var dog := (load("res://src/ai/dog.tscn") as PackedScene).instantiate() as Dog
+	dog.position = Vector3.ZERO
+	add_child(dog)
+	dog.set_physics_process(false)
+	var walker := PLAYER_SCENE.instantiate() as Player
+	walker.position = Vector3(3, 0, 0)
+	walker.set_physics_process(false)
+	add_child(walker)
+	Stealth.reset_cover()
+	dog.suspicion = 0.0
+	dog._on_noise(walker.global_position, 0.2, walker)
+	var on_ground: float = dog.suspicion
+	dog.suspicion = 0.0
+	dog.state = Enemy.State.PATROL
+	var rubble := SurfaceZone.new()
+	rubble.surface_id = "rubble"
+	rubble.radius = 6.0
+	rubble.position = walker.position
+	add_child(rubble)
+	await frames(1)
+	dog._on_noise(walker.global_position, 0.2, walker)
+	check(dog.suspicion > on_ground and on_ground > 0.0, "rubble reaches a dog sooner than open ground",
+			[on_ground, dog.suspicion])
+	check(dog._surface_listen > 0.0, "that louder step makes the dog stop and listen")
+	dog.queue_free()
+	walker.queue_free()
+	rubble.queue_free()
+	await frames(1)
+
+	check(PanicLook.breath_amount(0.0, true, 1.0, false) == 0.0, "a held breath does not breathe the frame")
+	check(PanicLook.breath_amount(0.0, false, 1.0, true) == 0.0, "«без вспышек» stops the frame breathing")
+	check(PanicLook.breath_amount(PI * 0.5, false, 0.0, false) == 0.0, "less camera motion stops it too")
+	check(is_equal_approx(PanicLook.red_gain(0.0), 1.0), "calm red is not pushed")
+	check(is_equal_approx(PanicLook.teal_saturation(0.0, 0.4, 0.0), 0.4), "calm blue-green is not dulled")
+	check(is_equal_approx(PanicLook.periphery(0.0, 0.4), 1.0), "looked at straight, a figure is not pushed")
+	check(is_equal_approx(PanicLook.periphery(1.2, 0.0), 1.0), "Act III's floor of 0 does not push the edge")
+	check(PanicLook.extra_dark(1.0, 0.0, 1.0) <= PanicLook.DARK_CAP, "air, tunnel and breath stay under one cap")
+	check(Content.ids().has("capture") and Content.ids().has("mine") and Content.ids().has("wound.trail"),
+			"the violence list names the scenes that can be softened")
+	check(is_equal_approx(Content.seize_hold(), LevelBase.SEIZE_HOLD), "by default a capture is still face to face")
+	GameState.set_setting("content", "soften")
+	check(Content.seize_hold() == 0.0 and Content.softens("mine") and not Content.softens("not_a_scene"),
+			"«Смягчить» only touches a scene that is on the list")
+	GameState.set_setting("content", "as_is")
+
+	var tmp := "/tmp/m2_doc"
+	DirAccess.remove_absolute(tmp + ".json")
+	OS.execute("python3", ["-I", ProjectSettings.globalize_path("res://tools/new_document.py"), "doc_slot",
+			"--json", tmp + ".json", "--item", tmp + ".tres"])
+	var made := FileAccess.get_file_as_string(tmp + ".json")
+	check(made.contains("\"text_status\": \"pending\"") and made.contains("текст автора"),
+			"a new document is an empty slot, not a written text")
+	DirAccess.remove_absolute(tmp + ".json")
+	DirAccess.remove_absolute(tmp + ".tres")
+
+	var scene := "res://src/scenes/act3_garrison/act3_garrison.tscn"
+	GameState.save_run(scene, 1, {"index": -1, "marker": "Checkpoint"},
+			{"stage": "INTERROGATION", "scouted": ["Trucks", "Drums"], "pass": "pass_c", "suspicion": 0.15}, {})
+	LevelBase._checkpoint = {"scene": scene, "index": -1, "marker": "Checkpoint"}
+	LevelBase._resume_after_intro = true
+	ACT3_SCRIPT._saved = {"suspicion": 0.15, "pass": "pass_c"}
+	var office := _act3_level()
+	await frames(3)
+	check(office.scouted.has("Trucks") and office.scouted.has("Drums"),
+			"a failed interrogation keeps the looks he already held", office.scouted)
+	office._ending = true
+	office.queue_free()
+	ACT3_SCRIPT._saved = {}
+	LevelBase._resume_after_intro = false
+	LevelBase._checkpoint = {}
+	GameState.clear_run()
+	GameState.reset()
+	await frames(2)

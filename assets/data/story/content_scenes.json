@@ -1,0 +1,39 @@
+[
+  {
+    "id": "act1.invasion",
+    "tag": "violence",
+    "where": "InvasionSequence: the kicked door and the shouts in the izba",
+    "soften": "listed for the author; the door and the speech are not rewritten",
+    "skip": "content mode «Пропускать» starts Act I after the search"
+  },
+  {
+    "id": "capture",
+    "tag": "violence",
+    "where": "LevelBase seizure, face to face, then black",
+    "soften": "the face-to-face wait is skipped; the cut to black stays"
+  },
+  {
+    "id": "mine",
+    "tag": "violence",
+    "where": "TripwireMine: the wire catches the light, then the blast",
+    "soften": "the wire does not flash and the panic spike is not played"
+  },
+  {
+    "id": "dread.gallows",
+    "tag": "violence",
+    "where": "DreadSight on the gallows",
+    "soften": "looking raises no panic"
+  },
+  {
+    "id": "dread.ashes",
+    "tag": "violence",
+    "where": "DreadSight on a burned village",
+    "soften": "looking raises no panic"
+  },
+  {
+    "id": "wound.trail",
+    "tag": "violence",
+    "where": "Wound drops on the ground",
+    "soften": "the red discs are not drawn; the scent of blood stays"
+  }
+]

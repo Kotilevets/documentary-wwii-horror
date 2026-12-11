@@ -77,6 +77,19 @@ func _start_story(full: bool) -> void:
 		t.fixed.connect(_on_scouted)
 	if resumed and not _saved.is_empty():
 		chosen_pass = str(_saved.get("pass", ""))
+		# The office used to keep only suspicion and the pass. The looks are
+		# on the checkpoint; take them before the office writes the checkpoint
+		# again, or a failed interrogation would forget them.
+		var held: Variant = _saved.get("scouted", null)
+		if typeof(held) != TYPE_ARRAY:
+			var prior: Variant = GameState.run.get("story", {})
+			if typeof(prior) == TYPE_DICTIONARY:
+				held = (prior as Dictionary).get("scouted", null)
+		if typeof(held) == TYPE_ARRAY:
+			scouted.clear()
+			for id in held:
+				if typeof(id) == TYPE_STRING and not scouted.has(id):
+					scouted.append(id)
 		_begin_interrogation(float(_saved.get("suspicion", SUSPICION_DETAINED)), false)
 		return
 	_saved = {}
@@ -130,6 +143,9 @@ func _on_pass_chosen(id: String) -> void:
 	if not Inventory.has_item(PASS_ITEM.id):
 		Inventory.add_item(PASS_ITEM)
 	remember_place("Start")
+	GameState.set_story_flag("act3.pass", id)
+	var taken := chosen_pass_data()
+	GameState.set_story_flag("act3.pass_valid", not taken.is_empty() and PassRules.is_valid(taken, pass_data))
 
 
 func _on_checkpoint(body: Node3D) -> void:
@@ -164,6 +180,7 @@ func _checkpoint_verdict() -> void:
 func _on_scouted(t: GazeTarget) -> void:
 	if not scouted.has(t.name):
 		scouted.append(t.name)
+		GameState.set_story_flag("act3.scouted", scouted.size())
 
 
 func _physics_process(delta: float) -> void:
@@ -205,7 +222,7 @@ func _detain(suspicion: float, delay: float = 1.0) -> void:
 	if stage == Stage.INTERROGATION:
 		return
 	stage = Stage.INTERROGATION
-	_saved = {"suspicion": suspicion, "pass": chosen_pass}
+	_saved = {"suspicion": suspicion, "pass": chosen_pass, "scouted": scouted.duplicate()}
 	Stealth.staring = false
 	var t := create_tween()
 	t.tween_interval(delay)
@@ -215,7 +232,7 @@ func _detain(suspicion: float, delay: float = 1.0) -> void:
 
 func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 	stage = Stage.INTERROGATION
-	_saved = {"suspicion": suspicion, "pass": chosen_pass}
+	_saved = {"suspicion": suspicion, "pass": chosen_pass, "scouted": scouted.duplicate()}
 	remember_place("Checkpoint")
 	for t in scout_targets():
 		t.active = false
@@ -294,7 +311,12 @@ func _skip_place_restore() -> bool:
 
 
 func _apply_story_state(state: Dictionary) -> void:
-	if state.is_empty() or stage == Stage.INTERROGATION:
+	if state.is_empty():
+		return
+	# A failed interrogation reloads into the office. The looks he already
+	# held have to come back with him; bailing out here used to drop them.
+	_restore_scouted(state)
+	if stage == Stage.INTERROGATION:
 		return
 	var keys := Stage.keys()
 	var idx := keys.find(str(state.get("stage", "")))
@@ -302,10 +324,6 @@ func _apply_story_state(state: Dictionary) -> void:
 		return
 	stage = idx as Stage
 	chosen_pass = str(state.get("pass", chosen_pass))
-	scouted.clear()
-	for id in state.get("scouted", []):
-		if typeof(id) == TYPE_STRING:
-			scouted.append(id)
 	if chosen_pass != "" and not Inventory.has_item(PASS_ITEM.id):
 		Inventory.add_item(PASS_ITEM)
 	if stage == Stage.GARRISON or stage == Stage.RELEASED:
@@ -316,6 +334,17 @@ func _apply_story_state(state: Dictionary) -> void:
 			if scouted.has(t.name):
 				t.done = true
 	_apply_subtitle_size()
+
+
+func _restore_scouted(state: Dictionary) -> void:
+	var ids: Variant = state.get("scouted", null)
+	if typeof(ids) != TYPE_ARRAY:
+		return
+	scouted.clear()
+	for id in ids:
+		if typeof(id) == TYPE_STRING and not scouted.has(id):
+			scouted.append(id)
+	GameState.set_story_flag("act3.scouted", scouted.size())
 
 
 func _apply_subtitle_size() -> void:

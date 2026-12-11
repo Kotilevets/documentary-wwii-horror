@@ -11,7 +11,7 @@ DOCS = "assets/data/archive/act2_documents.json"
 
 MUTANTS = [
     {"name": "A1 the summons from the burned village does not name the burned villages",
-     "edits": [(DOCS, '"related": ["ref_chgk", "ref_burned_villages"],', '"related": ["ref_chgk"],')]},
+     "edits": [(DOCS, '      "ref_chgk",\n      "ref_burned_villages"\n', '      "ref_chgk"\n')]},
     {"name": "A2 a book without a link is an empty link",
      "edits": [(UI, 'out += ("• [url=%s]%s[/url]\\n" % [url, title]) if url != "" else "• %s\\n" % title',
                 'out += "• [url=%s]%s[/url]\\n" % [url, title]')]},

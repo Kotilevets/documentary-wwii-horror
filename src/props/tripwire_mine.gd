@@ -91,7 +91,7 @@ func trip() -> void:
 	if is_tripped or is_detonated:
 		return
 	is_tripped = true
-	wire.visible = true
+	wire.visible = not Content.softens("mine")
 	get_tree().create_timer(TRIP_DELAY, false).timeout.connect(detonate)
 
 
@@ -100,7 +100,8 @@ func detonate() -> void:
 		return
 	is_detonated = true
 	Sfx.play_at("mine_blast", global_position)
-	PanicSystem.spike(1.0)
+	if not Content.softens("mine"):
+		PanicSystem.spike(1.0)
 	detonated.emit(self)
 
 

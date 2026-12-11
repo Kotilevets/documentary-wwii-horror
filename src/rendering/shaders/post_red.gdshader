@@ -16,6 +16,7 @@ void fragment() {
 	vec3 src = screen_color(SCREEN_UV);
 	float l = graded_luma(src);
 	float r = s_curve(levels(max(src.r, luma(src))), contrast * 0.6);
-	vec3 c = vec3(max(r, l), l * gb_mute, l * gb_mute);
+	float red_gain = 1.0 + 0.22 * clamp(g_panic, 0.0, 1.0);
+	vec3 c = vec3(min(max(r, l) * red_gain, 1.0), l * gb_mute, l * gb_mute);
 	ALBEDO = film_finish(c, SCREEN_UV, FRAGCOORD.xy, TIME);
 }

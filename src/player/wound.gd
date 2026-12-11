@@ -156,7 +156,7 @@ func drop() -> void:
 	var off := Vector3(_rng.randf_range(-0.12, 0.12), 0.0, _rng.randf_range(-0.12, 0.12))
 	var at := _ground_under(player.global_position + off)
 	var level := player.get_parent()
-	if level != null:
+	if level != null and not Content.softens("wound.trail"):
 		var d := MeshInstance3D.new()
 		d.name = "BloodDrop%d" % drops
 		d.mesh = _mesh()

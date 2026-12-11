@@ -178,9 +178,11 @@ omni_range = 6.0
 
 [node name="CellarHatch" parent="IzbaA" instance=ExtResource("4_hatch")]
 position = Vector3(-0.6, 0, -0.6)
+story_id = "cellar"
 
 [node name="StoveNook" parent="IzbaA" instance=ExtResource("s_nook")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2.1, 0, 2.0)
+story_id = "stove"
 
 [node name="Bread" parent="IzbaA" instance=ExtResource("6_pickup")]
 position = Vector3(-1.7, 0.8, 1.2)
@@ -316,6 +318,7 @@ material = ExtResource("m_logs")
 
 [node name="HayHide" parent="Barn" instance=ExtResource("5_hay")]
 position = Vector3(1.6, 0, -1.2)
+story_id = "hay"
 
 [node name="Bandage" parent="Barn" instance=ExtResource("6_pickup")]
 position = Vector3(-1, 0.85, 1.6)
