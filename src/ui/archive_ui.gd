@@ -24,6 +24,7 @@ var _journal: ItemList
 var _tabs: TabContainer
 var _doc_text: RichTextLabel
 var _note_text: RichTextLabel
+var _photo_text: RichTextLabel
 var _journal_ids: Array[String] = []
 
 
@@ -52,6 +53,8 @@ func open_document(document_id: String) -> void:
 	current_document = document_id
 	_doc_text.text = render_document(doc)
 	_note_text.text = render_archive_note(doc)
+	_photo_text.text = render_photo(doc)
+	_sync_photo_tab()
 	_tabs.current_tab = 0
 	_tabs.visible = true
 	_journal.visible = false
@@ -130,6 +133,35 @@ static func render_archive_note(doc: Dictionary) -> String:
 	return out
 
 
+## The third tab. Until the game is finished it is hidden. A missing file,
+## or a slot the author has not filled, says so instead of inventing a picture.
+static func render_photo(doc: Dictionary) -> String:
+	var photo: Variant = doc.get("photo", {})
+	if typeof(photo) != TYPE_DICTIONARY:
+		photo = {}
+	var p: Dictionary = photo
+	var out := "[font_size=%d][b]Фото и справка[/b][/font_size]\n\n" % UiText.size(22)
+	var status := str(p.get("status", "pending"))
+	var file := str(p.get("file", ""))
+	if status != "ready" or file == "":
+		out += "[color=#595959][Фотография не внесена.][/color]\n"
+	else:
+		var caption := str(p.get("caption", ""))
+		if caption != "" and caption != "текст автора":
+			out += caption + "\n"
+	var note: Variant = doc.get("epilogue_note", {})
+	var ru := ""
+	var note_status := "pending"
+	if typeof(note) == TYPE_DICTIONARY:
+		ru = str(note.get("ru", ""))
+		note_status = str(note.get("text_status", "pending"))
+	if note_status == "pending" or ru == "" or ru == "текст автора":
+		out += "\n[color=#595959][Справка ещё не внесена.][/color]\n"
+	else:
+		out += "\n%s\n" % ru
+	return out
+
+
 ## A source with a link is a link; a book without one is plain text (an empty link
 ## would open nothing).
 static func _render_sources(sources: Array) -> String:
@@ -184,6 +216,9 @@ func _build() -> void:
 	_note_text = _make_text("Архивная справка")
 	_tabs.add_child(_doc_text)
 	_tabs.add_child(_note_text)
+	_photo_text = _make_text("Фото и справка")
+	_tabs.add_child(_photo_text)
+	_sync_photo_tab()
 
 	_journal = ItemList.new()
 	_journal.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -198,6 +233,11 @@ func _build() -> void:
 	close_btn.pressed.connect(close)
 	_style_paper_controls(close_btn)
 	box.add_child(close_btn)
+
+
+func _sync_photo_tab() -> void:
+	if _tabs.get_tab_count() > 2:
+		_tabs.set_tab_hidden(2, not GameState.finished)
 
 
 ## Paper look for default-theme controls: no grey panels, ink-colored text,

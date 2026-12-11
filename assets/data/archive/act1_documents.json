@@ -8,11 +8,17 @@
       "de": "Bekanntmachung der Ortskommandantur"
     },
     "text_status": "pending",
-    "text": { "ru": "", "de": "" },
+    "text": {
+      "ru": "",
+      "de": ""
+    },
     "archive_note": {
       "ru": "Местные и полевые комендатуры (Ortskommandantur, Feldkommandantur) управляли тыловыми районами оккупированной территории и объявляли населению обязательные распоряжения. Подлинный текст для этой записки нужно выбрать из переведённых трофейных приказов (источники ниже) и внести дословно, с указанием архивного шифра."
     },
-    "related": ["ref_jurisdiction_decree_1941", "ref_chgk"],
+    "related": [
+      "ref_jurisdiction_decree_1941",
+      "ref_chgk"
+    ],
     "sources": [
       {
         "title": "Дело № 93: переведённые трофейные приказы, инструкции и памятки (ЦАМО РФ)",
@@ -22,7 +28,28 @@
         "title": "Российско-германский проект по оцифровке германских документов",
         "url": "https://germandocsinrussia.org/"
       }
-    ]
+    ],
+    "found_in": {
+      "act": 1,
+      "place": "NoticePost"
+    },
+    "photo": {
+      "file": "",
+      "caption": "текст автора",
+      "date": "",
+      "place": "",
+      "credit": "",
+      "license": "",
+      "source_url": "",
+      "status": "pending",
+      "names_real_people": false,
+      "author_approved": false
+    },
+    "epilogue_note": {
+      "ru": "текст автора",
+      "text_status": "pending"
+    },
+    "unlock": "epilogue"
   },
   {
     "id": "act1_registration_notice",
@@ -33,11 +60,16 @@
       "de": ""
     },
     "text_status": "pending",
-    "text": { "ru": "", "de": "" },
+    "text": {
+      "ru": "",
+      "de": ""
+    },
     "archive_note": {
       "ru": "Заготовка под подлинное объявление оккупационных властей. Документ и его региональную привязку (Беларусь, Псковщина или Брянщина) выбрать в базе проекта «Без срока давности» или в проекте Росархива, затем внести текст дословно."
     },
-    "related": ["ref_chgk"],
+    "related": [
+      "ref_chgk"
+    ],
     "sources": [
       {
         "title": "«Без срока давности»: онлайн-база архивных документов",
@@ -47,7 +79,28 @@
         "title": "Росархив: «Преступления нацистов и их пособников против мирного населения СССР»",
         "url": "http://victims.rusarchives.ru"
       }
-    ]
+    ],
+    "found_in": {
+      "act": 1,
+      "place": "IzbaA"
+    },
+    "photo": {
+      "file": "",
+      "caption": "текст автора",
+      "date": "",
+      "place": "",
+      "credit": "",
+      "license": "",
+      "source_url": "",
+      "status": "pending",
+      "names_real_people": false,
+      "author_approved": false
+    },
+    "epilogue_note": {
+      "ru": "текст автора",
+      "text_status": "pending"
+    },
+    "unlock": "epilogue"
   },
   {
     "id": "ref_jurisdiction_decree_1941",

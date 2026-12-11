@@ -271,7 +271,10 @@ func step(delta: float) -> void:
 			if _broken(p):
 				_finish(false)
 				return
-			_t = duration * 0.5 if hold else _t + delta
+			if hold and not GameState.flag("no_flash"):
+				_t = duration * 0.5
+			else:
+				_t += delta
 			_play_due(p)
 			_dust = move_toward(_dust, 0.0, delta / DUST_FADE)
 			_dust_time += delta

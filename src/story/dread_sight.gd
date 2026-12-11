@@ -13,6 +13,8 @@ signal witnessed
 @export var look_dot: float = 0.93
 @export var first_spike: float = 0.3
 @export var panic_rate: float = 0.25
+## Content list id (assets/data/story/content_scenes.json). Empty: never softened.
+@export var content_id: String = ""
 
 var seen := false
 var looking := false
@@ -22,6 +24,8 @@ func _physics_process(delta: float) -> void:
 	var p := Stealth.player as Player
 	looking = p != null and not p.is_hidden and _looks_at(p)
 	if not looking:
+		return
+	if content_id != "" and Content.softens(content_id):
 		return
 	PanicSystem.apply_continuous(panic_rate, delta)
 	if not seen:

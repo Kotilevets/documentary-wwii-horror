@@ -51,6 +51,14 @@ func beat_period() -> float:
 ## is this deep in the dark and never a flash in a lit room
 ## (docs/ARCHITECTURE.md, "Вспышки и мерцание").
 func pulse_depth() -> float:
+	var depth := _pulse_span()
+	# «Без вспышек»: the same pulse, half as deep. The shader's own cap stays.
+	if GameState.flag("no_flash"):
+		depth *= 0.5
+	return depth
+
+
+func _pulse_span() -> float:
 	return 0.05 * (0.25 + 0.75 * level) * (0.4 + level)
 
 

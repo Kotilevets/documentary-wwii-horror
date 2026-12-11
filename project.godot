@@ -166,3 +166,11 @@ g_strong_items={
 "type": "float",
 "value": 0.0
 }
+g_breath={
+"type": "float",
+"value": 0.0
+}
+g_no_flash={
+"type": "float",
+"value": 0.0
+}

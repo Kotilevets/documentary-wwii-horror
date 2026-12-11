@@ -1,0 +1,69 @@
+{
+  "act1.hide_spot": {
+    "type": "enum",
+    "values": ["none", "cellar", "hay", "stove", "wardrobe"],
+    "default": "none",
+    "source": "HideSpot.story_id while the search of the izba is on (KNOCK through SEARCH)"
+  },
+  "act1.opening_retries": {
+    "type": "int",
+    "min": 0,
+    "max": 99,
+    "default": 0,
+    "source": "caught during the Act I opening, before the squad has left"
+  },
+  "act2.route": {
+    "type": "enum",
+    "values": ["none", "road", "wire_gap"],
+    "default": "none",
+    "source": "the first Act II checkpoint taken on the road, or the crawl under the wire"
+  },
+  "act2.wounded": {
+    "type": "bool",
+    "default": false,
+    "source": "the barbs on the wire gap"
+  },
+  "act3.pass": {
+    "type": "string",
+    "default": "",
+    "source": "the pass taken from the bundle"
+  },
+  "act3.pass_valid": {
+    "type": "bool",
+    "default": false,
+    "source": "PassRules on the pass that was taken"
+  },
+  "act3.scouted": {
+    "type": "int",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "source": "how many garrison looks were held"
+  },
+  "act3.consistent": {
+    "type": "int",
+    "min": 0,
+    "max": 99,
+    "default": 0,
+    "source": "interrogation answers that held the legend"
+  },
+  "act3.contradictions": {
+    "type": "int",
+    "min": 0,
+    "max": 99,
+    "default": 0,
+    "source": "interrogation answers that broke the legend"
+  },
+  "act3.revealed": {
+    "type": "bool",
+    "default": false,
+    "source": "the investigator's shell fell"
+  },
+  "game.docs_found": {
+    "type": "int",
+    "min": 0,
+    "max": 99,
+    "default": 0,
+    "source": "documents in the witness archive"
+  }
+}

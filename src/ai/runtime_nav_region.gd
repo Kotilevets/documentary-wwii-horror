@@ -18,7 +18,49 @@ var is_baked := false
 
 func _ready() -> void:
 	add_to_group("runtime_nav")
-	_bake.call_deferred()
+	var prebaked := _prebaked()
+	if prebaked != null:
+		navigation_mesh = prebaked
+		_wait_mapped.call_deferred()
+	else:
+		_bake.call_deferred()
+
+
+func _prebaked() -> NavigationMesh:
+	var path := _prebaked_path()
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var res := load(path) as NavigationMesh
+	if res == null or res.get_polygon_count() == 0:
+		return null
+	return res
+
+
+func _prebaked_path() -> String:
+	var n: Node = self
+	while n != null:
+		if n.scene_file_path.ends_with(".tscn"):
+			return "res://assets/nav/%s.navmesh.res" % n.scene_file_path.get_file().get_basename()
+		n = n.get_parent()
+	return ""
+
+
+## The mesh is already built. Wait only until the map can answer with a point.
+func _wait_mapped() -> void:
+	var nm := navigation_mesh
+	var probe := Vector3.ZERO
+	if nm != null and nm.get_polygon_count() > 0:
+		probe = to_global(nm.get_vertices()[nm.get_polygon(0)[0]])
+	var map := get_navigation_map()
+	for i in 600:
+		await get_tree().physics_frame
+		if nm == null or nm.get_polygon_count() == 0:
+			break
+		if (NavigationServer3D.map_get_iteration_id(map) > 0
+				and NavigationServer3D.map_get_closest_point(map, probe).distance_to(probe) < 0.5):
+			break
+	is_baked = true
+	baked.emit()
 
 
 func _bake() -> void:

@@ -36,6 +36,11 @@ var air: float = 1.0
 ## gradually and pressing the key fast cannot make it flash
 ## (docs/ARCHITECTURE.md, "Вспышки и мерцание"). The game goes by `air`.
 const AIR_SHOWN_TAU := 0.3
+## Panic per second while the breath is held in a hiding place, times
+## (0.5 + panic). Open ground has no cost. 0.003 is the conservative start:
+## a search held all the way through stays playable. The plan's 0.03 is for
+## the author to turn up after a playtest.
+const HOLD_PANIC_RATE := 0.003
 var shown_air: float = 1.0
 var holding: bool = false
 var exposure: float = 0.0
@@ -133,6 +138,7 @@ func step(delta: float, hold_input: bool, enemy_distance: float) -> void:
 
 	if holding:
 		_drain(delta)
+		PanicSystem.apply_continuous(HOLD_PANIC_RATE * (0.5 + PanicSystem.level), delta)
 	else:
 		air = move_toward(air, 1.0, 0.25 * delta)
 		if enemy_distance < threat_radius:
@@ -306,3 +312,5 @@ func nearest_enemy_distance() -> float:
 func _publish(delta: float) -> void:
 	shown_air += (air - shown_air) * (1.0 - exp(-delta / AIR_SHOWN_TAU))
 	RenderingServer.global_shader_parameter_set("g_air", shown_air)
+	RenderingServer.global_shader_parameter_set("g_breath", PanicLook.breath_amount(
+			_sway_phase, holding, GameState.motion_scale(), GameState.flag("no_flash")))

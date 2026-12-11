@@ -61,6 +61,7 @@ func start_act(i: int) -> void:
 		return
 	# A chosen act, and «Новая игра», start from the beginning of it.
 	GameState.clear_run()
+	GameState.clear_flags_from(i)
 	LevelBase._checkpoint = {}
 	LevelBase._resume_after_intro = false
 	LevelBase._retry_opening = false

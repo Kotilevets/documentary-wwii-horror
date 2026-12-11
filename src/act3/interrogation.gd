@@ -123,7 +123,7 @@ func start(initial_suspicion: float, valid_pass: bool) -> void:
 	for d in details():
 		d.active = true
 	_ui.visible = true
-	_show_line(str(data.get("opening", "")))
+	_show_line(Story.line(data.get("opening", ""), GameState.story_flags()))
 	_set_answers([])
 	_waiting = true
 	_after(opening_pause, _next_question)
@@ -185,7 +185,12 @@ func answer(i: int) -> void:
 		_:
 			_set_illusion(illusion + ILLUSION_MISTAKE)
 			PanicSystem.spike(0.25)
-	_show_line(str((data.get("reactions", {}) as Dictionary).get(outcome, "")))
+	var reactions: Dictionary = data.get("reactions", {})
+	_show_line(Story.line(reactions.get(outcome, ""), GameState.story_flags()))
+	if outcome == "consistent":
+		GameState.add_story_count("act3.consistent", 1)
+	elif outcome == "contradiction":
+		GameState.add_story_count("act3.contradictions", 1)
 	_set_answers([])
 	_waiting = true
 	if typewriter != null:
@@ -223,10 +228,13 @@ func _next_question() -> void:
 		_release()
 		return
 	var q: Dictionary = questions()[q_index]
+	if not Story.question_fits(q, GameState.story_flags()):
+		_next_question()
+		return
 	_allotted = float(q.get("time", 8.0)) * GameState.answer_time_scale()
 	time_left = _allotted
 	selected = 0
-	_show_line(str(q.get("text", "")))
+	_show_line(Story.line(q.get("text", ""), GameState.story_flags()))
 	var texts: Array[String] = []
 	for a in q.get("answers", []):
 		texts.append(str((a as Dictionary).get("text", "")))
@@ -251,6 +259,7 @@ func _set_illusion(v: float) -> void:
 		shell.crack = 1.0 - illusion
 	if illusion <= REVEAL_AT:
 		_reveal()
+		GameState.set_story_flag("act3.revealed", true)
 	else:
 		Perception.set_illusion_factor(illusion, 0.8)
 

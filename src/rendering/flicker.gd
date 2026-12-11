@@ -38,6 +38,8 @@ static func tremble(t: float, phase: float = 0.0) -> float:
 ## A light of `level` that dips by up to `depth` of itself in a slow sway
 ## and trembles by SHIMMER: level * (1 - depth * sway) * (1 + SHIMMER * tremble).
 static func light(level: float, depth: float, t: float, phase: float = 0.0) -> float:
+	if GameState.flag("no_flash"):
+		return level
 	return level * (1.0 - depth * sway(t, phase)) * (1.0 + SHIMMER * tremble(t, phase))
 
 

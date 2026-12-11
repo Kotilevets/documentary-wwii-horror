@@ -10,6 +10,12 @@ extends LevelBase
 
 
 func _start_story(full: bool) -> void:
+	# «Пропускать, где можно» is the choice already made on «Удобство».
+	if full and Content.skips_intro():
+		invasion.skip()
+		gunfire.active = true
+		_persist_run()
+		return
 	if full:
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--intro-scale="):

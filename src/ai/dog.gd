@@ -33,6 +33,12 @@ extends Enemy
 ## Seconds between sniffs while the nose is on a trail.
 @export var trail_sniff_every: float = 1.0
 
+## Suspicion from a loud surface, below SUSPICIOUS_AT, that stops the dog
+## to listen. Ground and boards (dog_bias 1) never reach this path.
+const LISTEN_AT := 0.12
+var _surface_listen := 0.0
+var _surface_at := Vector3.ZERO
+var _surface_told := false
 var barks: int = 0
 var _bark_cooldown := 0.0
 var _scent_spot: HideSpot = null
@@ -112,8 +118,31 @@ func checks_hiding_spots() -> bool:
 	return false
 
 
+func _on_noise(noise_pos: Vector3, loudness: float, source: Node) -> void:
+	var bias := 1.0
+	if source is Player:
+		bias = float(StepSurface.sample(get_tree(), noise_pos).get("dog_bias", 1.0))
+	var heard := loudness * bias if bias > StepSurface.LISTEN_BIAS else loudness
+	super._on_noise(noise_pos, heard, source)
+	if bias < StepSurface.LISTEN_BIAS or state != State.PATROL:
+		return
+	if suspicion < LISTEN_AT or suspicion >= SUSPICIOUS_AT:
+		return
+	_surface_listen = randf_range(0.6, 1.2)
+	_surface_at = noise_pos
+	if not _surface_told:
+		_surface_told = true
+		Sfx.play_at("dog_whine", global_position, 0.35)
+
+
 func _physics_process(delta: float) -> void:
 	_bark_cooldown -= delta
+	if _surface_listen > 0.0 and not _caught:
+		_surface_listen -= delta
+		velocity = Vector3.ZERO
+		_turn_to(_surface_at)
+		smell(delta)
+		return
 	if not _caught:
 		smell(delta)
 		_follow_trail(delta)
@@ -121,6 +150,18 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if not _caught and (state == State.ALERT or (state != State.PATROL and suspicion >= 0.7)):
 		bark()
+
+
+func _turn_to(at: Vector3) -> void:
+	var flat := at - global_position
+	flat.y = 0.0
+	if flat.length() < 0.05:
+		return
+	var yaw := atan2(flat.x, flat.z)
+	rotation.y = lerp_angle(rotation.y, yaw, 0.35)
+	var head := get_node_or_null("Head") as Node3D
+	if head != null:
+		head.rotation.y = lerp_angle(head.rotation.y, yaw - rotation.y, 0.5)
 
 
 ## Scent of the player within smell_radius, reduced by the hiding spot.

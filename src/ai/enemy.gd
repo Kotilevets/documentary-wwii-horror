@@ -902,10 +902,24 @@ func drawn_point(p: Vector3) -> Vector3:
 
 
 func _update_visual_params() -> void:
+	var edge := _edge_grotesque()
 	for gi in _visuals:
 		gi.set_instance_shader_parameter("feet_origin", global_position)
-		gi.set_instance_shader_parameter("grotesque", grotesque)
+		gi.set_instance_shader_parameter("grotesque", grotesque * edge)
 		gi.set_instance_shader_parameter("stretch_cap", stretch_cap)
+
+
+## Looked at straight, the figure is as the act draws it. Off to the side of
+## the view it is a little worse. Act III (no distortion floor) is unchanged.
+func _edge_grotesque() -> float:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return 1.0
+	var to := global_position + Vector3.UP * 1.4 - cam.global_position
+	if to.length() < 0.001:
+		return PanicLook.periphery(0.0, Perception.distortion_floor)
+	var angle := (-cam.global_transform.basis.z).angle_to(to.normalized())
+	return PanicLook.periphery(angle, Perception.distortion_floor)
 
 
 ## The ceiling is looked for this far over the feet (m): above any table or

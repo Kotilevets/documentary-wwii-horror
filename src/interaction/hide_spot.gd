@@ -63,6 +63,8 @@ enum SearchCheck { NONE, LOOK, OPEN }
 ## heard plainly it brings a soldier to look, but it never counts as a sound
 ## from inside. Only the player's own action is heard: stories and captures
 ## use admit/eject.
+## Story flag act1.hide_spot, while the izba is searched. Empty: not recorded.
+@export var story_id: String = ""
 @export var use_sound: String = ""
 @export_range(0.0, 1.0) var use_noise: float = 0.0
 ## OPEN: the door a searcher swings open (rotated about its own Y).

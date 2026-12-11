@@ -253,6 +253,7 @@ func save_checkpoint(i: int) -> void:
 	_store_checkpoint(i, marker)
 	# He stops and gets his breath back: the only sign, no text.
 	Sfx.play_at("breath_exhale", player.global_position, 0.6)
+	_note_road()
 	_persist_run()
 
 
@@ -276,6 +277,13 @@ func _store_checkpoint(i: int, marker: String) -> void:
 
 
 ## What of the story a reload should put back. Overridden by story levels.
+func _note_road() -> void:
+	if not scene_file_path.contains("act2_road"):
+		return
+	if str(GameState.story_flag("act2.route")) == "none":
+		GameState.set_story_flag("act2.route", "road")
+
+
 func _story_state() -> Dictionary:
 	return {}
 
@@ -554,9 +562,11 @@ func _on_caught(enemy: Enemy) -> void:
 	_log_failure("caught", "by %s (%s, %d m)" % [enemy.name, enemy.noticed_how, roundi(enemy.noticed_dist)])
 	_resume_after_intro = _restarts_at_checkpoint()
 	_retry_opening = not _resume_after_intro and _retries_opening()
+	if _retry_opening:
+		GameState.add_story_count("act1.opening_retries", 1)
 	player.seized_by(enemy)
 	var t := create_tween()
-	t.tween_interval(SEIZE_HOLD)
+	t.tween_interval(Content.seize_hold())
 	t.tween_callback(cut_to_black)
 	t.tween_interval(BLACK_HOLD)
 	t.tween_callback(get_tree().reload_current_scene)
@@ -565,7 +575,11 @@ func _on_caught(enemy: Enemy) -> void:
 ## The cut after a capture: black at once, the world muffled almost to
 ## nothing (the body bus - heart, breath - stays).
 func cut_to_black() -> void:
-	fade.modulate.a = 1.0
+	if GameState.flag("no_flash"):
+		var fade_in := create_tween()
+		fade_in.tween_property(fade, "modulate:a", 1.0, 0.4)
+	else:
+		fade.modulate.a = 1.0
 	Sfx.set_muffle(180.0, -40.0, 0.06)
 
 
@@ -594,6 +608,8 @@ func _on_mine(mine: TripwireMine) -> void:
 	_log_failure("mine", str(mine.name) if mine != null else "-")
 	_resume_after_intro = _restarts_at_checkpoint()
 	_retry_opening = not _resume_after_intro and _retries_opening()
+	if _retry_opening:
+		GameState.add_story_count("act1.opening_retries", 1)
 	fade.modulate.a = 1.0
 	Sfx.play_at("ear_ring", player.camera.global_position)
 	var t := create_tween()

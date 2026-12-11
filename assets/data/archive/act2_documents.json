@@ -8,11 +8,17 @@
       "de": "Arbeitsamt"
     },
     "text_status": "pending",
-    "text": { "ru": "", "de": "" },
+    "text": {
+      "ru": "",
+      "de": ""
+    },
     "archive_note": {
       "ru": "Заготовка под подлинную повестку биржи труда (Arbeitsamt): так жителей оккупированных районов вызывали для отправки на принудительные работы в Германию (остарбайтеры). Документ выбрать в картотеке Arolsen Archives или в базе «Без срока давности» и внести текст дословно, с шифром."
     },
-    "related": ["ref_chgk", "ref_burned_villages"],
+    "related": [
+      "ref_chgk",
+      "ref_burned_villages"
+    ],
     "sources": [
       {
         "title": "Arolsen Archives: картотека остарбайтеров и узников",
@@ -22,7 +28,28 @@
         "title": "«Без срока давности»: онлайн-база архивных документов",
         "url": "https://xn--90ag.xn--80aabgieomn8afgsnjq.xn--p1ai/"
       }
-    ]
+    ],
+    "found_in": {
+      "act": 2,
+      "place": "village"
+    },
+    "photo": {
+      "file": "",
+      "caption": "текст автора",
+      "date": "",
+      "place": "",
+      "credit": "",
+      "license": "",
+      "source_url": "",
+      "status": "pending",
+      "names_real_people": false,
+      "author_approved": false
+    },
+    "epilogue_note": {
+      "ru": "текст автора",
+      "text_status": "pending"
+    },
+    "unlock": "epilogue"
   },
   {
     "id": "ref_burned_villages",

@@ -19,9 +19,11 @@ const SWITCHES := [
 	["strong_items", "Сильнее выделять предметы"],
 	["subtitle_plate", "Подложка подписей"],
 	["telemetry", "Запись для автора"],
+	["no_flash", "Без вспышек"],
 ]
 const TEXT_NAMES := ["обычный", "крупнее", "крупный"]
 const ANSWER_NAMES := ["как есть", "подольше", "вдвое"]
+const CONTENT_NAMES := ["как есть", "смягчить", "пропускать, где можно"]
 
 var fov: HSlider
 var world: HSlider
@@ -31,6 +33,7 @@ var sfx: HSlider
 var switches: Dictionary = {}
 var text_size: Button
 var answer_time: Button
+var content_mode: Button
 var _fov_label: Label
 var _world_label: Label
 var _voice_label: Label
@@ -86,6 +89,9 @@ func _ready() -> void:
 	answer_time = MenuStyle.button(answer_time_text(), 24)
 	answer_time.pressed.connect(_cycle_answer)
 	rows.add_child(answer_time)
+	content_mode = MenuStyle.button(content_text(), 24)
+	content_mode.pressed.connect(_cycle_content)
+	rows.add_child(content_mode)
 	for row in SWITCHES:
 		var key: String = row[0]
 		var b := MenuStyle.button(switch_text(key), 24)
@@ -118,6 +124,7 @@ func focus() -> void:
 	_sfx_label.text = sfx_text()
 	MenuStyle.set_text(text_size, text_size_text())
 	MenuStyle.set_text(answer_time, answer_time_text())
+	MenuStyle.set_text(content_mode, content_text())
 	for key in switches:
 		MenuStyle.set_text(switches[key] as Button, switch_text(key))
 	fov.grab_focus()
@@ -147,6 +154,13 @@ func answer_time_text() -> String:
 	return "Время на ответ: " + ANSWER_NAMES[_scale_index(GameState.answer_time_scale(), GameState.ANSWER_SCALES)]
 
 
+func content_text() -> String:
+	var i := GameState.CONTENT_MODES.find(GameState.content_mode())
+	if i < 0:
+		i = 0
+	return "Содержание: " + CONTENT_NAMES[i]
+
+
 func switch_text(key: String) -> String:
 	var on := GameState.flag(key)
 	if key == "crouch_toggle":
@@ -163,6 +177,15 @@ func _cycle_text() -> void:
 	var i := (_scale_index(GameState.text_scale(), GameState.TEXT_SCALES) + 1) % GameState.TEXT_SCALES.size()
 	GameState.set_setting("text_scale", GameState.TEXT_SCALES[i])
 	MenuStyle.set_text(text_size, text_size_text())
+
+
+func _cycle_content() -> void:
+	var i := GameState.CONTENT_MODES.find(GameState.content_mode())
+	if i < 0:
+		i = 0
+	var next: String = GameState.CONTENT_MODES[(i + 1) % GameState.CONTENT_MODES.size()]
+	GameState.set_setting("content", next)
+	MenuStyle.set_text(content_mode, content_text())
 
 
 func _cycle_answer() -> void:

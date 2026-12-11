@@ -16,7 +16,7 @@ const SAVE_PATH := "user://progress.json"
 ## The format of progress.json (its "version"; migrate()). 0 - the files before
 ## 27.11.2026, without the key. 2 - a mid-act checkpoint (`run`) and the
 ## checks that a bad value cannot change the type of a field (sanitize()).
-const FORMAT_VERSION := 2
+const FORMAT_VERSION := 3
 ## Where the playtest builder puts its stamp: override.cfg next to the pack
 ## (tools/make_playtest_build.py) - the build date, the commit, the pack's size and SHA-256.
 const BUILD_SETTING := "application/config/playtest_build"
@@ -37,7 +37,7 @@ const MENU_SCENE := "res://src/ui/main_menu.tscn"
 const DEFAULT_SETTINGS := {"mouse_sensitivity": 1.0, "volume": 0.8, "fullscreen": false, "keys": {},
 		"brightness": 1.0, "brightness_checked": false, "sound_delay_ms": 0,
 		"fov": 75.0, "world_volume": 1.0, "invert_y": false, "crouch_toggle": false, "vibration": true,
-		"reduce_motion": false, "heart_double": false, "strong_items": false, "text_scale": 1.0, "voice_volume": 1.0, "sfx_volume": 1.0, "breath_toggle": false, "answer_time_scale": 1.0, "subtitle_plate": false, "telemetry": false}
+		"reduce_motion": false, "heart_double": false, "strong_items": false, "text_scale": 1.0, "voice_volume": 1.0, "sfx_volume": 1.0, "breath_toggle": false, "answer_time_scale": 1.0, "subtitle_plate": false, "telemetry": false, "no_flash": false, "content": "as_is"}
 ## Range of the brightness (the gamma lift in film_common.gdshaderinc).
 const BRIGHTNESS_MIN := 0.7
 const BRIGHTNESS_MAX := 1.6
@@ -52,6 +52,7 @@ const MOTION_REDUCED := 0.25
 ## file reads as the first of these, which is the game as it was.
 const TEXT_SCALES: Array[float] = [1.0, 1.25, 1.5]
 const ANSWER_SCALES: Array[float] = [1.0, 1.5, 2.0]
+const CONTENT_MODES: Array[String] = ["as_is", "soften", "skip"]
 ## A checkpoint's place, as «Продолжить» names it.
 const PLACE_RU := {
 	"Street": "улица", "Center": "центр",
@@ -73,6 +74,9 @@ var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 ## The mid-act checkpoint on disk (scene, schema, checkpoint, story, echo).
 ## Empty: «Продолжить» starts the act from its beginning.
 var run: Dictionary = {}
+## Choice flags (assets/data/story/flags.json). Kept when an act ends, so the
+## epilogue can read them. A new game clears them.
+var flags: Dictionary = {}
 ## Which file the last load_progress() read: "" (none - a new game), the file
 ## itself, or its .tmp or .bak (tests).
 var loaded_from := ""
@@ -279,6 +283,7 @@ func apply_settings() -> void:
 	Sfx.set_group_volume("voice", voice_volume())
 	Sfx.set_group_volume("sfx", sfx_volume())
 	RenderingServer.global_shader_parameter_set("g_strong_items", 1.0 if flag("strong_items") else 0.0)
+	RenderingServer.global_shader_parameter_set("g_no_flash", 1.0 if flag("no_flash") else 0.0)
 	if not flag("heart_double"):
 		RenderingServer.global_shader_parameter_set("g_beat_dim", 0.0)
 	if not flag("vibration"):
@@ -375,6 +380,66 @@ func motion_scale() -> float:
 	return MOTION_REDUCED if flag("reduce_motion") else 1.0
 
 
+## «Содержание»: as_is (the game as it was), soften, skip.
+func content_mode() -> String:
+	var v := str(settings.get("content", "as_is"))
+	return v if CONTENT_MODES.has(v) else "as_is"
+
+
+func story_flags() -> Dictionary:
+	return Story.merged(flags)
+
+
+func set_story_flag(id: String, value: Variant) -> bool:
+	if not Story.accepts(id, value):
+		push_error("GameState: story flag %s rejected" % id)
+		return false
+	flags[id] = Story._coerce(value, Story.catalog()[id])
+	save()
+	return true
+
+
+func add_story_count(id: String, n: int) -> void:
+	set_story_flag(id, int(story_flag(id)) + n)
+
+
+func story_flag(id: String) -> Variant:
+	return story_flags().get(id, null)
+
+
+## Drop flags of this act and the ones after it (0 = Act I). A new game
+## drops the document count too.
+func clear_flags_from(act_index: int) -> void:
+	var next := {}
+	for id in flags:
+		var name := str(id)
+		var drop := false
+		if name.begins_with("act") and name.length() > 3 and name.substr(3, 1).is_valid_int():
+			drop = name.substr(3, 1).to_int() >= act_index + 1
+		elif act_index <= 0 and name.begins_with("game."):
+			drop = true
+		if not drop:
+			next[id] = flags[id]
+	flags = next
+	save()
+
+
+## The place he hid, only while the izba is being searched.
+func note_hide(spot_id: String) -> void:
+	if spot_id == "":
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	var inv := tree.get_first_node_in_group("invasion")
+	if inv == null or not ("beat" in inv):
+		return
+	var b := int(inv.beat)
+	if b < int(InvasionSequence.Beat.KNOCK) or b > int(InvasionSequence.Beat.SEARCH):
+		return
+	set_story_flag("act1.hide_spot", spot_id)
+
+
 ## Gamepad rumble: every rumble of the game goes through here, so that
 ## «Вибрация: нет» stills all of it. A shorter rumble over a longer one does
 ## not cut it short: both at the stronger motors, then the longer one again
@@ -424,6 +489,7 @@ func save() -> void:
 	var text := JSON.stringify({
 		"version": FORMAT_VERSION, "reached": reached, "last_act": last_act, "finished": finished,
 		"archive": archive, "settings": settings, "run": run, "story": _story_of(run),
+		"flags": flags,
 	}, "  ")
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -464,7 +530,8 @@ static func read_progress(path: String) -> Variant:
 ## An older file brought to FORMAT_VERSION, one step after another. 0 -> 1 (27.11.2026):
 ## the same keys, only "version" is new. 1 -> 2 (11.12.2026): a mid-act `run`
 ## and a top-level `story` (the same dict as `run.story`). A run already in an
-## older file is kept.
+## older file is kept. 2 -> 3 (11.12.2026): choice `flags`. A block already
+## there is kept.
 static func migrate(d: Dictionary, version: int) -> Dictionary:
 	var out := d.duplicate(true)
 	if version < 2:
@@ -473,6 +540,9 @@ static func migrate(d: Dictionary, version: int) -> Dictionary:
 		var story = out.get("story")
 		if typeof(story) != TYPE_DICTIONARY:
 			out["story"] = _story_of(out.get("run", {}))
+	if version < 3:
+		if typeof(out.get("flags")) != TYPE_DICTIONARY:
+			out["flags"] = {}
 	out["version"] = FORMAT_VERSION
 	return out
 
@@ -529,6 +599,7 @@ func load_progress() -> void:
 	archive.assign(clean["archive"])
 	settings = clean["settings"]
 	run = clean["run"]
+	flags = clean["flags"]
 
 
 ## Forget everything (tests; not offered in the menu).
@@ -539,6 +610,7 @@ func reset() -> void:
 	archive.clear()
 	settings = DEFAULT_SETTINGS.duplicate(true)
 	run = {}
+	flags = {}
 	Controls.apply_keys({})
 
 
@@ -561,6 +633,7 @@ static func sanitize(d: Dictionary, dropped: Array) -> Dictionary:
 		"archive": [] as Array[String],
 		"settings": DEFAULT_SETTINGS.duplicate(true),
 		"run": {},
+		"flags": {},
 	}
 	if _is_num(d.get("reached")):
 		out["reached"] = clampi(int(d["reached"]), 1, ACTS.size())
@@ -578,6 +651,7 @@ static func sanitize(d: Dictionary, dropped: Array) -> Dictionary:
 	out["archive"] = _clean_archive(d.get("archive"), dropped)
 	out["settings"] = _clean_settings(d.get("settings"), dropped)
 	out["run"] = _clean_run(d.get("run"), dropped)
+	out["flags"] = Story.clean_flags(d.get("flags"), dropped)
 	return out
 
 
@@ -657,8 +731,12 @@ static func _clean_settings(raw: Variant, dropped: Array) -> Dictionary:
 			dropped.append("settings.answer_time_scale")
 	elif s.has("answer_time_scale"):
 		dropped.append("settings.answer_time_scale")
+	if typeof(s.get("content")) == TYPE_STRING and CONTENT_MODES.has(s["content"]):
+		out["content"] = s["content"]
+	elif s.has("content"):
+		dropped.append("settings.content")
 	for key in ["invert_y", "crouch_toggle", "vibration", "reduce_motion", "heart_double",
-			"strong_items", "breath_toggle", "subtitle_plate", "telemetry"]:
+			"strong_items", "breath_toggle", "subtitle_plate", "telemetry", "no_flash"]:
 		if _is_bool(s.get(key)):
 			out[key] = s[key]
 		elif s.has(key):
@@ -926,7 +1004,10 @@ func prepare_resume() -> String:
 	if scene_path.ends_with("act3_garrison.tscn") and str(story_d.get("stage", "")) == "INTERROGATION":
 		var scr = load("res://src/scenes/act3_garrison/act3_garrison.gd")
 		if scr != null:
-			scr._saved = {"suspicion": float(story_d.get("suspicion", 0.15)), "pass": str(story_d.get("pass", ""))}
+			var remembered: Variant = story_d.get("scouted", [])
+			scr._saved = {"suspicion": float(story_d.get("suspicion", 0.15)),
+					"pass": str(story_d.get("pass", "")),
+					"scouted": remembered if typeof(remembered) == TYPE_ARRAY else []}
 	return scene_path
 
 
@@ -943,3 +1024,5 @@ func _on_document_collected(id: String) -> void:
 	if not archive.has(id):
 		archive.append(id)
 		save()
+	if Story.has_flag("game.docs_found"):
+		set_story_flag("game.docs_found", archive.size())
