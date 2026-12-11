@@ -36,10 +36,10 @@ background_mode = 1
 background_color = Color(0.015, 0.016, 0.02, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.3, 0.32, 0.38, 1)
-ambient_light_energy = 0.35
+ambient_light_energy = 0.2
 tonemap_mode = 0
 fog_enabled = true
-fog_light_color = Color(0.12, 0.12, 0.13, 1)
+fog_light_color = Color(0.06, 0.06, 0.065, 1)
 fog_density = 0.035
 
 [sub_resource type="BoxShape3D" id="Shape_izba_inside"]
@@ -73,6 +73,9 @@ ending_title = "Конец Акта I. Деревня"
 next_level = "res://src/scenes/interlude_night/night_dream.tscn"
 start_hunger = 0.25
 distortion_floor = 0.55
+hold_for_nav = false
+checkpoints = Array[String](["Street", "Center"])
+route_markers = Array[String](["Street", "Center", "ForestEdge"])
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("Env_night")
@@ -82,6 +85,26 @@ rotation = Vector3(-0.75, 0.6, 0)
 light_color = Color(0.75, 0.8, 0.9, 1)
 light_energy = 0.35
 shadow_enabled = true
+
+[node name="MoonGap" type="Node3D" parent="."]
+
+[node name="MoonClearing" type="SpotLight3D" parent="MoonGap"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 14, -32)
+light_color = Color(0.75, 0.8, 0.9, 1)
+light_energy = 5.0
+light_specular = 0.2
+shadow_enabled = true
+spot_range = 22.0
+spot_angle = 22.0
+
+[node name="MoonShaft" type="SpotLight3D" parent="MoonGap"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 1.2, 14, -32.4)
+light_color = Color(0.75, 0.8, 0.9, 1)
+light_energy = 2.5
+light_specular = 0.15
+shadow_enabled = true
+spot_range = 22.0
+spot_angle = 8.0
 
 [node name="Navigation" type="NavigationRegion3D" parent="."]
 script = ExtResource("13_nav")

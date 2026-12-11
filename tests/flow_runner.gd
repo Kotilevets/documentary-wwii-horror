@@ -103,6 +103,28 @@ func _run() -> void:
 			check(await wait_scene(path, 20.0, old_id), "«Начать акт заново» reloads the act")
 			check(not get_tree().paused and not PauseMenu.is_open, "and the game runs again")
 			level = get_tree().current_scene as LevelBase
+			# A quit in the middle of the act comes back to the field, from the file.
+			var field := level.get_node_or_null("Spawns/Field") as Node3D
+			check(field != null, "Act II has the field to come back to")
+			if field != null:
+				var field_at := field.global_position
+				level.save_checkpoint(1)
+				LevelBase._checkpoint = {}
+				LevelBase._resume_after_intro = false
+				TraumaEcho.forget_all()
+				GameState.load_progress()
+				check(str((GameState.run.get("checkpoint", {}) as Dictionary).get("marker", "")) == "Field",
+						"the field checkpoint is in the file", GameState.run.get("checkpoint", {}))
+				get_tree().change_scene_to_file(MENU)
+				check(await wait_scene(MENU), "the menu opens over a mid-act save")
+				menu = get_tree().current_scene
+				check(menu.continue_button.text.contains("поле"),
+						"«Продолжить» names the field", menu.continue_button.text)
+				menu.continue_button.pressed.emit()
+				check(await wait_scene(path), "«Продолжить» returns to Act II", current_path())
+				level = get_tree().current_scene as LevelBase
+				var back := level.player.global_position.distance_to(field_at)
+				check(back < 1.5 and level.checkpoint_index == 1, "the boy is back at the field", back)
 		# The act's ending leads to the next scene by itself.
 		if i == 1:
 			# Paused on the end card, the next scene waits for the game to go on

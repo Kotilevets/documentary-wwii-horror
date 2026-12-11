@@ -40,6 +40,15 @@ func _start_story(full: bool) -> void:
 func _on_invasion_beat(b: InvasionSequence.Beat) -> void:
 	if b == InvasionSequence.Beat.ESCAPE:
 		gunfire.active = true
+		# The squad has left. A quit from here on comes back after the search,
+		# not into the middle of it. Enemies are not stored.
+		_persist_run()
+
+
+func _story_state() -> Dictionary:
+	if invasion == null:
+		return {}
+	return {"beat": InvasionSequence.Beat.keys()[invasion.beat]}
 
 
 ## Caught after the squad has left: the reload skips the opening.

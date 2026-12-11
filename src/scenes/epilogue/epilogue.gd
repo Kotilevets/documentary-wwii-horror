@@ -71,10 +71,10 @@ func show_summary() -> void:
 	_ended = true
 	_line.visible = false
 	var f := found()
-	_summary.add_child(MenuStyle.label(str(data.get("archive_line", "%d / %d")) % [f.x, f.y], 34, MenuStyle.BRIGHT))
+	_summary.add_child(MenuStyle.label(str(data.get("archive_line", "%d / %d")) % [f.x, f.y], UiText.size(34), MenuStyle.BRIGHT))
 	for id in GameState.archive:
 		var doc := ArchiveDB.get_document(id)
-		_summary.add_child(MenuStyle.label("• " + ArchiveUI._loc(doc.get("title", {}), id), 24))
+		_summary.add_child(MenuStyle.label("• " + ArchiveUI._loc(doc.get("title", {}), id), UiText.size(24)))
 	_to_menu = MenuStyle.button("Главное меню", 30)
 	_to_menu.pressed.connect(func() -> void: get_tree().change_scene_to_file(GameState.MENU_SCENE))
 	_summary.add_child(_to_menu)
@@ -89,7 +89,7 @@ func _set_line(text: String) -> void:
 
 func _build() -> void:
 	add_child(MenuStyle.backdrop())
-	_line = MenuStyle.label("", 34, MenuStyle.BRIGHT)
+	_line = MenuStyle.label("", UiText.size(34), MenuStyle.BRIGHT)
 	_line.set_anchors_preset(Control.PRESET_CENTER)
 	_line.custom_minimum_size = Vector2(1200, 200)
 	_line.position = Vector2(-600, -100)
