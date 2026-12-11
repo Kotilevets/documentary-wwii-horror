@@ -26,7 +26,7 @@ CLAMP = "\tfloat v = max(beat, min(floor_v, calm));\n"
 
 MUTANTS = [
     {"name": "C1 a comfort key left out of DEFAULT_SETTINGS: saved, but dropped when the file is read",
-     "edits": [(GS, ', "heart_double": false, "strong_items": false}\n', ', "heart_double": false}\n')]},
+     "edits": [(GS, ', "heart_double": false, "strong_items": false, "text_scale": 1.0, "voice_volume": 1.0, "sfx_volume": 1.0, "breath_toggle": false, "answer_time_scale": 1.0, "subtitle_plate": false, "telemetry": false}\n', ', "heart_double": false, "text_scale": 1.0, "voice_volume": 1.0, "sfx_volume": 1.0, "breath_toggle": false, "answer_time_scale": 1.0, "subtitle_plate": false, "telemetry": false}\n')]},
     {"name": "C2 the field of view is not held to its range",
      "edits": [(GS, '\treturn clampf(float(settings.get("fov", 75.0)), FOV_MIN, FOV_MAX)\n',
                 '\treturn float(settings.get("fov", 75.0))\n')]},

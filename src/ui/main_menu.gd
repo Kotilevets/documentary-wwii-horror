@@ -59,7 +59,20 @@ func _unhandled_input(event: InputEvent) -> void:
 func start_act(i: int) -> void:
 	if not GameState.is_open(i):
 		return
+	# A chosen act, and «Новая игра», start from the beginning of it.
+	GameState.clear_run()
+	LevelBase._checkpoint = {}
+	LevelBase._resume_after_intro = false
+	LevelBase._retry_opening = false
+	TraumaEcho.forget_all()
 	get_tree().change_scene_to_file(GameState.ACTS[i].scene)
+
+
+func _continue_game() -> void:
+	if GameState.has_resumable_run():
+		GameState.resume_run()
+	else:
+		start_act(clampi(GameState.last_act, 0, GameState.reached - 1))
 
 
 func _build() -> void:
@@ -75,9 +88,9 @@ func _build() -> void:
 
 	_main = _column()
 	var last := clampi(GameState.last_act, 0, GameState.reached - 1)
-	continue_button = MenuStyle.button("Продолжить: " + str(GameState.ACTS[last].title))
-	continue_button.pressed.connect(start_act.bind(last))
-	continue_button.visible = GameState.reached > 1 or GameState.last_act > 0
+	continue_button = MenuStyle.button(GameState.continue_title())
+	continue_button.pressed.connect(_continue_game)
+	continue_button.visible = GameState.reached > 1 or GameState.last_act > 0 or GameState.has_resumable_run()
 	_main.add_child(continue_button)
 	var new_game := MenuStyle.button("Новая игра")
 	new_game.pressed.connect(start_act.bind(0))

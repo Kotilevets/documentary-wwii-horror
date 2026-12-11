@@ -14,8 +14,9 @@ signal settings_changed
 const FrameStats := preload("res://src/core/frame_stats.gd")
 const SAVE_PATH := "user://progress.json"
 ## The format of progress.json (its "version"; migrate()). 0 - the files before
-## 27.11.2026, without the key.
-const FORMAT_VERSION := 1
+## 27.11.2026, without the key. 2 - a mid-act checkpoint (`run`) and the
+## checks that a bad value cannot change the type of a field (sanitize()).
+const FORMAT_VERSION := 2
 ## Where the playtest builder puts its stamp: override.cfg next to the pack
 ## (tools/make_playtest_build.py) - the build date, the commit, the pack's size and SHA-256.
 const BUILD_SETTING := "application/config/playtest_build"
@@ -36,7 +37,7 @@ const MENU_SCENE := "res://src/ui/main_menu.tscn"
 const DEFAULT_SETTINGS := {"mouse_sensitivity": 1.0, "volume": 0.8, "fullscreen": false, "keys": {},
 		"brightness": 1.0, "brightness_checked": false, "sound_delay_ms": 0,
 		"fov": 75.0, "world_volume": 1.0, "invert_y": false, "crouch_toggle": false, "vibration": true,
-		"reduce_motion": false, "heart_double": false, "strong_items": false}
+		"reduce_motion": false, "heart_double": false, "strong_items": false, "text_scale": 1.0, "voice_volume": 1.0, "sfx_volume": 1.0, "breath_toggle": false, "answer_time_scale": 1.0, "subtitle_plate": false, "telemetry": false}
 ## Range of the brightness (the gamma lift in film_common.gdshaderinc).
 const BRIGHTNESS_MIN := 0.7
 const BRIGHTNESS_MAX := 1.6
@@ -47,6 +48,17 @@ const FOV_MAX := 90.0
 ## «Меньше движения кадра»: this much of what moves the camera besides the
 ## player (Player: the panic's narrowing, starts, sway, tremble, rolls).
 const MOTION_REDUCED := 0.25
+## «Размер текста» and «Время на ответ» (ComfortPanel). Anything else in the
+## file reads as the first of these, which is the game as it was.
+const TEXT_SCALES: Array[float] = [1.0, 1.25, 1.5]
+const ANSWER_SCALES: Array[float] = [1.0, 1.5, 2.0]
+## A checkpoint's place, as «Продолжить» names it.
+const PLACE_RU := {
+	"Street": "улица", "Center": "центр",
+	"Village": "деревня", "Field": "поле", "Camp": "лагерь",
+	"Start": "землянка", "Path": "дорога", "Checkpoint": "блокпост",
+	"Garrison": "гарнизон", "Yard": "двор", "Exit": "выход", "Released": "лес",
+}
 
 ## Tests point this elsewhere.
 var save_path := SAVE_PATH
@@ -58,6 +70,9 @@ var finished := false
 ## Document ids found in any playthrough, in order of finding.
 var archive: Array[String] = []
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
+## The mid-act checkpoint on disk (scene, schema, checkpoint, story, echo).
+## Empty: «Продолжить» starts the act from its beginning.
+var run: Dictionary = {}
 ## Which file the last load_progress() read: "" (none - a new game), the file
 ## itself, or its .tmp or .bak (tests).
 var loaded_from := ""
@@ -221,6 +236,7 @@ func act_reached(scene_path: String) -> void:
 func game_finished() -> void:
 	finished = true
 	reached = ACTS.size()
+	run = {}
 	save()
 
 
@@ -260,6 +276,8 @@ func apply_settings() -> void:
 	# «Удобство»: the world after the muffle, the teal pass's tint; a beat shown
 	# is drawn by HeartCue, and off it leaves nothing behind (even on the pause).
 	Sfx.set_world_volume(world_volume())
+	Sfx.set_group_volume("voice", voice_volume())
+	Sfx.set_group_volume("sfx", sfx_volume())
 	RenderingServer.global_shader_parameter_set("g_strong_items", 1.0 if flag("strong_items") else 0.0)
 	if not flag("heart_double"):
 		RenderingServer.global_shader_parameter_set("g_beat_dim", 0.0)
@@ -308,6 +326,39 @@ func fov() -> float:
 ## «Громкость окружения»: the World bus after the hiding place's muffle, 0..1.
 func world_volume() -> float:
 	return clampf(float(settings.get("world_volume", 1.0)), 0.0, 1.0)
+
+
+## «Речь» and «Эффекты»: the Voice and Sfx buses, which still feed World
+## (so «Громкость окружения» ducks them too). 1 — as the mix was.
+func voice_volume() -> float:
+	return clampf(_num_or(settings.get("voice_volume"), 1.0), 0.0, 1.0)
+
+
+func sfx_volume() -> float:
+	return clampf(_num_or(settings.get("sfx_volume"), 1.0), 0.0, 1.0)
+
+
+## «Размер текста»: one of TEXT_SCALES. 1 — the sizes the screens were built with.
+func text_scale() -> float:
+	return _one_of(_num_or(settings.get("text_scale"), 1.0), TEXT_SCALES, 1.0)
+
+
+## «Время на ответ» at the interrogation: one of ANSWER_SCALES. 1 — the times in the data.
+func answer_time_scale() -> float:
+	return _one_of(_num_or(settings.get("answer_time_scale"), 1.0), ANSWER_SCALES, 1.0)
+
+
+static func _num_or(v: Variant, fallback: float) -> float:
+	if typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT:
+		return float(v)
+	return fallback
+
+
+static func _one_of(v: float, options: Array, fallback: float) -> float:
+	for o in options:
+		if is_equal_approx(v, float(o)):
+			return float(o)
+	return fallback
 
 
 ## A yes/no setting; anything but true or false in the file reads as its default.
@@ -372,7 +423,7 @@ func save() -> void:
 		return
 	var text := JSON.stringify({
 		"version": FORMAT_VERSION, "reached": reached, "last_act": last_act, "finished": finished,
-		"archive": archive, "settings": settings,
+		"archive": archive, "settings": settings, "run": run, "story": _story_of(run),
 	}, "  ")
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -411,12 +462,26 @@ static func read_progress(path: String) -> Variant:
 
 
 ## An older file brought to FORMAT_VERSION, one step after another. 0 -> 1 (27.11.2026):
-## the same keys, only "version" is new. The next change of the format adds its step
-## here (`if version < 2: ...`).
-static func migrate(d: Dictionary, _version: int) -> Dictionary:
+## the same keys, only "version" is new. 1 -> 2 (11.12.2026): a mid-act `run`
+## and a top-level `story` (the same dict as `run.story`). A run already in an
+## older file is kept.
+static func migrate(d: Dictionary, version: int) -> Dictionary:
 	var out := d.duplicate(true)
+	if version < 2:
+		if typeof(out.get("run")) != TYPE_DICTIONARY:
+			out["run"] = {}
+		var story = out.get("story")
+		if typeof(story) != TYPE_DICTIONARY:
+			out["story"] = _story_of(out.get("run", {}))
 	out["version"] = FORMAT_VERSION
 	return out
+
+
+static func _story_of(saved: Variant) -> Dictionary:
+	if typeof(saved) != TYPE_DICTIONARY:
+		return {}
+	var story = (saved as Dictionary).get("story", {})
+	return story if typeof(story) == TYPE_DICTIONARY else {}
 
 
 ## The file, else its .tmp (a write that could not be moved into place: always newer
@@ -445,7 +510,7 @@ func load_progress() -> void:
 	if d == null:
 		return
 	loaded_from = from.get_file()
-	var version := int(d.get("version", 0))
+	var version := int(d["version"]) if _is_num(d.get("version")) else 0
 	if version > FORMAT_VERSION:
 		# An older build must not wipe what it cannot read: read what it knows, keep the file.
 		if _no_save == "":
@@ -454,17 +519,16 @@ func load_progress() -> void:
 			log_line(_no_save + ": not overwritten")
 	else:
 		d = migrate(d, version)
-	reached = clampi(int(d.get("reached", 1)), 1, ACTS.size())
-	last_act = clampi(int(d.get("last_act", 0)), 0, reached - 1)
-	finished = bool(d.get("finished", false))
-	for id in d.get("archive", []):
-		if not archive.has(str(id)):
-			archive.append(str(id))
-	var s = d.get("settings", {})
-	if typeof(s) == TYPE_DICTIONARY:
-		for k in DEFAULT_SETTINGS:
-			if s.has(k):
-				settings[k] = s[k]
+	var dropped: Array = []
+	var clean := sanitize(d, dropped)
+	if not dropped.is_empty():
+		log_line("progress: dropped " + ", ".join(dropped))
+	reached = int(clean["reached"])
+	last_act = int(clean["last_act"])
+	finished = bool(clean["finished"])
+	archive.assign(clean["archive"])
+	settings = clean["settings"]
+	run = clean["run"]
 
 
 ## Forget everything (tests; not offered in the menu).
@@ -474,7 +538,405 @@ func reset() -> void:
 	finished = false
 	archive.clear()
 	settings = DEFAULT_SETTINGS.duplicate(true)
+	run = {}
 	Controls.apply_keys({})
+
+
+static func _is_num(v: Variant) -> bool:
+	return typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT
+
+
+static func _is_bool(v: Variant) -> bool:
+	return typeof(v) == TYPE_BOOL
+
+
+## A progress file reduced to fields this build understands, each of the type
+## it must be. A bad value is left out (`dropped` names it) and the default
+## stands. Never raises: a cut-off file, a string where a number belongs, a
+## future version's extra keys. `dropped` is filled by the caller; this
+## function does not keep one of its own.
+static func sanitize(d: Dictionary, dropped: Array) -> Dictionary:
+	var out := {
+		"reached": 1, "last_act": 0, "finished": false,
+		"archive": [] as Array[String],
+		"settings": DEFAULT_SETTINGS.duplicate(true),
+		"run": {},
+	}
+	if _is_num(d.get("reached")):
+		out["reached"] = clampi(int(d["reached"]), 1, ACTS.size())
+	elif d.has("reached"):
+		dropped.append("reached")
+	var reached_now := int(out["reached"])
+	if _is_num(d.get("last_act")):
+		out["last_act"] = clampi(int(d["last_act"]), 0, reached_now - 1)
+	elif d.has("last_act"):
+		dropped.append("last_act")
+	if _is_bool(d.get("finished")):
+		out["finished"] = d["finished"]
+	elif d.has("finished"):
+		dropped.append("finished")
+	out["archive"] = _clean_archive(d.get("archive"), dropped)
+	out["settings"] = _clean_settings(d.get("settings"), dropped)
+	out["run"] = _clean_run(d.get("run"), dropped)
+	return out
+
+
+static func _clean_archive(raw: Variant, dropped: Array) -> Array[String]:
+	var out: Array[String] = []
+	if raw == null:
+		return out
+	if typeof(raw) != TYPE_ARRAY:
+		dropped.append("archive")
+		return out
+	for id in raw:
+		if typeof(id) == TYPE_STRING:
+			if not out.has(id):
+				out.append(id)
+		else:
+			dropped.append("archive.item")
+	return out
+
+
+static func _clean_settings(raw: Variant, dropped: Array) -> Dictionary:
+	var out := DEFAULT_SETTINGS.duplicate(true)
+	if raw == null:
+		return out
+	if typeof(raw) != TYPE_DICTIONARY:
+		dropped.append("settings")
+		return out
+	var s: Dictionary = raw
+	if _is_num(s.get("mouse_sensitivity")):
+		out["mouse_sensitivity"] = clampf(float(s["mouse_sensitivity"]), 0.2, 3.0)
+	elif s.has("mouse_sensitivity"):
+		dropped.append("settings.mouse_sensitivity")
+	if _is_num(s.get("volume")):
+		out["volume"] = clampf(float(s["volume"]), 0.0, 1.0)
+	elif s.has("volume"):
+		dropped.append("settings.volume")
+	if _is_bool(s.get("fullscreen")):
+		out["fullscreen"] = s["fullscreen"]
+	elif s.has("fullscreen"):
+		dropped.append("settings.fullscreen")
+	if _is_num(s.get("brightness")):
+		out["brightness"] = clampf(float(s["brightness"]), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+	elif s.has("brightness"):
+		dropped.append("settings.brightness")
+	if _is_bool(s.get("brightness_checked")):
+		out["brightness_checked"] = s["brightness_checked"]
+	elif s.has("brightness_checked"):
+		dropped.append("settings.brightness_checked")
+	if _is_num(s.get("sound_delay_ms")):
+		out["sound_delay_ms"] = clampf(float(s["sound_delay_ms"]), 0.0, SOUND_DELAY_MAX_MS)
+	elif s.has("sound_delay_ms"):
+		dropped.append("settings.sound_delay_ms")
+	if _is_num(s.get("fov")):
+		out["fov"] = clampf(float(s["fov"]), FOV_MIN, FOV_MAX)
+	elif s.has("fov"):
+		dropped.append("settings.fov")
+	if _is_num(s.get("world_volume")):
+		out["world_volume"] = clampf(float(s["world_volume"]), 0.0, 1.0)
+	elif s.has("world_volume"):
+		dropped.append("settings.world_volume")
+	if _is_num(s.get("voice_volume")):
+		out["voice_volume"] = clampf(float(s["voice_volume"]), 0.0, 1.0)
+	elif s.has("voice_volume"):
+		dropped.append("settings.voice_volume")
+	if _is_num(s.get("sfx_volume")):
+		out["sfx_volume"] = clampf(float(s["sfx_volume"]), 0.0, 1.0)
+	elif s.has("sfx_volume"):
+		dropped.append("settings.sfx_volume")
+	if _is_num(s.get("text_scale")):
+		out["text_scale"] = _one_of(float(s["text_scale"]), TEXT_SCALES, 1.0)
+		if not is_equal_approx(float(out["text_scale"]), float(s["text_scale"])):
+			dropped.append("settings.text_scale")
+	elif s.has("text_scale"):
+		dropped.append("settings.text_scale")
+	if _is_num(s.get("answer_time_scale")):
+		out["answer_time_scale"] = _one_of(float(s["answer_time_scale"]), ANSWER_SCALES, 1.0)
+		if not is_equal_approx(float(out["answer_time_scale"]), float(s["answer_time_scale"])):
+			dropped.append("settings.answer_time_scale")
+	elif s.has("answer_time_scale"):
+		dropped.append("settings.answer_time_scale")
+	for key in ["invert_y", "crouch_toggle", "vibration", "reduce_motion", "heart_double",
+			"strong_items", "breath_toggle", "subtitle_plate", "telemetry"]:
+		if _is_bool(s.get(key)):
+			out[key] = s[key]
+		elif s.has(key):
+			dropped.append("settings." + key)
+	out["keys"] = _clean_keys(s.get("keys"), dropped)
+	return out
+
+
+static func _clean_keys(raw: Variant, dropped: Array) -> Dictionary:
+	if raw == null:
+		return {}
+	if typeof(raw) != TYPE_DICTIONARY:
+		dropped.append("settings.keys")
+		return {}
+	var out := {}
+	for action in raw:
+		var name := str(action)
+		var known := false
+		for row in Controls.ACTIONS:
+			if row[0] == name:
+				known = true
+				break
+		if not known:
+			dropped.append("settings.keys." + name)
+			continue
+		if not _is_num(raw[action]):
+			dropped.append("settings.keys." + name)
+			continue
+		out[name] = int(raw[action])
+	return out
+
+
+## A bad scene, a bad item path, or a checkpoint that is not an object: no
+## mid-act resume. The rest of the progress stays.
+static func _clean_run(raw: Variant, dropped: Array) -> Dictionary:
+	if raw == null:
+		return {}
+	if typeof(raw) != TYPE_DICTIONARY:
+		dropped.append("run")
+		return {}
+	if (raw as Dictionary).is_empty():
+		return {}
+	var scene: Variant = (raw as Dictionary).get("scene", "")
+	if typeof(scene) != TYPE_STRING or _act_of(str(scene)) < 0:
+		dropped.append("run.scene")
+		return {}
+	if not _is_num((raw as Dictionary).get("schema")):
+		dropped.append("run.schema")
+		return {}
+	var cp = (raw as Dictionary).get("checkpoint", {})
+	if typeof(cp) != TYPE_DICTIONARY:
+		dropped.append("run.checkpoint")
+		return {}
+	var cleaned: Variant = _clean_checkpoint(cp, dropped)
+	if cleaned == null:
+		return {}
+	var story = (raw as Dictionary).get("story", {})
+	if typeof(story) != TYPE_DICTIONARY:
+		dropped.append("run.story")
+		story = {}
+	var echo = (raw as Dictionary).get("echo", {})
+	if typeof(echo) != TYPE_DICTIONARY:
+		dropped.append("run.echo")
+		echo = {}
+	return {
+		"scene": str(scene),
+		"schema": int((raw as Dictionary)["schema"]),
+		"checkpoint": cleaned,
+		"story": _clean_story(story, dropped),
+		"echo": _clean_echo(echo, dropped),
+		"saved_at": int((raw as Dictionary)["saved_at"]) if _is_num((raw as Dictionary).get("saved_at")) else 0,
+	}
+
+
+static func _clean_checkpoint(cp: Dictionary, dropped: Array) -> Variant:
+	if not _is_num(cp.get("index", -1)):
+		dropped.append("run.checkpoint.index")
+		return null
+	var index := int(cp.get("index", -1))
+	if index < -1:
+		dropped.append("run.checkpoint.index")
+		return null
+	var items: Array = []
+	var raw_items = cp.get("items", [])
+	if typeof(raw_items) != TYPE_ARRAY:
+		dropped.append("run.checkpoint.items")
+		return null
+	var prefix := ITEMS_DIR + "/"
+	for entry in raw_items:
+		if typeof(entry) != TYPE_ARRAY or (entry as Array).size() < 2:
+			dropped.append("run.checkpoint.items")
+			return null
+		var path := str(entry[0])
+		if not path.begins_with(prefix) or not _is_num(entry[1]) or int(entry[1]) < 0:
+			dropped.append("run.checkpoint.items")
+			return null
+		items.append([path, int(entry[1])])
+	var documents: Array[String] = []
+	for id in _string_list(cp.get("documents", []), "run.checkpoint.documents", dropped):
+		documents.append(id)
+	var taken: Array[String] = []
+	for id in _string_list(cp.get("taken", []), "run.checkpoint.taken", dropped):
+		taken.append(id)
+	var marker := str(cp.get("marker", "")) if typeof(cp.get("marker", "")) == TYPE_STRING else ""
+	if cp.has("marker") and typeof(cp.get("marker")) != TYPE_STRING:
+		dropped.append("run.checkpoint.marker")
+		marker = ""
+	var hunger := 0.0
+	if _is_num(cp.get("hunger")):
+		hunger = clampf(float(cp["hunger"]), 0.0, 1.0)
+	elif cp.has("hunger"):
+		dropped.append("run.checkpoint.hunger")
+	var bleeding := false
+	if _is_bool(cp.get("bleeding")):
+		bleeding = cp["bleeding"]
+	elif cp.has("bleeding"):
+		dropped.append("run.checkpoint.bleeding")
+	var bled := 0.0
+	if _is_num(cp.get("bled_for")):
+		bled = maxf(float(cp["bled_for"]), 0.0)
+	elif cp.has("bled_for"):
+		dropped.append("run.checkpoint.bled_for")
+	return {
+		"index": index, "marker": marker, "items": items, "documents": documents, "taken": taken,
+		"hunger": hunger, "bleeding": bleeding, "bled_for": bled,
+	}
+
+
+static func _clean_story(story: Dictionary, dropped: Array) -> Dictionary:
+	var out := {}
+	if typeof(story.get("stage", "")) == TYPE_STRING:
+		out["stage"] = story.get("stage", "")
+	elif story.has("stage"):
+		dropped.append("run.story.stage")
+	if typeof(story.get("beat", "")) == TYPE_STRING:
+		out["beat"] = story.get("beat", "")
+	elif story.has("beat"):
+		dropped.append("run.story.beat")
+	if typeof(story.get("pass", "")) == TYPE_STRING:
+		out["pass"] = story.get("pass", "")
+	elif story.has("pass"):
+		dropped.append("run.story.pass")
+	if _is_num(story.get("suspicion")):
+		out["suspicion"] = clampf(float(story["suspicion"]), 0.0, 1.0)
+	elif story.has("suspicion"):
+		dropped.append("run.story.suspicion")
+	out["scouted"] = _string_list(story.get("scouted", []), "run.story.scouted", dropped)
+	return out
+
+
+static func _clean_echo(echo: Dictionary, dropped: Array) -> Dictionary:
+	var out := {"scene": "", "keys": [] as Array[String], "cool": 0.0, "since": -1.0}
+	if typeof(echo.get("scene", "")) == TYPE_STRING:
+		out["scene"] = echo.get("scene", "")
+	elif echo.has("scene"):
+		dropped.append("run.echo.scene")
+	out["keys"] = _string_list(echo.get("keys", []), "run.echo.keys", dropped)
+	if _is_num(echo.get("cool")):
+		out["cool"] = maxf(float(echo["cool"]), 0.0)
+	elif echo.has("cool"):
+		dropped.append("run.echo.cool")
+	if _is_num(echo.get("since")):
+		out["since"] = float(echo["since"])
+	elif echo.has("since"):
+		dropped.append("run.echo.since")
+	return out
+
+
+static func _string_list(raw: Variant, field: String, dropped: Array) -> Array[String]:
+	var out: Array[String] = []
+	if raw == null:
+		return out
+	if typeof(raw) != TYPE_ARRAY:
+		dropped.append(field)
+		return out
+	for id in raw:
+		if typeof(id) == TYPE_STRING:
+			out.append(id)
+		else:
+			dropped.append(field)
+	return out
+
+
+static func _act_of(scene_path: String) -> int:
+	for i in ACTS.size():
+		if ACTS[i].scene == scene_path:
+			return i
+	return -1
+
+
+## Remember a mid-act checkpoint. Enemies are not part of it: a reload
+## starts them on their rounds again.
+func save_run(scene_path: String, schema: int, checkpoint: Dictionary, story_state: Dictionary, echo: Dictionary) -> void:
+	run = {
+		"scene": scene_path,
+		"schema": schema,
+		"checkpoint": checkpoint.duplicate(true),
+		"story": story_state.duplicate(true),
+		"echo": echo.duplicate(true),
+		"saved_at": int(Time.get_unix_time_from_system()),
+	}
+	save()
+
+
+func clear_run() -> void:
+	if run.is_empty():
+		return
+	run = {}
+	save()
+
+
+func has_resumable_run() -> bool:
+	if run.is_empty() or _act_of(str(run.get("scene", ""))) < 0:
+		return false
+	var cp: Dictionary = run.get("checkpoint", {}) if typeof(run.get("checkpoint")) == TYPE_DICTIONARY else {}
+	var story_d: Dictionary = run.get("story", {}) if typeof(run.get("story")) == TYPE_DICTIONARY else {}
+	if int(cp.get("index", -1)) >= 0 or str(cp.get("marker", "")) != "":
+		return true
+	if str(story_d.get("beat", "")) == "ESCAPE":
+		return true
+	if str(story_d.get("pass", "")) != "":
+		return true
+	var stage := str(story_d.get("stage", ""))
+	return stage != "" and stage != "DUGOUT"
+
+
+## «Продолжить: Акт II. Дорога, поле» when a checkpoint names a place.
+func continue_title() -> String:
+	var i := clampi(last_act, 0, maxi(reached - 1, 0))
+	if has_resumable_run():
+		i = _act_of(str(run.get("scene", "")))
+	var title := str(ACTS[i].title)
+	if not has_resumable_run():
+		return "Продолжить: " + title
+	var cp: Dictionary = run.get("checkpoint", {}) if typeof(run.get("checkpoint")) == TYPE_DICTIONARY else {}
+	var place := str(PLACE_RU.get(str(cp.get("marker", "")), ""))
+	if place == "":
+		var story_d: Dictionary = run.get("story", {}) if typeof(run.get("story")) == TYPE_DICTIONARY else {}
+		place = str({
+			"DUGOUT": "землянка", "ROAD": "дорога", "CHECKPOINT": "блокпост",
+			"GARRISON": "гарнизон", "INTERROGATION": "допрос", "RELEASED": "лес",
+		}.get(str(story_d.get("stage", "")), ""))
+		if place == "" and str(story_d.get("beat", "")) == "ESCAPE":
+			place = "после обыска"
+	if place == "":
+		return "Продолжить: " + title
+	return "Продолжить: %s, %s" % [title, place]
+
+
+## Put the checkpoint into the statics a level reads, and return its scene.
+## Does not change the scene: tests look at the statics, resume_run() loads it.
+func prepare_resume() -> String:
+	if not has_resumable_run():
+		return ""
+	var scene_path := str(run.get("scene", ""))
+	var cp: Dictionary = (run.get("checkpoint", {}) as Dictionary).duplicate(true)
+	cp["scene"] = scene_path
+	LevelBase._checkpoint = cp
+	LevelBase._resume_after_intro = true
+	LevelBase._retry_opening = false
+	var echo = run.get("echo", {})
+	if typeof(echo) == TYPE_DICTIONARY:
+		TraumaEcho.import_state(echo)
+	var story_d: Dictionary = run.get("story", {}) if typeof(run.get("story")) == TYPE_DICTIONARY else {}
+	if scene_path.ends_with("act3_garrison.tscn") and str(story_d.get("stage", "")) == "INTERROGATION":
+		var scr = load("res://src/scenes/act3_garrison/act3_garrison.gd")
+		if scr != null:
+			scr._saved = {"suspicion": float(story_d.get("suspicion", 0.15)), "pass": str(story_d.get("pass", ""))}
+	return scene_path
+
+
+func resume_run() -> void:
+	var scene_path := prepare_resume()
+	if scene_path == "":
+		var i := clampi(last_act, 0, maxi(reached - 1, 0))
+		get_tree().change_scene_to_file(ACTS[i].scene)
+		return
+	get_tree().change_scene_to_file(scene_path)
 
 
 func _on_document_collected(id: String) -> void:

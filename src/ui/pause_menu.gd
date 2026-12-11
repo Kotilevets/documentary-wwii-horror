@@ -94,6 +94,9 @@ func close() -> void:
 
 
 func restart_act() -> void:
+	GameState.clear_run()
+	LevelBase._checkpoint = {}
+	TraumaEcho.forget_all()
 	_leave()
 	get_tree().reload_current_scene()
 

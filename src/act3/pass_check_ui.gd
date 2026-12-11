@@ -17,6 +17,7 @@ var _sample: PassView
 var _candidate: PassView
 var _counter: Label
 var _today: Label
+var _scaled: Array[Control] = []
 ## The key press that opened the view must not also pick a pass.
 var _opened_frame := -1
 
@@ -133,7 +134,8 @@ func _build() -> void:
 	next.pressed.connect(step.bind(1))
 	for b in [prev, next]:
 		(b as Button).flat = true
-		(b as Button).add_theme_font_size_override("font_size", 40)
+		UiText.apply(b as Button, 40)
+		_scaled.append(b)
 	for n in [prev, _counter, next]:
 		bar.add_child(n)
 	# No "take" button: the pass in hand is taken by clicking it or with the
@@ -145,8 +147,19 @@ func _build() -> void:
 	_today = Label.new()
 	_today.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_today.position = Vector2(-60, 40)
-	_today.add_theme_font_size_override("font_size", 26)
+	UiText.apply(_today, 26)
+	_scaled.append(_today)
+	if not GameState.settings_changed.is_connected(_apply_text):
+		GameState.settings_changed.connect(_apply_text)
 	_root.add_child(_today)
+
+
+func _apply_text() -> void:
+	for c in _scaled:
+		if not is_instance_valid(c):
+			continue
+		var base := 40 if c is Button else (26 if c == _today else 22)
+		UiText.apply(c, base)
 
 
 func _column(view: Control, title: String) -> VBoxContainer:
@@ -156,6 +169,8 @@ func _column(view: Control, title: String) -> VBoxContainer:
 	var l := Label.new()
 	l.text = title
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiText.apply(l, 22)
+	_scaled.append(l)
 	l.add_theme_color_override("font_color", Color(0.55, 0.55, 0.53))
 	col.add_child(l)
 	return col

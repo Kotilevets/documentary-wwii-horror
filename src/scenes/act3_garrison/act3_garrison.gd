@@ -42,6 +42,7 @@ static var _saved: Dictionary = {}
 @onready var subtitle: Label = $Overlay/Subtitle
 
 var stage: Stage = Stage.DUGOUT
+var _subtitle_base := 0
 ## Id of the pass the boy took ("" - none).
 var chosen_pass := ""
 var scouted: Array[String] = []
@@ -54,6 +55,9 @@ func _start_story(full: bool) -> void:
 	pass_data = PassRules.load_data()
 	Stealth.cover = true
 	subtitle.text = ""
+	_apply_subtitle_size()
+	if not GameState.settings_changed.is_connected(_apply_subtitle_size):
+		GameState.settings_changed.connect(_apply_subtitle_size)
 	# E on the bundle opens the passes - a whole-screen swap, no faster than
 	# Flicker allows one (asked only when they are shut: E on an open view is
 	# no swap and must not use up the next one).
@@ -125,6 +129,7 @@ func _on_pass_chosen(id: String) -> void:
 	chosen_pass = id
 	if not Inventory.has_item(PASS_ITEM.id):
 		Inventory.add_item(PASS_ITEM)
+	remember_place("Start")
 
 
 func _on_checkpoint(body: Node3D) -> void:
@@ -150,6 +155,7 @@ func _checkpoint_verdict() -> void:
 		stage = Stage.GARRISON
 		for t in scout_targets():
 			t.active = true
+		remember_place("Garrison")
 	else:
 		_say(str(briefing.get("checkpoint_fail", "")))
 		_detain(SUSPICION_NO_PASS if p.is_empty() else SUSPICION_BAD_PASS)
@@ -210,6 +216,7 @@ func _detain(suspicion: float, delay: float = 1.0) -> void:
 func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 	stage = Stage.INTERROGATION
 	_saved = {"suspicion": suspicion, "pass": chosen_pass}
+	remember_place("Checkpoint")
 	for t in scout_targets():
 		t.active = false
 	var p := chosen_pass_data()
@@ -223,6 +230,7 @@ func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 func _on_released() -> void:
 	stage = Stage.RELEASED
 	_saved = {}
+	remember_place("Released")
 	var t := create_tween()
 	t.tween_interval(1.0)
 	t.tween_property(fade, "modulate:a", 1.0, 1.2)
@@ -239,6 +247,9 @@ func _on_failed() -> void:
 		return
 	_ending = true
 	_resume_after_intro = true
+	var tel := get_node_or_null("/root/Telemetry")
+	if tel != null and tel.has_method("note_death"):
+		tel.note_death("interrogation")
 	var t := create_tween()
 	t.tween_property(fade, "modulate:a", 1.0, 2.0)
 	t.tween_interval(1.5)
@@ -267,6 +278,52 @@ func _debug_arg(key: String, value: String) -> void:
 			interrogation._set_illusion(value.to_float())
 		"reveal":
 			interrogation._set_illusion(0.0)
+
+
+func _story_state() -> Dictionary:
+	return {
+		"stage": Stage.keys()[stage],
+		"pass": chosen_pass,
+		"scouted": scouted.duplicate(),
+		"suspicion": float(_saved.get("suspicion", 0.0)),
+	}
+
+
+func _skip_place_restore() -> bool:
+	return stage == Stage.INTERROGATION
+
+
+func _apply_story_state(state: Dictionary) -> void:
+	if state.is_empty() or stage == Stage.INTERROGATION:
+		return
+	var keys := Stage.keys()
+	var idx := keys.find(str(state.get("stage", "")))
+	if idx < 0:
+		return
+	stage = idx as Stage
+	chosen_pass = str(state.get("pass", chosen_pass))
+	scouted.clear()
+	for id in state.get("scouted", []):
+		if typeof(id) == TYPE_STRING:
+			scouted.append(id)
+	if chosen_pass != "" and not Inventory.has_item(PASS_ITEM.id):
+		Inventory.add_item(PASS_ITEM)
+	if stage == Stage.GARRISON or stage == Stage.RELEASED:
+		layout.call("open_barrier")
+	if stage == Stage.GARRISON:
+		for t in scout_targets():
+			t.active = true
+			if scouted.has(t.name):
+				t.done = true
+	_apply_subtitle_size()
+
+
+func _apply_subtitle_size() -> void:
+	if subtitle == null:
+		return
+	if _subtitle_base == 0:
+		_subtitle_base = subtitle.get_theme_font_size("font_size")
+	UiText.apply(subtitle, _subtitle_base)
 
 
 func _end_card_text() -> String:

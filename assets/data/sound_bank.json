@@ -1,48 +1,50 @@
 {
   "dog_bark": {
-    "files": [
-      "res://assets/audio/sfx/dog_bark_01.ogg",
-      "res://assets/audio/sfx/dog_bark_02.ogg"
-    ],
+    "files": [],
     "placeholder": "bark",
     "volume_db": 2.0,
     "max_distance": 70.0,
-    "source_hint": "Freesound (CC0/CC BY), запрос: German shepherd bark, ASSETS_AND_REFS № 32"
+    "source_hint": "Freesound (CC0/CC BY), запрос: German shepherd bark, ASSETS_AND_REFS № 32; записи dog_bark_01 и dog_bark_02 в проект пока не входят — играет заглушка bark"
   },
   "de_speech": {
     "files": [],
     "placeholder": "",
     "volume_db": -2.0,
     "max_distance": 25.0,
-    "source_hint": "Непереведённая немецкая речь на обходе (солдат, жандарм; у полицая — polizei_speech): записать с носителем языка; реплики бытовые, без перевода в игре; бриф — docs/ARCHITECTURE.md, «Голоса: что записать»"
+    "source_hint": "Непереведённая немецкая речь на обходе (солдат, жандарм; у полицая — polizei_speech): записать с носителем языка; реплики бытовые, без перевода в игре; бриф — docs/ARCHITECTURE.md, «Голоса: что записать»",
+    "group": "voice"
   },
   "de_shout": {
     "files": [],
     "placeholder": "",
     "volume_db": 3.0,
     "max_distance": 45.0,
-    "source_hint": "Окрик на немецком, когда солдат, жандарм или часовой заметил мальчика; звучит вместе с enemy_break_run, не вместо него; записать с носителем языка, бриф — docs/ARCHITECTURE.md, «Голоса: что записать»"
+    "source_hint": "Окрик на немецком, когда солдат, жандарм или часовой заметил мальчика; звучит вместе с enemy_break_run, не вместо него; записать с носителем языка, бриф — docs/ARCHITECTURE.md, «Голоса: что записать»",
+    "group": "voice"
   },
   "de_door": {
     "files": [],
     "placeholder": "",
     "volume_db": 3.0,
     "max_distance": 35.0,
-    "source_hint": "Окрик-требование на немецком у запертой двери избы вместе со стуком (мальчика ещё не видели — не «заметил»); записать с носителем языка, бриф — docs/ARCHITECTURE.md, «Голоса: что записать»"
+    "source_hint": "Окрик-требование на немецком у запертой двери избы вместе со стуком (мальчика ещё не видели — не «заметил»); записать с носителем языка, бриф — docs/ARCHITECTURE.md, «Голоса: что записать»",
+    "group": "voice"
   },
   "polizei_speech": {
     "files": [],
     "placeholder": "",
     "volume_db": -2.0,
     "max_distance": 25.0,
-    "source_hint": "Речь местного полицая на обходе: язык и реплики решает автор — [НЕ ПОДТВЕРЖДЕНО], зависит от места действия; записать с носителем; без перевода и подписей, пока автор не решит иначе"
+    "source_hint": "Речь местного полицая на обходе: язык и реплики решает автор — [НЕ ПОДТВЕРЖДЕНО], зависит от места действия; записать с носителем; без перевода и подписей, пока автор не решит иначе",
+    "group": "voice"
   },
   "polizei_shout": {
     "files": [],
     "placeholder": "",
     "volume_db": 3.0,
     "max_distance": 45.0,
-    "source_hint": "Окрик местного полицая, заметившего мальчика: язык и реплики решает автор — [НЕ ПОДТВЕРЖДЕНО]; звучит вместе с enemy_break_run, не вместо него"
+    "source_hint": "Окрик местного полицая, заметившего мальчика: язык и реплики решает автор — [НЕ ПОДТВЕРЖДЕНО]; звучит вместе с enemy_break_run, не вместо него",
+    "group": "voice"
   },
   "enemy_break_run": {
     "files": [],
@@ -258,7 +260,8 @@
     "placeholder": "engine",
     "volume_db": 0.0,
     "max_distance": 120.0,
-    "source_hint": "Sonniss GDC bundle: гул грузовика (Opel Blitz) вдалеке, ASSETS_AND_REFS № 33"
+    "source_hint": "Sonniss GDC bundle: гул грузовика (Opel Blitz) вдалеке, ASSETS_AND_REFS № 33",
+    "group": "ambience"
   },
   "memory_room_tone": {
     "files": [],
@@ -266,7 +269,8 @@
     "volume_db": -6.0,
     "max_distance": 20.0,
     "occlude": false,
-    "source_hint": "Записать: тихий фон довоенной избы — ходики, печь, голоса без слов; без музыки"
+    "source_hint": "Записать: тихий фон довоенной избы — ходики, печь, голоса без слов; без музыки",
+    "group": "ambience"
   },
   "mine_blast": {
     "files": [],
@@ -303,7 +307,8 @@
     "volume_db": -8.0,
     "max_distance": 6.0,
     "source_hint": "Чайник на печке, тихое закипание, запись без начала и конца — зациклить; Sonniss GDC / Freesound, ASSETS_AND_REFS № 32–33",
-    "loop": true
+    "loop": true,
+    "group": "ambience"
   },
   "typewriter_keys": {
     "files": [],
@@ -318,7 +323,8 @@
     "volume_db": -10.0,
     "max_distance": 6.0,
     "source_hint": "Тиканье настенных часов (ходики) в тихой комнате, ровно раз в секунду, запись без хвоста — зациклить; Freesound (CC0), ASSETS_AND_REFS № 32",
-    "loop": true
+    "loop": true,
+    "group": "ambience"
   },
   "kettle_lid": {
     "files": [],
@@ -330,14 +336,14 @@
   "gunshot_far": {
     "files": [],
     "placeholder": "shot",
-    "volume_db": 10.0,
+    "volume_db": 3.0,
     "max_distance": 600.0,
     "source_hint": "Sonniss GDC bundle: одиночный винтовочный выстрел вдалеке, ночь, открытое место, ASSETS_AND_REFS № 33"
   },
   "gunfire_burst_far": {
     "files": [],
     "placeholder": "burst",
-    "volume_db": 10.0,
+    "volume_db": 3.0,
     "max_distance": 600.0,
     "source_hint": "Sonniss GDC bundle: короткая пулемётная очередь вдалеке, ночь, ASSETS_AND_REFS № 33"
   },
@@ -404,6 +410,7 @@
     "loop": true,
     "volume_db": -12.0,
     "max_distance": 0.0,
-    "source_hint": "Sonniss GDC bundle / Freesound: ветер над полем ночью, без птиц и транспорта, ASSETS_AND_REFS № 32–33"
+    "source_hint": "Sonniss GDC bundle / Freesound: ветер над полем ночью, без птиц и транспорта, ASSETS_AND_REFS № 32–33",
+    "group": "ambience"
   }
 }

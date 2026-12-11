@@ -130,6 +130,7 @@ func _run() -> void:
 	await _group(_test_game_state)
 	await _group(_test_run_log)
 	await _group(_test_progress_file)
+	await _group(_test_telemetry)
 	await _group(_test_menus)
 	await _group(_test_controls)
 	await _group(_test_brightness)
@@ -1539,6 +1540,20 @@ func _test_level() -> void:
 
 func _test_sound_bank() -> void:
 	check(Sfx.stream_for("dog_bark") != null, "bark has a placeholder until recorded")
+	var bark_files: Array = (Sfx._bank.get("dog_bark", {}) as Dictionary).get("files", [])
+	check(bark_files.is_empty(), "dog_bark does not point at recordings that are not in the project", bark_files)
+	check(float((Sfx._bank.get("gunshot_far", {}) as Dictionary).get("volume_db", 99)) <= 4.0
+			and float((Sfx._bank.get("gunfire_burst_far", {}) as Dictionary).get("volume_db", 99)) <= 4.0,
+			"distant shots are not set hot enough to clip the mix on their own")
+	var master := AudioServer.get_bus_index("Master")
+	var limited := false
+	for ei in AudioServer.get_bus_effect_count(master):
+		limited = limited or AudioServer.get_bus_effect(master, ei) is AudioEffectLimiter
+	check(limited, "the master bus limits the mix under 0 dBFS")
+	var one := Sfx.play_at("dog_bark", Vector3.ZERO, 0.01)
+	check(one != null and one.max_db <= 0.0, "one source cannot rise above 0 dB", one.max_db if one else 1.0)
+	if one != null:
+		one.queue_free()
 	check(Sfx.stream_for("breath_sob") != null, "sob has a placeholder until recorded")
 	check(Sfx.stream_for("de_speech") == null, "German speech stays silent until recorded")
 	check(Sfx.missing_ids().has("de_speech"), "missing recordings are listed")
@@ -1943,7 +1958,7 @@ func _test_invasion_return() -> void:
 			sniffs[seq.beat] = int(sniffs.get(seq.beat, 0)) + 1
 			if seq.beat == InvasionSequence.Beat.LINGER and player.is_hidden:
 				heard[1] += 1
-				if p.bus == Sfx.OCCLUDED_BUS and p.global_position.distance_to(hatch.global_position) < p.max_distance:
+				if p.bus == Sfx.OCCLUDED_SFX and p.global_position.distance_to(hatch.global_position) < p.max_distance:
 					heard[0] += 1
 	Sfx.played.connect(on_sound)
 	var off_post := 0.0  # farthest from the leave point while lingering
@@ -3193,7 +3208,7 @@ func _test_spotted() -> void:
 	for id: String in ["de_speech", "de_shout", "de_door", "polizei_speech", "polizei_shout"]:
 		silent = silent and Sfx.stream_for(id) == null
 	check(silent, "the voices stay silent until recorded: no placeholder, nothing like a voice")
-	check(Sfx.bus_of("enemy_break_run") == Sfx.WORLD_BUS and Sfx.bus_of("breath_startle") == Sfx.BODY_BUS,
+	check(Sfx.bus_of("enemy_break_run") == Sfx.SFX_BUS and Sfx.bus_of("breath_startle") == Sfx.BODY_BUS,
 			"the run is a sound of the world (muffled in hiding, behind walls); the gasp is his own body")
 	var bank = JSON.parse_string(FileAccess.get_file_as_string(Sfx.BANK_PATH))
 	var run_reach := float(bank["enemy_break_run"].get("max_distance", 0.0))
@@ -3851,7 +3866,7 @@ func _test_went_to_look() -> void:
 	# The sounds: of the world, louder than a step and quieter than the run,
 	# through a wall; a twist of the sole, not a footfall; a settling that
 	# swells in, not a shove.
-	check(Sfx.bus_of("enemy_pivot") == Sfx.WORLD_BUS and Sfx.bus_of("enemy_settle") == Sfx.WORLD_BUS,
+	check(Sfx.bus_of("enemy_pivot") == Sfx.SFX_BUS and Sfx.bus_of("enemy_settle") == Sfx.SFX_BUS,
 			"the turn and the settling are sounds of the world: muffled in hiding, behind walls, under the ambience volume")
 	var pivot := _pcm(Sfx.stream_for("enemy_pivot") as AudioStreamWAV)
 	var settle := _pcm(Sfx.stream_for("enemy_settle") as AudioStreamWAV)
@@ -4516,7 +4531,7 @@ func _test_occlusion() -> void:
 	var bark := Sfx.play_at("dog_bark", behind_wall, 0.01)
 	var clear := Sfx.play_at("dog_bark", in_sight, 0.01)
 	var own := Sfx.play_at("step_player", behind_wall, 0.01)
-	check(bark != null and bark.bus == Sfx.OCCLUDED_BUS and clear != null and clear.bus == Sfx.WORLD_BUS,
+	check(bark != null and bark.bus == Sfx.OCCLUDED_SFX and clear != null and clear.bus == Sfx.SFX_BUS,
 			"a bark behind the wall goes through the wall bus from its first moment",
 			[bark.bus if bark else &"", clear.bus if clear else &""])
 	check(own != null and own.bus == "Master", "his own steps are never behind a wall", own.bus if own else &"")
@@ -5189,7 +5204,7 @@ func _test_action_noise() -> void:
 	check(noises.size() == 1 and absf(float(noises[0].loud) - 0.4) < 0.001 and noises[0].src == player
 			and not noises[0].hidden and (noises[0].pos as Vector3).distance_to(hatch.global_position) < 0.01,
 			"lifting the cellar lid is heard: made while he is still out in the open", noises)
-	check(sounds.has("hatch_lid") and Sfx.bus_of("hatch_lid") == Sfx.WORLD_BUS, "and he hears the lid himself", sounds)
+	check(sounds.has("hatch_lid") and Sfx.bus_of("hatch_lid") == Sfx.SFX_BUS, "and he hears the lid himself", sounds)
 	var loud_db: float = sounds.get("hatch_lid", 0.0)
 	await _wait(0.2)
 	noises.clear()
@@ -5921,6 +5936,18 @@ func _test_brightness() -> void:
 	check(is_equal_approx(GameState.brightness(), 1.0), "«По умолчанию» brings back the picture as graded")
 	check(sp.back() and not sp.is_showing_brightness() and sp._back.visible and not GameState.needs_brightness_check(),
 			"Esc / B goes back to the settings; the screen counts as seen")
+	var other := SettingsPanel.new()
+	layer.add_child(other)
+	await frames(1)
+	GameState.set_setting("brightness_checked", false)
+	other.show_brightness()
+	await frames(1)
+	check(other._brightness.slider.has_focus(), "the slider is in hand again")
+	var enter := _key_event(KEY_ENTER, true)
+	enter.keycode = KEY_ENTER
+	other._brightness._confirm_if_accept(enter)
+	check(not other.is_showing_brightness() and not GameState.needs_brightness_check(),
+			"Enter on the slider confirms the brightness screen")
 	layer.queue_free()
 	await frames(2)
 
@@ -7007,7 +7034,7 @@ func _test_trail_cues() -> void:
 	var whine := _pcm(Sfx.stream_for("dog_whine") as AudioStreamWAV)
 	var w_len := whine.size() / float(Sfx.MIX_RATE)
 	var w_low := _low_share(whine)
-	check(Sfx.bus_of("dog_whine") == Sfx.WORLD_BUS and not Sfx.is_loop("dog_whine"),
+	check(Sfx.bus_of("dog_whine") == Sfx.SFX_BUS and not Sfx.is_loop("dog_whine"),
 			"the whine is a sound of the world: muffled in hiding, behind walls, under the ambience volume")
 	check(w_len >= 0.35 and w_len <= 0.7 and absf(whine[whine.size() - 1]) < 0.01,
 			"the whine is short and ends in silence", [w_len, whine[whine.size() - 1]])
@@ -7092,7 +7119,7 @@ func _test_flare_sounds() -> void:
 	PanicSystem.reset()
 
 	# The placeholders.
-	check(Sfx.bus_of("flare_launch") == Sfx.WORLD_BUS and Sfx.bus_of("flare_burn") == Sfx.WORLD_BUS
+	check(Sfx.bus_of("flare_launch") == Sfx.SFX_BUS and Sfx.bus_of("flare_burn") == Sfx.SFX_BUS
 			and not Sfx.is_loop("flare_launch"),
 			"the pop and the hiss are sounds of the world: muffled in hiding, behind walls, under the ambience volume")
 	var pop := _pcm(Sfx.stream_for("flare_launch") as AudioStreamWAV)
@@ -9854,8 +9881,126 @@ func _test_progress_file() -> void:
 	_remove_files(files)
 	GameState.load_progress()
 	check(GameState.loaded_from == "" and GameState._no_save == "", "the next load forgets that guard")
+	# A bad value keeps its field's type. The sample from the QA report, and the neighbours of it.
+	var dropped: Array = []
+	var sample := {
+		"version": 1, "reached": "two", "finished": "yes", "archive": "x",
+		"settings": {"volume": "loud", "fov": 5000, "keys": [1, 2], "vibration": "yes"},
+		"run": {"scene": "res://nope.tscn", "schema": 1, "checkpoint": {"index": 0, "items": [["res://not_an_item.tres", 1]]}},
+	}
+	var clean := GameState.sanitize(sample, dropped)
+	check(int(clean["reached"]) == 1 and clean["finished"] == false and (clean["archive"] as Array).is_empty()
+			and is_equal_approx(float(clean["settings"]["volume"]), 0.8)
+			and is_equal_approx(float(clean["settings"]["fov"]), 90.0)
+			and (clean["settings"]["keys"] as Dictionary).is_empty()
+			and clean["settings"]["vibration"] == true
+			and (clean["run"] as Dictionary).is_empty(),
+			"a string where a number or a list belongs is dropped, not coerced", [dropped, clean["settings"]["fov"], clean["archive"]])
+	check(not (clean["archive"] as Array).has("x"), "an archive written as one string does not become a list of its letters")
+	var kept_run := {
+		"version": 1,
+		"run": {"scene": GameState.ACTS[1].scene, "schema": 1,
+			"checkpoint": {"index": 1, "marker": "Field", "items": [], "documents": [], "taken": []},
+			"story": {"beat": ""}, "echo": {}},
+	}
+	var migrated := GameState.migrate(kept_run, 1)
+	dropped = []
+	var with_run := GameState.sanitize(migrated, dropped)
+	check((with_run["run"] as Dictionary).get("checkpoint", {}).get("marker", "") == "Field",
+			"a checkpoint already in an older file is kept when the file is brought forward", with_run["run"])
+	var future := {"version": 99, "reached": 2, "mystery": {"a": 1}}
+	dropped = []
+	var known := GameState.sanitize(future, dropped)
+	check(int(known["reached"]) == 2 and (known["run"] as Dictionary).is_empty(),
+			"a future file is read as far as this build knows it", known["reached"])
+	_write_file(path, JSON.stringify(future))
+	var before := FileAccess.get_file_as_string(path)
+	GameState.load_progress()
+	GameState.save_run(GameState.ACTS[1].scene, 1, {"index": 0, "marker": "Village", "items": []}, {}, {})
+	check(FileAccess.get_file_as_string(path) == before, "a future file is not overwritten")
+	_remove_files(files)
+	GameState.load_progress()
+	GameState.save_run(GameState.ACTS[1].scene, 1, {"index": 1, "marker": "Field", "items": [], "documents": [], "taken": []}, {}, {})
+	check(GameState.has_resumable_run(), "a field checkpoint can be continued")
+	var scene_back := GameState.prepare_resume()
+	check(scene_back == GameState.ACTS[1].scene and LevelBase._resume_after_intro
+			and str(LevelBase._checkpoint.get("marker", "")) == "Field",
+			"continuing puts the checkpoint where the level reads it", LevelBase._checkpoint)
+	LevelBase._resume_after_intro = false
+	LevelBase._checkpoint = {}
+	GameState.game_finished()
+	check(GameState.run.is_empty() and not GameState.has_resumable_run(), "finishing the game clears the mid-act save")
 	GameState.reset()
 	GameState.apply_settings()
+
+
+## Local playtest notes: off until the player asks, and the file has no name in it.
+func _test_telemetry() -> void:
+	var tel := get_node("/root/Telemetry")
+	var dir := "user://telemetry_test"
+	tel.dir_path = dir
+	tel.record_in_tests = false
+	GameState.set_setting("telemetry", false)
+	_remove_telemetry(dir)
+	tel.note_death("caught")
+	tel._on_scene_changed()
+	check(_telemetry_files(dir).is_empty(),
+			"with the recording off, a scene and a death write nothing", _telemetry_files(dir))
+	check(not Telemetry.progress_stalled(0.0, 10.0, false, false), "ten seconds on the road is not lost")
+	check(Telemetry.progress_stalled(0.5, 90.0, false, false), "ninety seconds without two metres is lost")
+	check(not Telemetry.progress_stalled(0.5, 90.0, true, false), "hidden, the same wait is not lost")
+	check(not Telemetry.progress_stalled(3.0, 90.0, false, false), "two metres along the route is not lost")
+	var pts := PackedVector3Array([Vector3(0, 0, 0), Vector3(10, 0, 0), Vector3(10, 0, 10)])
+	check(is_equal_approx(Telemetry.along_route(pts, Vector3(5, 0, 1)), 5.0),
+			"progress is the distance along the route, not across it",
+			Telemetry.along_route(pts, Vector3(5, 0, 1)))
+	tel.record_in_tests = true
+	GameState.set_setting("telemetry", true)
+	tel.note_death("caught")
+	var files := _telemetry_files(dir)
+	check(files.size() == 1 and str(files[0]).begins_with("session_"), "one session file, and its name is not a machine", files)
+	var text := FileAccess.get_file_as_string(dir.path_join(str(files[0])))
+	var forbidden := ["username", "hostname", "machine", "unique_id", "ip", "email"]
+	var leaked := false
+	for word in forbidden:
+		leaked = leaked or text.contains(word)
+	var machine := OS.get_unique_id()
+	if machine != "":
+		leaked = leaked or text.contains(machine)
+	check(not leaked and text.contains("\"e\":\"death\"") and text.contains("\"cause\":\"caught\""),
+			"the note is a death and nothing that names the player or the machine", text.left(240))
+	# Twenty sessions stay; the twenty-first pushes the oldest out.
+	tel._end()
+	for i in 21:
+		var f := FileAccess.open(dir.path_join("session_%02d.jsonl" % i), FileAccess.WRITE)
+		f.store_line("{}")
+		f.close()
+	# The live session from the death is still there too, so the folder holds more than 20 until rotate.
+	tel._rotate()
+	var left := _telemetry_files(dir)
+	check(left.size() <= Telemetry.KEEP, "only the last twenty sessions are kept", left.size())
+	var report: Array = []
+	OS.execute("python3", ["-I", ProjectSettings.globalize_path("res://tools/telemetry_report.py"),
+			ProjectSettings.globalize_path(dir)], report, true)
+	check(str(report).contains("deaths"), "the report script reads the folder", report)
+	tel.record_in_tests = false
+	GameState.set_setting("telemetry", false)
+	tel._end()
+	_remove_telemetry(dir)
+	GameState.reset()
+	GameState.apply_settings()
+
+
+func _telemetry_files(dir: String) -> PackedStringArray:
+	var d := DirAccess.open(dir)
+	if d == null:
+		return PackedStringArray()
+	return d.get_files()
+
+
+func _remove_telemetry(dir: String) -> void:
+	for n in _telemetry_files(dir):
+		DirAccess.remove_absolute(dir.path_join(n))
 
 
 func _write_file(path: String, text: String) -> void:

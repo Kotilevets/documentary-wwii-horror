@@ -34,6 +34,7 @@ func _ready() -> void:
 	add_child(hint)
 	slider = MenuStyle.slider(GameState.BRIGHTNESS_MIN, GameState.BRIGHTNESS_MAX, GameState.brightness(), TEST_SIZE.x)
 	slider.value_changed.connect(func(v: float) -> void: GameState.set_setting("brightness", v))
+	slider.gui_input.connect(_confirm_if_accept)
 	add_child(slider)
 	_default = MenuStyle.button("По умолчанию", 24)
 	_default.pressed.connect(func() -> void: slider.value = float(GameState.DEFAULT_SETTINGS["brightness"]))
@@ -46,3 +47,10 @@ func _ready() -> void:
 func focus() -> void:
 	slider.set_value_no_signal(GameState.brightness())
 	slider.grab_focus()
+
+
+## Enter on the slider confirms the screen, the same as «Готово».
+func _confirm_if_accept(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_accept"):
+		closed.emit()
+		slider.accept_event()

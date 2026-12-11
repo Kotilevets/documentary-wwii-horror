@@ -99,7 +99,7 @@ func _show() -> void:
 # --- text rendering (static: used by tests) ------------------------------------
 
 static func render_document(doc: Dictionary) -> String:
-	var out := "[font_size=26][b]%s[/b][/font_size]\n" % _loc(doc.get("title", {}), "")
+	var out := "[font_size=%d][b]%s[/b][/font_size]\n" % [UiText.size(26), _loc(doc.get("title", {}), "")]
 	var de_title: String = doc.get("title", {}).get("de", "")
 	if de_title != "":
 		out += "[i]%s[/i]\n" % de_title
@@ -118,7 +118,7 @@ static func render_document(doc: Dictionary) -> String:
 
 
 static func render_archive_note(doc: Dictionary) -> String:
-	var out := "[font_size=22][b]Архивная справка[/b][/font_size]\n\n"
+	var out := "[font_size=%d][b]Архивная справка[/b][/font_size]\n\n" % UiText.size(22)
 	out += "%s\n" % _loc(doc.get("archive_note", {}), "")
 	for ref_id in doc.get("related", []):
 		var ref := ArchiveDB.get_document(ref_id)

@@ -129,6 +129,30 @@ static func forget_all() -> void:
 	_since = INF
 
 
+## What a mid-act save keeps of the echoes. `since` is -1 when none has ended
+## (JSON has no infinity).
+static func export_state() -> Dictionary:
+	var keys: Array[String] = []
+	for k in _used:
+		keys.append(str(k))
+	return {
+		"scene": _used_scene, "keys": keys, "cool": _cool,
+		"since": -1.0 if is_inf(_since) else _since,
+	}
+
+
+static func import_state(d: Dictionary) -> void:
+	forget_all()
+	if d.is_empty():
+		return
+	_used_scene = str(d.get("scene", ""))
+	for k in d.get("keys", []):
+		_used[str(k)] = true
+	_cool = maxf(float(d.get("cool", 0.0)), 0.0)
+	var since := float(d.get("since", -1.0))
+	_since = INF if since < 0.0 else since
+
+
 static func used_count() -> int:
 	return _used.size()
 
