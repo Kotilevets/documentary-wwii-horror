@@ -41,6 +41,10 @@
 32. **Freesound** (https://freesound.org/, *CC0 / CC-BY*) — лай овчарок, треск огня, скрип половиц, дыхание подростка, щелчки затвора.
 33. **Sonniss GDC Game Audio Bundles** (https://sonniss.com/, *Royalty-Free*) — студийные звуки шагов по снегу/грязи, тяжелых сапог, гула техники и эмбиентов.
 
+## Подключение новых ресурсов
+
+Пути, настройки импорта и контрольные точки описаны в [контракте ресурсов](ASSET_INTEGRATION.md). В локальной папке `music/` находятся предоставленные автором проекта варианты главной темы, сна и землянки. Для прослушивания выбраны три файла без номера варианта в конце имени. Авторство записей, ссылки на первоисточники и условия распространения пока не указаны. В экспорт эти записи не входят.
+
 ## Part 5: Собственные ресурсы проекта (уже в сборке)
 
 Ресурсы ниже сделаны внутри проекта, без сторонних исходников (фотографий, сканов, чужих текстур), поэтому сторонних лицензионных ограничений у них нет. Права у автора проекта; условия использования — раздел «Лицензия» в `README.md` в корне репозитория. Это **заглушки**: по мере появления настоящих материалов из Part 3–4 (с записью источника и лицензии) их заменяют.
@@ -52,3 +56,113 @@
 | `assets/audio/placeholder/*.res` | 48 звуковых заглушек (`AudioStreamWAV`, 22 050 Гц, моно): лай, шаги (по земле и по доскам), дыхание, одышка, стук, скрип, крышка подпола, шорох сена, взрыв, звон в ушах, треск и осыпание гипса, ходики, пишущая машинка, чайник и крышка, далёкий грузовик, звук дома в воспоминании, далёкий выстрел и очередь, сапоги по земле и по доскам, скрип половиц, лапы собаки, ветер, рывок за ворот при поимке, бурчание и урчание голодного живота, жевание хлеба, вдох сквозь зубы от боли, рвущаяся о шипы ткань, скрежет колючей проволоки, перевязка, глухой удар вышибленной створки по телу, сопение принюхивающейся овчарки, мелкое рваное дыхание сдерживающего страх, судорожный зацеп вдоха, тихий вдох носом, срыв врага на бег, резкий вдох испуга, разворот врага на каблуке, оседающая одежда врага, скулёж овчарки на следу, хлопок пуска сигнальной ракеты, шипение горящей ракеты | Синтез кодом `Sfx.synth` (`src/audio/sfx.gd`: синусы, шум, огибающие), запекает `tools/bake_sounds.gd` | Собственная работа, сторонних прав нет |
 
 Звуковые заглушки не содержат речи и музыки. Цветовое правило соблюдено: текстуры серые, оттенок даёт только множитель `albedo_color` (тоже серый); сепия и цветовые акценты накладывает постобработка, а не текстура.
+
+
+## Пробные материалы и реквизит от 13.12.2026
+
+Сборка из набора 01 от 12.12.2026. SHA-256 исходного ZIP — 0e8b45a1b7451a1977ba71bab5445beb3a4d1151f2550bf475a258f74453e478. Для PBR использованы три канала в отдельных PNG и штатные настройки игры. Ни одна запись из внешних библиотек не включена.
+
+**Общее для текущей партии.** Параметрические модели и математические поверхности подготовлены Codex по заданию пользователя. Источник размеров, имён и ориентации — собственный проект game-project, его ресурсы предметов, сцены и docs/ASSET_INTEGRATION.md. Генераторы не требуют скачивания сторонней геометрии, фотографий или нейросетевых весов. Сторонняя лицензия на содержимое не применялась. Лицензию для публикации материалов своего проекта определяет владелец. Не приписывайте примерам лицензию CC0 из карточек внешних альтернатив.
+
+| ID | Источник | Результат |
+|---|---|---|
+| bread | [generate_props.py](../tools/media_sources/generate_props.py) + [props.json](../tools/media_sources/props.json) | [Ржаная буханка](../assets/models/bread.glb), 180 × 80 × 120 мм |
+| bandage | [generate_props.py](../tools/media_sources/generate_props.py) + [props.json](../tools/media_sources/props.json) | [Бинт](../assets/models/bandage.glb), 60 × 80 × 60 мм |
+| door_latch | [generate_props.py](../tools/media_sources/generate_props.py) + [props.json](../tools/media_sources/props.json) | [Щеколда](../assets/models/door_latch.glb), 220 × 50 × 50 мм, клип use |
+| cellar_hatch | [generate_props.py](../tools/media_sources/generate_props.py) + [props.json](../tools/media_sources/props.json) | [Крышка подпола](../assets/models/cellar_hatch.glb), 900 × 50 × 900 мм |
+| pass_bundle | [generate_props.py](../tools/media_sources/generate_props.py) + [props.json](../tools/media_sources/props.json) | [Стопка пропусков](../assets/models/pass_bundle.glb), 240 × 40 × 170 мм |
+| doc_kommandantur_order | [generate_props.py](../tools/media_sources/generate_props.py) + [props.json](../tools/media_sources/props.json) | [Лист приказа](../assets/models/doc_kommandantur_order.glb), 210 × 4 × 297 мм |
+| doc_registration_notice | [generate_props.py](../tools/media_sources/generate_props.py) + [props.json](../tools/media_sources/props.json) | [Извещение](../assets/models/doc_registration_notice.glb), 210 × 4 × 150 мм |
+| doc_arbeitsamt_summons | [generate_props.py](../tools/media_sources/generate_props.py) + [props.json](../tools/media_sources/props.json) | [Малый лист](../assets/models/doc_arbeitsamt_summons.glb), 150 × 4 × 105 мм |
+| forged_pass | [generate_props.py](../tools/media_sources/generate_props.py) + [props.json](../tools/media_sources/props.json) | [Карточка](../assets/models/forged_pass.glb), 140 × 4 × 100 мм |
+| planks | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Пол избы](../assets/textures/pbr/planks/albedo.png), albedo + normal + orm, 512×512 |
+| logs | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Стены сруба](../assets/textures/pbr/logs/albedo.png), albedo + normal + orm, 512×512 |
+| ground | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Двор](../assets/textures/pbr/ground/albedo.png), albedo + normal + orm, 512×512 |
+| door_planks | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Полотно двери](../assets/textures/pbr/door_planks/albedo.png), albedo + normal + orm, 512×512 |
+| plaster | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Известковая стена](../assets/textures/pbr/plaster/albedo.png), albedo + normal + orm, 512×512 |
+| roof | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Кровля](../assets/textures/pbr/roof/albedo.png), albedo + normal + orm, 512×512 |
+| road | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Грунтовая дорога](../assets/textures/pbr/road/albedo.png), albedo + normal + orm, 512×512 |
+| bark | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Кора](../assets/textures/pbr/bark/albedo.png), albedo + normal + orm, 512×512 |
+| log | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Отдельное бревно](../assets/textures/pbr/log/albedo.png), albedo + normal + orm, 512×512 |
+| wood | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Мебель](../assets/textures/pbr/wood/albedo.png), albedo + normal + orm, 512×512 |
+| plank | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Настил и постройки](../assets/textures/pbr/plank/albedo.png), albedo + normal + orm, 512×512 |
+| board | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Щит](../assets/textures/pbr/board/albedo.png), albedo + normal + orm, 512×512 |
+| earth | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Земля в тени](../assets/textures/pbr/earth/albedo.png), albedo + normal + orm, 512×512 |
+| ash | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Зола](../assets/textures/pbr/ash/albedo.png), albedo + normal + orm, 512×512 |
+| charred | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Обгоревшее дерево](../assets/textures/pbr/charred/albedo.png), albedo + normal + orm, 512×512 |
+| brick | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Кирпич](../assets/textures/pbr/brick/albedo.png), albedo + normal + orm, 512×512 |
+| stone | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Камень](../assets/textures/pbr/stone/albedo.png), albedo + normal + orm, 512×512 |
+| stove | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Побелка печи](../assets/textures/pbr/stove/albedo.png), albedo + normal + orm, 512×512 |
+| paint | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Крашеная поверхность](../assets/textures/pbr/paint/albedo.png), albedo + normal + orm, 512×512 |
+| metal | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Железо](../assets/textures/pbr/metal/albedo.png), albedo + normal + orm, 512×512 |
+| truck | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Окрашенный лист](../assets/textures/pbr/truck/albedo.png), albedo + normal + orm, 512×512 |
+| canvas | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Плотная ткань](../assets/textures/pbr/canvas/albedo.png), albedo + normal + orm, 512×512 |
+| sand | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Мешковина](../assets/textures/pbr/sand/albedo.png), albedo + normal + orm, 512×512 |
+| hedge | [generate_pbr.py](../tools/media_sources/generate_pbr.py) + [queue.json](../tools/media_sources/queue.json) | [Листва](../assets/textures/pbr/hedge/albedo.png), albedo + normal + orm, 512×512 |
+
+## Local fal review, 2026-12-13
+
+Private test only. Check account terms before redistribution. Original files and request parameters are retained outside res://. Only the files below were added.
+
+- Meshy 7.5 preview images from fal, 512 px. For use in tests/fal_review only. https://fal.ai/models/meshy/v7.5/text-to-3d
+- Meshy 7.5. Оригинальные модели и движения созданы через fal по заданиям проекта. Авторство и разрешение на распространение не подтверждены. Локальное тестирование. Риг человека и три клипа подключены в сцене сна. Остальные модели доступны в просмотрщике. Библиотека сохраняет только дорожки 24-костного скелета. Внешний материал использует карты из GLB и игровой шейдер.
+- [ElevenLabs SFX v3](https://fal.ai/models/elevenlabs/sound-effects/v3) через fal. Сгенерированы для проекта, условия публикации нужно подтвердить. MP3 → моно Ogg Vorbis 44,1 кГц. [Измерения, усиление для каждого файла, три коррекции пауз и SHA-256 игровых записей](sfx-levels.json).
+- [sfx/dog_bark_01.mp3](https://v3b.fal.media/files/b/0ab64064/UcEoqq1AySxHFikz2YbRM_sound_effect.mp3) SHA-256 AC9AF5355EB63AD9800D77625ACEF657B7ECFC62A656271A0CE3CE1F3F144CD4
+- [sfx/dog_bark_02.mp3](https://v3b.fal.media/files/b/0ab64064/xUOAhx3bR2S9UG170iPrx_sound_effect.mp3) SHA-256 E153F0B74799546EA346039425A42A80EC876471776BB61B1F50D34E23293CDB
+- [sfx/enemy_break_run_01.mp3](https://v3b.fal.media/files/b/0ab64064/DcPoh3RVAHuqQPWqYHXop_sound_effect.mp3) SHA-256 DC199D5B18A37F42D20E31E19B657149796486559F36F6E9E1F9D0836935AEEC
+- [sfx/enemy_pivot_01.mp3](https://v3b.fal.media/files/b/0ab64064/FHtjTNc5JF90sMvpOHIYj_sound_effect.mp3) SHA-256 E430FC99BECBCE4419570DFBF22940DAF4B48042B659CCF693F9B150F01BAAFF
+- [sfx/enemy_settle_01.mp3](https://v3b.fal.media/files/b/0ab64064/6ldpjbAjysm_zUkEeSdiv_sound_effect.mp3) SHA-256 AD533FEF7541D5B42758F5C67531C1E85479B948747E3027A803623F9D73F3C7
+- [sfx/breath_startle_01.mp3](https://v3b.fal.media/files/b/0ab64064/kdZn526FUaF0EzESfXZTY_sound_effect.mp3) SHA-256 9435D17718F3A4093C2E941ED819AD93C93FF779EFD4003F11E8A56DDB12A5C9
+- [sfx/step_player_01.mp3](https://v3b.fal.media/files/b/0ab64064/Um26Jf05uya7_rNDscO0n_sound_effect.mp3) SHA-256 CAF11F55C572220D7DBFB3963B27673C77F9FA2F30E6F9CCF281C00D1DA59F7C
+- [sfx/step_player_board_01.mp3](https://v3b.fal.media/files/b/0ab64064/k0kW1wWPZzNP9anjpm5JJ_sound_effect.mp3) SHA-256 EF907714B027A310F9F29BE0CA46D5F2C12DB244B77E2F44B2CC40B883858956
+- [sfx/breath_exhale_01.mp3](https://v3b.fal.media/files/b/0ab64064/6Jbz7qBLyrGKI3Auc6rGZ_sound_effect.mp3) SHA-256 4D8D4EAEA43D768912A41AF8904F7E0A2AC0B9BF825AFC092009FC59BF0A451C
+- [sfx/breath_sob_01.mp3](https://v3b.fal.media/files/b/0ab64064/7HOFthowPv5MeXNdFjQyz_sound_effect.mp3) SHA-256 EA420D4C16FC833FAE32E98B2902D2CD5C8C5FDE97C450FD859989F3BA7F6B6D
+- [sfx/breath_gasp_01.mp3](https://v3b.fal.media/files/b/0ab64064/YQtZQ_sU0RBRYHAX5h68r_sound_effect.mp3) SHA-256 CCABA373E0F46B764FD55F86D345F07583DD13862A3B4875FF1DE56B7D81FF42
+- [sfx/breath_ragged_01.mp3](https://v3b.fal.media/files/b/0ab64064/BGVhygz2LaLyWFNrqbWiT_sound_effect.mp3) SHA-256 AD723F1495BA4C05B80A3654DF03E672343E85C26C9C4A42DD4F2EA14A11B918
+- [sfx/breath_catch_01.mp3](https://v3b.fal.media/files/b/0ab64064/xZ1RPbL_kkA45gl2SegM8_sound_effect.mp3) SHA-256 CE57676FABD8BA55C770738A15F58AD97B2833F34ED2E85B8E20495550EE6C53
+- [sfx/breath_sip_01.mp3](https://v3b.fal.media/files/b/0ab64064/WoKoFflY47pKzzYb-1CBn_sound_effect.mp3) SHA-256 B101F102226294DA2402518FC694E25356BF661254A3AD7E1669BFAD3A826AEC
+- [sfx/stomach_rumble_01.mp3](https://v3b.fal.media/files/b/0ab64066/ZYBB5qOS-SrkJrsMTKPw0_sound_effect.mp3) SHA-256 54F9DD440FB0EC8ACB195DC8DC99FCB9B024A5BC9552E58D63DE34390227532B
+- [sfx/stomach_growl_01.mp3](https://v3b.fal.media/files/b/0ab64066/4pkQ_8EPu1UUSwhyT9Yys_sound_effect.mp3) SHA-256 BE5F6533C1EA553194031E00E270E5CF34115C60D6C4DAFEB5BD3782464E7C3B
+- [sfx/chew_bread_01.mp3](https://v3b.fal.media/files/b/0ab64066/--VF8jmdE2venhIy8Kp71_sound_effect.mp3) SHA-256 4D0D5421840EA295B2DF8B2D701C23FB8752CAD076A6485286FA79F809F46CBE
+- [sfx/breath_hiss_01.mp3](https://v3b.fal.media/files/b/0ab64066/XYfF0Wl4Ai0DzccgmXMaQ_sound_effect.mp3) SHA-256 E954263720DCE6AEEF2DB36DD02770886F3ED5C2496A1315998125615EA20A5C
+- [sfx/cloth_tear_01.mp3](https://v3b.fal.media/files/b/0ab64066/bfKOkR3ao6eODsSesUcUm_sound_effect.mp3) SHA-256 2153E24037D0EAB3753F383EC48E1A4F59A733095B0CF9AA3B3411383CEE20AF
+- [sfx/wire_scrape_01.mp3](https://v3b.fal.media/files/b/0ab64066/wrEC7NjFrRorDFp1b6LAy_sound_effect.mp3) SHA-256 E5C401C823A93E71E1DFF0A0BBA75FD4FE207FEB237EA611CD0F39E3109E7929
+- [sfx/bandage_wrap_01.mp3](https://v3b.fal.media/files/b/0ab64066/Mn1c4qDGjM1rnZqjOlwPi_sound_effect.mp3) SHA-256 4D86E10A6CFCAFCF3E40DD08F0760EA3A219E5C895163232EBDE4CC7FADF63AE
+- [sfx/breath_pant_01.mp3](https://v3b.fal.media/files/b/0ab64066/mya09sjABk-hmC3WDY8tK_sound_effect.mp3) SHA-256 69FD3E3E06D8439144DC91D201A6FB1DB9D99B1D347B6AAB5969C9EB4E6DDD95
+- [sfx/seize_grab_01.mp3](https://v3b.fal.media/files/b/0ab64066/zWSH4JKGYz6Jg6b3dIhXJ_sound_effect.mp3) SHA-256 4CA212EB8C065E96878C07B54E45CFBD2C748B023A4A07FF4817F167D398A0D3
+- [sfx/door_knock_01.mp3](https://v3b.fal.media/files/b/0ab64066/cAI5df_dgp-xrk30srtzo_sound_effect.mp3) SHA-256 E8050A04C25B403B10866DE8E2BB2BD96C30A452C030DBEB391543BFA827AC21
+- [sfx/door_kick_01.mp3](https://v3b.fal.media/files/b/0ab64066/fqmhKpWXfO_BBu1u1qmli_sound_effect.mp3) SHA-256 057B0C97D7817DE82B6836A9BAC2839C5F551723B82CF0EF14BD6A7BF3E9C116
+- [sfx/door_creak_01.mp3](https://v3b.fal.media/files/b/0ab6405e/6Kt87qC3YFEW3yuAf14PJ_sound_effect.mp3) SHA-256 3AA3A1D06B7FFBE6B7DA8CB617A5A37E271604D6E14FA94466303F80FC605097
+- [sfx/door_hit_01.mp3](https://v3b.fal.media/files/b/0ab64066/hr4EOlgtkExWrk7g2UvQF_sound_effect.mp3) SHA-256 45ACEF4845D7A3833D7932F73EE3C9F7341DABDD20DF6E6371F51F312370E402
+- [sfx/hatch_lid_01.mp3](https://v3b.fal.media/files/b/0ab64066/lnJccsCf7kbZ3RB6K0t3z_sound_effect.mp3) SHA-256 32DF66CA8C31D498AE7F6AFB6F75C2795554B658CA43C62CD533A74182607397
+- [sfx/hay_rustle_01.mp3](https://v3b.fal.media/files/b/0ab64066/Gzbr4zE6SO9nw7kIJFOfH_sound_effect.mp3) SHA-256 99688A2459AE067754D4EDFB96F964A659BA0A05B9D57D66DA84B79A275F1E71
+- [sfx/engine_far_01.mp3](https://v3b.fal.media/files/b/0ab64067/xLZSXZAse_897658cIWJZ_sound_effect.mp3) SHA-256 A76B6D4B799CB30C3FDBF75AA37FACF305ECBCE00D9E412A6E1AFE98AFD8955E
+- [sfx/memory_room_tone_01.mp3](https://v3b.fal.media/files/b/0ab64067/HIJ8O1VfyaH75HLO943L4_sound_effect.mp3) SHA-256 935952E02385CF56DB47439916BEA38D5B0D7CB1F5516ADA0EB6C8A7B3CB0A2F
+- [sfx/ear_ring_01.mp3](https://v3b.fal.media/files/b/0ab64067/iETqB_rj1G1osgeeOEChl_sound_effect.mp3) SHA-256 40EA56ECF441B74A7FAFE2F8DBF19A0F31CB91BB2E029C07BD2A66D695666455
+- [sfx/plaster_crack_01.mp3](https://v3b.fal.media/files/b/0ab64067/i2BcZwjzEJq2SDKO_QXsO_sound_effect.mp3) SHA-256 345631D693E45DE04A9DB5C51030F46458DC0D798DE47A1D6ED800B1C6ECF888
+- [sfx/shell_fall_01.mp3](https://v3b.fal.media/files/b/0ab64067/H8eiplcj8uqHczKD6Ow8C_sound_effect.mp3) SHA-256 E937D48C3B18C7633572737F9B8AD2AF213536F7111756CCC151443A76AB5B13
+- [sfx/kettle_simmer_01.mp3](https://v3b.fal.media/files/b/0ab64067/9CiOtZU88nbq523TzjoeC_sound_effect.mp3) SHA-256 AE3C78FA5A9F4E5EB49781111A261E2B28C291AB23C7473BF81D31669710524F
+- [sfx/typewriter_keys_01.mp3](https://v3b.fal.media/files/b/0ab64067/VQR3CnJHcDpAx0QlEcGLf_sound_effect.mp3) SHA-256 C051AA82AA735E4F8E91EBA01E71B1394085F08B102DB5A71A5A3E38FBC5C50F
+- [sfx/wall_clock_01.mp3](https://v3b.fal.media/files/b/0ab64067/Cp0nEtQ7OTgAeaD5tWtr__sound_effect.mp3) SHA-256 D40DE06FBA775554586A6C35EC13774826EE0C1AEA648E7BADF017B84D9594E3
+- [sfx/kettle_lid_01.mp3](https://v3b.fal.media/files/b/0ab64067/8HaTatBhgpkp9WMNugMyp_sound_effect.mp3) SHA-256 D711842721325BBE0BB7B91E4B9147ABAA696A89DE065DA01FFF5D516D88597E
+- [sfx/step_boot_01.mp3](https://v3b.fal.media/files/b/0ab64067/WRtOAMfN-av4BWGg0wFBn_sound_effect.mp3) SHA-256 4398916243350CA5A9B357DDC2E0A0B7F60A3B980FBD9A549E1AFAEA4F06DFF2
+- [sfx/step_boot_board_01.mp3](https://v3b.fal.media/files/b/0ab6405e/WpjKya7vEvZJXbhU203E5_sound_effect.mp3) SHA-256 77BC054F36C4B01A46A1BA9CE5CBB07FE2BA68C904901003B6C436580808B3CE
+- [sfx/floor_creak_01.mp3](https://v3b.fal.media/files/b/0ab64067/gP0eC9ebX7FTxjOTvf9Tt_sound_effect.mp3) SHA-256 046D9E89F6D9A530477BD48F97A8D52AAC62ECE7C725011007BDCD01A2FB95CF
+- [sfx/step_paw_01.mp3](https://v3b.fal.media/files/b/0ab64067/Q48IbZOsaQeUi0zDO5XHg_sound_effect.mp3) SHA-256 80E706D2B591B0B2B13C320ABC94B48A3CAD756518F6D7C1B42D23B54BE77A7F
+- [sfx/dog_sniff_01.mp3](https://v3b.fal.media/files/b/0ab64067/6FgD33cDW2TlC_DfgE8fv_sound_effect.mp3) SHA-256 282FBB945214E22324D5C763D45B98EA36695E0E02A377B8B5A20B79E92B8C9A
+- [sfx/dog_whine_01.mp3](https://v3b.fal.media/files/b/0ab64067/Qq541ADrG1yhXbZ2_iu3d_sound_effect.mp3) SHA-256 C6F2CEAA2973B108F8CC2706CB3AAE747A4A9C26C84FC009FDBCB05ED6D8F110
+- [sfx/wind_01.mp3](https://v3b.fal.media/files/b/0ab6405e/cM-bBFc4DHaryjd8KNG2X_sound_effect.mp3) SHA-256 D786CC29768BD34FF3585D1BC4C3F25B83F40D90D965A292B08ACA448BD08E9E
+- [human/rig.glb](https://v3b.fal.media/files/b/0ab6406b/kXNZJV-VvHOaiHsfB9zHG_rigged_character.glb) SHA-256 1A9D270EC91F457B7B2E0544584038D66B1BB4E303EC554631008890E4EDF204
+- [human/idle.glb](https://v3b.fal.media/files/b/0ab6406d/8-mvTPNmeofYrmRwiT2D-_animation.glb) SHA-256 A3F3E74651AC2160EA5A0D506CAD1EAB8A65674AA3A82A798DC852286A245CA3
+- [human/walk.glb](https://v3b.fal.media/files/b/0ab6406b/cuCTobM2QiA0U05tsbXE__walking.glb) SHA-256 326EA1C77CF7AC62D1FD0A2EFCBBB82ACDF86DBBFF61F7B6E5873490A79CC321
+- [human/run.glb](https://v3b.fal.media/files/b/0ab6406b/mvmfxvWNZLm3Yw5Y6aFcO_running.glb) SHA-256 13A85BABB3992C943501E2D00883A05B8C0EDDD3E929265D9BD0906BB462F00F
+- [human/base.glb](https://v3b.fal.media/files/b/0ab64067/vqDf0wC2WyPRitxDF3c3-_model.glb) SHA-256 7C12B0D23EF3B9E4A96DBBDE279AC31579F0FF3A7622C6B7A20A3F2B755975AB
+- [shepherd/base.glb](https://v3b.fal.media/files/b/0ab6406c/mmzsz1PGG2AER2-d72w7F_model.glb) SHA-256 4829EB30F5EFCB09C09604DB917C09FA1B39A4F3AFC3A557EBB2A51BA3E2452A
+- [human/preview.png](https://v3b.fal.media/files/b/0ab64067/18SiqchwgPAiEy17rgaJ3_preview.png) SHA-256 76013C00E4E9CA81F44688002D3769815FD93DA8741A4762AC314960D4F522F2
+- [shepherd/preview.png](https://v3b.fal.media/files/b/0ab6406d/gPGsnCPmw9TQREm-aN_s4_preview.png) SHA-256 1A40FAA138CD9368F2B20D99E87428041C78C6BCB192C39B62C714D044B312E7
+
+## Хтонический страж · 13 декабря 2026
+
+- Модель [chthonic.glb](../assets/models/chthonic.glb) создана для проекта в этой сессии по заданию пользователя. Авторская геометрия, цвета вершин и веса двух поверхностей строятся [скриптом](../tools/media_sources/chthonic.mjs). SHA-256 `fd152d3a91353059ec3e6f0669637adacd3bd0393a48059dabe0b5be6c0bf596`.
+- Скелет и матрицы привязки взяты из зарегистрированного выше human/rig.glb, клипы из той же библиотеки Meshy. Локальная генерация модели не требует нового обращения к fal. Условия распространения скелета и клипов остаются условиями исходных материалов.
+- Внешний вид в игре задают [основной шейдер](../src/rendering/shaders/chthonic.gdshader), [повязка](../src/rendering/shaders/chthonic_wrap.gdshader) и [общая деформация](../src/rendering/shaders/chthonic_shape.gdshaderinc). Файл GLB содержит модель, материалы и скелет. Анимации поставляются в [отдельной библиотеке Godot](../assets/animations/dream_motion.res).

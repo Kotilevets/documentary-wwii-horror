@@ -48,6 +48,8 @@ const HEEL_TURN := 12.0
 @export var kind: Kind = Kind.SOLDIER
 ## Red armband (stencil 1). Set per character according to the historical brief.
 @export var has_armband: bool = false
+## Optional patrol skin. The regular uniform is always available as fallback.
+@export var chthonic_form := true
 ## Node whose Marker3D children are the patrol points, in order.
 @export var patrol_route: Node3D
 @export var walk_speed: float = 1.3
@@ -93,6 +95,8 @@ var _search_time := 0.0
 var _search_yaw := 0.0
 var _caught := false
 var _visuals: Array[GeometryInstance3D] = []
+# Keep the original bounds when an alternate skin covers the uniform.
+var _covered: Array[GeometryInstance3D] = []
 ## Hiding spot a dog pointed at; checked on arrival.
 var _target_spot: HideSpot = null
 ## That spot when he is going round to it: the dog led him to the far side
@@ -172,6 +176,10 @@ func _ready() -> void:
 	for n in visual.find_children("*", "GeometryInstance3D", true, false):
 		_visuals.append(n as GeometryInstance3D)
 	_update_visual_params()
+	if chthonic_form and not passive and gait.body == Gait.Body.HUMAN:
+		var costume := preload("res://src/rendering/chthonic.gd").new()
+		costume.name = "Chthonic"
+		add_child(costume)
 
 
 func _gait_body() -> Gait.Body:
@@ -947,12 +955,26 @@ func ceiling_stretch_cap() -> float:
 	return clampf(((hit["position"] as Vector3).y - feet.y - CEILING_GAP - top) / grow, 0.0, 1.0)
 
 
+func cover_uniform(on: bool) -> void:
+	if on:
+		# Direct meshes only. In particular, keep the torch and lens intact.
+		for part in visual.get_children():
+			if part is MeshInstance3D and part.visible:
+				_covered.append(part)
+				part.hide()
+	else:
+		for part in _covered:
+			if is_instance_valid(part):
+				part.show()
+		_covered.clear()
+
+
 ## Height of the top of the figure over the feet as it stands now, before
 ## the distortion: the highest visible part - a helmet, a cap, the crest of
 ## the investigator's shell (its geometry is among _visuals).
 func figure_top() -> float:
 	var top := 0.0
 	for gi in _visuals:
-		if is_instance_valid(gi) and gi.is_visible_in_tree():
+		if is_instance_valid(gi) and (gi.is_visible_in_tree() or (gi in _covered and visual.is_visible_in_tree())):
 			top = maxf(top, (gi.global_transform * gi.get_aabb()).end.y - global_position.y)
 	return top

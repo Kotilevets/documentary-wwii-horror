@@ -4,6 +4,7 @@
 # a CR into the text on screen. Binary files are never touched.
 * text=auto eol=lf
 
+*.glb binary
 *.png binary
 *.jpg binary
 *.jpeg binary

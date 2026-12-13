@@ -45,28 +45,36 @@
     "source_hint": "Окрик местного полицая, заметившего мальчика: язык и реплики решает автор — [НЕ ПОДТВЕРЖДЕНО]; звучит вместе с enemy_break_run, не вместо него"
   },
   "enemy_break_run": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/enemy_break_run_01.ogg"
+    ],
     "placeholder": "lunge",
     "volume_db": 0.0,
     "max_distance": 35.0,
     "source_hint": "Foley: человек в сапогах срывается с места на бег — толчок, скрежет подошвы по земле, глухой стук одежды и снаряжения о тело; без голоса и без звуков оружия (затвор, взвод, предохранитель); записать самим или Sonniss GDC bundle, ASSETS_AND_REFS № 33. Конкретный предмет не изображать: что носили солдат, жандарм и полицай — [НЕ ПОДТВЕРЖДЕНО]"
   },
   "enemy_pivot": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/enemy_pivot_01.ogg"
+    ],
     "placeholder": "pivot",
     "volume_db": -4.0,
     "max_distance": 30.0,
     "source_hint": "Foley: человек в сапогах резко поворачивается на каблуке на земле — каблук принимает вес, подошва проворачивается и скребёт, шорох одежды; без голоса и дыхания, без металла (подбиты ли сапоги и чем — [НЕ ПОДТВЕРЖДЕНО]) и без звуков оружия; конкретный предмет одежды не изображать; записать самим или Sonniss GDC bundle, ASSETS_AND_REFS № 33. Когда звучит — docs/ARCHITECTURE.md, «Идёт посмотреть и бросил искать»"
   },
   "enemy_settle": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/enemy_settle_01.ogg"
+    ],
     "placeholder": "settle",
     "volume_db": -6.0,
     "max_distance": 25.0,
     "source_hint": "Foley: человек бросает искать — одежда и снаряжение оседают на теле (медленный шорох, два мягких глухих стука), вес назад на каблуки; без голоса, выдоха и вздоха (выдох — отметка контрольной точки у мальчика) и без звуков оружия; что носили солдат, жандарм и полицай — [НЕ ПОДТВЕРЖДЕНО], предмет не изображать; записать самим или Sonniss GDC bundle, ASSETS_AND_REFS № 33. Когда звучит — docs/ARCHITECTURE.md, «Идёт посмотреть и бросил искать»"
   },
   "breath_startle": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/breath_startle_01.ogg"
+    ],
     "placeholder": "startle",
     "volume_db": -6.0,
     "max_distance": 8.0,
@@ -74,7 +82,9 @@
     "body": true
   },
   "step_player": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/step_player_01.ogg"
+    ],
     "placeholder": "step",
     "volume_db": -6.0,
     "max_distance": 20.0,
@@ -82,7 +92,9 @@
     "body": true
   },
   "step_player_board": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/step_player_board_01.ogg"
+    ],
     "placeholder": "board_light",
     "volume_db": -6.0,
     "max_distance": 20.0,
@@ -90,7 +102,9 @@
     "body": true
   },
   "breath_exhale": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/breath_exhale_01.ogg"
+    ],
     "placeholder": "breath",
     "volume_db": -4.0,
     "max_distance": 12.0,
@@ -98,7 +112,9 @@
     "body": true
   },
   "breath_sob": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/breath_sob_01.ogg"
+    ],
     "placeholder": "sob",
     "volume_db": -2.0,
     "max_distance": 15.0,
@@ -106,7 +122,9 @@
     "body": true
   },
   "breath_gasp": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/breath_gasp_01.ogg"
+    ],
     "placeholder": "gasp",
     "volume_db": 0.0,
     "max_distance": 18.0,
@@ -114,7 +132,9 @@
     "body": true
   },
   "breath_ragged": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/breath_ragged_01.ogg"
+    ],
     "placeholder": "ragged",
     "volume_db": -10.0,
     "max_distance": 8.0,
@@ -123,7 +143,9 @@
     "body": true
   },
   "breath_catch": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/breath_catch_01.ogg"
+    ],
     "placeholder": "catch",
     "volume_db": -6.0,
     "max_distance": 8.0,
@@ -131,7 +153,9 @@
     "body": true
   },
   "breath_sip": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/breath_sip_01.ogg"
+    ],
     "placeholder": "sip",
     "volume_db": -14.0,
     "max_distance": 6.0,
@@ -139,7 +163,9 @@
     "body": true
   },
   "stomach_rumble": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/stomach_rumble_01.ogg"
+    ],
     "placeholder": "gutrumble",
     "volume_db": -4.0,
     "max_distance": 6.0,
@@ -147,7 +173,9 @@
     "body": true
   },
   "stomach_growl": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/stomach_growl_01.ogg"
+    ],
     "placeholder": "gutgrowl",
     "volume_db": -4.0,
     "max_distance": 10.0,
@@ -155,7 +183,9 @@
     "body": true
   },
   "chew_bread": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/chew_bread_01.ogg"
+    ],
     "placeholder": "chew",
     "volume_db": -8.0,
     "max_distance": 6.0,
@@ -163,7 +193,9 @@
     "body": true
   },
   "breath_hiss": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/breath_hiss_01.ogg"
+    ],
     "placeholder": "hiss",
     "volume_db": -6.0,
     "max_distance": 8.0,
@@ -171,7 +203,9 @@
     "body": true
   },
   "cloth_tear": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/cloth_tear_01.ogg"
+    ],
     "placeholder": "tear",
     "volume_db": -4.0,
     "max_distance": 10.0,
@@ -179,7 +213,9 @@
     "body": true
   },
   "wire_scrape": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/wire_scrape_01.ogg"
+    ],
     "placeholder": "wirescrape",
     "volume_db": -3.0,
     "max_distance": 20.0,
@@ -187,7 +223,9 @@
     "body": false
   },
   "bandage_wrap": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/bandage_wrap_01.ogg"
+    ],
     "placeholder": "wrap",
     "volume_db": -8.0,
     "max_distance": 6.0,
@@ -195,7 +233,9 @@
     "body": true
   },
   "breath_pant": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/breath_pant_01.ogg"
+    ],
     "placeholder": "pant",
     "volume_db": -6.0,
     "max_distance": 12.0,
@@ -203,7 +243,9 @@
     "body": true
   },
   "seize_grab": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/seize_grab_01.ogg"
+    ],
     "placeholder": "grab",
     "volume_db": -3.0,
     "max_distance": 10.0,
@@ -211,28 +253,36 @@
     "body": true
   },
   "door_knock": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/door_knock_01.ogg"
+    ],
     "placeholder": "knock",
     "volume_db": 4.0,
     "max_distance": 35.0,
     "source_hint": "Sonniss GDC bundle / Freesound: удары кулаком в деревянную дверь"
   },
   "door_kick": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/door_kick_01.ogg"
+    ],
     "placeholder": "knock",
     "volume_db": 6.0,
     "max_distance": 40.0,
     "source_hint": "Freesound: выбитая ногой деревянная дверь"
   },
   "door_creak": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/door_creak_01.ogg"
+    ],
     "placeholder": "creak",
     "volume_db": -4.0,
     "max_distance": 15.0,
     "source_hint": "Freesound: скрип старой двери / половиц, ASSETS_AND_REFS № 32"
   },
   "door_hit": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/door_hit_01.ogg"
+    ],
     "placeholder": "thump",
     "volume_db": 0.0,
     "max_distance": 15.0,
@@ -240,28 +290,36 @@
     "body": true
   },
   "hatch_lid": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/hatch_lid_01.ogg"
+    ],
     "placeholder": "hatch",
     "volume_db": -2.0,
     "max_distance": 20.0,
     "source_hint": "Записать: деревянная крышка подпола в полу избы — поднять (скрип петли или кольца) и опустить (глухой удар досок). Чем крепилась крышка подпола (петли, кольцо, просто лежала в пазу) — [НЕ ПОДТВЕРЖДЕНО]. Запись — после внесения источника и лицензии в docs/ASSETS_AND_REFS.md."
   },
   "hay_rustle": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/hay_rustle_01.ogg"
+    ],
     "placeholder": "hay",
     "volume_db": -6.0,
     "max_distance": 12.0,
     "source_hint": "Записать: сухое сено раздвигают руками и зарываются в него (сеновал). Запись — после внесения источника и лицензии в docs/ASSETS_AND_REFS.md."
   },
   "engine_far": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/engine_far_01.ogg"
+    ],
     "placeholder": "engine",
     "volume_db": 0.0,
     "max_distance": 120.0,
     "source_hint": "Sonniss GDC bundle: гул грузовика (Opel Blitz) вдалеке, ASSETS_AND_REFS № 33"
   },
   "memory_room_tone": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/memory_room_tone_01.ogg"
+    ],
     "placeholder": "room",
     "volume_db": -6.0,
     "max_distance": 20.0,
@@ -276,7 +334,9 @@
     "source_hint": "Sonniss GDC bundle: глухой взрыв вдалеке/вблизи, ASSETS_AND_REFS № 33"
   },
   "ear_ring": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/ear_ring_01.ogg"
+    ],
     "placeholder": "ring",
     "volume_db": -4.0,
     "max_distance": 5.0,
@@ -284,21 +344,27 @@
     "body": true
   },
   "plaster_crack": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/plaster_crack_01.ogg"
+    ],
     "placeholder": "crack",
     "volume_db": -2.0,
     "max_distance": 12.0,
     "source_hint": "Треск гипса / сухой штукатурки, короткий; Freesound (CC0), ASSETS_AND_REFS № 32"
   },
   "shell_fall": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/shell_fall_01.ogg"
+    ],
     "placeholder": "shatter",
     "volume_db": 0.0,
     "max_distance": 14.0,
     "source_hint": "Осыпающиеся осколки гипса на дощатый пол; Freesound (CC0), ASSETS_AND_REFS № 32"
   },
   "kettle_simmer": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/kettle_simmer_01.ogg"
+    ],
     "placeholder": "kettle",
     "volume_db": -8.0,
     "max_distance": 6.0,
@@ -306,14 +372,18 @@
     "loop": true
   },
   "typewriter_keys": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/typewriter_keys_01.ogg"
+    ],
     "placeholder": "typewriter",
     "volume_db": -6.0,
     "max_distance": 8.0,
     "source_hint": "Механическая пишущая машинка 1930-х, несколько ударов и возврат каретки; Freesound, ASSETS_AND_REFS № 32"
   },
   "wall_clock": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/wall_clock_01.ogg"
+    ],
     "placeholder": "clock",
     "volume_db": -10.0,
     "max_distance": 6.0,
@@ -321,7 +391,9 @@
     "loop": true
   },
   "kettle_lid": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/kettle_lid_01.ogg"
+    ],
     "placeholder": "lid",
     "volume_db": -6.0,
     "max_distance": 7.0,
@@ -342,42 +414,54 @@
     "source_hint": "Sonniss GDC bundle: короткая пулемётная очередь вдалеке, ночь, ASSETS_AND_REFS № 33"
   },
   "step_boot": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/step_boot_01.ogg"
+    ],
     "placeholder": "boot",
     "volume_db": -3.0,
     "max_distance": 30.0,
     "source_hint": "Sonniss GDC bundle / Freesound: тяжёлые сапоги по земле и грязи, ASSETS_AND_REFS № 32–33"
   },
   "step_boot_board": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/step_boot_board_01.ogg"
+    ],
     "placeholder": "boot_board",
     "volume_db": -1.0,
     "max_distance": 30.0,
     "source_hint": "Sonniss GDC bundle / Freesound: сапоги по деревянному полу (изба, кабинет), ASSETS_AND_REFS № 32–33"
   },
   "floor_creak": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/floor_creak_01.ogg"
+    ],
     "placeholder": "floorcreak",
     "volume_db": -4.0,
     "max_distance": 20.0,
     "source_hint": "Sonniss GDC bundle / Freesound: скрип половиц под весом, ASSETS_AND_REFS № 32–33"
   },
   "step_paw": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/step_paw_01.ogg"
+    ],
     "placeholder": "paw",
     "volume_db": -10.0,
     "max_distance": 14.0,
     "source_hint": "Sonniss GDC bundle / Freesound: шаги крупной собаки, ASSETS_AND_REFS № 32–33"
   },
   "dog_sniff": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/dog_sniff_01.ogg"
+    ],
     "placeholder": "sniff",
     "volume_db": 2.0,
     "max_distance": 16.0,
     "source_hint": "Sonniss GDC bundle / Freesound: принюхивающаяся крупная собака (короткие вдохи носом, фырканье), ASSETS_AND_REFS № 32–33"
   },
   "dog_whine": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/dog_whine_01.ogg"
+    ],
     "placeholder": "whine",
     "volume_db": -2.0,
     "max_distance": 30.0,
@@ -399,7 +483,9 @@
     "source_hint": "Sonniss GDC bundle / Freesound: горящая сигнальная ракета — ровное шипение с потрескиванием, запись без начала и конца — зациклить; ASSETS_AND_REFS № 32–33"
   },
   "wind": {
-    "files": [],
+    "files": [
+      "res://assets/audio/sfx/wind_01.ogg"
+    ],
     "placeholder": "wind",
     "loop": true,
     "volume_db": -12.0,

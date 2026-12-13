@@ -1,0 +1,110 @@
+[
+  {
+    "id": "bread",
+    "title": "Ржаная буханка",
+    "mm": [
+      180,
+      80,
+      120
+    ],
+    "target": "assets/models/bread.glb",
+    "prompt": "Single isolated game prop reference. Small dense dark rye loaf, hand shaped oval dome with a flat base, three shallow scores on top, matte cracked flour-dusted crust. No cuts through the loaf. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+    "qa": "Проверьте цельный силуэт хлеба в сумке. На корке оставьте различимыми три надреза."
+  },
+  {
+    "id": "bandage",
+    "title": "Бинт",
+    "mm": [
+      60,
+      80,
+      60
+    ],
+    "target": "assets/models/bandage.glb",
+    "prompt": "Single isolated game prop reference. A single upright cylindrical roll of unbleached cotton gauze, small hollow centre, tightly wound concentric layers and a short tucked end, subtle thread structure, no wrapping or label. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+    "qa": "Ось Y. Не закрывать отверстие при упрощении сетки."
+  },
+  {
+    "id": "door_latch",
+    "title": "Щеколда",
+    "mm": [
+      220,
+      50,
+      50
+    ],
+    "target": "assets/models/door_latch.glb",
+    "prompt": "Single isolated game prop reference. Horizontal dark iron sliding door latch, narrow rectangular backplate, two iron guides, rounded pull knob, four hand forged pin heads. Isolated latch only, facing the viewer. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+    "qa": "Локальный клип use. Сдвигается только засов внутри скоб и возвращается. Движение двери остаётся в IzbaDoor."
+  },
+  {
+    "id": "cellar_hatch",
+    "title": "Крышка подпола",
+    "mm": [
+      900,
+      50,
+      900
+    ],
+    "target": "assets/models/cellar_hatch.glb",
+    "prompt": "Single isolated game prop reference. Square horizontal cellar lid, six rough wooden boards, dark narrow gaps, two flat weathered iron straps with nail heads, one folded low profile ring pull, top visible. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+    "qa": "Проверить просвет из ViewPoint, нижнюю поверхность и ориентацию досок. Не анимировать всю крышку."
+  },
+  {
+    "id": "pass_bundle",
+    "title": "Стопка пропусков",
+    "mm": [
+      240,
+      40,
+      170
+    ],
+    "target": "assets/models/pass_bundle.glb",
+    "prompt": "Single isolated game prop reference. A single low rectangular stack of plain uneven paper slips, soft corners and two crossed strands of rough linen twine, blank unprinted faces. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+    "qa": "Перевязь должна читаться на расстоянии. Весь пакет остаётся в границах одной модели."
+  },
+  {
+    "id": "doc_kommandantur_order",
+    "title": "Лист приказа",
+    "mm": [
+      210,
+      4,
+      297
+    ],
+    "target": "assets/models/doc_kommandantur_order.glb",
+    "prompt": "Single isolated game prop reference. One blank vertical sheet of coarse paper lying flat with two soft transverse folds, irregular fibre edges, restrained wear. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+    "qa": "Портретная ориентация. Текст только через интерфейс игры."
+  },
+  {
+    "id": "doc_registration_notice",
+    "title": "Извещение",
+    "mm": [
+      210,
+      4,
+      150
+    ],
+    "target": "assets/models/doc_registration_notice.glb",
+    "prompt": "Single isolated game prop reference. One blank landscape sheet of pale grey paper, subtle centre crease, worn edges and a small turned corner, flat profile. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+    "qa": "Альбомный формат. Убедиться, что сгиб виден с обеих сторон."
+  },
+  {
+    "id": "doc_arbeitsamt_summons",
+    "title": "Малый лист",
+    "mm": [
+      150,
+      4,
+      105
+    ],
+    "target": "assets/models/doc_arbeitsamt_summons.glb",
+    "prompt": "Single isolated game prop reference. One small blank landscape paper slip, soft cross fold, slightly frayed corners, fibre texture, matte surface. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+    "qa": "Отличается от извещения размером. Не воспроизводить текст документа."
+  },
+  {
+    "id": "forged_pass",
+    "title": "Карточка",
+    "mm": [
+      140,
+      4,
+      100
+    ],
+    "target": "assets/models/forged_pass.glb",
+    "prompt": "Single isolated game prop reference. One small closed blank card of matte dark paperboard, rounded corners, narrow inset edge grooves, unmarked surface. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+    "qa": "Только безымянная игровая карточка. Никаких имён, печатей и номеров."
+  }
+]

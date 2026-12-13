@@ -16,6 +16,10 @@ desktop.ini
 # Engine bug repros: kept locally
 /docs/repro/
 
+# Unpublished local takes and their editor sidecars.
+/music/*.mp3
+/music/*.mp3.import
+
 # Python
 __pycache__/
 

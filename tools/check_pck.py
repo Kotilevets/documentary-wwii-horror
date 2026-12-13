@@ -6,11 +6,12 @@ Reads the pack directory without Godot and checks two things:
   - everything the game loads by path at run time is inside (JSON data,
     baked sound placeholders, materials, textures);
   - nothing that must stay out of the build is inside (tests, tools, docs,
-    shots, references, test scenes).
+    shots, references, test scenes, local music previews).
 Prints a summary by folder; --list prints every path. Exit code = number
 of problems.
 """
 import collections
+import configparser
 import struct
 import sys
 from pathlib import Path
@@ -19,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Folders that must not reach the player.
 FORBIDDEN = ("tests/", "tools/", "docs/", "shots/", "assets/refs/",
-             "src/scenes/test/", "build/")
+             "src/scenes/test/", "build/", "music/")
 
 
 def read_pck(path: Path) -> list[str]:
@@ -53,10 +54,26 @@ def expected_files() -> list[str]:
         out.append(p.relative_to(ROOT).as_posix())
     for folder, ext in (("assets/audio/placeholder", ".res"),
                         ("assets/materials", ".tres"),
-                        ("assets/data/items", ".tres")):
+                        ("assets/data/items", ".tres"),
+                        ("assets/visuals", ".tscn")):
         for p in sorted((ROOT / folder).glob("*" + ext)):
             out.append(p.relative_to(ROOT).as_posix())
+    # Imported sources become <path>.import and a compiled resource.
+    for folder, pattern in (("assets/models", "*.glb"),
+                            ("assets/textures/pbr", "*/*.png"),
+                            ("assets/textures/archive", "*.png")):
+        for path in sorted((ROOT / folder).glob(pattern)):
+            out.append(path.relative_to(ROOT).as_posix() + ".import")
     return out
+
+
+def forbidden_prefixes() -> tuple[str, ...]:
+    """Catch imported copies too, including a pack audited on a clean clone."""
+    config = configparser.ConfigParser(interpolation=None)
+    config.read(ROOT / "music/preview.cfg", encoding="utf-8")
+    names = {value.strip('"') for value in config["tracks"].values()} if "tracks" in config else set()
+    names.update(path.name for path in (ROOT / "music").glob("*.mp3"))
+    return FORBIDDEN + tuple(".godot/imported/" + name + "-" for name in names if name)
 
 
 def main() -> int:
@@ -71,8 +88,9 @@ def main() -> int:
         if p not in have and p + ".remap" not in have:
             print("MISSING  ", p)
             problems += 1
+    forbidden = forbidden_prefixes()
     for p in paths:
-        if p.startswith(FORBIDDEN):
+        if p.startswith(forbidden):
             print("FORBIDDEN", p)
             problems += 1
 

@@ -90,6 +90,11 @@ func _limb(node_name: String, sign_: float, scale_: float, pivot_of := "") -> vo
 	_limbs.append({"node": n, "rest": n.transform, "pivot": pivot, "sign": sign_, "scale": scale_})
 
 
+## One distance-driven cycle covers a left and a right footfall.
+func cycle_fraction() -> float:
+	return fposmod(_phase, 2.0) * 0.5
+
+
 func _params() -> Dictionary:
 	return HUMAN if body == Body.HUMAN else DOG
 

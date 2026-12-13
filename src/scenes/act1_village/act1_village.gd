@@ -10,6 +10,18 @@ extends LevelBase
 
 
 func _start_story(full: bool) -> void:
+	# The village uses materials set directly in the scene, unlike the road.
+	for node in find_children("*", "CSGPrimitive3D", true, false):
+		var primitive := node as CSGPrimitive3D
+		var original := primitive.material as StandardMaterial3D
+		var replacement := Surfaces.with_maps(original)
+		if replacement != original:
+			primitive.material = replacement
+	var far_ground := $FarGround as MeshInstance3D
+	var ground := far_ground.get_active_material(0) as StandardMaterial3D
+	var mapped_ground := Surfaces.with_maps(ground)
+	if mapped_ground != ground:
+		far_ground.set_surface_override_material(0, mapped_ground)
 	if full:
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--intro-scale="):

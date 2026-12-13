@@ -12,6 +12,8 @@ const INTERACT_LAYER := 1 << 3
 ## Replace albedo with the canonical blue-green; off keeps the texture's own
 ## brightness (the post pass still tints it).
 @export var tint_albedo: bool = true
+## Optional local visual for the Mesh node. Pickups use the item id.
+@export var visual_id := ""
 
 
 func _init() -> void:
@@ -22,6 +24,14 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	var placeholder := get_node_or_null("Mesh") as MeshInstance3D
+	if placeholder != null and not visual_id.is_empty():
+		var model := PropVisual.create(visual_id, placeholder.layers)
+		if model != null:
+			model.transform = placeholder.transform * model.transform
+			PropVisual.bind_use(model, interacted)
+			add_child(model)
+			placeholder.hide()
 	ColorMask.apply(self, ColorMask.Channel.INTERACTIVE, tint_albedo)
 
 

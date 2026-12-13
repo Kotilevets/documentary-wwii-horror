@@ -116,6 +116,7 @@ shape = SubResource("Shape_yard")
 [node name="Bundle" type="Area3D" parent="."]
 position = Vector3(1.55, 0.8, 9.4)
 script = ExtResource("7_interact")
+visual_id = "pass_bundle"
 
 [node name="Mesh" type="MeshInstance3D" parent="Bundle"]
 mesh = SubResource("Mesh_bundle")

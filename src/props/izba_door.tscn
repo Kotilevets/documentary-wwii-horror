@@ -32,6 +32,7 @@ surface_material_override/0 = ExtResource("m_door_planks")
 [node name="Latch" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.0, 1.0, 0.08)
 script = ExtResource("2_inter")
+visual_id = "door_latch"
 
 [node name="Shape" type="CollisionShape3D" parent="Latch"]
 shape = SubResource("Shape_latch")

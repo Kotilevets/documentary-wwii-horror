@@ -115,6 +115,12 @@ func _ready() -> void:
 	GameState.reset()
 	await _run()
 	Engine.time_scale = 1.0
+	# A final one-shot can belong to this runner (the current scene), even
+	# after the last level has gone. Release it before the mixer shuts down.
+	for source in find_children("*", "AudioStreamPlayer3D", true, false):
+		source.stop()
+		source.queue_free()
+	await get_tree().create_timer(0.5, true, false, true).timeout
 	_guard.finish(passes, failures)
 
 

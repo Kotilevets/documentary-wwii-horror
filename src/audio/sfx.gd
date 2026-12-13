@@ -263,15 +263,20 @@ func is_loop(id: String) -> bool:
 ## Recording if present, else placeholder, else null (and remembered as missing).
 func stream_for(id: String) -> AudioStream:
 	var entry: Dictionary = _bank.get(id, {})
-	var files: Array = []
+	var files: Array[String] = []
 	for f in entry.get("files", []):
-		if ResourceLoader.exists(f):
+		if f is String and not f.is_empty() and ResourceLoader.exists(f):
 			files.append(f)
 	if not files.is_empty():
-		var rec := load(files[_rng.randi() % files.size()]) as AudioStream
-		if entry.get("loop", false) and "loop" in rec:
-			rec.set("loop", true)  # Ogg / MP3 recordings
-		return rec
+		var first := _rng.randi() % files.size()
+		for offset in files.size():
+			var path := files[(first + offset) % files.size()]
+			var rec := ResourceLoader.load(path) as AudioStream
+			if rec == null or rec.get_length() <= 0.0:
+				continue
+			var stream := _for_event(rec, is_loop(id))
+			if stream != null:
+				return stream
 	_missing[id] = true
 	var kind: String = entry.get("placeholder", "")
 	if kind == "":
@@ -279,6 +284,28 @@ func stream_for(id: String) -> AudioStream:
 	if not _placeholders.has(kind):
 		_placeholders[kind] = placeholder(kind)
 	return _placeholders[kind]
+
+
+## The same recording can be a loop and a one-shot in different events.
+## Keep cached imports intact. Missing or unsupported takes use the next file.
+static func _for_event(rec: AudioStream, repeat: bool) -> AudioStream:
+	if rec is AudioStreamOggVorbis or rec is AudioStreamMP3:
+		if bool(rec.get("loop")) == repeat:
+			return rec
+		var copy := rec.duplicate() as AudioStream
+		copy.set("loop", repeat)
+		return copy
+	if rec is AudioStreamWAV:
+		var wav := rec as AudioStreamWAV
+		if (wav.loop_mode != AudioStreamWAV.LOOP_DISABLED) == repeat:
+			return wav
+		var copy := wav.duplicate() as AudioStreamWAV
+		copy.loop_mode = AudioStreamWAV.LOOP_FORWARD if repeat else AudioStreamWAV.LOOP_DISABLED
+		if repeat:
+			copy.loop_begin = 0
+			copy.loop_end = roundi(wav.get_length() * wav.mix_rate)
+		return copy
+	return null
 
 
 ## The baked placeholder of a kind, or a freshly synthesized one.

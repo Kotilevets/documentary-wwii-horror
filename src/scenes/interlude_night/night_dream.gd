@@ -70,6 +70,7 @@ func _start_story(full: bool) -> void:
 	Perception.enter_safe_zone()
 	_sepia = true
 	apply_stage(0)
+	SceneMusic.start(self, "dream")
 	Sfx.play_at("memory_room_tone", Vector3(-1.4, 1.2, 1.0))
 	if full:
 		fade.modulate.a = 1.0
@@ -113,6 +114,9 @@ func _last_room() -> void:
 	figure.torch_on = true
 	figure.position = FIGURE_AT
 	add_child(figure)
+	var costume := preload("res://src/rendering/dream_figure.gd").new()
+	costume.name = "DreamFigure"
+	figure.add_child(costume)
 	_face_hatch(0.0)
 	hatch = HATCH.instantiate() as HideSpot
 	hatch.name = "Hatch"
@@ -200,6 +204,7 @@ func _wake() -> void:
 	if waking:
 		return
 	waking = true
+	SceneMusic.fade_out(self)
 	fade.modulate.a = 1.0
 	if player.is_hidden:
 		hatch.eject(player)

@@ -45,6 +45,9 @@ func _adopt() -> void:
 	tree.root.add_child(self)
 	await _run()
 	Engine.time_scale = 1.0
+	# Release the last menu and its preview stream before quitting the audio server.
+	tree.unload_current_scene()
+	await tree.create_timer(0.15, true, false, true).timeout
 	_guard.finish(passes, failures)
 
 

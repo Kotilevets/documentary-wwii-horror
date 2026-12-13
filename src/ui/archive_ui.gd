@@ -24,6 +24,7 @@ var _journal: ItemList
 var _tabs: TabContainer
 var _doc_text: RichTextLabel
 var _note_text: RichTextLabel
+var _scan: TextureRect
 var _journal_ids: Array[String] = []
 
 
@@ -53,6 +54,9 @@ func open_document(document_id: String) -> void:
 	_doc_text.text = render_document(doc)
 	_note_text.text = render_archive_note(doc)
 	_tabs.current_tab = 0
+	var path := "res://assets/textures/archive/%s.png" % document_id
+	_scan.texture = load(path) as Texture2D if ResourceLoader.exists(path, "Texture2D") else null
+	_tabs.set_tab_hidden(_scan.get_index(), _scan.texture == null)
 	_tabs.visible = true
 	_journal.visible = false
 	_show()
@@ -184,6 +188,14 @@ func _build() -> void:
 	_note_text = _make_text("Архивная справка")
 	_tabs.add_child(_doc_text)
 	_tabs.add_child(_note_text)
+	_scan = TextureRect.new()
+	_scan.name = "Скан"
+	_scan.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_scan.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_scan.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_scan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tabs.add_child(_scan)
+	_tabs.set_tab_hidden(_scan.get_index(), true)
 
 	_journal = ItemList.new()
 	_journal.size_flags_vertical = Control.SIZE_EXPAND_FILL

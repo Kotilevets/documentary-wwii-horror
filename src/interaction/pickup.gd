@@ -14,6 +14,8 @@ func _ready() -> void:
 	var mesh_node := get_node_or_null("Mesh") as MeshInstance3D
 	if mesh_node != null and mesh_node.mesh == null and item != null:
 		mesh_node.mesh = item.mesh
+		if visual_id.is_empty():
+			visual_id = item.id
 	super._ready()
 
 

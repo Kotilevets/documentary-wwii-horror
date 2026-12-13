@@ -21,7 +21,13 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if not _guarded():
 		return
+	var installed: Dictionary = Sfx._bank
+	Sfx._bank = installed.duplicate(true)
 	await _run()
+	Sfx._bank = installed
+	# A filtered run can end right after the dream. Drain the final wind and
+	# heartbeat playback after the level exits, before stopping the mixer.
+	await get_tree().create_timer(0.25, true, false, true).timeout
 	_guard.finish(passes, failures)
 
 
@@ -59,6 +65,13 @@ func _run() -> void:
 	GameState.save_path = "user://test_progress.json"
 	GameState.reset()
 	GunfireAmbience.muted = true  # random distant shots would jolt panic mid-test
+	# Test actual optional recordings first. The deterministic unit scenarios
+	# below measure the baked waveform, its timing and the original silent lines.
+	# Flow and playthrough run unmodified with the installed sound bank.
+	await _group(_test_audio_inputs)
+	for entry in Sfx._bank.values():
+		entry["files"] = []
+	Sfx._missing.clear()
 	await _group(_test_panic)
 	await _group(_test_heartbeat)
 	await _group(_test_perception)
@@ -66,6 +79,7 @@ func _run() -> void:
 	await _group(_test_archive)
 	await _group(_test_items)
 	await _group(_test_color_mask)
+	await _group(_test_optional_art)
 	await _group(_test_sound_bank)
 	await _group(_test_level)
 	await _group(_test_navigation_and_dog)
@@ -1407,6 +1421,62 @@ func _test_color_mask() -> void:
 		check(sh.code.contains("stencil_mode read, compare_equal"), pass_name + " reads stencil")
 
 
+## Exercise both sides of the import boundary without requiring artist files.
+func _test_optional_art() -> void:
+	check(PropVisual.create("test_missing_visual_527", 1) == null, "missing art keeps its fallback")
+	var model := Node3D.new()
+	var part := MeshInstance3D.new()
+	part.name = "Handle"
+	part.mesh = BoxMesh.new()
+	model.add_child(part)
+	var body := StaticBody3D.new()
+	model.add_child(body)
+	check(not PropVisual.prepare(model, 1), "imported collision stays outside the scene tree")
+	body.free()
+	var animator := AnimationPlayer.new()
+	model.add_child(animator)
+	var clip := Animation.new()
+	var track := clip.add_track(Animation.TYPE_POSITION_3D)
+	clip.track_set_path(track, ^"Handle")
+	clip.position_track_insert_key(track, 0.0, Vector3.ZERO)
+	clip.position_track_insert_key(track, 0.2, Vector3.UP * 0.01)
+	var library := AnimationLibrary.new()
+	library.add_animation(&"use", clip)
+	animator.add_animation_library(&"", library)
+	animator.autoplay = "use"
+	check(PropVisual.prepare(model, SatchelView.LAYER) and part.layers == SatchelView.LAYER
+			and animator.autoplay == "", "visuals inherit the satchel layer and wait for interaction")
+	var prop := Interactable.new()
+	clip.track_set_path(track, ^"../Shape")
+	PropVisual.bind_use(model, prop.interacted)
+	check(prop.interacted.get_connections().is_empty(), "a clip cannot move its host shape")
+	clip.track_set_path(track, ^"Handle")
+	PropVisual.bind_use(model, prop.interacted)
+	prop.add_child(model)
+	add_child(prop)
+	prop.interact(null)
+	check(animator.is_playing() and animator.current_animation == "use"
+			and ColorMask.channel_of(part.get_active_material(0)) == ColorMask.Channel.INTERACTIVE,
+			"interaction starts the local clip on a marked prop")
+	prop.queue_free()
+	var base := load("res://assets/materials/wood.tres") as StandardMaterial3D
+	var tex := base.albedo_texture
+	var mapped := Surfaces.mapped(base, tex, base.normal_texture, tex)
+	check(mapped != base and mapped.uv1_scale == base.uv1_scale and mapped.uv1_triplanar
+			and mapped.ao_texture == tex and mapped.ao_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_RED
+			and mapped.roughness_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+			and mapped.metallic_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+			and base.ao_texture == null, "ORM channels and UV scale stay local to the replacement")
+	var flat := Surfaces.mapped(base, tex, null, null)
+	check(not flat.normal_enabled and flat.normal_texture == null and base.normal_texture != null,
+			"an albedo-only set does not inherit the previous normal map")
+	var owner_node := Node.new()
+	add_child(owner_node)
+	SceneMusic.start(owner_node, "missing_cue")
+	check(owner_node.get_child_count() == 0, "missing local music is silent")
+	owner_node.queue_free()
+
+
 # --- level -----------------------------------------------------------------------
 
 func _test_level() -> void:
@@ -1535,6 +1605,46 @@ func _test_level() -> void:
 
 	level.queue_free()
 	await frames(2)
+
+
+func _test_audio_inputs() -> void:
+	for id in Sfx.bank_ids():
+		var entry: Dictionary = Sfx._bank[id]
+		var available: Array[String] = []
+		for file in entry.get("files", []):
+			if not ResourceLoader.exists(file):
+				continue
+			var rec := ResourceLoader.load(file) as AudioStream
+			check(rec != null and rec.get_length() > 0.0, "decodable recording: " + file)
+			if rec != null and rec.get_length() > 0.0:
+				available.append(file)
+		var selected := Sfx.stream_for(id)
+		if available.is_empty():
+			var silent := str(entry.get("placeholder", "")).is_empty()
+			check(Sfx.missing_ids().has(id) and (selected == null if silent else selected is AudioStreamWAV),
+					"missing takes use the configured fallback for " + id)
+		else:
+			var loops := false
+			if selected is AudioStreamWAV:
+				loops = selected.loop_mode != AudioStreamWAV.LOOP_DISABLED
+			elif selected is AudioStreamOggVorbis or selected is AudioStreamMP3:
+				loops = selected.loop
+			check(selected != null and selected.get_length() > 0.0 and not Sfx.missing_ids().has(id)
+					and loops == Sfx.is_loop(id), "recording follows event loop flag: " + id)
+	var one_shot := Sfx.PLACEHOLDER_DIR + "bark.res"
+	var original := load(one_shot) as AudioStreamWAV
+	var probe := "__recording_test"
+	Sfx._bank[probe] = {"files": ["res://missing_take.ogg", "res://assets/materials/wood.tres", one_shot],
+			"loop": true, "placeholder": "clock"}
+	var repeating := Sfx.stream_for(probe) as AudioStreamWAV
+	check(repeating != null and repeating.loop_mode == AudioStreamWAV.LOOP_FORWARD
+			and repeating.loop_end == repeating.data.size() / 2 and repeating.data == original.data
+			and original.loop_mode == AudioStreamWAV.LOOP_DISABLED and not Sfx.missing_ids().has(probe),
+			"a looping event leaves a shared one-shot WAV intact")
+	Sfx._bank[probe] = {"files": ["res://assets/materials/wood.tres"], "placeholder": "clock"}
+	check(Sfx.stream_for(probe) == Sfx.placeholder("clock") and Sfx.missing_ids().has(probe),
+			"non-audio resources fall back to the baked event")
+	Sfx._bank.erase(probe)
 
 
 func _test_sound_bank() -> void:

@@ -167,7 +167,11 @@ func _rebuild() -> void:
 		_holders.append(holder)
 		for k in mini(Inventory.count(item.id), STACK_SHOWN):
 			var mi := MeshInstance3D.new()
-			mi.mesh = item.mesh if item.mesh != null else BoxMesh.new()
+			var model := PropVisual.create(item.id, LAYER)
+			if model == null:
+				mi.mesh = item.mesh if item.mesh != null else BoxMesh.new()
+			else:
+				mi.add_child(model)
 			mi.scale = Vector3.ONE * 0.6
 			# A stack: each one a little higher and further back.
 			mi.position = Vector3(0.012 * k, 0.03 * k, -0.02 * k)

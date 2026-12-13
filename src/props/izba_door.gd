@@ -57,6 +57,11 @@ var _struck := false
 
 
 func _ready() -> void:
+	var panel := $Panel/Mesh as MeshInstance3D
+	var original := panel.get_active_material(0) as StandardMaterial3D
+	var replacement := Surfaces.with_maps(original)
+	if replacement != original:
+		panel.set_surface_override_material(0, replacement)
 	$Panel.collision_layer = DOOR_LAYER
 	$Panel.collision_mask = 0
 	var box := ($Panel/Shape as CollisionShape3D).shape as BoxShape3D

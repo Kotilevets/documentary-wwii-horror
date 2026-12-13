@@ -63,7 +63,8 @@ func _start_story(full: bool) -> void:
 	pass_ui.pass_chosen.connect(_on_pass_chosen)
 	dugout_zone.player_exited.connect(func() -> void:
 		if stage == Stage.DUGOUT:
-			stage = Stage.ROAD)
+			stage = Stage.ROAD
+			SceneMusic.fade_out(self))
 	checkpoint_zone.body_entered.connect(_on_checkpoint)
 	exit_zone.body_entered.connect(_on_exit)
 	interrogation.released.connect(_on_released)
@@ -76,6 +77,7 @@ func _start_story(full: bool) -> void:
 		_begin_interrogation(float(_saved.get("suspicion", SUSPICION_DETAINED)), false)
 		return
 	_saved = {}
+	SceneMusic.start(self, "dugout")
 	if full:
 		_opening()
 
@@ -130,6 +132,7 @@ func _on_pass_chosen(id: String) -> void:
 func _on_checkpoint(body: Node3D) -> void:
 	if body != player or stage > Stage.ROAD:
 		return
+	SceneMusic.fade_out(self)
 	stage = Stage.CHECKPOINT
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -208,6 +211,7 @@ func _detain(suspicion: float, delay: float = 1.0) -> void:
 
 
 func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
+	SceneMusic.fade_out(self)
 	stage = Stage.INTERROGATION
 	_saved = {"suspicion": suspicion, "pass": chosen_pass}
 	for t in scout_targets():
@@ -255,6 +259,7 @@ func _debug_arg(key: String, value: String) -> void:
 		"open-passes":
 			pass_ui.open()
 		"garrison":
+			SceneMusic.fade_out(self)
 			_on_pass_chosen("pass_c")
 			layout.call("open_barrier")
 			stage = Stage.GARRISON

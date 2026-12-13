@@ -10,6 +10,7 @@ size = Vector3(0.9, 0.05, 0.9)
 
 [node name="CellarHatch" type="Area3D" node_paths=PackedStringArray("view_point")]
 script = ExtResource("1_hide")
+visual_id = "cellar_hatch"
 view_point = NodePath("ViewPoint")
 slits = 0
 slit_width = 0.16

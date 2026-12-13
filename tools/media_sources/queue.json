@@ -1,0 +1,1377 @@
+{
+  "version": 1,
+  "date": "2026-12-12",
+  "godot": "4.7",
+  "scope": "external_staging",
+  "props": [
+    {
+      "id": "bread",
+      "title": "Ржаная буханка",
+      "mm": [
+        180,
+        80,
+        120
+      ],
+      "target": "assets/models/bread.glb",
+      "prompt": "Single isolated game prop reference. Small dense dark rye loaf, hand shaped oval dome with a flat base, three shallow scores on top, matte cracked flour-dusted crust. No cuts through the loaf. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+      "qa": "Проверьте цельный силуэт хлеба в сумке. На корке оставьте различимыми три надреза."
+    },
+    {
+      "id": "bandage",
+      "title": "Бинт",
+      "mm": [
+        60,
+        80,
+        60
+      ],
+      "target": "assets/models/bandage.glb",
+      "prompt": "Single isolated game prop reference. A single upright cylindrical roll of unbleached cotton gauze, small hollow centre, tightly wound concentric layers and a short tucked end, subtle thread structure, no wrapping or label. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+      "qa": "Ось Y. Не закрывать отверстие при упрощении сетки."
+    },
+    {
+      "id": "door_latch",
+      "title": "Щеколда",
+      "mm": [
+        220,
+        50,
+        50
+      ],
+      "target": "assets/models/door_latch.glb",
+      "prompt": "Single isolated game prop reference. Horizontal dark iron sliding door latch, narrow rectangular backplate, two iron guides, rounded pull knob, four hand forged pin heads. Isolated latch only, facing the viewer. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+      "qa": "Локальный клип use. Сдвигается только засов внутри скоб и возвращается. Движение двери остаётся в IzbaDoor."
+    },
+    {
+      "id": "cellar_hatch",
+      "title": "Крышка подпола",
+      "mm": [
+        900,
+        50,
+        900
+      ],
+      "target": "assets/models/cellar_hatch.glb",
+      "prompt": "Single isolated game prop reference. Square horizontal cellar lid, six rough wooden boards, dark narrow gaps, two flat weathered iron straps with nail heads, one folded low profile ring pull, top visible. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+      "qa": "Проверить просвет из ViewPoint, нижнюю поверхность и ориентацию досок. Не анимировать всю крышку."
+    },
+    {
+      "id": "pass_bundle",
+      "title": "Стопка пропусков",
+      "mm": [
+        240,
+        40,
+        170
+      ],
+      "target": "assets/models/pass_bundle.glb",
+      "prompt": "Single isolated game prop reference. A single low rectangular stack of plain uneven paper slips, soft corners and two crossed strands of rough linen twine, blank unprinted faces. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+      "qa": "Перевязь должна читаться на расстоянии. Весь пакет остаётся в границах одной модели."
+    },
+    {
+      "id": "doc_kommandantur_order",
+      "title": "Лист приказа",
+      "mm": [
+        210,
+        4,
+        297
+      ],
+      "target": "assets/models/doc_kommandantur_order.glb",
+      "prompt": "Single isolated game prop reference. One blank vertical sheet of coarse paper lying flat with two soft transverse folds, irregular fibre edges, restrained wear. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+      "qa": "Портретная ориентация. Текст только через интерфейс игры."
+    },
+    {
+      "id": "doc_registration_notice",
+      "title": "Извещение",
+      "mm": [
+        210,
+        4,
+        150
+      ],
+      "target": "assets/models/doc_registration_notice.glb",
+      "prompt": "Single isolated game prop reference. One blank landscape sheet of pale grey paper, subtle centre crease, worn edges and a small turned corner, flat profile. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+      "qa": "Альбомный формат. Убедиться, что сгиб виден с обеих сторон."
+    },
+    {
+      "id": "doc_arbeitsamt_summons",
+      "title": "Малый лист",
+      "mm": [
+        150,
+        4,
+        105
+      ],
+      "target": "assets/models/doc_arbeitsamt_summons.glb",
+      "prompt": "Single isolated game prop reference. One small blank landscape paper slip, soft cross fold, slightly frayed corners, fibre texture, matte surface. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+      "qa": "Отличается от извещения размером. Не воспроизводить текст документа."
+    },
+    {
+      "id": "forged_pass",
+      "title": "Карточка",
+      "mm": [
+        140,
+        4,
+        100
+      ],
+      "target": "assets/models/forged_pass.glb",
+      "prompt": "Single isolated game prop reference. One small closed blank card of matte dark paperboard, rounded corners, narrow inset edge grooves, unmarked surface. Rural Eastern Europe, early 1940s, understated documentary realism, neutral grayscale, soft even diffuse illumination, three-quarter orthographic view from above, full outline with 12 percent margin, plain contrasting background. No text, symbols, stamps, watermarks, hands, other objects, modern plastics, cast shadows, film grain, vignette or glow.",
+      "qa": "Только безымянная игровая карточка. Никаких имён, печатей и номеров."
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "planks",
+      "title": "Пол избы",
+      "target": "assets/textures/pbr/planks/",
+      "source": "https://polyhaven.com/a/old_wood_floor",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, weathered pine floor boards, uneven widths, worn grain and narrow dark seams. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Пилот. Проверить стык на границе CSG и частоту досок."
+    },
+    {
+      "id": "logs",
+      "title": "Стены сруба",
+      "target": "assets/textures/pbr/logs/",
+      "source": "https://polyhaven.com/a/wood_trunk_wall",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, horizontal peeled pine log wall, aged knots and narrow fibrous chinking between logs. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Пилот. Сверить горизонталь на двух стенах под прямым углом."
+    },
+    {
+      "id": "ground",
+      "title": "Двор",
+      "target": "assets/textures/pbr/ground/",
+      "source": "https://ambientcg.com/view?id=Ground015",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, dry compacted grey loam with tiny sparse gravel and flecks of straw. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Пилот. Смотреть с уровня глаз, исключить повторяющиеся пятна."
+    },
+    {
+      "id": "door_planks",
+      "title": "Полотно двери",
+      "target": "assets/textures/pbr/door_planks/",
+      "source": "https://polyhaven.com/a/weathered_planks",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, vertical weathered grey timber door boards, knots, close narrow seams, no hardware. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Сверить направление при повороте двери."
+    },
+    {
+      "id": "plaster",
+      "title": "Известковая стена",
+      "target": "assets/textures/pbr/plaster/",
+      "source": "https://polyhaven.com/a/worn_plaster_wall",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, coarse lime plaster with shallow trowel marks and sparse small cracks. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Сохранить детали в светах."
+    },
+    {
+      "id": "roof",
+      "title": "Кровля",
+      "target": "assets/textures/pbr/roof/",
+      "source": "https://polyhaven.com/a/riet_01",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, dense bundled reed thatch, old dry straw, overlapping downward-facing ends. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Проверить масштаб волокон с улицы."
+    },
+    {
+      "id": "road",
+      "title": "Грунтовая дорога",
+      "target": "assets/textures/pbr/road/",
+      "source": "https://polyhaven.com/a/stony_dirt_path",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, compacted country path with fine gravel, shallow compressed earth, no distinct tracks. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Избегать регулярных колей на тайле."
+    },
+    {
+      "id": "bark",
+      "title": "Кора",
+      "target": "assets/textures/pbr/bark/",
+      "source": "https://polyhaven.com/a/pine_bark",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, aged pine bark, coarse irregular plates, narrow vertical crevices. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Осмотреть вертикальные швы."
+    },
+    {
+      "id": "log",
+      "title": "Отдельное бревно",
+      "target": "assets/textures/pbr/log/",
+      "source": "https://polyhaven.com/a/tree_bark_03",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, single rough trunk surface with long stripped grain and leftover bark. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Убрать лишние горизонтальные швы."
+    },
+    {
+      "id": "wood",
+      "title": "Мебель",
+      "target": "assets/textures/pbr/wood/",
+      "source": "https://ambientcg.com/view?id=Wood020",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, planed pine plank surface, subtle grain, matte and unpainted. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Без крупных стыков на ножках."
+    },
+    {
+      "id": "plank",
+      "title": "Настил и постройки",
+      "target": "assets/textures/pbr/plank/",
+      "source": "https://polyhaven.com/a/wooden_planks",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, rough sawn pine boards, edge wear, grey dirt in joints. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Проверить на длинных столах и коротких досках."
+    },
+    {
+      "id": "board",
+      "title": "Щит",
+      "target": "assets/textures/pbr/board/",
+      "source": "https://polyhaven.com/a/wood_planks_dirt",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, grey painted timber notice board, subtle grain, no lettering or paper. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Подложка без букв, сохранить читаемость."
+    },
+    {
+      "id": "earth",
+      "title": "Земля в тени",
+      "target": "assets/textures/pbr/earth/",
+      "source": "https://ambientcg.com/view?id=Ground024",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, cold dark packed dirt and tiny dry roots, fine low contrast. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Учесть дополнительное затемнение исходного материала."
+    },
+    {
+      "id": "ash",
+      "title": "Зола",
+      "target": "assets/textures/pbr/ash/",
+      "source": "https://polyhaven.com/a/burned_ground_01",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, fine powdery ash and carbon flakes, subtle cinders, no glow. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Исходный оттенок 0,55. Избегать сплошного чёрного."
+    },
+    {
+      "id": "charred",
+      "title": "Обгоревшее дерево",
+      "target": "assets/textures/pbr/charred/",
+      "source": "https://polyhaven.com/a/weathered_planks",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, charred timber, broken carbon scales, cracked grain along fibres, matte charcoal. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Готовая древесина только как основа. Добавить маску обугливания."
+    },
+    {
+      "id": "brick",
+      "title": "Кирпич",
+      "target": "assets/textures/pbr/brick/",
+      "source": "https://polyhaven.com/a/worn_brick_wall",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, worn handmade uneven clay bricks, irregular lime mortar, no paint. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Размер кирпича проверить рядом с дверью."
+    },
+    {
+      "id": "stone",
+      "title": "Камень",
+      "target": "assets/textures/pbr/stone/",
+      "source": "https://polyhaven.com/a/stone_wall",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, rough granite mineral grain, irregular dark speckles and pits, single continuous rock face. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Взять участок одного камня без швов кладки."
+    },
+    {
+      "id": "stove",
+      "title": "Побелка печи",
+      "target": "assets/textures/pbr/stove/",
+      "source": "https://polyhaven.com/a/white_rough_plaster",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, whitewashed rough clay stove, fine hairline cracks, chalky surface. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Без крупных пятен. Сверить со стеной."
+    },
+    {
+      "id": "paint",
+      "title": "Крашеная поверхность",
+      "target": "assets/textures/pbr/paint/",
+      "source": "https://polyhaven.com/a/peeling_painted_wall",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, old chalk paint, sparse thin peeling flakes exposing dull undercoat. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Уменьшить контраст, если края мерцают."
+    },
+    {
+      "id": "metal",
+      "title": "Железо",
+      "target": "assets/textures/pbr/metal/",
+      "source": "https://polyhaven.com/a/rusty_iron",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, dull worn iron, fine scratches and sparse oxidized islands. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "В окисленных местах металлический канал близок к нулю."
+    },
+    {
+      "id": "truck",
+      "title": "Окрашенный лист",
+      "target": "assets/textures/pbr/truck/",
+      "source": "https://polyhaven.com/a/rusty_iron",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, dull aged painted sheet metal with tiny worn paint chips, no logos or lettering. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "В образце только основа. Поверх добавить матовую краску, металл только на сколах."
+    },
+    {
+      "id": "canvas",
+      "title": "Плотная ткань",
+      "target": "assets/textures/pbr/canvas/",
+      "source": "https://polyhaven.com/a/fabric_pattern_05",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, plain heavy cotton canvas weave, fine threads, faded matte cloth. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Проверить узор и муар, лучше процедурное однотонное плетение."
+    },
+    {
+      "id": "sand",
+      "title": "Мешковина",
+      "target": "assets/textures/pbr/sand/",
+      "source": "https://polyhaven.com/a/hessian_230",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, coarse jute sack weave with subtle frayed fibres and uneven knots. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "В игре это поверхность мешков. Сверить плотность нитей."
+    },
+    {
+      "id": "hedge",
+      "title": "Листва",
+      "target": "assets/textures/pbr/hedge/",
+      "source": "https://ambientcg.com/view?id=Foliage001",
+      "license": "CC0",
+      "prompt": "Seamless tiling game material, dense small deciduous hedge leaves and twigs covering the full tile, no sky or holes. Orthographic scan, even diffuse neutral grayscale albedo, continuous edges on all four sides. Square. No perspective, directional lighting, cast shadows, ambient occlusion, vignette, text, frame or watermark.",
+      "qa": "Готовая растительность для сравнения. Для изгороди подобрать листья без просветов."
+    }
+  ],
+  "audio": [
+    {
+      "id": "dog_bark",
+      "title": "Лай овчарки",
+      "placeholder": "bark",
+      "loop": false,
+      "files": [
+        "res://assets/audio/sfx/dog_bark_01.ogg",
+        "res://assets/audio/sfx/dog_bark_02.ogg"
+      ],
+      "proposed_files": [],
+      "volume_db": 2,
+      "max_distance": 70,
+      "seconds": 1,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one close, clear natural bark of a large adult shepherd dog in an open yard. Isolated one-shot with clean start and short natural tail. About 1 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Выбрать два разных коротких лая одной собаки.",
+      "source": "https://freesound.org/people/reg7783/sounds/431354/",
+      "author": "reg7783"
+    },
+    {
+      "id": "de_speech",
+      "title": "Голос · de_speech",
+      "placeholder": "",
+      "loop": false,
+      "files": [],
+      "proposed_files": [],
+      "volume_db": -2,
+      "max_distance": 25,
+      "seconds": null,
+      "mode": "voice",
+      "prompt": "",
+      "qa": "Непереведённая немецкая речь на обходе (солдат, жандарм; у полицая — polizei_speech): записать с носителем языка; реплики бытовые, без перевода в игре; бриф — docs/ARCHITECTURE.md, «Голоса: что записать»",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "de_shout",
+      "title": "Голос · de_shout",
+      "placeholder": "",
+      "loop": false,
+      "files": [],
+      "proposed_files": [],
+      "volume_db": 3,
+      "max_distance": 45,
+      "seconds": null,
+      "mode": "voice",
+      "prompt": "",
+      "qa": "Окрик на немецком, когда солдат, жандарм или часовой заметил мальчика; звучит вместе с enemy_break_run, не вместо него; записать с носителем языка, бриф — docs/ARCHITECTURE.md, «Голоса: что записать»",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "de_door",
+      "title": "Голос · de_door",
+      "placeholder": "",
+      "loop": false,
+      "files": [],
+      "proposed_files": [],
+      "volume_db": 3,
+      "max_distance": 35,
+      "seconds": null,
+      "mode": "voice",
+      "prompt": "",
+      "qa": "Окрик-требование на немецком у запертой двери избы вместе со стуком (мальчика ещё не видели — не «заметил»); записать с носителем языка, бриф — docs/ARCHITECTURE.md, «Голоса: что записать»",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "polizei_speech",
+      "title": "Голос · polizei_speech",
+      "placeholder": "",
+      "loop": false,
+      "files": [],
+      "proposed_files": [],
+      "volume_db": -2,
+      "max_distance": 25,
+      "seconds": null,
+      "mode": "voice",
+      "prompt": "",
+      "qa": "Речь местного полицая на обходе: язык и реплики решает автор — [НЕ ПОДТВЕРЖДЕНО], зависит от места действия; записать с носителем; без перевода и подписей, пока автор не решит иначе",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "polizei_shout",
+      "title": "Голос · polizei_shout",
+      "placeholder": "",
+      "loop": false,
+      "files": [],
+      "proposed_files": [],
+      "volume_db": 3,
+      "max_distance": 45,
+      "seconds": null,
+      "mode": "voice",
+      "prompt": "",
+      "qa": "Окрик местного полицая, заметившего мальчика: язык и реплики решает автор — [НЕ ПОДТВЕРЖДЕНО]; звучит вместе с enemy_break_run, не вместо него",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "enemy_break_run",
+      "title": "Начало бега",
+      "placeholder": "lunge",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/enemy_break_run_01.ogg"
+      ],
+      "volume_db": 0,
+      "max_distance": 35,
+      "seconds": 0.6,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one quick weight shift into a run, leather shoe scraping compact soil and cloth swishing. Isolated one-shot with clean start and short natural tail. About 0.6 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "enemy_pivot",
+      "title": "Поворот",
+      "placeholder": "pivot",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/enemy_pivot_01.ogg"
+      ],
+      "volume_db": -4,
+      "max_distance": 30,
+      "seconds": 0.5,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one heel pivot on gritty earth, short dry scuff. Isolated one-shot with clean start and short natural tail. About 0.5 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "enemy_settle",
+      "title": "Одежда",
+      "placeholder": "settle",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/enemy_settle_01.ogg"
+      ],
+      "volume_db": -6,
+      "max_distance": 25,
+      "seconds": 0.7,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. heavy cotton jacket briefly settling into stillness. Isolated one-shot with clean start and short natural tail. About 0.7 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Шорох хлопковой одежды. Взять короткий фрагмент.",
+      "source": "https://freesound.org/people/khenshom/sounds/481075/",
+      "author": "khenshom"
+    },
+    {
+      "id": "breath_startle",
+      "title": "Испуг",
+      "placeholder": "startle",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/breath_startle_01.ogg"
+      ],
+      "volume_db": -6,
+      "max_distance": 8,
+      "seconds": 0.65,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one startled sharp inhalation with a sudden stop. Isolated one-shot with clean start and short natural tail. About 0.65 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "step_player",
+      "title": "Шаг по земле",
+      "placeholder": "step",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/step_player_01.ogg"
+      ],
+      "volume_db": -6,
+      "max_distance": 20,
+      "seconds": 0.45,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one light shoe footstep on packed dry earth with tiny grains. Isolated one-shot with clean start and short natural tail. About 0.45 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "step_player_board",
+      "title": "Шаг по половице",
+      "placeholder": "board_light",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/step_player_board_01.ogg"
+      ],
+      "volume_db": -6,
+      "max_distance": 20,
+      "seconds": 0.45,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one soft light shoe step on a hollow pine floorboard. Isolated one-shot with clean start and short natural tail. About 0.45 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Нарезать по одному шагу и убрать фон.",
+      "source": "https://freesound.org/people/spenceomatic/sounds/119766/",
+      "author": "spenceomatic"
+    },
+    {
+      "id": "breath_exhale",
+      "title": "Выдох",
+      "placeholder": "breath",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/breath_exhale_01.ogg"
+      ],
+      "volume_db": -4,
+      "max_distance": 12,
+      "seconds": 1.6,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one close soft hesitant exhale. Isolated one-shot with clean start and short natural tail. About 1.6 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "breath_sob",
+      "title": "Всхлип",
+      "placeholder": "sob",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/breath_sob_01.ogg"
+      ],
+      "volume_db": -2,
+      "max_distance": 15,
+      "seconds": 1.4,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one short restrained sob, unvoiced. Isolated one-shot with clean start and short natural tail. About 1.4 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "breath_gasp",
+      "title": "Вдох",
+      "placeholder": "gasp",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/breath_gasp_01.ogg"
+      ],
+      "volume_db": 0,
+      "max_distance": 18,
+      "seconds": 0.7,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one close quick gasp for air. Isolated one-shot with clean start and short natural tail. About 0.7 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "breath_ragged",
+      "title": "Неровное дыхание",
+      "placeholder": "ragged",
+      "loop": true,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/breath_ragged_01.ogg"
+      ],
+      "volume_db": -10,
+      "max_distance": 8,
+      "seconds": 9,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. low uneven breathing cycles with occasional pauses. Continuous steady ambience, seamless loop with matching boundaries, no fade. About 9 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "breath_catch",
+      "title": "Сбившийся вдох",
+      "placeholder": "catch",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/breath_catch_01.ogg"
+      ],
+      "volume_db": -6,
+      "max_distance": 8,
+      "seconds": 0.6,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. a short interrupted inhalation. Isolated one-shot with clean start and short natural tail. About 0.6 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "breath_sip",
+      "title": "Тихий вдох",
+      "placeholder": "sip",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/breath_sip_01.ogg"
+      ],
+      "volume_db": -14,
+      "max_distance": 6,
+      "seconds": 0.5,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. very quiet nasal breath in. Isolated one-shot with clean start and short natural tail. About 0.5 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "stomach_rumble",
+      "title": "Урчание",
+      "placeholder": "gutrumble",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/stomach_rumble_01.ogg"
+      ],
+      "volume_db": -4,
+      "max_distance": 6,
+      "seconds": 1.8,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. quiet low stomach rumble, natural intimate sound. Isolated one-shot with clean start and short natural tail. About 1.8 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "stomach_growl",
+      "title": "Голод",
+      "placeholder": "gutgrowl",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/stomach_growl_01.ogg"
+      ],
+      "volume_db": -4,
+      "max_distance": 10,
+      "seconds": 2,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. slow hollow stomach gurgle with a second smaller rumble. Isolated one-shot with clean start and short natural tail. About 2 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "chew_bread",
+      "title": "Хлеб",
+      "placeholder": "chew",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/chew_bread_01.ogg"
+      ],
+      "volume_db": -8,
+      "max_distance": 6,
+      "seconds": 1.2,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. short dry crunch of a bread crust followed by one soft chew. Isolated one-shot with clean start and short natural tail. About 1.2 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "breath_hiss",
+      "title": "Резкий вдох",
+      "placeholder": "hiss",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/breath_hiss_01.ogg"
+      ],
+      "volume_db": -6,
+      "max_distance": 8,
+      "seconds": 0.9,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. inward breath drawn through clenched teeth. Isolated one-shot with clean start and short natural tail. About 0.9 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "cloth_tear",
+      "title": "Ткань",
+      "placeholder": "tear",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/cloth_tear_01.ogg"
+      ],
+      "volume_db": -4,
+      "max_distance": 10,
+      "seconds": 0.7,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one sudden short rip of heavy cotton. Isolated one-shot with clean start and short natural tail. About 0.7 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "wire_scrape",
+      "title": "Металл",
+      "placeholder": "wirescrape",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/wire_scrape_01.ogg"
+      ],
+      "volume_db": -3,
+      "max_distance": 20,
+      "seconds": 0.6,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. short light metallic scrape against rough fabric. Isolated one-shot with clean start and short natural tail. About 0.6 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "bandage_wrap",
+      "title": "Перевязка",
+      "placeholder": "wrap",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/bandage_wrap_01.ogg"
+      ],
+      "volume_db": -8,
+      "max_distance": 6,
+      "seconds": 1.3,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. cotton gauze unrolling then gently brushing against itself. Isolated one-shot with clean start and short natural tail. About 1.3 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "breath_pant",
+      "title": "Одышка",
+      "placeholder": "pant",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/breath_pant_01.ogg"
+      ],
+      "volume_db": -6,
+      "max_distance": 12,
+      "seconds": 1.2,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one strained inhale and exhale after running. Isolated one-shot with clean start and short natural tail. About 1.2 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "seize_grab",
+      "title": "Складки ткани",
+      "placeholder": "grab",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/seize_grab_01.ogg"
+      ],
+      "volume_db": -3,
+      "max_distance": 10,
+      "seconds": 0.55,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one close bunching of heavy woven coat fabric. Isolated one-shot with clean start and short natural tail. About 0.55 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "door_knock",
+      "title": "Стук",
+      "placeholder": "knock",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/door_knock_01.ogg"
+      ],
+      "volume_db": 4,
+      "max_distance": 35,
+      "seconds": 0.45,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one firm knuckle knock against a wooden door. Isolated one-shot with clean start and short natural tail. About 0.45 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Оставить один удар, ритм проверить в игре.",
+      "source": "https://freesound.org/people/LaurenPonder/sounds/639428/",
+      "author": "LaurenPonder"
+    },
+    {
+      "id": "door_kick",
+      "title": "Удар по двери",
+      "placeholder": "knock",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/door_kick_01.ogg"
+      ],
+      "volume_db": 6,
+      "max_distance": 40,
+      "seconds": 0.65,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. single dull low impact against a heavy wooden door. Isolated one-shot with clean start and short natural tail. About 0.65 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "door_creak",
+      "title": "Скрип двери",
+      "placeholder": "creak",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/door_creak_01.ogg"
+      ],
+      "volume_db": -4,
+      "max_distance": 15,
+      "seconds": 1.2,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. old dry iron hinges on a wooden door, one irregular creak. Isolated one-shot with clean start and short natural tail. About 1.2 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сравнить длительность с ходом створки.",
+      "source": "https://freesound.org/people/soundofsong/sounds/647646/",
+      "author": "soundofsong"
+    },
+    {
+      "id": "door_hit",
+      "title": "Глухой стук",
+      "placeholder": "thump",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/door_hit_01.ogg"
+      ],
+      "volume_db": 0,
+      "max_distance": 15,
+      "seconds": 0.45,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. muffled wooden thump against padded fabric. Isolated one-shot with clean start and short natural tail. About 0.45 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "hatch_lid",
+      "title": "Крышка подпола",
+      "placeholder": "hatch",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/hatch_lid_01.ogg"
+      ],
+      "volume_db": -2,
+      "max_distance": 20,
+      "seconds": 1.1,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. heavy plank lid settling onto a timber frame with a tiny ring rattle. Isolated one-shot with clean start and short natural tail. About 1.1 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "hay_rustle",
+      "title": "Сено",
+      "placeholder": "hay",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/hay_rustle_01.ogg"
+      ],
+      "volume_db": -6,
+      "max_distance": 12,
+      "seconds": 1.4,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. a small mass of dry hay rustles softly and settles. Isolated one-shot with clean start and short natural tail. About 1.4 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "engine_far",
+      "title": "Далёкий мотор",
+      "placeholder": "engine",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/engine_far_01.ogg"
+      ],
+      "volume_db": 0,
+      "max_distance": 120,
+      "seconds": 5,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. distant old truck engine passing behind trees, low muffled tone. Isolated one-shot with clean start and short natural tail. About 5 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "memory_room_tone",
+      "title": "Комната",
+      "placeholder": "room",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/memory_room_tone_01.ogg"
+      ],
+      "volume_db": -6,
+      "max_distance": 20,
+      "seconds": 6,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. still room tone inside a small rural wooden house, quiet air, soft wood settling. Isolated one-shot with clean start and short natural tail. About 6 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "mine_blast",
+      "title": "Штатный звук · mine_blast",
+      "placeholder": "blast",
+      "loop": false,
+      "files": [],
+      "proposed_files": [],
+      "volume_db": 8,
+      "max_distance": 120,
+      "seconds": null,
+      "mode": "keep",
+      "prompt": "",
+      "qa": "Оставить встроенный звук без изменений.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "ear_ring",
+      "title": "Звон",
+      "placeholder": "ring",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/ear_ring_01.ogg"
+      ],
+      "volume_db": -4,
+      "max_distance": 5,
+      "seconds": 1.5,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. very quiet soft high tone gently fading into silence, no sudden transient. Isolated one-shot with clean start and short natural tail. About 1.5 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "plaster_crack",
+      "title": "Трещина",
+      "placeholder": "crack",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/plaster_crack_01.ogg"
+      ],
+      "volume_db": -2,
+      "max_distance": 12,
+      "seconds": 0.55,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. short dry brittle crack in old chalk plaster. Isolated one-shot with clean start and short natural tail. About 0.55 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "shell_fall",
+      "title": "Крошка",
+      "placeholder": "shatter",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/shell_fall_01.ogg"
+      ],
+      "volume_db": 0,
+      "max_distance": 14,
+      "seconds": 1,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. small dry plaster crumbs falling onto wood, closely spaced soft clicks. Isolated one-shot with clean start and short natural tail. About 1 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "kettle_simmer",
+      "title": "Чайник",
+      "placeholder": "kettle",
+      "loop": true,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/kettle_simmer_01.ogg"
+      ],
+      "volume_db": -8,
+      "max_distance": 6,
+      "seconds": 10,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. steady low water simmer in a metal kettle on a stove, no whistle. Continuous steady ambience, seamless loop with matching boundaries, no fade. About 10 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Вырезать участок кипения без щелчков выключателя.",
+      "source": "https://freesound.org/people/LanDub/sounds/182427/",
+      "author": "LanDub"
+    },
+    {
+      "id": "typewriter_keys",
+      "title": "Машинка",
+      "placeholder": "typewriter",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/typewriter_keys_01.ogg"
+      ],
+      "volume_db": -6,
+      "max_distance": 8,
+      "seconds": 1.8,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. a few uneven mechanical keystrokes on a 1930s manual typewriter, no bell. Isolated one-shot with clean start and short natural tail. About 1.8 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Машинка 1930-х по описанию владельца.",
+      "source": "https://freesound.org/people/monotraum/sounds/434027/",
+      "author": "monotraum"
+    },
+    {
+      "id": "wall_clock",
+      "title": "Ходики",
+      "placeholder": "clock",
+      "loop": true,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/wall_clock_01.ogg"
+      ],
+      "volume_db": -10,
+      "max_distance": 6,
+      "seconds": 8,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. steady alternating tick and tock of a small mechanical wall clock. Continuous steady ambience, seamless loop with matching boundaries, no fade. About 8 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Склеить целое число пар тик-так.",
+      "source": "https://freesound.org/people/JoelMcDaniel/sounds/832492/",
+      "author": "JoelMcDaniel"
+    },
+    {
+      "id": "kettle_lid",
+      "title": "Крышка чайника",
+      "placeholder": "lid",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/kettle_lid_01.ogg"
+      ],
+      "volume_db": -6,
+      "max_distance": 7,
+      "seconds": 0.6,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. thin enamel kettle lid gently touching rim twice. Isolated one-shot with clean start and short natural tail. About 0.6 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "gunshot_far",
+      "title": "Штатный звук · gunshot_far",
+      "placeholder": "shot",
+      "loop": false,
+      "files": [],
+      "proposed_files": [],
+      "volume_db": 10,
+      "max_distance": 600,
+      "seconds": null,
+      "mode": "keep",
+      "prompt": "",
+      "qa": "Оставить встроенный звук без изменений.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "gunfire_burst_far",
+      "title": "Штатный звук · gunfire_burst_far",
+      "placeholder": "burst",
+      "loop": false,
+      "files": [],
+      "proposed_files": [],
+      "volume_db": 10,
+      "max_distance": 600,
+      "seconds": null,
+      "mode": "keep",
+      "prompt": "",
+      "qa": "Оставить встроенный звук без изменений.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "step_boot",
+      "title": "Сапог по земле",
+      "placeholder": "boot",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/step_boot_01.ogg"
+      ],
+      "volume_db": -3,
+      "max_distance": 30,
+      "seconds": 0.55,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one heavy leather boot footstep on hard-packed soil. Isolated one-shot with clean start and short natural tail. About 0.55 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Проверить, слышна ли земля под подошвой.",
+      "source": "https://freesound.org/people/sturmankin/sounds/278937/",
+      "author": "sturmankin"
+    },
+    {
+      "id": "step_boot_board",
+      "title": "Сапог по доскам",
+      "placeholder": "boot_board",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/step_boot_board_01.ogg"
+      ],
+      "volume_db": -1,
+      "max_distance": 30,
+      "seconds": 0.55,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. single firm leather boot step on a resonant floorboard. Isolated one-shot with clean start and short natural tail. About 0.55 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "floor_creak",
+      "title": "Скрип досок",
+      "placeholder": "floorcreak",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/floor_creak_01.ogg"
+      ],
+      "volume_db": -4,
+      "max_distance": 20,
+      "seconds": 0.85,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one short old pine floorboard creak under shifting weight. Isolated one-shot with clean start and short natural tail. About 0.85 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "step_paw",
+      "title": "Шаг собаки",
+      "placeholder": "paw",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/step_paw_01.ogg"
+      ],
+      "volume_db": -10,
+      "max_distance": 14,
+      "seconds": 0.35,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. one large dog paw landing softly with faint claw clicks. Isolated one-shot with clean start and short natural tail. About 0.35 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "dog_sniff",
+      "title": "Сопение",
+      "placeholder": "sniff",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/dog_sniff_01.ogg"
+      ],
+      "volume_db": 2,
+      "max_distance": 16,
+      "seconds": 1.25,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. large dog sniffing the ground twice, close quiet nasal sound. Isolated one-shot with clean start and short natural tail. About 1.25 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "dog_whine",
+      "title": "Скулёж",
+      "placeholder": "whine",
+      "loop": false,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/dog_whine_01.ogg"
+      ],
+      "volume_db": -2,
+      "max_distance": 30,
+      "seconds": 1,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. single restrained low whine from a large dog. Isolated one-shot with clean start and short natural tail. About 1 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Сверить громкость с заглушкой, сохранить шину и дистанцию.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "flare_launch",
+      "title": "Штатный звук · flare_launch",
+      "placeholder": "flarepop",
+      "loop": false,
+      "files": [],
+      "proposed_files": [],
+      "volume_db": 4,
+      "max_distance": 150,
+      "seconds": null,
+      "mode": "keep",
+      "prompt": "",
+      "qa": "Оставить встроенный звук без изменений.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "flare_burn",
+      "title": "Штатный звук · flare_burn",
+      "placeholder": "flareburn",
+      "loop": true,
+      "files": [],
+      "proposed_files": [],
+      "volume_db": 0,
+      "max_distance": 90,
+      "seconds": null,
+      "mode": "keep",
+      "prompt": "",
+      "qa": "Оставить встроенный звук без изменений.",
+      "source": null,
+      "author": null
+    },
+    {
+      "id": "wind",
+      "title": "Ветер",
+      "placeholder": "wind",
+      "loop": true,
+      "files": [],
+      "proposed_files": [
+        "res://assets/audio/sfx/wind_01.ogg"
+      ],
+      "volume_db": -12,
+      "max_distance": 0,
+      "seconds": 18,
+      "mode": "foley",
+      "prompt": "Naturalistic game audio. quiet rural wind in sparse pine and birch branches, no birds, no vehicles. Continuous steady ambience, seamless loop with matching boundaries, no fade. About 18 seconds. No music, speech, artificial reverb or unrelated sounds.",
+      "qa": "Нужен ровный фрагмент без современного шума.",
+      "source": "https://freesound.org/people/Noted451/sounds/531016/",
+      "author": "Noted451"
+    }
+  ],
+  "archive": [
+    {
+      "id": "act1_kommandantur_order",
+      "title": "Приказ",
+      "target": "assets/textures/archive/act1_kommandantur_order.png",
+      "mode": "licensed_scan_only",
+      "qa": "Зарезервировано. Сначала установить происхождение, соответствие конкретной карточке и права. Для реконструкции не использовать посторонний скан. Допустимо оставить только текст."
+    },
+    {
+      "id": "act1_registration_notice",
+      "title": "Извещение",
+      "target": "assets/textures/archive/act1_registration_notice.png",
+      "mode": "licensed_scan_only",
+      "qa": "Зарезервировано. Сначала установить происхождение, соответствие конкретной карточке и права. Для реконструкции не использовать посторонний скан. Допустимо оставить только текст."
+    },
+    {
+      "id": "act2_arbeitsamt_summons",
+      "title": "Повестка",
+      "target": "assets/textures/archive/act2_arbeitsamt_summons.png",
+      "mode": "licensed_scan_only",
+      "qa": "Зарезервировано. Сначала установить происхождение, соответствие конкретной карточке и права. Для реконструкции не использовать посторонний скан. Допустимо оставить только текст."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "izba",
+      "title": "Фасад избы",
+      "kind": "3D",
+      "prompt": "An early 1940s Eastern European village log cottage facade, horizontal peeled logs with chinking, simple small divided windows with wood shutters, pitched reed thatch roof, fieldstone foundation, plain handmade trim. Orthographic front elevation, neutral grayscale, no people, no writing or modern utilities.",
+      "qa": "Только концепт. Снять размеры стен, окон и проёмов в сцене. Сохранить вход, укрытия, навигацию и стены для звука."
+    },
+    {
+      "id": "interior",
+      "title": "Утварь",
+      "kind": "3D",
+      "prompt": "A single plain, well-used enamel cooking pot with lid and two small side handles, restrained early twentieth century rural kitchen design, fine chipped rim, grayscale studio reference from three-quarter view on a light grey background, no lettering or decoration.",
+      "qa": "Второй план. Добавить только после проверки размера и привязки в комнате."
+    },
+    {
+      "id": "human",
+      "title": "Человек",
+      "kind": "Анимация",
+      "prompt": "Full length adult rural villager from eastern Europe circa 1941, generic face, simple patched work jacket and trousers, cloth cap, plain worn boots. Neutral A pose, arms clear of body, orthographic front view, soft even light and gray background, no insignia or props.",
+      "qa": "Согласовать костюм и одежду. Получить вид сбоку того же человека. Перенести кости и крепления, оставить Visual и управление через Gait. Шаг 0,70 / 1,15 м."
+    },
+    {
+      "id": "shepherd",
+      "title": "Овчарка",
+      "kind": "Анимация",
+      "prompt": "Adult German shepherd dog in a relaxed natural standing pose, lean build, all four paws distinct, ears upright, tail lowered, full side elevation, neutral grayscale studio light, no harness, no handler, no scenery.",
+      "qa": "Отдельный четвероногий риг, нос, хвост и лапы. Шаг 0,45 / 0,90 м. Не добавлять звук шагов в клип."
+    },
+    {
+      "id": "icon_cloth",
+      "title": "Иконка ткани",
+      "kind": "2D",
+      "prompt": "Simple cut-paper silhouette of one rolled gauze bandage with a short loose tail. Two neutral ink values, bold continuous edges, legible at 48 px, centered with generous padding, isolated, no text, no glow, no shadow.",
+      "qa": "Макет PNG RGBA 512×512. Текущая сумка отрисовывает 3D, автоматического слота для иконки нет."
+    },
+    {
+      "id": "paper_fiber",
+      "title": "Бумага",
+      "kind": "2D",
+      "prompt": "Seamless, evenly lit orthographic scan of blank unprinted pale rag paper, tactile sparse visible fibers, gentle grey irregularities, no marks, stains, seals, characters, handwriting, edge shadows or border.",
+      "qa": "Для фона и обёртки реквизита. Не помещать в archive. В пробных GLB для новой развёртки нужна замена UV палитры."
+    },
+    {
+      "id": "menu",
+      "title": "Меню",
+      "kind": "Музыка",
+      "prompt": "Original instrumental, 45 seconds. Sparse slow three-note folk motif played on felt piano, long pauses, muted room, quiet dynamics, unresolved final note. No vocals, no percussion, no quotation of existing melodies.",
+      "qa": "Только при необходимости новой версии. Не использовать существующий MP3 в качестве входа."
+    },
+    {
+      "id": "dream",
+      "title": "Сон",
+      "kind": "Музыка",
+      "prompt": "Original instrumental, 30 seconds. Distant detuned upright piano, low bowed strings and uneven rests, soft edges, dreamlike recollection, no pulse, no speech or sudden accents.",
+      "qa": "Проверить переход к пробуждению."
+    },
+    {
+      "id": "dugout",
+      "title": "Землянка",
+      "kind": "Музыка",
+      "prompt": "Original instrumental, 50 seconds. Intimate slow bellows accordion in a small timber room, tentative breaths between short folk phrases, warm restraint, no singing or other background sounds.",
+      "qa": "Убедиться, что слышны тихие звуки окружения. Не менять текущий preview.cfg."
+    }
+  ]
+}

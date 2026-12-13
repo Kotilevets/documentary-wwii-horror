@@ -30,6 +30,7 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build()
 	_show(_main)
+	SceneMusic.start(self, "menu")
 	# Renders: `-- --show-controls` opens Настройки -> Управление.
 	var args := OS.get_cmdline_user_args()
 	if Player.is_scripted_run() and args.has("--show-controls"):
