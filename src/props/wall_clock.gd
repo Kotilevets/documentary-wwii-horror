@@ -57,7 +57,8 @@ func _build() -> void:
 	var wood := Surfaces.material("wood")
 	if wood == null:
 		wood = _flat(Color(0.36, 0.3, 0.24))
-	var face_mat := _flat(Color(0.78, 0.77, 0.74))
+	var face_mat := ShaderMaterial.new()
+	face_mat.shader = preload("res://src/rendering/shaders/clock_face.gdshader")
 	var dark := _flat(Color(0.08, 0.08, 0.08))
 	_mesh(_box(Vector3(0.3, 0.36, 0.08)), Vector3.ZERO, wood)
 	# Little gable on top of the case.
@@ -69,8 +70,14 @@ func _build() -> void:
 	face.bottom_radius = 0.11
 	face.height = 0.01
 	_mesh(face, Vector3(0, 0.02, 0.045), face_mat).rotation.x = PI * 0.5
-	_mesh(_box(Vector3(0.012, 0.07, 0.004)), Vector3(0.012, 0.045, 0.053), dark).rotation.z = -0.35
-	_mesh(_box(Vector3(0.008, 0.095, 0.004)), Vector3(-0.03, 0.0, 0.055), dark).rotation.z = 1.1
+	# Both hands pivot at the centre, with a short counterweight.
+	_hand(0.063, 0.010, -0.35, 0.054, dark)
+	_hand(0.091, 0.006, 1.1 + PI, 0.059, dark)
+	var hub := CylinderMesh.new()
+	hub.top_radius = 0.010
+	hub.bottom_radius = 0.010
+	hub.height = 0.010
+	_mesh(hub, Vector3(0, 0.02, 0.061), dark).rotation.x = PI * 0.5
 	pendulum = Node3D.new()
 	pendulum.name = "Pendulum"
 	pendulum.position = Vector3(0, -0.18, 0.03)
@@ -85,6 +92,12 @@ func _build() -> void:
 	for x in [-0.07, 0.07]:
 		_mesh(_box(Vector3(0.004, 0.45, 0.004)), Vector3(x, -0.4, 0.0), dark)
 		_mesh(_box(Vector3(0.035, 0.11, 0.035)), Vector3(x, -0.68, 0.0), dark)
+
+
+func _hand(reach: float, width: float, angle: float, depth: float, ink: Material) -> void:
+	var tail := 0.012
+	var center := Vector3(0, 0.02, depth) + Vector3.UP.rotated(Vector3.BACK, angle) * (reach - tail) * 0.5
+	_mesh(_box(Vector3(width, reach + tail, 0.003)), center, ink).rotation.z = angle
 
 
 func _box(size: Vector3) -> BoxMesh:

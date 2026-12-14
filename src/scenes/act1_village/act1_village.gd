@@ -10,6 +10,7 @@ extends LevelBase
 
 
 func _start_story(full: bool) -> void:
+	preload("res://src/rendering/forest_crowns.gd").attach($Forest)
 	# The village uses materials set directly in the scene, unlike the road.
 	for node in find_children("*", "CSGPrimitive3D", true, false):
 		var primitive := node as CSGPrimitive3D

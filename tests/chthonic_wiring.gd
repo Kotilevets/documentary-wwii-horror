@@ -71,9 +71,13 @@ func _ready() -> void:
 			check(not part.visible and part.layers == original[part][0], "no double rendering of " + str(part.name))
 		check(is_equal_approx(host.figure_top(), reference.figure_top()), "unchanged figure height")
 		await _check_costume(costume, host)
+		await _check_inspection(costume, host)
 		host.grotesque = 0.0
 		await get_tree().physics_frame
 		check(not costume.visible and host.visual.get_node("Helmet").visible, "reveal restores uniform")
+		Perception.push_suppression()
+		Perception.pop_suppression()
+		check(not costume.visible and host.visual.get_node("Helmet").visible, "closing an inspection respects a revealed character")
 		host.grotesque = 1.0
 		await get_tree().physics_frame
 		check(costume.visible and not host.visual.get_node("Helmet").visible, "return to monster")
@@ -88,6 +92,41 @@ func _ready() -> void:
 	await get_tree().create_timer(0.35).timeout
 	print(checks - failures, " passed, ", failures, " failed")
 	get_tree().quit(1 if failures else 0)
+
+
+func _check_inspection(costume: Node3D, host: Enemy) -> void:
+	var helmet := host.visual.get_node("Helmet") as MeshInstance3D
+	var anim := costume.get("player") as AnimationPlayer
+	var journal := ArchiveUI.new()
+	add_child(journal)
+	journal.open_journal()
+	var position_before := anim.current_animation_position
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(get_tree().paused and not costume.visible and helmet.visible, "journal shows uniform on pause")
+	check(anim.current_animation_position == position_before, "journal keeps the animation paused")
+	journal.open_document("act1_registration_notice")
+	check(not costume.visible and helmet.visible, "reading a document from the journal keeps the uniform")
+	Perception.push_suppression()
+	Perception.pop_suppression()
+	check(not costume.visible and helmet.visible, "nested inspection keeps uniform until last close")
+	journal.close()
+	check(costume.visible and not helmet.visible, "closing the journal restores the guard immediately")
+	journal.queue_free()
+
+	var passes := PassCheckUI.new()
+	add_child(passes)
+	passes.open()
+	check(get_tree().paused and not costume.visible and helmet.visible, "pass inspection also shows uniform")
+	passes.close()
+	check(costume.visible and not helmet.visible, "closing the pass check restores the guard")
+	passes.queue_free()
+
+	Perception.push_suppression()
+	Perception.push_suppression()
+	check(not costume.visible and helmet.visible, "nested inspection starts before the next physics step")
+	Perception.reset()
+	check(not Perception.is_suppressed() and costume.visible and not helmet.visible, "reset clears nested inspection")
 
 
 func _check_costume(costume: Node3D, host: Enemy) -> void:

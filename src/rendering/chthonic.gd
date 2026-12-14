@@ -24,6 +24,7 @@ func _ready() -> void:
 		queue_free()
 		return
 	visible = false
+	Perception.suppression_changed.connect(_sync_visibility)
 	_phase = host.gait.cycle_fraction()
 	_physics_process(0.0)
 
@@ -86,8 +87,13 @@ func _exit_tree() -> void:
 	_show_form(false)
 
 
+func _sync_visibility() -> void:
+	if is_inside_tree():
+		_show_form(host.grotesque > 0.001 and Perception.illusion_factor > 0.001 and not Perception.is_suppressed())
+
+
 func _physics_process(delta: float) -> void:
-	_show_form(host.grotesque > 0.001 and Perception.illusion_factor > 0.001 and not Perception.is_suppressed())
+	_sync_visibility()
 	var gait := host.gait
 	var phase := gait.cycle_fraction()
 	MOTION.drive(player, phase, _phase, gait.speed, (gait.walk_speed + gait.run_speed) * 0.5, delta)

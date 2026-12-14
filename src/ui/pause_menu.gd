@@ -12,6 +12,13 @@ var _app_focused := true
 var _root: Control
 var _list: VBoxContainer
 var _settings: SettingsPanel
+var _confirm: VBoxContainer
+var _question: Label
+var _warning: Label
+var _accept: Button
+var _restart: Button
+var _menu: Button
+var _pending: Button
 
 
 func _ready() -> void:
@@ -61,7 +68,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	if is_open:
-		if _settings.visible:
+		if _confirm.visible:
+			_cancel_leave()
+		elif _settings.visible:
 			if not _settings.back():
 				_show_list()
 		elif Flicker.allow_swap():  # the pause comes and goes no faster than a flash can bear
@@ -127,19 +136,85 @@ func _build() -> void:
 	_list.add_theme_constant_override("separation", 10)
 	_root.add_child(_list)
 	_list.add_child(MenuStyle.label("Пауза", 40, MenuStyle.BRIGHT))
-	var items := [["Продолжить", close], ["Настройки", _show_settings],
-			["Начать акт заново", restart_act], ["Главное меню", to_main_menu]]
-	for it in items:
-		var b := MenuStyle.button(it[0])
-		b.pressed.connect(it[1])
-		_list.add_child(b)
+	_add_button(_list, "Продолжить", close)
+	_add_button(_list, "Настройки", _show_settings)
+	_restart = _add_button(_list, "Начать акт заново", _ask_restart)
+	_menu = _add_button(_list, "Главное меню", _ask_menu)
+	_confirm = VBoxContainer.new()
+	# A second click at the previous button must never accept the prompt.
+	_confirm.position = Vector2(160, 260)
+	_confirm.add_theme_constant_override("separation", 14)
+	_root.add_child(_confirm)
+	_question = MenuStyle.label("", 40, MenuStyle.BRIGHT)
+	_warning = MenuStyle.label("", 28, MenuStyle.BRIGHT)
+	_confirm.add_child(_question)
+	_confirm.add_child(_warning)
+	_add_button(_confirm, "Отмена", _cancel_leave)
+	_accept = _add_button(_confirm, "", _confirm_leave)
+	_confirm.hide()
 	_settings = SettingsPanel.new()
 	_settings.position = Vector2(160, 380)
 	_settings.closed.connect(_show_list)
 	_root.add_child(_settings)
 
 
+func _add_button(box: VBoxContainer, title: String, action: Callable) -> Button:
+	var button := MenuStyle.button(title)
+	button.pressed.connect(action)
+	box.add_child(button)
+	return button
+
+
+func _ask_restart() -> void:
+	_ask_leave(_restart)
+
+
+func _ask_menu() -> void:
+	_ask_leave(_menu)
+
+
+func _ask_leave(choice: Button) -> void:
+	if not is_open or not _list.visible:
+		return
+	_pending = choice
+	var scene := get_tree().current_scene
+	var dream := scene != null and scene.scene_file_path == "res://src/scenes/interlude_night/night_dream.tscn"
+	if choice == _restart:
+		_question.text = "Начать сон заново?" if dream else "Начать акт заново?"
+		_warning.text = "Сон начнётся с первой комнаты." if dream else "Текущая контрольная точка будет потеряна."
+		MenuStyle.set_text(_accept, "Начать заново")
+	else:
+		_question.text = "Выйти в главное меню?"
+		_warning.text = "Вернуться к текущей точке не получится. Акт начнётся сначала."
+		if dream:
+			_warning.text = "Вернуться к этому сну из меню нельзя. «Продолжить» откроет Акт II."
+		MenuStyle.set_text(_accept, "Выйти в меню")
+	_list.hide()
+	_confirm.show()
+	MenuStyle.focus_first(_confirm)
+
+
+func _cancel_leave() -> void:
+	var previous := _pending
+	_show_list()
+	if previous != null:
+		previous.grab_focus()
+
+
+func _confirm_leave() -> void:
+	if not is_open or not _confirm.visible or _pending == null:
+		return
+	var choice := _pending
+	_pending = null
+	if choice == _restart:
+		restart_act()
+	else:
+		to_main_menu()
+
+
 func _show_list() -> void:
+	_pending = null
+	_confirm.hide()
 	_settings.visible = false
 	_list.visible = true
 	MenuStyle.focus_first(_list)

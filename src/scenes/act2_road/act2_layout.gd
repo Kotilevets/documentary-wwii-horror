@@ -40,6 +40,7 @@ func _ready() -> void:
 	_gunfire()
 	_forest()
 	_phantoms()
+	preload("res://src/rendering/forest_crowns.gd").attach(self)
 
 
 ## Things by the road that panic makes into a figure at the edge of the view

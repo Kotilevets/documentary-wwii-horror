@@ -25,6 +25,7 @@ func _ready() -> void:
 	_yard()
 	_exit_and_forest()
 	_office()
+	preload("res://src/rendering/forest_crowns.gd").attach(self)
 
 
 func _process(delta: float) -> void:

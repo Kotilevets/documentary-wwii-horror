@@ -166,3 +166,8 @@ Private test only. Check account terms before redistribution. Original files and
 - Модель [chthonic.glb](../assets/models/chthonic.glb) создана для проекта в этой сессии по заданию пользователя. Авторская геометрия, цвета вершин и веса двух поверхностей строятся [скриптом](../tools/media_sources/chthonic.mjs). SHA-256 `fd152d3a91353059ec3e6f0669637adacd3bd0393a48059dabe0b5be6c0bf596`.
 - Скелет и матрицы привязки взяты из зарегистрированного выше human/rig.glb, клипы из той же библиотеки Meshy. Локальная генерация модели не требует нового обращения к fal. Условия распространения скелета и клипов остаются условиями исходных материалов.
 - Внешний вид в игре задают [основной шейдер](../src/rendering/shaders/chthonic.gdshader), [повязка](../src/rendering/shaders/chthonic_wrap.gdshader) и [общая деформация](../src/rendering/shaders/chthonic_shape.gdshaderinc). Файл GLB содержит модель, материалы и скелет. Анимации поставляются в [отдельной библиотеке Godot](../assets/animations/dream_motion.res).
+
+## Дополнения 0.1.0-alpha
+
+- [Циферблат](../src/rendering/shaders/clock_face.gdshader) и [силуэты крон](../src/rendering/forest_crowns.gd) созданы в коде этой версии проекта. Автор доработки — Codex по заданию автора игры. Внешних изображений и моделей эти эффекты не используют. Действуют условия проекта.
+- [Фон главного меню](../assets/textures/ui/wall_clock.png) снят в Godot 4.7.2 из [комнаты сна](../src/scenes/interlude_night/night_dream.tscn) с собственными ходиками игры. В кадре нет сторонних персонажей. Автор кадра — Codex по заданию автора игры. Условия исходных игровых материалов сохраняются. Кадр игровой, не архивная фотография.

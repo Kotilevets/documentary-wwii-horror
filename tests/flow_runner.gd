@@ -87,6 +87,14 @@ func _run() -> void:
 	check(await wait_scene(MENU), "the main menu opens")
 	var menu := get_tree().current_scene
 	check(not menu.continue_button.visible, "a first start offers no «Продолжить»")
+	var stamp := menu.get_node_or_null("BuildStamp") as Label
+	check(stamp != null and stamp.text.contains(str(ProjectSettings.get_setting("application/config/version")))
+			and menu.get_rect().encloses(stamp.get_rect()), "version and content rating fit the main menu")
+	check(menu._film.get_shader_parameter("show_still") and menu._film.get_shader_parameter("title_still") != null,
+			"the title uses the in-game clock still")
+	menu._show(menu._settings)
+	check(not menu._film.get_shader_parameter("show_still"), "settings keep the dark calibration background")
+	menu._show(menu._main)
 	menu.start_act(0)
 
 	for i in GameState.ACTS.size():
@@ -102,7 +110,21 @@ func _run() -> void:
 			PauseMenu.open()
 			check(get_tree().paused and PauseMenu.is_open, "Esc-pause opens in the act")
 			var old_id := level.get_instance_id()
-			PauseMenu.restart_act()
+			PauseMenu._restart.pressed.emit()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			check(not PauseMenu._accept.get_global_rect().intersects(PauseMenu._restart.get_global_rect())
+					and not PauseMenu._accept.get_global_rect().intersects(PauseMenu._menu.get_global_rect()),
+					"a double click cannot confirm leaving in place")
+			var cancel := get_viewport().gui_get_focus_owner() as Button
+			check(PauseMenu._confirm.visible and cancel != null and cancel.get_meta("label", "") == "Отмена",
+					"restart needs confirmation with cancel selected")
+			if cancel != null:
+				cancel.pressed.emit()
+			check(PauseMenu._list.visible and PauseMenu._restart.has_focus() and get_tree().paused
+					and get_tree().current_scene == level, "cancel stays in the same paused act")
+			PauseMenu._restart.pressed.emit()
+			PauseMenu._accept.pressed.emit()
 			check(await wait_scene(path, 20.0, old_id), "«Начать акт заново» reloads the act")
 			check(not get_tree().paused and not PauseMenu.is_open, "and the game runs again")
 			level = get_tree().current_scene as LevelBase
@@ -132,6 +154,17 @@ func _run() -> void:
 			var dream := get_tree().current_scene as LevelBase
 			check(dream.is_in_group("levels") and GameState.reached == 2 and GameState.last_act == 1,
 					"the dream opens Act II for «Продолжить»", [GameState.reached, GameState.last_act])
+			PauseMenu.open()
+			PauseMenu._menu.pressed.emit()
+			check(PauseMenu._warning.text.contains("Акт II") and get_tree().paused,
+					"leaving the dream explains that Continue skips it")
+			var back := InputEventAction.new()
+			back.action = &"ui_cancel"
+			back.pressed = true
+			PauseMenu._unhandled_input(back)
+			check(get_tree().paused and PauseMenu._menu.has_focus() and current_path() == DREAM,
+					"back cancels leaving the dream without resuming play")
+			PauseMenu.close()
 			dream._on_reached_forest()
 
 	check(await wait_scene(EPILOGUE), "after Act III comes the epilogue", current_path())
@@ -152,7 +185,10 @@ func _run() -> void:
 	menu.start_act(1)
 	check(await wait_scene(GameState.ACTS[1].scene), "an act chosen from the menu loads")
 	PauseMenu.open()
-	PauseMenu.to_main_menu()
+	PauseMenu._menu.pressed.emit()
+	check(PauseMenu._confirm.visible and get_tree().paused and not PauseMenu._accept.has_focus()
+			and not PauseMenu._warning.text.contains("Акт II"), "menu warns about lost progress before leaving")
+	PauseMenu._accept.pressed.emit()
 	check(await wait_scene(MENU), "«Главное меню» from the pause")
 	check(not get_tree().paused and not PauseMenu.is_open, "the menu is not paused")
 	GameState.reset()

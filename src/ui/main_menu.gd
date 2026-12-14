@@ -9,6 +9,7 @@ extends Control
 const MENU_DATA := "res://assets/data/ui/menu.json"
 const ARCHIVE_UI := preload("res://src/ui/archive_ui.gd")
 
+var _film: ShaderMaterial
 var _main: VBoxContainer
 var _acts: VBoxContainer
 var _settings: SettingsPanel
@@ -64,15 +65,40 @@ func start_act(i: int) -> void:
 
 
 func _build() -> void:
-	add_child(MenuStyle.backdrop())
+	var paper := MenuStyle.backdrop()
+	_film = paper.material as ShaderMaterial
+	_film.set_shader_parameter("title_still", load("res://assets/textures/ui/wall_clock.png"))
+	add_child(paper)
 	var data = JSON.parse_string(FileAccess.get_file_as_string(MENU_DATA))
 	var d: Dictionary = data if typeof(data) == TYPE_DICTIONARY else {}
-	var title := MenuStyle.label(str(d.get("title", "")), 72, MenuStyle.BRIGHT)
-	title.position = Vector2(160, 170)
+	# Keep the author's fields. Until the project has a name, lead with its period.
+	var name_text := str(d.get("title", ""))
+	var period := str(d.get("subtitle", ""))
+	var provisional := name_text == "Рабочее название"
+	var kicker := MenuStyle.label((name_text if provisional else period).to_upper(), 22)
+	kicker.position = Vector2(164, 146)
+	add_child(kicker)
+	var title := MenuStyle.label(period if provisional else name_text, 68, MenuStyle.BRIGHT)
+	title.position = Vector2(160, 188)
 	add_child(title)
-	var sub := MenuStyle.label(str(d.get("subtitle", "")), 28)
-	sub.position = Vector2(164, 270)
-	add_child(sub)
+	var rule := ColorRect.new()
+	rule.position = Vector2(164, 308)
+	rule.size = Vector2(92, 2)
+	rule.color = MenuStyle.DIM
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(rule)
+	var version := str(ProjectSettings.get_setting("application/config/version", ""))
+	if not version.is_empty():
+		var stamp := MenuStyle.label("18+    /    " + version, 22)
+		stamp.name = "BuildStamp"
+		add_child(stamp)
+		stamp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		stamp.offset_left = -378.0
+		stamp.offset_right = -104.0
+		stamp.offset_top = -86.0
+		stamp.offset_bottom = -46.0
+		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	_main = _column()
 	var last := clampi(GameState.last_act, 0, GameState.reached - 1)
@@ -127,6 +153,7 @@ func _column() -> VBoxContainer:
 
 
 func _show(panel: Control) -> void:
+	_film.set_shader_parameter("show_still", panel == _main or panel == _acts)
 	for p in [_main, _acts, _settings]:
 		(p as Control).visible = p == panel
 	if panel == _settings:

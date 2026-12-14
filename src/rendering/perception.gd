@@ -8,6 +8,9 @@ extends Node
 ## g_distortion and g_sepia.
 
 signal distortion_changed(value: float)
+## A document pauses character physics as it opens. Switch their appearance
+## synchronously, even when the distortion value was already zero.
+signal suppression_changed
 
 ## 1.0 = fear draws them as monsters, 0.0 = ordinary people. Set per act by
 ## the level (the Act III garrison: 0.5) and by the interrogation (1.0 at its
@@ -37,10 +40,16 @@ func _ready() -> void:
 
 func push_suppression() -> void:
 	_suppressions += 1
+	if _suppressions == 1:
+		suppression_changed.emit()
 
 
 func pop_suppression() -> void:
-	_suppressions = maxi(_suppressions - 1, 0)
+	if _suppressions == 0:
+		return
+	_suppressions -= 1
+	if _suppressions == 0:
+		suppression_changed.emit()
 
 
 func is_suppressed() -> bool:
@@ -96,7 +105,6 @@ func target_distortion() -> float:
 ## Floor 0 and IllusionFactor 1 (the main menu, tests). A reveal started just
 ## before a restart must not creep into the new act: its tween stops.
 func reset() -> void:
-	_suppressions = 0
 	_safe_zones = 0
 	if _illusion_tween != null:
 		_illusion_tween.kill()
@@ -105,6 +113,9 @@ func reset() -> void:
 	distortion_floor = 0.0
 	distortion = 0.0
 	sepia = 0.0
+	if is_suppressed():
+		_suppressions = 0
+		suppression_changed.emit()
 
 
 func _process(delta: float) -> void:
