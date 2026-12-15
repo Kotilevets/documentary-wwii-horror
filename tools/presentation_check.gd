@@ -57,6 +57,9 @@ func _run() -> void:
 			await _village(level)
 		level.queue_free()
 		await _frames(2)
+	# Let the mixer finish releasing heartbeat playback from the last level.
+	# Quit on the scene tree tick, outside frame_post_draw.
+	await get_tree().create_timer(0.45, true, false, true).timeout
 	print("PRESENTATION failures ", failures)
 	get_tree().quit(1 if failures else 0)
 
@@ -71,7 +74,7 @@ func _village(level: LevelBase) -> void:
 	_check(boy.try_interact(), "bread can be picked up from the table")
 	await _frames(6)
 	_check(arm.visible and arm.get_child_count() >= 2, "reach has both a hand and a sleeve")
-	await _frames(35)
+	await _frames(18)
 	_check(not arm.visible, "hand leaves the view")
 	var hatch := level.get_node("IzbaA/CellarHatch") as HideSpot
 	boy.global_position = hatch.stand_point()

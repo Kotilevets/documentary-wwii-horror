@@ -42,7 +42,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers
           export XDG_DATA_HOME="$RUNNER_TEMP/profile"
           "$GODOT" --headless --path . --import
-          timeout 600s xvfb-run -a "$GODOT" --path . --resolution 960x540 --fixed-fps 30 \
+          timeout 600s xvfb-run -a "$GODOT" --verbose --path . --resolution 960x540 --fixed-fps 30 \
             --write-movie "$RUNNER_TEMP/alpha.png" --rendering-method forward_plus \
             --rendering-driver vulkan res://tools/presentation_check.tscn 2>&1 | tee "$RUNNER_TEMP/frames.log"
           grep 'PRESENTATION failures 0' "$RUNNER_TEMP/frames.log"
