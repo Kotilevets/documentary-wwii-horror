@@ -20,7 +20,11 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 130
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [smoke, units, playthrough]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -38,4 +42,4 @@ jobs:
           echo "GODOT=$RUNNER_TEMP/$bin" >> "$GITHUB_ENV"
       - name: Import, test and verify the Windows pack
         shell: bash
-        run: bash tools/check_alpha.sh
+        run: bash tools/check_alpha.sh "${{ matrix.suite }}"

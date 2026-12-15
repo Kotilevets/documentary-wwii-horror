@@ -162,12 +162,12 @@ func _ready() -> void:
 		_apply_story_state(_run_story())
 	elif not resume:
 		_checkpoint = {}
-	_reset_ground()
 	if GameState.act_index(scene_file_path) >= 0:
 		SceneMusic.score(self)
 		preload("res://src/ui/field_guide.gd").new().attach(self)
 		preload("res://src/rendering/field_scenery.gd").new().attach(self)
 		preload("res://src/player/reach_gesture.gd").new().attach(player)
+	_reset_ground()
 	_apply_debug_args.call_deferred()
 
 

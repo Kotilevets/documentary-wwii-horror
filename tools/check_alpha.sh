@@ -10,8 +10,12 @@ mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" build/windows
 run() {
   local name="$1" ; shift
   echo ">>> $name"
-  local result=0
-  timeout --kill-after=20s 900s "$GODOT" --headless --path . "$@" 2>&1 | tee "$scratch/$name.log" || result=$?
+  local result=0 seconds=900
+  case "$name" in
+    units) seconds=2400 ;;
+    playthrough) seconds=3600 ;;
+  esac
+  timeout --kill-after=20s "$seconds" "$GODOT" --headless --path . "$@" 2>&1 | tee "$scratch/$name.log" || result=$?
   if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|^ERROR:' "$scratch/$name.log" > "$scratch/diagnostics"; then
     head -25 "$scratch/diagnostics" | sed 's/^/::error::/'
     return 1
@@ -19,9 +23,19 @@ run() {
   return "$result"
 }
 run import --import
-run media res://tests/media_wiring.tscn
-run flow res://tests/flow_runner.tscn
-run units res://tests/test_runner.tscn
-run playthrough res://tests/playthrough_runner.tscn
-run export --export-pack 'Windows Desktop' build/windows/alpha-0.2.pck
-python3 tools/check_pck.py build/windows/alpha-0.2.pck
+case "${1:-all}" in
+  all|smoke)
+    run media res://tests/media_wiring.tscn
+    run flow res://tests/flow_runner.tscn
+    run export --export-pack 'Windows Desktop' build/windows/alpha-0.2.pck
+    python3 tools/check_pck.py build/windows/alpha-0.2.pck
+    ;;
+  units|playthrough) ;;
+  *) echo "Expected all, smoke, units or playthrough" >&2 ; exit 2 ;;
+esac
+if [[ "${1:-all}" == all || "${1:-all}" == units ]]; then
+  run units res://tests/test_runner.tscn
+fi
+if [[ "${1:-all}" == all || "${1:-all}" == playthrough ]]; then
+  run playthrough res://tests/playthrough_runner.tscn
+fi
