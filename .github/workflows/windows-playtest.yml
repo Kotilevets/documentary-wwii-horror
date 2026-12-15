@@ -1,0 +1,32 @@
+name: Windows package check
+on:
+  push:
+    branches:
+      - codex/wwii-0.2.0-alpha
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - 'tools/build_alpha.ps1'
+      - 'tools/make_playtest_build.py'
+      - 'tools/check_pck.py'
+      - 'docs/playtest/**'
+      - '.github/workflows/windows-playtest.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-playtest-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Export, check, package and smoke-test without publishing
+        shell: pwsh
+        run: ./tools/build_alpha.ps1

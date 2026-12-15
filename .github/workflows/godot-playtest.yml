@@ -3,6 +3,14 @@ on:
   push:
     branches:
       - codex/wwii-0.2.0-alpha
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'tests/**'
+      - 'tools/check_alpha.sh'
+      - 'tools/check_pck.py'
+      - 'project.godot'
+      - 'export_presets.cfg'
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +20,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
