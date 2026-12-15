@@ -12,7 +12,7 @@ $exe = 'Godot_v4.7.2-stable_win64.exe'
 $python = (Get-Command python -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 
 function Assert-AlphaEngine([string]$Path) {
-    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    $signature = Get-AuthenticodeSignature -FilePath ([System.Management.Automation.WildcardPattern]::Escape($Path))
     if ($signature.Status -ne 'Valid' -or
         $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Prehensile Tales B.V.' -or
         (Get-Item -LiteralPath $Path).VersionInfo.FileVersion -ne '4.7.2') {
@@ -64,6 +64,9 @@ try {
     Invoke-AlphaEngine $Godot @('--path', '.', '--export-pack', '"Windows Desktop"', 'build/windows/game.pck') 'export'
     & $python -I (Join-Path $PSScriptRoot 'check_pck.py') $pack
     if ($LASTEXITCODE -ne 0) { throw 'Invalid PCK contents.' }
+    # Signing tools need the normal Windows module and trust store paths.
+    $env:APPDATA = $oldData
+    $env:LOCALAPPDATA = $oldLocal
     & $python -I (Join-Path $PSScriptRoot 'make_playtest_build.py') --godot $Godot --date $day --no-linux --no-mac
     if ($LASTEXITCODE -ne 0) { throw 'Packaging failed.' }
     $binary = Get-ChildItem -LiteralPath $folder -Filter '*.exe' -File | Select-Object -First 1
@@ -72,6 +75,8 @@ try {
         throw 'The packaged data does not match the export.'
     }
     Assert-AlphaEngine $binary.FullName
+    $env:APPDATA = Join-Path $scratch 'profile'
+    $env:LOCALAPPDATA = Join-Path $scratch 'local'
     Invoke-AlphaEngine $binary.FullName @('--main-pack', ('"' + $data.FullName + '"'), '--quit-after', '45') 'menu'
     Get-FileHash -Algorithm SHA256 -LiteralPath ($folder + '.zip') | Format-List
 } finally {

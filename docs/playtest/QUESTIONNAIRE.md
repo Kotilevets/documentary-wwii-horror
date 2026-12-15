@@ -798,13 +798,13 @@
 [ ] эта анкета (сохраните её, не вписывая своё имя в имя файла)
 [ ] скриншоты, если есть
 <!-- win -->
-[ ] папка logs, сжатая в ZIP, из папки %APPDATA%\Godot\app_userdata\Documentary WWII Horror (working title)\ (как открыть папку, проверить журналы и сжать их — в памятке, раздел 8)
+[ ] папка logs, сжатая в ZIP, из папки %APPDATA%\Godot\app_userdata\WWII Horror 0.2 Alpha\ (как открыть папку, проверить журналы и сжать их — в памятке, раздел 8)
 <!-- /win -->
 <!-- mac -->
-[ ] папка logs, сжатая в ZIP, из папки ~/Library/Application Support/Godot/app_userdata/Documentary WWII Horror (working title)/ (как открыть папку, проверить журналы и сжать их — в памятке, раздел 8)
+[ ] папка logs, сжатая в ZIP, из папки ~/Library/Application Support/Godot/app_userdata/WWII Horror 0.2 Alpha/ (как открыть папку, проверить журналы и сжать их — в памятке, раздел 8)
 <!-- /mac -->
 <!-- linux -->
-[ ] папка logs, сжатая в ZIP, из папки ~/.local/share/godot/app_userdata/Documentary WWII Horror (working title)/ (как открыть папку, проверить журналы и сжать их — в памятке, раздел 8)
+[ ] папка logs, сжатая в ZIP, из папки ~/.local/share/godot/app_userdata/WWII Horror 0.2 Alpha/ (как открыть папку, проверить журналы и сжать их — в памятке, раздел 8)
 <!-- /linux -->
 [ ] файл progress.json из той же папки
 

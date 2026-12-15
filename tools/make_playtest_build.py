@@ -115,9 +115,9 @@ LINUX_ZIP_SHA256 = "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c353
 LINUX_BINARY = "Godot_v4.7.2-stable_linux.x86_64"
 LINUX_EXE = "Игра.x86_64"   # Godot loads <this name without .x86_64>.pck from its folder
 
-WIN_LOGS = r"%APPDATA%\Godot\app_userdata\Documentary WWII Horror (working title)\logs"
-MAC_LOGS = "~/Library/Application Support/Godot/app_userdata/Documentary WWII Horror (working title)/logs"
-LINUX_LOGS = "~/.local/share/godot/app_userdata/Documentary WWII Horror (working title)/logs"
+WIN_LOGS = r"%APPDATA%\Godot\app_userdata\WWII Horror 0.2 Alpha\logs"
+MAC_LOGS = "~/Library/Application Support/Godot/app_userdata/WWII Horror 0.2 Alpha/logs"
+LINUX_LOGS = "~/.local/share/godot/app_userdata/WWII Horror 0.2 Alpha/logs"
 
 # Read by Godot after the pack's own project settings: from the exe's folder, or, with
 # --main-pack, from the pack's folder. ASCII only: testers may open it, and it has to
@@ -132,6 +132,7 @@ file_logging/max_log_files={n}
 ; Which build this is, for the run log ("game: build"; GameState.build_stamp).
 [application]
 
+config/name="WWII Horror 0.2 Alpha"
 config/playtest_build="{stamp}"
 """
 
@@ -213,8 +214,11 @@ def run(cmd: list, what: str, **kw) -> str:
 
 
 def powershell(cmd: str, path: pathlib.Path) -> str:
-    return run(["powershell", "-NoProfile", "-Command", cmd], "PowerShell",
-               env=dict(os.environ, TARGET=str(path)))
+    # The Windows runner uses PowerShell 7. Keep the system Windows PowerShell
+    # fallback for a workstation without pwsh. Surface cmdlet failures on stderr.
+    shell = shutil.which("pwsh.exe") or "powershell.exe"
+    return run([shell, "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; " + cmd],
+               "PowerShell", env=dict(os.environ, TARGET=str(path)))
 
 
 def find_godot(given: str) -> pathlib.Path:
@@ -236,7 +240,7 @@ def check_godot(godot: pathlib.Path) -> str:
     """The engine itself (not the console wrapper), version 4.7.2, signed by its publisher."""
     desc, version, status, signer = (powershell(
         "$v = (Get-Item -LiteralPath $env:TARGET).VersionInfo; "
-        "$s = Get-AuthenticodeSignature -LiteralPath $env:TARGET; "
+        "$s = Get-AuthenticodeSignature -FilePath ([System.Management.Automation.WildcardPattern]::Escape($env:TARGET)); "
         "$n = ''; if ($s.SignerCertificate) { $n = $s.SignerCertificate.GetNameInfo('SimpleName', $false) }; "
         "'{0}|{1}|{2}|{3}' -f $v.FileDescription, $v.FileVersion, $s.Status, $n", godot).split("|") + [""] * 4)[:4]
     if desc != GODOT_DESCRIPTION:
