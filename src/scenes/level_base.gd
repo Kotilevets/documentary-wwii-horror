@@ -43,6 +43,15 @@ static var _retry_opening := false
 ## there, with the satchel as it was and the things he took gone from the
 ## world. "Начать акт заново" and a new start clear it.
 @export var checkpoints: Array[String] = []
+## Bumped when a checkpoint's meaning changes: an older `run` of this scene
+## is ignored and the act starts from its beginning.
+@export var checkpoint_schema: int = 1
+## Marker names the "lost" note follows, in order. Empty: the checkpoints.
+@export var route_markers: Array[String] = []
+## Acts II and III hold the picture and the boy's input until the navmesh
+## has baked (the hitch is under the black the act already starts on).
+## Act I leaves this off: the prologue is on screen while the mesh bakes.
+@export var hold_for_nav: bool = true
 @export var checkpoint_radius: float = 4.5
 ## Saved on crossing the checkpoint's line across the strip (crossed()),
 ## wherever he crosses it, not only within checkpoint_radius; he still comes
@@ -93,6 +102,9 @@ var _taken: Array[String] = []
 var resumed := false
 ## This load is a reload after capture in the opening (_retry_opening).
 var again := false
+var _nav_held := false
+var _nav_fade_ours := false
+var _plate: ColorRect
 ## The forest is not a finish line: the slice ends only after this many
 ## seconds in the forest with no enemy alerted or suspicious.
 @export var forest_calm_needed: float = 4.0
@@ -144,14 +156,23 @@ func _ready() -> void:
 		player.hunger.level = start_hunger
 	var resume := _resume_after_intro
 	_resume_after_intro = false
+	if resume and str(_checkpoint.get("scene", "")) == scene_file_path and not _resume_matches():
+		_checkpoint = {}
+		GameState.clear_run()
+		resume = false
 	resumed = resume
 	again = _retry_opening and not resume
 	_retry_opening = false
 	_start_story(play_intro and not resume and not OS.get_cmdline_user_args().has("--skip-intro"))
-	if resume and _checkpoint.get("scene", "") == scene_file_path:
+	if resume and str(_checkpoint.get("scene", "")) == scene_file_path:
 		_restore_checkpoint()
-	else:
+		_apply_story_state(_run_story())
+	elif not resume:
 		_checkpoint = {}
+	_arm_nav_hold()
+	_prepare_caption()
+	if not GameState.settings_changed.is_connected(_on_text_settings):
+		GameState.settings_changed.connect(_on_text_settings)
 	_reset_ground()
 	_apply_debug_args.call_deferred()
 
@@ -228,24 +249,89 @@ func _mine_tripped() -> bool:
 
 
 func save_checkpoint(i: int) -> void:
+	var marker := checkpoints[i] if i >= 0 and i < checkpoints.size() else ""
+	_store_checkpoint(i, marker)
+	# He stops and gets his breath back: the only sign, no text.
+	Sfx.play_at("breath_exhale", player.global_position, 0.6)
+	_persist_run()
+
+
+## A place that is not on the checkpoint line (a pass chosen, the barrier,
+## the office). No breath: the moment already has its own sound.
+func remember_place(marker: String) -> void:
+	_store_checkpoint(checkpoints.find(marker), marker)
+	_persist_run()
+
+
+func _store_checkpoint(i: int, marker: String) -> void:
 	checkpoint_index = i
 	var items: Array = []
 	for item in Inventory.items():
 		items.append([item.resource_path, Inventory.count(item.id)])
-	_checkpoint = {"scene": scene_file_path, "index": i, "items": items,
+	_checkpoint = {"scene": scene_file_path, "index": i, "marker": marker, "items": items,
 			"documents": Inventory.documents.duplicate(), "taken": _taken.duplicate(),
 			"hunger": player.hunger.level if player.hunger != null else start_hunger,
 			"bleeding": player.wound != null and player.wound.bleeding,
 			"bled_for": player.wound.bled_for if player.wound != null else 0.0}
-	# He stops and gets his breath back: the only sign, no text.
-	Sfx.play_at("breath_exhale", player.global_position, 0.6)
+
+
+## What of the story a reload should put back. Overridden by story levels.
+func _story_state() -> Dictionary:
+	return {}
+
+
+func _apply_story_state(_state: Dictionary) -> void:
+	pass
+
+
+func _persist_run() -> void:
+	var cp := _checkpoint.duplicate(true)
+	if cp.is_empty():
+		_store_checkpoint(-1, "")
+		cp = _checkpoint.duplicate(true)
+	cp["scene"] = scene_file_path
+	GameState.save_run(scene_file_path, checkpoint_schema, cp, _story_state(), TraumaEcho.export_state())
+
+
+func _run_story() -> Dictionary:
+	var s = GameState.run.get("story", {})
+	return s if typeof(s) == TYPE_DICTIONARY else {}
+
+
+## A disk resume of this scene whose schema or index this level does not know.
+func _resume_matches() -> bool:
+	if str(_checkpoint.get("scene", "")) != scene_file_path:
+		return false
+	var idx := int(_checkpoint.get("index", -1))
+	if idx < -1 or (checkpoints.size() > 0 and idx >= checkpoints.size()):
+		return false
+	if not GameState.run.is_empty() and str(GameState.run.get("scene", "")) == scene_file_path:
+		if int(GameState.run.get("schema", -1)) != checkpoint_schema:
+			return false
+	return true
 
 
 func _restore_checkpoint() -> void:
 	checkpoint_index = int(_checkpoint.get("index", -1))
-	var m := get_node_or_null("Spawns/" + checkpoints[checkpoint_index]) as Node3D
-	if m != null:
-		player.global_transform = m.global_transform
+	if not _skip_place_restore():
+		var marker := str(_checkpoint.get("marker", ""))
+		if marker == "" and checkpoint_index >= 0 and checkpoint_index < checkpoints.size():
+			marker = checkpoints[checkpoint_index]
+		if marker != "":
+			var m := get_node_or_null("Spawns/" + marker) as Node3D
+			if m != null:
+				player.global_transform = m.global_transform
+	_restore_satchel()
+	if not _skip_place_restore():
+		fade_from_black()
+
+
+## The office sits the boy itself; a checkpoint must not move him off the chair.
+func _skip_place_restore() -> bool:
+	return false
+
+
+func _restore_satchel() -> void:
 	_taken.assign(_checkpoint.get("taken", []))
 	for path in _taken:
 		var n := get_node_or_null(NodePath(path))
@@ -264,13 +350,79 @@ func _restore_checkpoint() -> void:
 	if player.wound != null:
 		player.wound.set_bleeding(bool(_checkpoint.get("bleeding", false)),
 				float(_checkpoint.get("bled_for", 0.0)))
-	fade_from_black()
 
 
 ## The picture comes up out of black (a checkpoint, a second try).
 func fade_from_black() -> void:
 	fade.modulate.a = 1.0
 	create_tween().tween_property(fade, "modulate:a", 0.0, 1.5)
+
+
+## While the navmesh bakes, the boy does not walk and the first frame of a
+## level that is not already black stays black. Headless runs and renders
+## do not wait: their scenes are already past the hitch.
+func _arm_nav_hold() -> void:
+	if not hold_for_nav or Player.is_scripted_run():
+		return
+	var nav := get_node_or_null("Navigation") as RuntimeNavRegion
+	if nav == null or nav.is_baked:
+		return
+	_nav_held = true
+	player.set_physics_process(false)
+	player.set_process_unhandled_input(false)
+	if fade.modulate.a < 0.5:
+		fade.modulate.a = 1.0
+		_nav_fade_ours = true
+	if not nav.baked.is_connected(_release_nav_hold):
+		nav.baked.connect(_release_nav_hold, CONNECT_ONE_SHOT)
+
+
+func _release_nav_hold() -> void:
+	if not _nav_held:
+		return
+	_nav_held = false
+	if is_instance_valid(player):
+		player.set_physics_process(true)
+		player.set_process_unhandled_input(true)
+	if _nav_fade_ours:
+		_nav_fade_ours = false
+		fade_from_black()
+
+
+const CAPTION_BASE := 28
+
+
+func _prepare_caption() -> void:
+	_plate = ColorRect.new()
+	_plate.name = "CaptionPlate"
+	_plate.color = Color(0, 0, 0, 0.55)
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate.visible = false
+	var overlay := caption.get_parent()
+	overlay.add_child(_plate)
+	overlay.move_child(_plate, caption.get_index())
+	_on_text_settings()
+
+
+func _on_text_settings() -> void:
+	if caption == null:
+		return
+	var s := UiText.size(CAPTION_BASE)
+	caption.add_theme_font_size_override("font_size", s)
+	if not is_equal_approx(UiText.scale(), 1.0):
+		caption.offset_top = -float(s)
+		caption.offset_bottom = float(s)
+
+
+func _sync_caption_plate() -> void:
+	if _plate == null or caption == null:
+		return
+	var show := GameState.flag("subtitle_plate") and caption.text.strip_edges() != ""
+	_plate.visible = show
+	if not show:
+		return
+	_plate.global_position = caption.global_position
+	_plate.size = caption.size
 
 
 func _apply_debug_args() -> void:
@@ -425,6 +577,9 @@ static func failure_text(what: String, scene_name: String, by: String, boy: Vect
 
 
 func _log_failure(what: String, by: String) -> void:
+	var tel := get_node_or_null("/root/Telemetry")
+	if tel != null and tel.has_method("note_death"):
+		tel.note_death(what)
 	if Player.is_scripted_run():
 		return
 	var spot: String = str(player.current_hide_spot.name) if player.is_hidden and player.current_hide_spot != null else "open"
@@ -447,6 +602,7 @@ func _on_mine(mine: TripwireMine) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_sync_caption_plate()
 	if _ending:
 		return
 	_watch_fall(delta)
@@ -544,6 +700,8 @@ func _on_reached_forest() -> void:
 	if _ending:
 		return
 	_ending = true
+	# The act is over: «Продолжить» starts the next one, not a point in this one.
+	GameState.clear_run()
 	var t := create_tween()
 	t.tween_interval(2.0)
 	t.tween_property(fade, "modulate:a", 1.0, 2.5)

@@ -40,6 +40,9 @@ var shown_air: float = 1.0
 var holding: bool = false
 var exposure: float = 0.0
 var _lockout: float = 0.0
+## «Задержка дыхания: нажатием»: a press holds, the next press lets go.
+## Cleared when the air runs out, so the next step does not hold again.
+var _breath_latched := false
 
 ## Out of breath, 0..1: running fills it, rest empties it.
 var winded: float = 0.0
@@ -95,6 +98,10 @@ var _tremble_b := 0.0
 
 func _physics_process(delta: float) -> void:
 	var hold_input := Input.is_action_pressed("hold_breath")
+	if GameState.flag("breath_toggle"):
+		if Input.is_action_just_pressed("hold_breath"):
+			_breath_latched = not _breath_latched
+		hold_input = _breath_latched
 	step(delta, hold_input, nearest_enemy_distance())
 
 
@@ -218,6 +225,7 @@ func knock_out() -> void:
 func _gasp() -> void:
 	air = 0.35
 	holding = false
+	_breath_latched = false
 	_lockout = 1.5
 	PanicSystem.spike(0.15)
 	_make_sound("gasp", 1.0)

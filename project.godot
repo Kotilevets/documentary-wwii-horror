@@ -27,6 +27,7 @@ Inventory="*res://src/inventory/inventory.gd"
 ArchiveDB="*res://src/archive/archive_db.gd"
 Sfx="*res://src/audio/sfx.gd"
 GameState="*res://src/core/game_state.gd"
+Telemetry="*res://src/core/telemetry.gd"
 PauseMenu="*res://src/ui/pause_menu.gd"
 
 [display]

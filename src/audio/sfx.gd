@@ -10,18 +10,27 @@ extends Node
 ## (wall clock, kettle); the caller owns such a player.
 ## Recordings come from docs/ASSETS_AND_REFS.md (Freesound, Sonniss) after
 ## the license is recorded there.
-## Buses: everything outside the boy plays on WORLD_BUS, which a hiding
+## Buses: everything outside the boy feeds WORLD_BUS, which a hiding
 ## place muffles (set_muffle); his own body ("body": true in the bank -
 ## breath, steps, ringing ears) and the heartbeat stay on Master, clear.
-## A world sound behind a wall or a closed door from the boy goes through
-## OCCLUDED_BUS (low-passed, quieter) into World (docs/ARCHITECTURE.md,
-## "Звук сквозь стены"); checked OCCLUSION_INTERVAL times a second.
+## Speech ("group": "voice") and effects ("group": "sfx", the default) have
+## their own buses into World, so «Речь» and «Эффекты» can be turned down
+## without touching the breath. Ambience ("group": "ambience": wind, the
+## clock) stays on World itself. A world sound behind a wall or a closed
+## door goes through the matching Occluded bus (low-passed, quieter) into
+## World (docs/ARCHITECTURE.md, "Звук сквозь стены"); checked
+## OCCLUSION_INTERVAL times a second. Master carries a limiter so a mix of
+## loud sources cannot reach 0 dBFS.
 
 const BANK_PATH := "res://assets/data/sound_bank.json"
 const PLACEHOLDER_DIR := "res://assets/audio/placeholder/"
 const MIX_RATE := 22050
 const WORLD_BUS := "World"
 const BODY_BUS := "Master"
+const VOICE_BUS := "Voice"
+const SFX_BUS := "Sfx"
+const OCCLUDED_VOICE := "OccludedVoice"
+const OCCLUDED_SFX := "OccludedSfx"
 ## Low-pass cutoff that means "not muffled".
 const OPEN_AIR := 20000.0
 const OCCLUDED_BUS := "Occluded"
@@ -69,6 +78,7 @@ func _ready() -> void:
 	else:
 		push_error("Sfx: cannot read %s" % BANK_PATH)
 	_ensure_world_bus()
+	_ensure_limiter()
 
 
 func _ensure_world_bus() -> void:
@@ -84,7 +94,10 @@ func _ensure_world_bus() -> void:
 		# «Громкость окружения»: a gain after the muffle, off at 1 (set_world_volume).
 		AudioServer.add_bus_effect(i, AudioEffectAmplify.new())
 		AudioServer.set_bus_effect_enabled(i, WORLD_GAIN_SLOT, false)
-	# After World: a bus may only send to one before it.
+	# After World: a bus may only send to one before it. Voice and Sfx feed
+	# World, so «Громкость окружения» still ducks them.
+	_ensure_send(VOICE_BUS, WORLD_BUS)
+	_ensure_send(SFX_BUS, WORLD_BUS)
 	if AudioServer.get_bus_index(OCCLUDED_BUS) < 0:
 		AudioServer.add_bus()
 		var j := AudioServer.bus_count - 1
@@ -94,6 +107,33 @@ func _ensure_world_bus() -> void:
 		wall.cutoff_hz = OCCLUDED_HZ
 		AudioServer.add_bus_effect(j, wall)
 		AudioServer.set_bus_volume_db(j, OCCLUDED_DB)
+	_ensure_send(OCCLUDED_VOICE, OCCLUDED_BUS)
+	_ensure_send(OCCLUDED_SFX, OCCLUDED_BUS)
+
+
+func _ensure_send(bus: String, send_to: String) -> void:
+	if AudioServer.get_bus_index(bus) >= 0:
+		return
+	AudioServer.add_bus()
+	var i := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, bus)
+	AudioServer.set_bus_send(i, send_to)
+
+
+## The mix cannot reach 0 dBFS: a limiter on Master, after every bus.
+func _ensure_limiter() -> void:
+	var master := AudioServer.get_bus_index("Master")
+	if master < 0:
+		return
+	for i in AudioServer.get_bus_effect_count(master):
+		if AudioServer.get_bus_effect(master, i) is AudioEffectLimiter:
+			return
+	var lim := AudioEffectLimiter.new()
+	lim.ceiling_db = -1.0
+	lim.threshold_db = -3.0
+	lim.soft_clip_db = 2.0
+	lim.soft_clip_ratio = 10.0
+	AudioServer.add_bus_effect(master, lim)
 
 
 ## Every OCCLUSION_INTERVAL s: each world sound playing goes through the
@@ -111,7 +151,8 @@ func update_occlusion() -> void:
 	for p in _world_players:
 		if is_instance_valid(p) and p.is_inside_tree():
 			alive.append(p)
-			p.bus = OCCLUDED_BUS if is_occluded(p.global_position) else WORLD_BUS
+			var id := str(p.get_meta(&"sfx_id", ""))
+			p.bus = wall_bus(id) if is_occluded(p.global_position) else open_bus(id)
 	_world_players = alive
 
 
@@ -210,14 +251,66 @@ func set_world_volume(v: float) -> void:
 	AudioServer.set_bus_mute(i, world_volume <= 0.001)
 
 
-## Bus of a sound: the boy's own body on Master, the rest on World.
+## «Речь» or «Эффекты», 0..1. 1 leaves the bus at 0 dB. Both the open bus and
+## the wall bus, so a voice behind a door follows the same slider.
+func set_group_volume(group: String, v: float) -> void:
+	v = clampf(v, 0.0, 1.0)
+	var db := linear_to_db(maxf(v, 0.0001))
+	var mute := v <= 0.001
+	var buses: Array[String] = []
+	if group == "voice":
+		buses = [VOICE_BUS, OCCLUDED_VOICE]
+	elif group == "sfx":
+		buses = [SFX_BUS, OCCLUDED_SFX]
+	for bus in buses:
+		var i := AudioServer.get_bus_index(bus)
+		if i < 0:
+			continue
+		AudioServer.set_bus_volume_db(i, 0.0 if v >= 0.999 else db)
+		AudioServer.set_bus_mute(i, mute)
+
+
+func group_of(id: String) -> String:
+	var g := str((_bank.get(id, {}) as Dictionary).get("group", "sfx"))
+	if g != "voice" and g != "ambience" and g != "sfx":
+		return "sfx"
+	return g
+
+
+## The bus in the open: body on Master, ambience on World, speech on Voice,
+## everything else on Sfx.
+func open_bus(id: String) -> String:
+	if bool((_bank.get(id, {}) as Dictionary).get("body", false)):
+		return BODY_BUS
+	match group_of(id):
+		"voice":
+			return VOICE_BUS
+		"ambience":
+			return WORLD_BUS
+		_:
+			return SFX_BUS
+
+
+## The same sound behind a wall.
+func wall_bus(id: String) -> String:
+	match group_of(id):
+		"voice":
+			return OCCLUDED_VOICE
+		"ambience":
+			return OCCLUDED_BUS
+		_:
+			return OCCLUDED_SFX
+
+
+## Bus of a sound in the open (open_bus).
 func bus_of(id: String) -> String:
-	return BODY_BUS if bool((_bank.get(id, {}) as Dictionary).get("body", false)) else WORLD_BUS
+	return open_bus(id)
 
 
-## World, or the wall bus into it: a sound of the world, not of his body.
+## A sound of the world, not of his body: World, Voice, Sfx, or a wall bus into them.
 func is_world_bus(bus: StringName) -> bool:
-	return bus == WORLD_BUS or bus == OCCLUDED_BUS
+	return bus == WORLD_BUS or bus == OCCLUDED_BUS or bus == VOICE_BUS or bus == SFX_BUS \
+			or bus == OCCLUDED_VOICE or bus == OCCLUDED_SFX
 
 
 func volume_of(id: String) -> float:
@@ -238,17 +331,21 @@ func play_at(id: String, position: Vector3, volume_scale: float = 1.0,
 	p.stream = stream
 	p.volume_db = float(entry.get("volume_db", 0.0)) + linear_to_db(maxf(volume_scale, 0.01))
 	p.max_distance = float(entry.get("max_distance", 40.0))
+	# One source stays at or under 0 dB. The bank's volume_db can be positive
+	# (a close knock); the distance falloff is unchanged, the cap is not.
+	p.max_db = 0.0
 	p.pitch_scale = _rng.randf_range(0.93, 1.07)
-	p.bus = bus_of(id)
+	p.bus = open_bus(id)
+	p.set_meta(&"sfx_id", id)
 	if parent == null:
 		parent = get_tree().current_scene if get_tree().current_scene != null else get_tree().root
 	parent.add_child(p)
 	p.global_position = position
 	# "occlude": false in the bank - a sound in his head (the memory's room).
-	if p.bus == WORLD_BUS and bool(entry.get("occlude", true)):
+	if not bool(entry.get("body", false)) and bool(entry.get("occlude", true)):
 		_world_players.append(p)
 		if is_occluded(position):
-			p.bus = OCCLUDED_BUS
+			p.bus = wall_bus(id)
 	if not is_loop(id):
 		p.finished.connect(p.queue_free)
 	p.play()

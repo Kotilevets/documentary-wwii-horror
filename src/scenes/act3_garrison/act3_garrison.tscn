@@ -19,10 +19,10 @@ background_mode = 1
 background_color = Color(0.015, 0.016, 0.02, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.3, 0.32, 0.38, 1)
-ambient_light_energy = 0.35
+ambient_light_energy = 0.2
 tonemap_mode = 0
 fog_enabled = true
-fog_light_color = Color(0.12, 0.12, 0.13, 1)
+fog_light_color = Color(0.06, 0.06, 0.065, 1)
 fog_density = 0.03
 
 [sub_resource type="BoxShape3D" id="Shape_dugout"]
@@ -60,6 +60,7 @@ next_level = "res://src/scenes/epilogue/epilogue.tscn"
 night_sight = 0.75
 start_hunger = 0.15
 illusion_factor = 0.5
+route_markers = Array[String](["Start", "Path", "Checkpoint", "Garrison", "Released"])
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("Env_night")

@@ -55,6 +55,8 @@ var pass_valid := true
 var claims: Dictionary = {}
 var q_index := -1
 var time_left := 0.0
+## Seconds this question allows, after «Время на ответ».
+var _allotted := 8.0
 var selected := 0
 var is_revealed := false
 ## Outcomes in order, for tests and the end card.
@@ -62,6 +64,7 @@ var outcomes: Array[String] = []
 
 var _waiting := true
 var _ui: CanvasLayer
+var _box: VBoxContainer
 var _line: Label
 var _bar: ColorRect
 var _bar_full := 520.0
@@ -72,6 +75,9 @@ func _ready() -> void:
 	data = load_data()
 	_build_ui()
 	_ui.visible = false
+	_apply_text()
+	if not GameState.settings_changed.is_connected(_apply_text):
+		GameState.settings_changed.connect(_apply_text)
 	for d in details():
 		d.active = false
 		d.fixed.connect(_on_detail_fixed)
@@ -128,7 +134,7 @@ func _process(delta: float) -> void:
 		return
 	time_left -= delta
 	var q: Dictionary = questions()[q_index]
-	_bar.size.x = _bar_full * clampf(time_left / float(q.get("time", 8.0)), 0.0, 1.0)
+	_bar.size.x = _bar_full * clampf(time_left / maxf(_allotted, 0.1), 0.0, 1.0)
 	if time_left < 3.0:
 		PanicSystem.apply_continuous(0.12, delta)
 	if time_left <= 0.0:
@@ -217,7 +223,8 @@ func _next_question() -> void:
 		_release()
 		return
 	var q: Dictionary = questions()[q_index]
-	time_left = float(q.get("time", 8.0))
+	_allotted = float(q.get("time", 8.0)) * GameState.answer_time_scale()
+	time_left = _allotted
 	selected = 0
 	_show_line(str(q.get("text", "")))
 	var texts: Array[String] = []
@@ -297,6 +304,7 @@ func _build_ui() -> void:
 	_ui.layer = 9
 	add_child(_ui)
 	var box := VBoxContainer.new()
+	_box = box
 	box.anchor_left = 0.5
 	box.anchor_right = 0.5
 	box.anchor_top = 1.0
@@ -310,7 +318,7 @@ func _build_ui() -> void:
 	_line = Label.new()
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_line.add_theme_font_size_override("font_size", 30)
+	UiText.apply(_line, 30)
 	_line.add_theme_color_override("font_color", Color(0.92, 0.92, 0.9))
 	_line.add_theme_color_override("font_outline_color", Color.BLACK)
 	_line.add_theme_constant_override("outline_size", 6)
@@ -340,12 +348,30 @@ func _set_answers(texts: Array[String]) -> void:
 		var l := Label.new()
 		l.text = t
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 24)
+		UiText.apply(l, 24)
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
 		l.add_theme_constant_override("outline_size", 5)
 		_answers.add_child(l)
 	_bar.visible = not texts.is_empty()
 	_highlight()
+	_fit_box()
+
+
+func _apply_text() -> void:
+	if _line != null:
+		UiText.apply(_line, 30)
+	if _answers == null:
+		return
+	for c in _answers.get_children():
+		UiText.apply(c as Label, 24)
+	_fit_box()
+
+
+func _fit_box() -> void:
+	if _box == null:
+		return
+	var h := _box.get_combined_minimum_size().y
+	_box.offset_top = -40.0 - maxf(h, 80.0)
 
 
 func _highlight() -> void:
