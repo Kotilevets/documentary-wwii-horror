@@ -37,5 +37,5 @@ if [[ "${1:-all}" == all || "${1:-all}" == units ]]; then
   run units res://tests/test_runner.tscn
 fi
 if [[ "${1:-all}" == all || "${1:-all}" == playthrough ]]; then
-  run playthrough res://tests/playthrough_runner.tscn
+  run playthrough --verbose res://tests/playthrough_runner.tscn
 fi

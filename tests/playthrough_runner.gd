@@ -101,6 +101,7 @@ var _escape_bot: Escaper = null
 var _escape_traces: Array = []
 ## A second try from the flare, as it began: {"again", "sepia", "black", "flare_at"}.
 var _again_start: Dictionary = {}
+var _opening_bots: Array[WeakRef] = []
 
 
 func _ready() -> void:
@@ -121,6 +122,12 @@ func _ready() -> void:
 		source.stop()
 		source.queue_free()
 	await get_tree().create_timer(0.5, true, false, true).timeout
+	if not _opening_bots.is_empty():
+		var retained := 0
+		for reference in _opening_bots:
+			if reference.get_ref() != null:
+				retained += 1
+		check(retained == 0, "all opening bots released after their routes", [retained, _opening_bots.size()])
 	_guard.finish(passes, failures)
 
 
@@ -737,6 +744,7 @@ func _hide(mode: int, spot_name: String, route: Array[Vector3], stop_when_turned
 	add_child(lv)
 	await frames(2)
 	var h := Hider.new()
+	_opening_bots.append(weakref(h))
 	h.setup(lv, mode)
 	if again:
 		var seq := lv.get_node("Invasion") as InvasionSequence
@@ -1036,6 +1044,7 @@ func _act1_opening(where: String, spot_name: String, route: Array[Vector3],
 	var finished := [false]
 	lv.slice_finished.connect(func() -> void: finished[0] = true)
 	var h := Hider.new()
+	_opening_bots.append(weakref(h))
 	h.setup(lv, Hider.Breath.CAREFUL)
 	var izba := lv.get_node("IzbaA")
 	var notice := izba.get_node("RegistrationNotice") as Pickup
@@ -1265,6 +1274,7 @@ func _door_run(to_hay: bool) -> Dictionary:
 	add_child(lv)
 	await frames(2)
 	var h := Hider.new()
+	_opening_bots.append(weakref(h))
 	h.setup(lv, Hider.Breath.CAREFUL)
 	var izba := lv.get_node("IzbaA")
 	var notice := izba.get_node("RegistrationNotice") as Pickup

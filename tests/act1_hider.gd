@@ -51,7 +51,6 @@ var caught_by := ""
 ## some other way).
 var gave_away := ""
 var _sound_now := ""
-var _heard: Callable
 ## The breath sounds an enemy heard (some suspicion rose on it), in order.
 ## The first is what put them on to him: found slowly (heard, then the dog
 ## smells him out and barks for the soldier, Enemy._check_target_spot), he
@@ -119,19 +118,25 @@ func setup(lv: Node3D, breath_mode: int) -> void:
 		if kind != "sip":
 			events.append("%s %.2f in %s" % [kind, loudness, beat_name()]))
 	# Connected after every enemy: runs once they have all heard the noise.
-	_heard = func(_p: Vector3, _l: float, _s: Node) -> void:
-		if _sound_now != "":
-			var now := _suspicions()
-			if now.keys().any(func(id: int) -> bool: return float(now[id]) > float(_before.get(id, 1.0))):
-				heard.append(_sound_now)
-		_sound_now = ""
-	Stealth.noise_emitted.connect(_heard)
+	Stealth.noise_emitted.connect(_on_noise)
 	for e in tree.get_nodes_in_group("enemies"):
 		(e as Enemy).player_caught.connect(func(by: Enemy) -> void:
 			if caught_by == "":
 				caught_by = str(by.name)
 				gave_away = _sound_now
 			_fail("caught by %s in %s" % [by.name, beat_name()]))
+
+
+## A stored lambda referring to this RefCounted bot would keep the bot
+## alive after disconnect. A method needs no owning Callable field.
+func _on_noise(_p: Vector3, _l: float, _s: Node) -> void:
+	if _sound_now != "":
+		var now := _suspicions()
+		for id in now:
+			if float(now[id]) > float(_before.get(id, 1.0)):
+				heard.append(_sound_now)
+				break
+	_sound_now = ""
 
 
 func _suspicions() -> Dictionary:
@@ -144,8 +149,8 @@ func _suspicions() -> Dictionary:
 func teardown() -> void:
 	stopped = true
 	release_all()
-	if _heard.is_valid() and Stealth.noise_emitted.is_connected(_heard):
-		Stealth.noise_emitted.disconnect(_heard)
+	if Stealth.noise_emitted.is_connected(_on_noise):
+		Stealth.noise_emitted.disconnect(_on_noise)
 
 
 func beat_name() -> String:
