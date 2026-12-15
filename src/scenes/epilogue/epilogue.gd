@@ -27,7 +27,8 @@ func _ready() -> void:
 	GameState.game_finished()
 	var d = JSON.parse_string(FileAccess.get_file_as_string(data_path))
 	data = d if typeof(d) == TYPE_DICTIONARY else {}
-	lines = data.get("lines", [])
+	lines = story_lines(data, GameState.last_observations, found().x)
+	GameState.last_observations = -1
 	_build()
 	var t := create_tween()
 	for l in shown_lines():
@@ -40,9 +41,21 @@ func _ready() -> void:
 		show_summary.call_deferred()
 
 
+static func story_lines(source: Dictionary, observations: int, documents: int) -> Array:
+	var text: Array = source.get("lines", []).duplicate()
+	var returns: Array = source.get("returns", [])
+	if not text.is_empty() and observations >= 0 and returns.size() == 3:
+		var variant := 0 if observations == 0 else (2 if observations >= 3 else 1)
+		text[0] = returns[variant]
+	if text.size() >= 2 and documents == 0 and source.has("empty_archive"):
+		text[-1] = source["empty_archive"]
+	return text
+
+
 ## The lines, then the dedication if the author has written one; an empty one
 ## takes no time and no frame.
 func shown_lines() -> Array:
+	# Use a copy so re-opening the summary cannot append the dedication twice.
 	var out := lines.duplicate()
 	var dedication := str(data.get("dedication", "")).strip_edges()
 	if dedication != "":

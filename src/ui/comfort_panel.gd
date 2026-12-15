@@ -11,6 +11,8 @@ signal closed
 
 ## The switches in order: the setting's key, what its row says.
 const SWITCHES := [
+	["act1_hints", "Подсказки в игре"],
+	["scenery", "Детали окружения"],
 	["invert_y", "Инверсия по вертикали"],
 	["crouch_toggle", "Присесть"],
 	["vibration", "Вибрация"],
@@ -29,7 +31,7 @@ var _back: Button
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 12)
+	add_theme_constant_override("separation", 7)
 	add_child(MenuStyle.label("Удобство", 40, MenuStyle.BRIGHT))
 	_fov_label = MenuStyle.label(fov_text(), 24)
 	add_child(_fov_label)

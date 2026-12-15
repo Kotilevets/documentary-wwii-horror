@@ -1364,6 +1364,11 @@ func _test_archive() -> void:
 			check(allowed_hosts.has(host), "%s source host is listed in HISTORICAL_ARCHIVE.md" % id, host)
 	var order := ArchiveDB.get_document("act1_kommandantur_order")
 	var shown := ArchiveUI.render_document(order)
+	check(shown.contains("Игровой реквизит"), "no unverified facsimile is presented as authentic")
+	var incomplete := order.duplicate(true)
+	incomplete["text_status"] = "verified"
+	incomplete["archive_id"] = ""
+	check(not ArchiveUI._verified(incomplete), "a status without a reference is insufficient")
 	check(shown.contains("ещё не внесён"), "pending text is shown honestly, not invented")
 	var note := ArchiveUI.render_archive_note(order)
 	check(note.contains("1941") and note.contains("ЧГК"), "archive note includes related references")
@@ -6062,6 +6067,10 @@ func _test_brightness() -> void:
 ## «Удобство» (docs/ARCHITECTURE.md): eight settings; by default the game as it was.
 func _test_comfort() -> void:
 	GameState.reset()
+	check(GameState.flag("act1_hints") and GameState.flag("scenery"), "first start includes guidance and scenery")
+	var cleaned := GameState.sanitize({"settings": {"act1_hints": false, "scenery": false, "music_volume": 3.0}}, [])
+	check(not cleaned.settings.act1_hints and not cleaned.settings.scenery and cleaned.settings.music_volume == 1.0,
+			"opt-outs survive and music volume is clamped")
 	GameState.apply_settings()
 	var fresh := PLAYER_SCENE.instantiate() as Player
 	var default_fov := fresh.base_fov
@@ -9992,7 +10001,8 @@ func _test_menus() -> void:
 	var open: Array[bool] = []
 	for b in menu.act_buttons:
 		open.append(not b.disabled)
-	check(open == [true, true, false], "only the reached acts can be chosen", open)
+	check(open == [true, true, true], "all story acts can be chosen", open)
+	check(not GameState.is_open(-1) and not GameState.is_open(3), "invalid act indices stay closed")
 	check(menu.archive_button.disabled, "an empty archive cannot be opened")
 	menu.queue_free()
 	await frames(2)
@@ -10003,6 +10013,13 @@ func _test_menus() -> void:
 	check(not menu.archive_button.disabled, "with a document the archive opens from the menu")
 	menu._archive.open_journal()
 	check(menu._archive.is_open and menu._archive._journal.item_count == 1, "the menu journal lists the whole archive")
+	GameState.archive.append("act1_kommandantur_order")
+	menu._archive.open_document("act2_arbeitsamt_summons")
+	menu._archive._turn(1)
+	check(menu._archive.current_document == "act1_kommandantur_order", "next leaf stays in collection order")
+	menu._archive._show_index()
+	check(menu._archive._journal.item_count == 2 and get_tree().paused, "the index keeps the archive open")
+	GameState.archive.pop_back()
 	menu._archive.close()
 	check(not get_tree().paused, "closing the archive unpauses")
 	menu.queue_free()
@@ -10066,6 +10083,12 @@ func _test_menus() -> void:
 			texts.append((c as Label).text)
 	check(texts.size() == 2 and texts[0].contains("1 из 3"), "the epilogue counts the witness archive", texts)
 	check(ep._to_menu != null and ep._to_menu.has_focus(), "and offers the way back to the menu")
+	var endings := {}
+	for seen_count in [0, 1, 3]:
+		var ending: Array = preload("res://src/scenes/epilogue/epilogue.gd").story_lines(ep.data, seen_count, 0)
+		endings[ending.front()] = true
+		check(ending.back() == ep.data.empty_archive, "an empty archive never claims a document was collected")
+	check(endings.size() == 3, "the return reflects the number of remembered details")
 	check(ep.data.has("dedication") and ep.shown_lines() == ep.lines,
 			"the dedication has its place, and while it is empty nothing is shown for it", ep.shown_lines().size())
 	ep.data["dedication"] = "  x  "

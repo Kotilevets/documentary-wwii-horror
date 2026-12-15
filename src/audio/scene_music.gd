@@ -1,48 +1,108 @@
 class_name SceneMusic
 extends AudioStreamPlayer
-## Local audition only. Read the selected MP3 directly from the ignored
-## folder, without import sidecars, global playback or gameplay noise.
+## Scene-owned music. Only the World bus hears it, never gameplay AI.
 
 const PREVIEW := "res://music/preview.cfg"
-const GAIN_DB := -23.0
-
-var _fade: Tween
+const RATE := 8000
+static var _loops: Array[AudioStreamWAV] = []
+var _layer := -1
+var _gain := 0.0
+var _leaving := false
 
 
 static func start(scene: Node, cue: String) -> void:
-	if not FileAccess.file_exists(PREVIEW) or scene.has_node("SceneMusic"):
+	if scene.has_node("SceneMusic"):
 		return
+	if cue in ["menu", "dream"]:
+		score(scene, 0.84 if cue == "dream" else 1.0)
+	var cfg := PREVIEW
+	if not FileAccess.file_exists(cfg) and not scene.scene_file_path.is_empty():
+		cfg = OS.get_executable_path().get_base_dir().path_join("music/preview.cfg")
 	var config := ConfigFile.new()
-	if config.load(PREVIEW) != OK:
+	if not FileAccess.file_exists(cfg) or config.load(cfg) != OK:
 		return
 	var file := str(config.get_value("tracks", cue, ""))
 	if file != file.get_file() or file.get_extension().to_lower() != "mp3":
 		return
-	var path := PREVIEW.get_base_dir().path_join(file)
+	var path := cfg.get_base_dir().path_join(file)
 	if not FileAccess.file_exists(path):
 		return
 	var track := AudioStreamMP3.load_from_file(path)
-	if track == null:
+	if track != null:
+		track.loop = false
+		_attach(scene, "SceneMusic", track, -1, 1.0)
+
+
+static func score(scene: Node, pitch: float = 1.0) -> void:
+	if scene.scene_file_path.is_empty() or scene.has_node("Undertone"):
 		return
-	track.loop = false
+	if _loops.is_empty():
+		_loops.append(_tone(146.875, 220.0))
+		_loops.append(_tone(155.5, 219.875))
+	_attach(scene, "Undertone", _loops[0], 0, pitch)
+	_attach(scene, "Tension", _loops[1], 1, pitch)
+
+
+static func _attach(scene: Node, title: String, audio: AudioStream, layer: int, pitch: float) -> void:
 	var music := SceneMusic.new()
-	music.name = "SceneMusic"
-	music.stream = track
+	music.name = title
+	music.stream = audio
 	music.bus = Sfx.WORLD_BUS
+	music.pitch_scale = pitch
 	music.process_mode = Node.PROCESS_MODE_PAUSABLE
-	music.volume_db = -60.0
+	music.volume_db = -100.0
+	music._layer = layer
 	scene.add_child(music)
 	music.finished.connect(music.queue_free)
 	music.play()
-	music._fade = music.create_tween()
-	music._fade.tween_property(music, "volume_db", GAIN_DB, 1.5)
+
+
+static func _tone(root: float, top: float) -> AudioStreamWAV:
+	# All partials and envelopes close on sample zero after eight seconds.
+	var count := RATE * 8
+	var pcm := PackedByteArray()
+	pcm.resize(count * 2)
+	for i in count:
+		var t := TAU * i / RATE
+		var swell := 0.22 + 0.15 * sin(t / 8.0)
+		var wave := 0.38 * sin(root * t) + swell * sin(top * t)
+		wave += 0.15 * sin((root + 0.125) * t) + 0.07 * sin(root * 3.0 * t)
+		pcm.encode_s16(i * 2, int(32760.0 * wave))
+	var audio := AudioStreamWAV.new()
+	audio.format = AudioStreamWAV.FORMAT_16_BITS
+	audio.mix_rate = RATE
+	audio.data = pcm
+	audio.loop_end = count
+	audio.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	return audio
+
+
+func _process(delta: float) -> void:
+	var scene := get_parent()
+	var boy := Stealth.player as Player
+	var hush := is_instance_valid(boy) and (boy.is_hidden or (boy.breath != null and boy.breath.holding))
+	var panic := smoothstep(0.18, 0.92, PanicSystem.level) if scene.is_in_group("levels") else 0.0
+	var target := 0.085
+	if _layer >= 0:
+		target = 0.070 * (1.0 - panic) if _layer == 0 else 0.058 * panic
+		if scene.has_node("SceneMusic"):
+			target = 0.0
+	var fade := scene.get_node_or_null("Overlay/Fade") as ColorRect
+	if fade != null:
+		target *= 1.0 - fade.modulate.a
+	var volume := clampf(float(GameState.settings.get("music_volume", 0.65)), 0.0, 1.0)
+	target *= volume
+	if hush or _leaving:
+		target = 0.0
+	var tau := 0.07 if hush or volume == 0.0 else (0.15 if _leaving else 1.25)
+	_gain = lerpf(_gain, target, 1.0 - exp(-delta / tau))
+	volume_db = linear_to_db(maxf(0.00001, _gain))
+	if _leaving and _gain < 0.0001:
+		queue_free()
 
 
 static func fade_out(scene: Node) -> void:
-	var music := scene.get_node_or_null("SceneMusic") as SceneMusic
-	if music == null:
-		return
-	music._fade.kill()
-	music._fade = music.create_tween()
-	music._fade.tween_property(music, "volume_db", -60.0, 0.8)
-	music._fade.tween_callback(music.queue_free)
+	for key in ["SceneMusic", "Undertone", "Tension"]:
+		var music := scene.get_node_or_null(key) as SceneMusic
+		if music != null and (key == "SceneMusic" or GameState.act_index(scene.scene_file_path) < 0):
+			music._leaving = true

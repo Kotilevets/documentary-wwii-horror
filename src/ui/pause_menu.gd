@@ -103,6 +103,9 @@ func close() -> void:
 
 
 func restart_act() -> void:
+	GameState.clear_run()
+	LevelBase._checkpoint = {}
+	TraumaEcho.forget_all()
 	_leave()
 	get_tree().reload_current_scene()
 
@@ -185,7 +188,7 @@ func _ask_leave(choice: Button) -> void:
 		MenuStyle.set_text(_accept, "Начать заново")
 	else:
 		_question.text = "Выйти в главное меню?"
-		_warning.text = "Вернуться к текущей точке не получится. Акт начнётся сначала."
+		_warning.text = "Прогресс после последней контрольной точки будет потерян." if GameState.has_resumable_run() else "Акт начнётся сначала."
 		if dream:
 			_warning.text = "Вернуться к этому сну из меню нельзя. «Продолжить» откроет Акт II."
 		MenuStyle.set_text(_accept, "Выйти в меню")

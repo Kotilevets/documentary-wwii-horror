@@ -8,6 +8,7 @@ signal closed
 
 var _mouse: HSlider
 var _volume: HSlider
+var _music: HSlider
 var _delay: HSlider
 var _delay_label: Label
 var _fullscreen: Button
@@ -24,12 +25,14 @@ var _brightness_only := false
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 14)
+	add_theme_constant_override("separation", 8)
 	add_child(MenuStyle.label("Настройки", 40, MenuStyle.BRIGHT))
 	_mouse = _slider("Чувствительность мыши", 0.3, 2.5, GameState.mouse_factor(),
 			func(v: float) -> void: GameState.set_setting("mouse_sensitivity", v))
 	_volume = _slider("Громкость", 0.0, 1.0, float(GameState.settings.get("volume", 0.8)),
 			func(v: float) -> void: GameState.set_setting("volume", v))
+	_music = _slider("Музыка", 0.0, 1.0, float(GameState.settings.get("music_volume", 0.65)),
+			func(v: float) -> void: GameState.set_setting("music_volume", v))
 	# The heart is synthesized this much earlier (HeartbeatAudio.lead_time).
 	_delay_label = MenuStyle.label(_delay_text(), 24)
 	add_child(_delay_label)
@@ -146,6 +149,7 @@ func focus() -> void:
 	_hide_sub()
 	# The other menu may have changed them.
 	_mouse.set_value_no_signal(GameState.mouse_factor())
+	_music.set_value_no_signal(float(GameState.settings.get("music_volume", 0.65)))
 	_volume.set_value_no_signal(float(GameState.settings.get("volume", 0.8)))
 	_delay.set_value_no_signal(GameState.sound_delay() * 1000.0)
 	_delay_label.text = _delay_text()

@@ -43,6 +43,9 @@ static var _retry_opening := false
 ## there, with the satchel as it was and the things he took gone from the
 ## world. "Начать акт заново" and a new start clear it.
 @export var checkpoints: Array[String] = []
+## Bumped when a checkpoint's meaning changes: an older `run` of this scene
+## is ignored and the act starts from its beginning.
+@export var checkpoint_schema: int = 1
 @export var checkpoint_radius: float = 4.5
 ## Saved on crossing the checkpoint's line across the strip (crossed()),
 ## wherever he crosses it, not only within checkpoint_radius; he still comes
@@ -89,6 +92,7 @@ var _documents_total := 0
 var checkpoint_index := -1
 ## Pickups taken in this run (paths from the level).
 var _taken: Array[String] = []
+var _pickup_nodes := {}
 ## This load is a reload after capture past the checkpoint.
 var resumed := false
 ## This load is a reload after capture in the opening (_retry_opening).
@@ -127,6 +131,7 @@ func _ready() -> void:
 	for n in find_children("*", "Pickup", true, false):
 		var pickup := n as Pickup
 		var gone: Node = pickup.remove_on_pickup if pickup.remove_on_pickup != null else pickup
+		_pickup_nodes[str(get_path_to(gone))] = gone
 		pickup.interacted.connect(_on_pickup_taken.bind(get_path_to(gone)))
 	fade.modulate.a = 0.0
 	caption.text = ""
@@ -144,15 +149,25 @@ func _ready() -> void:
 		player.hunger.level = start_hunger
 	var resume := _resume_after_intro
 	_resume_after_intro = false
+	if resume and str(_checkpoint.get("scene", "")) == scene_file_path and not _resume_matches():
+		_checkpoint = {}
+		GameState.clear_run()
+		resume = false
 	resumed = resume
 	again = _retry_opening and not resume
 	_retry_opening = false
 	_start_story(play_intro and not resume and not OS.get_cmdline_user_args().has("--skip-intro"))
-	if resume and _checkpoint.get("scene", "") == scene_file_path:
+	if resume and str(_checkpoint.get("scene", "")) == scene_file_path:
 		_restore_checkpoint()
-	else:
+		_apply_story_state(_run_story())
+	elif not resume:
 		_checkpoint = {}
 	_reset_ground()
+	if GameState.act_index(scene_file_path) >= 0:
+		SceneMusic.score(self)
+		preload("res://src/ui/field_guide.gd").new().attach(self)
+		preload("res://src/rendering/field_scenery.gd").new().attach(self)
+		preload("res://src/player/reach_gesture.gd").new().attach(player)
 	_apply_debug_args.call_deferred()
 
 
@@ -228,27 +243,95 @@ func _mine_tripped() -> bool:
 
 
 func save_checkpoint(i: int) -> void:
+	var marker := checkpoints[i] if i >= 0 and i < checkpoints.size() else ""
+	_store_checkpoint(i, marker)
+	# He stops and gets his breath back: the only sign, no text.
+	Sfx.play_at("breath_exhale", player.global_position, 0.6)
+	_persist_run()
+
+
+## A place that is not on the checkpoint line (a pass chosen, the barrier,
+## the office). No breath: the moment already has its own sound.
+func remember_place(marker: String) -> void:
+	_store_checkpoint(checkpoints.find(marker), marker)
+	_persist_run()
+
+
+func _store_checkpoint(i: int, marker: String) -> void:
 	checkpoint_index = i
 	var items: Array = []
 	for item in Inventory.items():
 		items.append([item.resource_path, Inventory.count(item.id)])
-	_checkpoint = {"scene": scene_file_path, "index": i, "items": items,
+	_checkpoint = {"scene": scene_file_path, "index": i, "marker": marker, "items": items,
 			"documents": Inventory.documents.duplicate(), "taken": _taken.duplicate(),
 			"hunger": player.hunger.level if player.hunger != null else start_hunger,
 			"bleeding": player.wound != null and player.wound.bleeding,
 			"bled_for": player.wound.bled_for if player.wound != null else 0.0}
-	# He stops and gets his breath back: the only sign, no text.
-	Sfx.play_at("breath_exhale", player.global_position, 0.6)
+
+
+## What of the story a reload should put back. Overridden by story levels.
+func _story_state() -> Dictionary:
+	return {}
+
+
+func _apply_story_state(_state: Dictionary) -> void:
+	pass
+
+
+func _persist_run() -> void:
+	var cp := _checkpoint.duplicate(true)
+	if cp.is_empty():
+		_store_checkpoint(-1, "")
+		cp = _checkpoint.duplicate(true)
+	cp["scene"] = scene_file_path
+	GameState.save_run(scene_file_path, checkpoint_schema, cp, _story_state(), TraumaEcho.export_state())
+
+
+func _run_story() -> Dictionary:
+	var s = GameState.run.get("story", {})
+	return s if typeof(s) == TYPE_DICTIONARY else {}
+
+
+## A disk resume of this scene whose schema or index this level does not know.
+func _resume_matches() -> bool:
+	if str(_checkpoint.get("scene", "")) != scene_file_path:
+		return false
+	var idx := int(_checkpoint.get("index", -1))
+	if idx < -1 or idx >= checkpoints.size():
+		return false
+	for path in _checkpoint.get("taken", []):
+		if not _pickup_nodes.has(path):
+			return false
+	if not GameState.run.is_empty() and str(GameState.run.get("scene", "")) == scene_file_path:
+		if int(GameState.run.get("schema", -1)) != checkpoint_schema:
+			return false
+	return true
 
 
 func _restore_checkpoint() -> void:
 	checkpoint_index = int(_checkpoint.get("index", -1))
-	var m := get_node_or_null("Spawns/" + checkpoints[checkpoint_index]) as Node3D
-	if m != null:
-		player.global_transform = m.global_transform
+	if not _skip_place_restore():
+		var marker := str(_checkpoint.get("marker", ""))
+		if marker == "" and checkpoint_index >= 0 and checkpoint_index < checkpoints.size():
+			marker = checkpoints[checkpoint_index]
+		if marker != "":
+			var m := get_node_or_null("Spawns/" + marker) as Node3D
+			if m != null:
+				player.global_transform = m.global_transform
+	_restore_satchel()
+	if not _skip_place_restore():
+		fade_from_black()
+
+
+## The office sits the boy itself; a checkpoint must not move him off the chair.
+func _skip_place_restore() -> bool:
+	return false
+
+
+func _restore_satchel() -> void:
 	_taken.assign(_checkpoint.get("taken", []))
 	for path in _taken:
-		var n := get_node_or_null(NodePath(path))
+		var n := _pickup_nodes.get(path) as Node
 		if n != null:
 			n.queue_free()
 	for entry in _checkpoint.get("items", []):
@@ -264,7 +347,6 @@ func _restore_checkpoint() -> void:
 	if player.wound != null:
 		player.wound.set_bleeding(bool(_checkpoint.get("bleeding", false)),
 				float(_checkpoint.get("bled_for", 0.0)))
-	fade_from_black()
 
 
 ## The picture comes up out of black (a checkpoint, a second try).
@@ -544,6 +626,7 @@ func _on_reached_forest() -> void:
 	if _ending:
 		return
 	_ending = true
+	GameState.clear_run()
 	var t := create_tween()
 	t.tween_interval(2.0)
 	t.tween_property(fade, "modulate:a", 1.0, 2.5)

@@ -87,6 +87,8 @@ func _run() -> void:
 	check(await wait_scene(MENU), "the main menu opens")
 	var menu := get_tree().current_scene
 	check(not menu.continue_button.visible, "a first start offers no «Продолжить»")
+	for button in menu.act_buttons:
+		check(not button.disabled, "all acts are accessible before the first playthrough")
 	var stamp := menu.get_node_or_null("BuildStamp") as Label
 	check(stamp != null and stamp.text.contains(str(ProjectSettings.get_setting("application/config/version")))
 			and menu.get_rect().encloses(stamp.get_rect()), "version and content rating fit the main menu")
@@ -105,6 +107,17 @@ func _run() -> void:
 		check(GameState.reached == i + 1 and GameState.last_act == i, "progress marks act %d" % (i + 1),
 				[GameState.reached, GameState.last_act])
 		check(not get_tree().paused, "the act starts unpaused")
+		var guide := level.get_node_or_null("ActGuide/Hints") as Control
+		check(guide != null and guide.mouse_filter == Control.MOUSE_FILTER_IGNORE, "guide never captures the mouse")
+		check(level.has_node("FieldScenery") and level.player.camera.has_node("ReachGesture"), "visual detail attached")
+		var score := level.get_node_or_null("Undertone") as AudioStreamPlayer
+		check(score != null and score.bus == Sfx.WORLD_BUS and score.stream is AudioStreamWAV,
+				"music does not require the optional MP3 directory")
+		if guide != null:
+			GameState.settings["act1_hints"] = false
+			guide.call("_process", 0.0)
+			check(not guide.visible, "disabled guide stays hidden")
+			GameState.settings["act1_hints"] = true
 		if i == 1:
 			# Pause, restart the act: the same act again, unpaused.
 			PauseMenu.open()
@@ -128,6 +141,43 @@ func _run() -> void:
 			check(await wait_scene(path, 20.0, old_id), "«Начать акт заново» reloads the act")
 			check(not get_tree().paused and not PauseMenu.is_open, "and the game runs again")
 			level = get_tree().current_scene as LevelBase
+			# A quit in the middle of the act comes back to the field, from the file.
+			var field := level.get_node_or_null("Spawns/Field") as Node3D
+			check(field != null, "Act II has the field to come back to")
+			if field != null:
+				var field_at := field.global_position
+				level.save_checkpoint(1)
+				LevelBase._checkpoint = {}
+				LevelBase._resume_after_intro = false
+				TraumaEcho.forget_all()
+				GameState.load_progress()
+				check(str((GameState.run.get("checkpoint", {}) as Dictionary).get("marker", "")) == "Field",
+						"the field checkpoint is in the file", GameState.run.get("checkpoint", {}))
+				get_tree().change_scene_to_file(MENU)
+				check(await wait_scene(MENU), "the menu opens over a mid-act save")
+				menu = get_tree().current_scene
+				check(menu.continue_button.text.contains("поле"),
+						"«Продолжить» names the field", menu.continue_button.text)
+				menu.continue_button.pressed.emit()
+				check(await wait_scene(path), "«Продолжить» returns to Act II", current_path())
+				level = get_tree().current_scene as LevelBase
+				var back := level.player.global_position.distance_to(field_at)
+				check(back < 1.5 and level.checkpoint_index == 1, "the boy is back at the field", back)
+				var bad := GameState.run.duplicate(true)
+				bad.checkpoint.items = [["res://assets/data/items/../fake.tres", 1]]
+				check(GameState.sanitize({"run": bad}, []).run.is_empty(), "a path outside items is rejected")
+				bad = GameState.run.duplicate(true)
+				bad.checkpoint.marker = "../Player"
+				check(GameState.sanitize({"run": bad}, []).run.is_empty(), "a forged spawn is rejected")
+				PauseMenu.open()
+				PauseMenu.to_main_menu()
+				check(await wait_scene(MENU), "back to the menu after resume")
+				menu = get_tree().current_scene
+				menu.start_act(i)
+				check(await wait_scene(path), "choosing the same act starts it afresh")
+				level = get_tree().current_scene as LevelBase
+				check(not level.resumed and level.checkpoint_index == -1 and GameState.run.is_empty(),
+						"choosing an act clears the checkpoint")
 		# The act's ending leads to the next scene by itself.
 		if i == 1:
 			# Paused on the end card, the next scene waits for the game to go on

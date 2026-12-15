@@ -1,0 +1,250 @@
+extends Node3D
+## Ground cover and airborne detail. Purely visual, on the same flat ground as
+## the three act layouts. No collision, navigation, shadows or visibility logic.
+## The two materials belong to this level so the clock stops during a pause.
+
+const BEND := """
+shader_type spatial;
+render_mode world_vertex_coords, cull_disabled, specular_disabled;
+uniform float seconds = 0.0;
+
+void vertex() {
+	// Sample a travelling gust at the clump, not once per blade corner.
+	vec2 p = MODEL_MATRIX[3].xz;
+	float broad = sin(dot(p, vec2(0.52, -0.23)) - 1.65 * seconds);
+	float ripple = sin(dot(p, vec2(1.27, 0.92)) - 3.1 * seconds);
+	float lean = 0.14 + 0.17 * broad + 0.07 * ripple;
+	float h = max(0.0, VERTEX.y - MODEL_MATRIX[3].y);
+	VERTEX.xz += vec2(lean, -0.36 * lean + 0.06 * ripple) * h * UV.y;
+	VERTEX.y -= 0.5 * lean * lean * h * UV.y;
+}
+
+void fragment() {
+	ALBEDO = vec3(UV.x * mix(0.36, 1.0, UV.y));
+	ROUGHNESS = 1.0;
+}
+"""
+
+const FALL := """
+shader_type spatial;
+render_mode world_vertex_coords, cull_disabled, specular_disabled;
+uniform float seconds = 0.0;
+uniform float height;
+uniform float travel;
+uniform float period = 1.0;
+uniform float shade;
+
+void vertex() {
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	float t = fract(INSTANCE_CUSTOM.x + seconds * (0.8 + 0.4 * INSTANCE_CUSTOM.y) / period);
+	float a = 15.0 * t + 6.28 * INSTANCE_CUSTOM.z;
+	float curl = sin(a);
+	float roll = 0.88 * curl;
+	float s = sin(roll);
+	float c = cos(roll);
+	vec3 wing = VERTEX - origin;
+	wing.xy = mat2(vec2(c, s), vec2(-s, c)) * wing.xy;
+	NORMAL.xy = mat2(vec2(c, s), vec2(-s, c)) * NORMAL.xy;
+	// Shrink at both ends instead of dissolving through a transparent pass.
+	float extent = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.83, 1.0, t));
+	VERTEX = origin + wing * extent;
+	VERTEX.y += height * (1.0 - t + 0.032 * curl);
+	VERTEX.xz += travel * vec2(t - 0.5 + 0.18 * curl, 0.19 * cos(a));
+}
+
+void fragment() {
+	ALBEDO = vec3(shade);
+	ROUGHNESS = 1.0;
+}
+"""
+
+static var _tuft: ArrayMesh
+static var _flake: ArrayMesh
+var _grass: ShaderMaterial
+var _air: ShaderMaterial
+var _drift: MultiMeshInstance3D
+var _act := -1
+var _elapsed := 0.0
+var _rng := RandomNumberGenerator.new()
+
+
+func attach(level: LevelBase) -> void:
+	_act = GameState.act_index(level.scene_file_path)
+	if _act < 0 or _act > 2 or level.has_node("FieldScenery"):
+		free()
+		return
+	name = "FieldScenery"
+	level.add_child(self)
+	GameState.settings_changed.connect(_apply_settings)
+	_apply_settings()
+
+
+func _apply_settings() -> void:
+	visible = GameState.flag("scenery")
+	if visible and _grass == null:
+		_plant()
+	var moving := visible and not GameState.flag("reduce_motion")
+	if _drift != null:
+		_drift.visible = moving
+	set_process(moving)
+
+
+func _process(delta: float) -> void:
+	_elapsed += delta
+	_grass.set_shader_parameter("seconds", _elapsed)
+	_air.set_shader_parameter("seconds", _elapsed)
+
+
+func _plant() -> void:
+	if _tuft == null:
+		_tuft = _make_tuft()
+		_flake = _make_flake()
+	_rng.seed = 30593 + _act
+	_grass = _material(BEND)
+	_air = _material(FALL)
+	match _act:
+		0:
+			# Short weeds under the windows. Leave the whole doorway clear.
+			_band(Rect2(-3.1, 2.27, 3.3, 0.52), 12, 0.82)
+			_band(Rect2(-4.46, 2.7, 0.72, 6.5), 14, 0.92)
+			_band(Rect2(-11.5, 3.0, 5.2, 1.9), 14, 0.74)
+			_band(Rect2(-6.3, -9, 8.6, 10), 53, 0.66)
+			_band(Rect2(2.84, -28, 0.67, 30), 54, 0.89)
+			_band(Rect2(8.54, -26, 3.8, 18), 35, 0.92)
+			_band(Rect2(-21, -25, 22, 15), 115, 1.08)
+			_band(Rect2(-23, -38, 25, 12), 116, 1.13)
+			_band(Rect2(9, -38, 12, 11), 58, 1.0)
+			# Fine dust confined to the lamplight over the table.
+			_fall(Rect2(-2.16, 6.25, 1.42, 1.56), 0.93, 1.51, 0.28, 14.0, 0.009, 0.53, 44)
+		1:
+			# Bare ash around the stoves. No ground cover in the field,
+			# at the gap in the fence or across the crossroads.
+			for x in [-4.25, 2.68]:
+				_band(Rect2(x, -14, 1.54, 24), 52, 1.06)
+				_band(Rect2(x, -38, 1.54, 23), 36, 0.72)
+				_band(Rect2(x, -124, 1.54, 34), 44, 0.77)
+			_band(Rect2(11.9, -27, 9.5, 32), 83, 0.91)
+			_band(Rect2(18, -124, 11, 33), 86, 0.88)
+			_band(Rect2(-12, -156, 9, 24), 83, 1.12)
+			_band(Rect2(3, -156, 21, 24), 107, 1.05)
+			_fall(Rect2(-2.5, -36, 5, 23), 0.14, 4.7, 2.8, 9.0, 0.029, 0.2, 74)
+		2:
+			# Forest path, then low stubble by the houses and taller sedge
+			# beyond the final gate. Keep the centre of the road bare.
+			for x in [-6.0, 2.0]:
+				_band(Rect2(x, -38, 4, 40), 143, 1.04)
+			_band(Rect2(-5.83, -99, 1.54, 49), 62, 0.56)
+			_band(Rect2(2.01, -99, 1.4, 49), 58, 0.5)
+			_band(Rect2(-14, -132, 12, 25), 110, 0.98)
+			_band(Rect2(2.1, -132, 21, 25), 142, 1.03)
+			_fall(Rect2(-4.7, -33, 8, 33), 0.15, 5.2, 2.8, 8.5, 0.087, 0.13, 61)
+
+
+static func _material(source: String) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = source
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	return mat
+
+
+## One draw per patch. Grow groups of four tufts to leave irregular gaps.
+func _band(area: Rect2, clusters: int, height: float) -> void:
+	var batch := _batch(_tuft, _grass, clusters * 4, 0.34)
+	for i in clusters:
+		var centre := area.position + area.size * Vector2(_rng.randf(), _rng.randf())
+		var vigour := _rng.randf_range(0.46, 1.12) * height
+		for j in 4:
+			var delta_p := Vector2.from_angle(_rng.randf() * TAU) * (j * 0.23)
+			var p := (centre + delta_p).clamp(area.position, area.end)
+			var basis := Basis(Vector3.UP, _rng.randf_range(0.0, TAU))
+			var width := _rng.randf_range(0.72, 1.36)
+			var stretch := Vector3(width, vigour * _rng.randf_range(0.62, 1.03), width)
+			batch.set_instance_transform(i * 4 + j, Transform3D(basis.scaled(stretch), Vector3(p.x, 0, p.y)))
+
+
+func _fall(area: Rect2, floor_y: float, height: float, travel: float, period: float,
+		span: float, shade: float, count: int) -> void:
+	_air.set_shader_parameter("height", height)
+	_air.set_shader_parameter("travel", travel)
+	_air.set_shader_parameter("period", period)
+	_air.set_shader_parameter("shade", shade)
+	var batch := _batch(_flake, _air, count, height + travel, true)
+	for i in count:
+		var p := area.position + area.size * Vector2(_rng.randf(), _rng.randf())
+		var basis := Basis(Vector3.UP, _rng.randf_range(0.0, TAU))
+		var scale_factor := span * _rng.randf_range(0.52, 1.07)
+		batch.set_instance_transform(i, Transform3D(basis.scaled(Vector3.ONE * scale_factor), Vector3(p.x, floor_y, p.y)))
+		batch.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), _rng.randf(), 1.0))
+
+
+func _batch(mesh: Mesh, mat: ShaderMaterial, count: int, margin: float, air := false) -> MultiMesh:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_custom_data = air
+	batch.mesh = mesh
+	batch.instance_count = count
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = batch
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	node.extra_cull_margin = margin
+	if air:
+		_drift = node
+		node.name = "Drift"
+	add_child(node)
+	return batch
+
+
+## A kinked ribbon per blade, with broader seed heads on the tall stems.
+## UV.x stores linear reflectance, UV.y the bend weight (zero at the root).
+static func _make_tuft() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 58316
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 16:
+		var d := Vector3.RIGHT.rotated(Vector3.UP, i * 2.4)
+		var side := d.cross(Vector3.UP)
+		var root := d * rng.randf_range(0.015, 0.16) - Vector3.UP * 0.012
+		var reed := i % 7 == 0
+		var h := rng.randf_range(0.32, 0.45) if reed else rng.randf_range(0.11, 0.29)
+		var lean := rng.randf_range(0.035, 0.09) if reed else rng.randf_range(0.08, 0.19)
+		var width := 0.006 if reed else rng.randf_range(0.009, 0.018)
+		var tone := rng.randf_range(0.047, 0.17)
+		var joint := root + Vector3.UP * h * 0.63 + d * lean * 0.3
+		var tip := root + Vector3.UP * h + d * lean
+		var a := root - side * width
+		var b := root + side * width
+		var c := joint - side * width * 0.66
+		var e := joint + side * width * 0.66
+		_face(st, a, b, c, tone, Vector3(0, 0, 0.58))
+		_face(st, b, e, c, tone, Vector3(0, 0.58, 0.58))
+		_face(st, c, e, tip, tone, Vector3(0.58, 0.58, 1))
+		if reed:
+			var head := tip.lerp(joint, 0.33)
+			var husk := side * 0.016
+			_face(st, head - husk, head + husk, tip, 0.23, Vector3(0.86, 0.86, 1))
+			_face(st, head - husk, head + husk, tip.lerp(joint, 0.54), 0.19, Vector3(0.86, 0.86, 0.77))
+	return st.commit()
+
+
+static func _make_flake() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var a := Vector3(0, 0, 0.47)
+	var b := Vector3(0, -0.08, -0.53)
+	_face(st, a, b, Vector3(-0.3, 0.17, 0.09), 0.0, Vector3.ZERO)
+	_face(st, b, a, Vector3(0.32, 0.09, -0.03), 0.0, Vector3.ZERO)
+	return st.commit()
+
+
+static func _face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tone: float, weights: Vector3) -> void:
+	st.set_normal((c - a).cross(b - a).normalized())
+	st.set_uv(Vector2(tone, weights.x))
+	st.add_vertex(a)
+	st.set_uv(Vector2(tone, weights.y))
+	st.add_vertex(b)
+	st.set_uv(Vector2(tone, weights.z))
+	st.add_vertex(c)

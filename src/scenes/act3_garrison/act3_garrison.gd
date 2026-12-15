@@ -72,12 +72,16 @@ func _start_story(full: bool) -> void:
 	for t in scout_targets():
 		t.active = false
 		t.fixed.connect(_on_scouted)
+	if resumed and _checkpoint.get("scene", "") == scene_file_path and _checkpoint.erase("from_disk"):
+		var state := _run_story()
+		_saved = state if state.get("stage", "") == "INTERROGATION" else {}
 	if resumed and not _saved.is_empty():
 		chosen_pass = str(_saved.get("pass", ""))
 		_begin_interrogation(float(_saved.get("suspicion", SUSPICION_DETAINED)), false)
 		return
 	_saved = {}
-	SceneMusic.start(self, "dugout")
+	if not resumed or _run_story().get("stage", "") in ["DUGOUT", "ROAD"]:
+		SceneMusic.start(self, "dugout")
 	if full:
 		_opening()
 
@@ -127,6 +131,7 @@ func _on_pass_chosen(id: String) -> void:
 	chosen_pass = id
 	if not Inventory.has_item(PASS_ITEM.id):
 		Inventory.add_item(PASS_ITEM)
+	remember_place("Start")
 
 
 func _on_checkpoint(body: Node3D) -> void:
@@ -153,6 +158,7 @@ func _checkpoint_verdict() -> void:
 		stage = Stage.GARRISON
 		for t in scout_targets():
 			t.active = true
+		remember_place("Garrison")
 	else:
 		_say(str(briefing.get("checkpoint_fail", "")))
 		_detain(SUSPICION_NO_PASS if p.is_empty() else SUSPICION_BAD_PASS)
@@ -161,6 +167,8 @@ func _checkpoint_verdict() -> void:
 func _on_scouted(t: GazeTarget) -> void:
 	if not scouted.has(t.name):
 		scouted.append(t.name)
+		if stage == Stage.GARRISON:
+			remember_place("Garrison")
 
 
 func _physics_process(delta: float) -> void:
@@ -214,6 +222,8 @@ func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 	SceneMusic.fade_out(self)
 	stage = Stage.INTERROGATION
 	_saved = {"suspicion": suspicion, "pass": chosen_pass}
+	if with_fade:
+		remember_place("Checkpoint")
 	for t in scout_targets():
 		t.active = false
 	var p := chosen_pass_data()
@@ -227,6 +237,7 @@ func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 func _on_released() -> void:
 	stage = Stage.RELEASED
 	_saved = {}
+	remember_place("Released")
 	var t := create_tween()
 	t.tween_interval(1.0)
 	t.tween_property(fade, "modulate:a", 1.0, 1.2)
@@ -247,6 +258,51 @@ func _on_failed() -> void:
 	t.tween_property(fade, "modulate:a", 1.0, 2.0)
 	t.tween_interval(1.5)
 	t.tween_callback(get_tree().reload_current_scene)
+
+
+func guide_stage() -> String:
+	return str(Stage.keys()[stage])
+
+
+func _story_state() -> Dictionary:
+	return {
+		"stage": Stage.keys()[stage],
+		"pass": chosen_pass,
+		"scouted": scouted.duplicate(),
+		"suspicion": float(_saved.get("suspicion", 0.0)),
+	}
+
+
+func _skip_place_restore() -> bool:
+	return stage == Stage.INTERROGATION
+
+
+func _apply_story_state(state: Dictionary) -> void:
+	if state.is_empty() or (stage == Stage.INTERROGATION and state.get("stage", "") != "INTERROGATION"):
+		return
+	var keys := Stage.keys()
+	var idx := keys.find(str(state.get("stage", "")))
+	if idx < 0:
+		return
+	stage = idx as Stage
+	chosen_pass = str(state.get("pass", chosen_pass))
+	scouted.clear()
+	for id in state.get("scouted", []):
+		if typeof(id) == TYPE_STRING and not scouted.has(id) and id in ["Trucks", "Drums", "GunNest"]:
+			scouted.append(id)
+	if chosen_pass != "" and not Inventory.has_item(PASS_ITEM.id):
+		Inventory.add_item(PASS_ITEM)
+	if stage == Stage.RELEASED:
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if is_ancestor_of(enemy):
+				(enemy as Enemy).stand_down()
+	if stage == Stage.GARRISON or stage == Stage.RELEASED:
+		layout.call("open_barrier")
+	if stage == Stage.GARRISON:
+		for t in scout_targets():
+			t.active = true
+			if scouted.has(t.name):
+				t.done = true
 
 
 ## --open-passes             the pass check view
@@ -272,6 +328,12 @@ func _debug_arg(key: String, value: String) -> void:
 			interrogation._set_illusion(value.to_float())
 		"reveal":
 			interrogation._set_illusion(0.0)
+
+
+func _on_reached_forest() -> void:
+	if not _ending and not next_level.is_empty():
+		GameState.last_observations = scouted.size()
+	super._on_reached_forest()
 
 
 func _end_card_text() -> String:

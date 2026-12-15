@@ -1,6 +1,6 @@
 extends Control
 ## Main menu (the game's main scene): continue from the last act, a new
-## game, the acts reached so far, the Witness Archive of everything found,
+## game, all three acts, the Witness Archive of everything found,
 ## settings, exit. Black and white with archive film grain.
 ## Before the first game it opens on the brightness screen (BrightnessPanel).
 ## Renders: `-- --demo-progress` (GameState), `-- --show-controls`,
@@ -61,7 +61,20 @@ func _unhandled_input(event: InputEvent) -> void:
 func start_act(i: int) -> void:
 	if not GameState.is_open(i):
 		return
+	# A chosen act, and «Новая игра», start from the beginning of it.
+	GameState.clear_run()
+	LevelBase._checkpoint = {}
+	LevelBase._resume_after_intro = false
+	LevelBase._retry_opening = false
+	TraumaEcho.forget_all()
 	get_tree().change_scene_to_file(GameState.ACTS[i].scene)
+
+
+func _continue_game() -> void:
+	if GameState.has_resumable_run():
+		GameState.resume_run()
+	else:
+		start_act(clampi(GameState.last_act, 0, GameState.reached - 1))
 
 
 func _build() -> void:
@@ -101,10 +114,9 @@ func _build() -> void:
 		stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	_main = _column()
-	var last := clampi(GameState.last_act, 0, GameState.reached - 1)
-	continue_button = MenuStyle.button("Продолжить: " + str(GameState.ACTS[last].title))
-	continue_button.pressed.connect(start_act.bind(last))
-	continue_button.visible = GameState.reached > 1 or GameState.last_act > 0
+	continue_button = MenuStyle.button(GameState.continue_title())
+	continue_button.pressed.connect(_continue_game)
+	continue_button.visible = GameState.reached > 1 or GameState.last_act > 0 or GameState.has_resumable_run()
 	_main.add_child(continue_button)
 	var new_game := MenuStyle.button("Новая игра")
 	new_game.pressed.connect(start_act.bind(0))
@@ -124,6 +136,7 @@ func _build() -> void:
 	_main.add_child(quit)
 
 	_acts = _column()
+	_acts.add_child(MenuStyle.label("Можно начать с любого акта", 26, MenuStyle.BRIGHT))
 	for i in GameState.ACTS.size():
 		var b := MenuStyle.button(str(GameState.ACTS[i].title))
 		b.disabled = not GameState.is_open(i)

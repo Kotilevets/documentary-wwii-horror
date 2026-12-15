@@ -22,8 +22,13 @@ func _ready() -> void:
 
 
 func _bake() -> void:
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
 	for i in settle_frames:
-		await get_tree().physics_frame
+		await tree.physics_frame
+		if not is_inside_tree() or get_tree() != tree:
+			return
 	var nm := NavigationMesh.new()
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = 1 | Stealth.SEE_THROUGH_LAYER
@@ -42,7 +47,9 @@ func _bake() -> void:
 		probe = to_global(nm.get_vertices()[nm.get_polygon(0)[0]])
 	var map := get_navigation_map()
 	for i in 600:
-		await get_tree().physics_frame
+		await tree.physics_frame
+		if not is_inside_tree() or get_tree() != tree:
+			return
 		if nm.get_polygon_count() == 0:
 			break
 		if (NavigationServer3D.map_get_iteration_id(map) > 0
