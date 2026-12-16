@@ -53,6 +53,11 @@ func _run() -> void:
 		await _frames(2)
 		_check(guide.visible and not scenery.visible, "guide and scenery are independent")
 		GameState.set_setting("scenery", true)
+		preload("res://tools/check_score.gd").check(level, _check)
+		preload("res://tools/check_gesture.gd").check(level, _check)
+		preload("res://tools/check_field_art.gd").check(level, _check)
+		preload("res://tools/check_epilogue.gd").check(level, _check)
+		await _quality(level, i)
 		if i == 0:
 			await _village(level)
 		elif i == 1:
@@ -67,6 +72,54 @@ func _run() -> void:
 	await get_tree().create_timer(0.45, true, false, true).timeout
 	print("PRESENTATION failures ", failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func _quality(level: LevelBase, act: int) -> void:
+	var world := level.get_node("Environment") as WorldEnvironment
+	var env := world.environment
+	var initial := env.fog_density
+	var ui_size := get_viewport().get_visible_rect().size
+	var scoped := true
+	Stealth._scan_lights()
+	for light in Stealth._lights:
+		scoped = scoped and not light.has_meta(&"visual_bounce")
+	_check(scoped, "decorative light never changes game exposure")
+	for mode in [2, 0, 1]:
+		GameState.set_setting("graphics_quality", mode)
+		await _frames(3)
+		var detail: bool = mode == 2
+		var scale_factor := 0.8 if mode == 0 else 1.0
+		_check(env.volumetric_fog_enabled == detail and env.ssao_enabled == detail and env.ssr_enabled == detail
+				and is_equal_approx(get_viewport().scaling_3d_scale, scale_factor)
+				and get_viewport().get_visible_rect().size == ui_size, "act %d graphics mode %d keeps the HUD native" % [act + 1, mode])
+	_check(is_equal_approx(initial, env.fog_density), "quality round trip restores the original mist")
+	if act == 2:
+		var actor := level.get_node("OfficeScene/Investigator/Visual")
+		for part in ["Coat", "LegL", "ArmR", "Head", "Cap"]:
+			var mi := actor.get_node(NodePath(part)) as MeshInstance3D
+			_check(mi.mesh is ArrayMesh and mi.mesh.get_surface_count() == 1
+					and mi.mesh.get_aabb().size.y > 0, "shaped mesh under the shell " + part)
+	if act != 0:
+		return
+	PauseMenu.open()
+	PauseMenu._show_settings()
+	await _frames(3)
+	var settings := PauseMenu._settings
+	_check(PauseMenu._root.get_global_rect().encloses(settings._back.get_global_rect())
+			and settings._quality.is_visible_in_tree(), "all settings fit with the graphics selector")
+	settings._quality.pressed.emit()
+	_check(GameState.graphics_quality() == 2 and settings._quality.text.contains("Высокий"), "the menu applies graphics live")
+	settings._quality.pressed.emit()
+	_check(GameState.graphics_quality() == 0, "the selector wraps to economy")
+	settings._quality.pressed.emit()
+	PauseMenu._show_list()
+	PauseMenu.close()
+	var disk: Dictionary = GameState.read_progress(GameState.save_path)
+	_check(disk.settings.graphics_quality == 1, "graphics choice persisted")
+	for bad in [-1, 3, 1.5, "high", true]:
+		var data := GameState.sanitize({"settings": {"graphics_quality": bad}}, [])
+		_check(data.settings.graphics_quality == 1, "invalid quality %s defaults to normal" % str(bad))
+	await _frames(2)
 
 
 func _menu_archive() -> void:
@@ -116,6 +169,7 @@ func _menu_archive() -> void:
 				"source tab is readable on leaf %d" % (i + 1))
 		if i < 2:
 			reader._next.pressed.emit()
+	preload("res://tools/check_album.gd").check(reader, _check)
 	reader.close()
 	menu.queue_free()
 	await _frames(2)

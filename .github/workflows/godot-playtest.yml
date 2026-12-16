@@ -1,9 +1,10 @@
-name: Godot playtest
+name: Godot source tests
 on:
   push:
     branches:
-      - codex/wwii-0.2.0-alpha
+      - codex/wwii-gameplay-work
     paths:
+      - '.github/workflows/godot-playtest.yml'
       - 'src/**'
       - 'assets/**'
       - 'tests/**'
@@ -24,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [smoke, units, playthrough]
+        suite: [source, units, playthrough]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -40,6 +41,6 @@ jobs:
           unzip -q godot.zip "$bin"
           chmod +x "$bin"
           echo "GODOT=$RUNNER_TEMP/$bin" >> "$GITHUB_ENV"
-      - name: Import, test and verify the Windows pack
+      - name: Run tests from source without exporting
         shell: bash
         run: bash tools/check_alpha.sh "${{ matrix.suite }}"

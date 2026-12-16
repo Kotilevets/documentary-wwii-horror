@@ -1,9 +1,9 @@
 class_name ArchiveUI
 extends CanvasLayer
 ## "Witness Archive" (docs/GAMEPLAY_AND_SHADERS.md, section 3).
-## Document inspection: a clean realistic "scan" with no distortion
-## (Perception suppression), tabs "Документ" / "Архивная справка".
-## Journal (J): list of collected documents.
+## A two-page album. The index never reveals missing titles. The reader
+## shows the document, provenance and an optional verified scan without
+## perception effects. Only presentation changes when the order changes.
 ## The game is paused while it is open.
 
 signal opened
@@ -12,6 +12,25 @@ signal closed
 const PAPER := Color(0.92, 0.90, 0.85)
 const INK := Color(0.08, 0.08, 0.08)
 const INK_FAINT := Color(0.35, 0.35, 0.35)
+
+const MARK := Color("345650")
+
+# A single ribbon travels with the player through scenes. It is not a
+# settings key or save entry. A profile that lacks this leaf cannot see it.
+static var _bookmark := ""
+
+var _spread: Control
+var _total: Label
+var _by_act: Label
+var _order: Button
+var _pin: Button
+var _jump: Button
+var _ribbon: ColorRect
+var _preview: RichTextLabel
+var _read: Button
+var _close_button: Button
+var _by_date := false
+var _available: Array[String] = []
 
 var is_open := false
 ## In a level closing the archive returns the mouse to the look; in the
@@ -42,6 +61,22 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_open:
 		return
+	if _tabs.visible and _tabs.current_tab < 2:
+		var step := 0
+		if event.is_action_pressed("ui_page_up"):
+			step = -1
+		elif event.is_action_pressed("ui_page_down"):
+			step = 1
+		elif event is InputEventJoypadButton and event.pressed:
+			if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+				step = -1
+			elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+				step = 1
+		if step != 0:
+			var page := _doc_text if _tabs.current_tab == 0 else _note_text
+			page.get_v_scroll_bar().value += step * page.size.y * 0.8
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("archive_journal") \
 			or event.is_action_pressed("interact"):
 		if Flicker.allow_swap():  # the paper comes and goes no faster than a flash can bear
@@ -54,15 +89,9 @@ func open_document(document_id: String) -> void:
 	if doc.is_empty():
 		push_error("ArchiveUI: unknown document %s" % document_id)
 		return
-	current_document = document_id
 	_collect()
-	var i := _journal_ids.find(document_id)
-	_caption.text = "Архив свидетеля"
-	if i >= 0:
-		_caption.text += "     ·     Лист %d из %d" % [i + 1, _journal_ids.size()]
-	_prev.visible = i > 0
-	_next.visible = i >= 0 and i + 1 < _journal_ids.size()
-	_index.visible = true
+	current_document = document_id
+	_show_leaf(document_id)
 	_doc_text.text = render_document(doc)
 	_note_text.text = render_archive_note(doc)
 	_tabs.current_tab = 0
@@ -70,7 +99,6 @@ func open_document(document_id: String) -> void:
 	_scan.texture = load(path) as Texture2D if not doc.get("excerpt", false) and _verified(doc) and ResourceLoader.exists(path, "Texture2D") else null
 	_tabs.set_tab_hidden(_scan.get_index(), _scan.texture == null)
 	_tabs.visible = true
-	_journal.visible = false
 	if not is_open:
 		_show()
 	_doc_text.scroll_to_line(0)
@@ -79,11 +107,127 @@ func open_document(document_id: String) -> void:
 
 
 func _collect() -> void:
-	_journal_ids.clear()
+	var ids: Array[String] = []
 	for id in GameState.archive:
 		var doc := ArchiveDB.get_document(id)
-		if not doc.is_empty() and doc.get("type") != "reference":
-			_journal_ids.append(id)
+		if not doc.is_empty() and doc.get("type") != "reference" and not ids.has(id):
+			ids.append(id)
+	if _by_date:
+		ids.sort_custom(_older)
+	if not ids.has(_bookmark):
+		_bookmark = ""
+	if _available.is_empty():
+		_available = GameState.collectible_documents()
+	_update_progress(ids)
+	if ids.size() < 2:
+		_by_date = false
+	_order.disabled = ids.size() < 2
+	_order.text = "Вернуть порядок находок" if _by_date else "Расположить по дате"
+	if _journal_ids == ids:
+		return
+	_journal_ids = ids
+	_journal.clear()
+	for i in ids.size():
+		var doc := ArchiveDB.get_document(ids[i])
+		var title := _loc(doc.get("title", {}), ids[i])
+		var stamp := _date_key(ids[i]).left(4)
+		_journal.add_item("%02d    %s    %s" % [i + 1, stamp if stamp != "" else "    —  ", title])
+		_journal.set_item_tooltip(i, title)
+
+
+func _update_progress(ids: Array[String]) -> void:
+	var lines := PackedStringArray()
+	var found := 0
+	var total := 0
+	for i in GameState.ACTS.size():
+		var owned := 0
+		var count := 0
+		for id in _available:
+			var doc := ArchiveDB.get_document(id)
+			if int(doc.get("act", 0)) == i + 1 and doc.get("type") != "reference":
+				count += 1
+				owned += int(ids.has(id))
+		if count > 0:
+			lines.append("%s     ·     %d из %d" % [GameState.ACTS[i].title, owned, count])
+			total += count
+			found += owned
+	_total.text = "Найдено %d из %d" % [found, total] if total > 0 else "Найдено %d" % ids.size()
+	_by_act.text = "\n".join(lines)
+	_by_act.visible = not lines.is_empty()
+
+
+# Dates on references or props do not date the objects in the game.
+static func _date_key(id: String) -> String:
+	var doc := ArchiveDB.get_document(id)
+	return str(doc.get("date", "")) if _verified(doc) else ""
+
+
+static func _older(a: String, b: String) -> bool:
+	var x := _date_key(a)
+	var y := _date_key(b)
+	if x == y:
+		return GameState.archive.find(a) < GameState.archive.find(b)
+	return not x.is_empty() and (y.is_empty() or x < y)
+
+
+func _selected_id() -> String:
+	var indices := _journal.get_selected_items()
+	return "" if indices.is_empty() else _journal_ids[indices[0]]
+
+
+func _order_changed() -> void:
+	var id := _selected_id()
+	_by_date = not _by_date
+	_collect()
+	if not current_document.is_empty():
+		_show_leaf(current_document)
+	else:
+		_preview_leaf(_journal_ids.find(id))
+
+
+func _toggle_bookmark() -> void:
+	if not _journal_ids.has(current_document):
+		return
+	_bookmark = "" if _bookmark == current_document else current_document
+	_update_ribbon()
+
+
+func _jump_to_bookmark() -> void:
+	if not _bookmark.is_empty() and GameState.archive.has(_bookmark):
+		open_document(_bookmark)
+
+
+func _update_ribbon() -> void:
+	var at := _journal_ids.find(_bookmark)
+	var marked := at >= 0 and _bookmark == current_document
+	_ribbon.visible = marked
+	_pin.visible = _journal_ids.has(current_document)
+	_pin.text = "Убрать закладку" if marked else "Заложить лист"
+	_jump.text = "К закладке     ·     Лист %02d" % (at + 1) if at >= 0 else "Закладки пока нет"
+	_jump.disabled = at < 0 or marked
+
+
+func _select_row(i: int) -> void:
+	if i < 0 or i >= _journal_ids.size():
+		_journal.deselect_all()
+		return
+	if not _journal.is_selected(i):
+		_journal.select(i)
+	_journal.ensure_current_is_visible()
+
+
+func _show_leaf(id: String) -> void:
+	var i := _journal_ids.find(id)
+	_select_row(i)
+	_caption.text = "Документ"
+	if i >= 0:
+		_caption.text = "Лист %02d из %02d" % [i + 1, _journal_ids.size()]
+	_prev.visible = i > 0
+	_next.visible = i >= 0 and i + 1 < _journal_ids.size()
+	_index.visible = true
+	_preview.hide()
+	_read.hide()
+	_update_ribbon()
 
 
 func open_journal() -> void:
@@ -94,27 +238,52 @@ func open_journal() -> void:
 
 
 func _show_index() -> void:
+	var id := current_document if not current_document.is_empty() else _selected_id()
 	_collect()
-	_journal.clear()
-	for id in _journal_ids:
-		var doc := ArchiveDB.get_document(id)
-		var title := _loc(doc.get("title", {}), id)
-		_journal.add_item("Акт %d    ·    %s" % [int(doc.act), title])
-	_caption.text = "Архив свидетеля     ·     Найдено %d" % _journal_ids.size()
-	if _journal_ids.is_empty():
-		_caption.text = "Здесь появятся найденные документы"
-	_prev.visible = false
-	_next.visible = false
-	_index.visible = false
-	_tabs.visible = false
-	_journal.visible = true
+	_preview_leaf(_journal_ids.find(id))
 	if not is_open:
 		_show()
 	if not _journal_ids.is_empty():
-		_journal.select(maxi(0, _journal_ids.find(current_document)))
-		_journal.ensure_current_is_visible()
 		_journal.grab_focus()
+	else:
+		_close_button.grab_focus()
+
+
+func _preview_leaf(i: int) -> void:
 	current_document = ""
+	_tabs.hide()
+	_prev.hide()
+	_next.hide()
+	_index.hide()
+	_read.visible = not _journal_ids.is_empty()
+	_preview.show()
+	_update_ribbon()
+	if _journal_ids.is_empty():
+		_caption.text = "Оглавление"
+		_preview.text = "Здесь появятся найденные документы. Их можно будет перечитать в любом акте."
+		return
+	i = clampi(i, 0, _journal_ids.size() - 1)
+	_select_row(i)
+	var doc := ArchiveDB.get_document(_journal_ids[i])
+	var act := int(doc.get("act", 0)) - 1
+	_caption.text = "Карточка %02d" % (i + 1)
+	if act >= 0 and act < GameState.ACTS.size():
+		_caption.text += "     ·     " + str(GameState.ACTS[act].title)
+	var title := _loc(doc.get("title", {}), "")
+	var out := "[font_size=32][b]%s[/b][/font_size]\n\n" % title
+	if _verified(doc):
+		out += ("Фрагмент документа для сравнения" if doc.get("excerpt", false) else "Подлинный документ") + "\n"
+		out += _stamp(doc) + "\n" + str(doc.archive_id)
+	else:
+		out += "Игровой реквизит"
+	_preview.text = out + "\n\n" + _summary(doc)
+	_preview.scroll_to_line(0)
+
+
+func _read_selected() -> void:
+	var id := _selected_id()
+	if not id.is_empty():
+		open_document(id)
 
 
 func _turn(step: int) -> void:
@@ -175,26 +344,30 @@ static func _verified(doc: Dictionary) -> bool:
 	return catalogue and (not excerpt or transcript)
 
 
+static func _stamp(doc: Dictionary) -> String:
+	var stamp := str(doc.get("date", ""))
+	var parts := stamp.split("-")
+	if parts.size() == 3:
+		stamp = "%s.%s.%s" % [parts[2], parts[1], parts[0]]
+	if doc.has("place"):
+		stamp = "%s   ·   %s" % [doc.place, stamp]
+	return stamp
+
+
 static func render_document(doc: Dictionary) -> String:
 	var out := "[font_size=26][b]%s[/b][/font_size]\n" % _loc(doc.get("title", {}), "")
 	var de_title: String = doc.get("title", {}).get("de", "")
 	if de_title != "":
 		out += "[i]%s[/i]\n" % de_title
-	if doc.has("date"):
-		var stamp := str(doc.date)
-		var parts := stamp.split("-")
-		if parts.size() == 3:
-			stamp = "%s.%s.%s" % [parts[2], parts[1], parts[0]]
-		if doc.has("place"):
-			stamp = "%s   ·   %s" % [doc.place, stamp]
-		out += "[color=#595959]%s[/color]\n" % stamp
+	if doc.has("date") and _verified(doc):
+		out += "[color=#595959]%s[/color]\n" % _stamp(doc)
 	out += "\n"
 	if not _verified(doc):
 		out += "[b]Игровой реквизит[/b]\n\n%s\n\n" % _summary(doc)
 		out += "[color=#595959]Подлинный текст документа ещё не внесён. Во вкладке «Архивная справка» собраны материалы по теме.[/color]\n"
 		return out
 	if doc.get("excerpt", false):
-		out += "[b]Фрагмент документа[/b]\n\n"
+		out += "[b]Фрагмент документа для сравнения[/b]\n\n"
 		out += "[font_size=23]%s[/font_size]\n\n" % str(doc.text[doc.original_language])
 		out += "[color=#595959]%s\n\nМноготочие в скобках обозначает пропуск. " % doc.archive_id
 		out += "Полный текст доступен по ссылке в «Архивной справке».[/color]\n"
@@ -220,6 +393,13 @@ static func render_archive_note(doc: Dictionary) -> String:
 		if ref.is_empty():
 			continue
 		out += "\n[b]%s[/b]\n%s\n" % [_loc(ref.get("title", {}), ref_id), _summary(ref)]
+		if _verified(ref):
+			var kind := "Фрагмент документа" if ref.get("excerpt", false) else "Текст документа"
+			var passage := str(ref.text.get("ru", ""))
+			if passage.is_empty():
+				passage = str(ref.text.get("de", ""))
+			out += "\n[b]%s[/b]    %s\n%s\n" % [kind, _stamp(ref), passage]
+			out += "[color=#595959]%s[/color]\n\n" % str(ref.archive_id)
 		out += _render_sources(ref.get("sources", []))
 	return out
 
@@ -238,11 +418,76 @@ static func _render_sources(sources: Array) -> String:
 static func _loc(field, fallback: String) -> String:
 	if field is Dictionary:
 		var lang := TranslationServer.get_locale().substr(0, 2)
-		return field.get(lang, field.get("ru", fallback))
+		var value := str(field.get(lang, "")).strip_edges()
+		return str(field.get("ru", fallback)) if value.is_empty() else value
 	return str(field) if field != null else fallback
 
 
 # --- layout --------------------------------------------------------------------
+
+func _patch(at: Vector2, dimensions: Vector2, colour: Color) -> ColorRect:
+	var rect := ColorRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.position = at
+	rect.size = dimensions
+	rect.color = colour
+	_spread.add_child(rect)
+	return rect
+
+
+func _build_spread() -> void:
+	_spread = Control.new()
+	_root.add_child(_spread)
+	_spread.set_anchors_preset(Control.PRESET_CENTER)
+	_spread.offset_left = -830
+	_spread.offset_right = 830
+	_spread.offset_top = -462
+	_spread.offset_bottom = 462
+	# Cover, cut edges, facing leaves and a sewn binding. No moving paper
+	# or full-screen white transitions while the player turns the leaves.
+	_patch(Vector2(-14, -10), Vector2(1688, 952), Color("302f2b"))
+	_patch(Vector2(-5, 6), Vector2(1670, 924), PAPER.darkened(0.35))
+	_patch(Vector2(-2, 3), Vector2(1664, 924), PAPER.darkened(0.17))
+	_patch(Vector2.ZERO, Vector2(734, 924), PAPER.darkened(0.035))
+	_patch(Vector2(734, 0), Vector2(926, 924), PAPER)
+	for i in 6:
+		var w := 36.0 - i * 5.0
+		_patch(Vector2(734 - w, 0), Vector2(w * 2, 924), Color(0, 0, 0, 0.04))
+	_patch(Vector2(733, 0), Vector2(2, 924), INK_FAINT)
+	for i in 7:
+		var y := 72.0 + i * 130.0
+		_patch(Vector2(723, y), Vector2(22, 4), INK_FAINT)
+		_patch(Vector2(724, y), Vector2(20, 2), PAPER.darkened(0.18))
+	_ribbon = _patch(Vector2(1558, -8), Vector2(38, 65), MARK)
+	_ribbon.hide()
+
+
+func _column(at: Vector2, width: float) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.position = at
+	box.size = Vector2(width, 836)
+	box.add_theme_constant_override("separation", 16)
+	_spread.add_child(box)
+	return box
+
+
+func _label(parent: Control, title: String, height: int, colour: Color = INK) -> Label:
+	var label := Label.new()
+	label.text = title
+	label.add_theme_font_size_override("font_size", height)
+	label.add_theme_color_override("font_color", colour)
+	label.add_theme_constant_override("line_spacing", 9)
+	parent.add_child(label)
+	return label
+
+
+func _rule(parent: Control) -> void:
+	var line := ColorRect.new()
+	line.custom_minimum_size = Vector2(0, 1)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.color = INK_FAINT
+	parent.add_child(line)
+
 
 func _build() -> void:
 	_root = Control.new()
@@ -250,31 +495,16 @@ func _build() -> void:
 	add_child(_root)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = Color(0, 0, 0, 0.75)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
-
-	var paper := PanelContainer.new()
-	paper.set_anchors_preset(Control.PRESET_CENTER)
-	paper.custom_minimum_size = Vector2(860, 900)
-	paper.position = -paper.custom_minimum_size * 0.5
-	var style := StyleBoxFlat.new()
-	style.bg_color = PAPER
-	style.content_margin_left = 48
-	style.content_margin_right = 48
-	style.content_margin_top = 40
-	style.content_margin_bottom = 40
-	paper.add_theme_stylebox_override("panel", style)
-	_root.add_child(paper)
-
-	var box := VBoxContainer.new()
-	paper.add_child(box)
-
-	box.add_theme_constant_override("separation", 14)
-	_caption = Label.new()
-	_caption.add_theme_font_size_override("font_size", 25)
-	_caption.add_theme_color_override("font_color", INK)
-	box.add_child(_caption)
+	_build_spread()
+	_build_index()
+	var box := _column(Vector2(789, 44), 822)
+	_caption = _label(box, "", 25)
+	_rule(box)
+	_preview = _make_text("Карточка")
+	box.add_child(_preview)
 
 	_tabs = TabContainer.new()
 	_tabs.get_tab_bar().focus_mode = Control.FOCUS_ALL
@@ -294,27 +524,71 @@ func _build() -> void:
 	_tabs.add_child(_scan)
 	_tabs.set_tab_hidden(_scan.get_index(), true)
 
-	_journal = ItemList.new()
-	_journal.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_journal.add_theme_color_override("font_color", INK)
-	_journal.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	_journal.add_theme_font_size_override("font_size", 20)
-	_journal.add_theme_constant_override("v_separation", 16)
-	_journal.item_activated.connect(func(i: int) -> void: open_document(_journal_ids[i]))
-	_journal.item_clicked.connect(func(i: int, _p: Vector2, _b: int) -> void: open_document(_journal_ids[i]))
-	box.add_child(_journal)
-
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 14)
+	box.add_child(actions)
+	_pin = _button(actions, "Заложить лист", _toggle_bookmark)
+	_read = _button(actions, "Открыть документ", _read_selected)
+	_label(actions, "Прокрутка    PgUp / PgDn    ·    LB / RB", 18, INK_FAINT)
+	_rule(box)
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	_prev = _button(row, "Предыдущий лист", _turn.bind(-1))
 	_index = _button(row, "Все находки", _show_index)
 	_next = _button(row, "Следующий лист", _turn.bind(1))
-	_button(row, "Закрыть", close)
+	_close_button = _button(row, "Закрыть", close)
+
+
+func _build_index() -> void:
+	var left := _column(Vector2(50, 44), 632)
+	_label(left, "Архив свидетеля", 39)
+	_rule(left)
+	_total = _label(left, "", 25, MARK)
+	_by_act = _label(left, "", 20)
+	_rule(left)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 32)
+	left.add_child(line)
+	_label(line, "Оглавление", 24)
+	_order = _button(line, "Расположить по дате", _order_changed)
+	_journal = ItemList.new()
+	_journal.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_journal.add_theme_color_override("font_color", INK)
+	_journal.add_theme_color_override("font_selected_color", PAPER)
+	_journal.add_theme_color_override("font_hovered_color", INK)
+	_journal.add_theme_color_override("font_hovered_selected_color", PAPER)
+	_journal.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var highlight := StyleBoxFlat.new()
+	highlight.bg_color = MARK
+	for key in ["selected", "selected_focus", "hovered_selected", "hovered_selected_focus"]:
+		_journal.add_theme_stylebox_override(key, highlight)
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = PAPER.darkened(0.12)
+	_journal.add_theme_stylebox_override("hovered", hover)
+	_journal.add_theme_font_size_override("font_size", 20)
+	_journal.add_theme_constant_override("v_separation", 30)
+	_journal.add_theme_constant_override("item_margin", 9)
+	_journal.add_theme_constant_override("outline_size", 0)
+	_journal.item_activated.connect(func(i: int) -> void: open_document(_journal_ids[i]))
+	_journal.item_clicked.connect(func(i: int, _p: Vector2, b: int) -> void:
+		if b == MOUSE_BUTTON_LEFT:
+			open_document(_journal_ids[i]))
+	_journal.item_selected.connect(func(i: int) -> void:
+		if i >= 0 and i < _journal_ids.size() and _journal_ids[i] != current_document:
+			_preview_leaf(i))
+	left.add_child(_journal)
+	_rule(left)
+	_label(left, "Закладка сохраняется до закрытия игры.", 19, INK_FAINT)
+	var row := HBoxContainer.new()
+	left.add_child(row)
+	_jump = _button(row, "К закладке", _jump_to_bookmark)
 
 
 func _button(row: HBoxContainer, title: String, action: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = title
+	btn.add_theme_font_size_override("font_size", 19)
+	btn.custom_minimum_size = Vector2(0, 46)
 	btn.pressed.connect(action)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_style_paper_controls(btn)
@@ -333,6 +607,9 @@ func _style_paper_controls(c: Control) -> void:
 		s.set_content_margin_all(6)
 		return s
 	if c is TabContainer:
+		c.add_theme_font_size_override("font_size", 20)
+		var bar := (c as TabContainer).get_tab_bar()
+		bar.add_theme_font_size_override("font_size", 20)
 		c.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		c.add_theme_stylebox_override("tab_selected", frame.call(PAPER.darkened(0.12)))
 		c.add_theme_stylebox_override("tab_unselected", frame.call(PAPER))
@@ -342,6 +619,8 @@ func _style_paper_controls(c: Control) -> void:
 		c.add_theme_color_override("font_hovered_color", INK)
 	elif c is Button:
 		c.add_theme_stylebox_override("normal", frame.call(PAPER))
+		c.add_theme_stylebox_override("disabled", frame.call(PAPER.darkened(0.04)))
+		c.add_theme_color_override("font_disabled_color", INK_FAINT)
 		c.add_theme_stylebox_override("hover", frame.call(PAPER.darkened(0.06)))
 		c.add_theme_stylebox_override("pressed", frame.call(PAPER.darkened(0.12)))
 		c.add_theme_color_override("font_focus_color", INK)
@@ -351,15 +630,17 @@ func _style_paper_controls(c: Control) -> void:
 
 
 func _open_link(meta: Variant) -> void:
-	if str(meta) != "":
-		OS.shell_open(str(meta))
+	var url := str(meta).strip_edges()
+	if url.begins_with("https://") or url.begins_with("http://"):
+		OS.shell_open(url)
 
 
 func _make_text(title: String) -> RichTextLabel:
 	var t := RichTextLabel.new()
 	t.name = title
 	for key in ["normal_font_size", "bold_font_size", "italics_font_size"]:
-		t.add_theme_font_size_override(key, 19)
+		t.add_theme_font_size_override(key, 21)
+	t.add_theme_constant_override("line_separation", 6)
 	t.bbcode_enabled = true
 	t.selection_enabled = true
 	t.size_flags_vertical = Control.SIZE_EXPAND_FILL

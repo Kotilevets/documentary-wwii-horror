@@ -616,10 +616,19 @@ func _count_documents() -> int:
 ## level - no documents line ("0 of 0" says nothing). The line break is
 ## written out: a string across lines would carry this file's CR into it.
 func _end_card_text() -> String:
+	var text := ending_title
+	# Preview only the scene we will actually load. Keep the existing
+	# pause-aware timer and leave standalone slices on their own card.
+	if not next_level.is_empty():
+		var data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/epilogue.json"))
+		if data is Dictionary and data.get("transitions") is Dictionary:
+			var bridge := str(data.transitions.get(next_level, "")).strip_edges()
+			if not bridge.is_empty():
+				text += "\n" + bridge
 	var d := documents_found()
-	if d.y == 0:
-		return ending_title
-	return "%s\nДокументов в архиве свидетеля: %d из %d" % [ending_title, d.x, d.y]
+	if d.y > 0:
+		text += "\nДокументов в архиве свидетеля: %d из %d" % [d.x, d.y]
+	return text
 
 
 func _on_reached_forest() -> void:

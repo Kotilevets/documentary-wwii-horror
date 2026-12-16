@@ -16,6 +16,12 @@ var _line: Label
 var _summary: VBoxContainer
 var _to_menu: Button
 var _ended := false
+var _story: Tween
+var _fiction_note: Label
+var _reader: ArchiveUI
+var _to_archive: Button
+var _finds: Array[String] = []
+var _available := 0
 
 
 func _ready() -> void:
@@ -27,21 +33,35 @@ func _ready() -> void:
 	GameState.game_finished()
 	var d = JSON.parse_string(FileAccess.get_file_as_string(data_path))
 	data = d if typeof(d) == TYPE_DICTIONARY else {}
-	lines = story_lines(data, GameState.last_observations, found().x)
+	# The archive persists across acts and restarts. The satchel does not.
+	var available := GameState.collectible_documents()
+	_available = available.size()
+	_finds = known_finds(GameState.archive, available)
+	lines = story_lines(data, GameState.last_observations, _finds.size(), _finds)
 	GameState.last_observations = -1
 	_build()
-	var t := create_tween()
-	for l in shown_lines():
-		t.tween_callback(_set_line.bind(str(l)))
-		t.tween_property(_line, "modulate:a", 1.0, 1.2)
-		t.tween_interval(line_time)
-		t.tween_property(_line, "modulate:a", 0.0, 1.2)
-	t.tween_callback(show_summary)
+	_story = create_tween()
+	var pages := shown_lines()
+	for i in pages.size():
+		_story.tween_callback(_set_line.bind(str(pages[i]), i))
+		_story.tween_property(_line, "modulate:a", 1.0, 1.2)
+		_story.tween_interval(line_time)
+		_story.tween_property(_line, "modulate:a", 0.0, 1.2)
+	_story.finished.connect(show_summary)
 	if OS.get_cmdline_user_args().has("--summary"):
 		show_summary.call_deferred()
 
 
-static func story_lines(source: Dictionary, observations: int, documents: int) -> Array:
+## Ignore unrelated ids in old saves. Preserve collection order for the index.
+static func known_finds(archive: Array, available: Array) -> Array[String]:
+	var result: Array[String] = []
+	for id in archive:
+		if id is String and available.has(id) and not result.has(id):
+			result.append(id)
+	return result
+
+
+static func story_lines(source: Dictionary, observations: int, documents: int, finds: Array = []) -> Array:
 	var text: Array = source.get("lines", []).duplicate()
 	var returns: Array = source.get("returns", [])
 	if not text.is_empty() and observations >= 0 and returns.size() == 3:
@@ -49,6 +69,19 @@ static func story_lines(source: Dictionary, observations: int, documents: int) -
 		text[0] = returns[variant]
 	if text.size() >= 2 and documents == 0 and source.has("empty_archive"):
 		text[-1] = source["empty_archive"]
+	elif text.size() == 3 and documents > 0 and documents == finds.size():
+		# Match the exact set, irrespective of the order in which the player
+		# visited the acts. Unwritten combinations retain the default ending.
+		var ids := finds.duplicate()
+		ids.sort()
+		for ending in source.get("evidence_endings", []):
+			var wanted: Array = ending.get("finds", []).duplicate()
+			wanted.sort()
+			var pages: Array = ending.get("lines", [])
+			if wanted == ids and pages.size() == 2:
+				text[1] = pages[0]
+				text[2] = pages[1]
+				break
 	return text
 
 
@@ -70,24 +103,25 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func found() -> Vector2i:
-	var all := GameState.collectible_documents()
-	var n := 0
-	for id in all:
-		if GameState.archive.has(id):
-			n += 1
-	return Vector2i(n, all.size())
+	return Vector2i(_finds.size(), _available)
 
 
 func show_summary() -> void:
 	if _ended:
 		return
 	_ended = true
+	if _story != null and _story.is_running():
+		_story.kill()
 	_line.visible = false
 	var f := found()
 	_summary.add_child(MenuStyle.label(str(data.get("archive_line", "%d / %d")) % [f.x, f.y], 34, MenuStyle.BRIGHT))
-	for id in GameState.archive:
+	for id in _finds:
 		var doc := ArchiveDB.get_document(id)
 		_summary.add_child(MenuStyle.label("• " + ArchiveUI._loc(doc.get("title", {}), id), 24))
+	if not _finds.is_empty():
+		_to_archive = MenuStyle.button("Перелистать архив", 30)
+		_to_archive.pressed.connect(_open_archive)
+		_summary.add_child(_to_archive)
 	_to_menu = MenuStyle.button("Главное меню", 30)
 	_to_menu.pressed.connect(func() -> void: get_tree().change_scene_to_file(GameState.MENU_SCENE))
 	_summary.add_child(_to_menu)
@@ -95,7 +129,27 @@ func show_summary() -> void:
 	_to_menu.grab_focus()
 
 
-func _set_line(text: String) -> void:
+func _open_archive() -> void:
+	if not _summary.visible or not Flicker.allow_swap():
+		return
+	if _reader == null:
+		_reader = ArchiveUI.new()
+		_reader.recapture_mouse = false
+		_reader.closed.connect(_back_to_summary)
+		add_child(_reader)
+	_summary.hide()
+	_reader.open_journal()
+
+
+func _back_to_summary() -> void:
+	_summary.show()
+	_to_archive.grab_focus()
+
+
+func _set_line(text: String, index: int) -> void:
+	# Attribution belongs to the fictional story only. Never label the
+	# author's dedication or archive help as a character's memory.
+	_fiction_note.visible = index < lines.size() and (index < 2 or not _finds.is_empty())
 	_line.text = text
 	_line.modulate.a = 0.0
 
@@ -103,14 +157,21 @@ func _set_line(text: String) -> void:
 func _build() -> void:
 	add_child(MenuStyle.backdrop())
 	_line = MenuStyle.label("", 34, MenuStyle.BRIGHT)
+	add_child(_line)
 	_line.set_anchors_preset(Control.PRESET_CENTER)
-	_line.custom_minimum_size = Vector2(1200, 200)
-	_line.position = Vector2(-600, -100)
+	_line.offset_left = -600
+	_line.offset_top = -100
+	_line.offset_right = 600
+	_line.offset_bottom = 100
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.modulate.a = 0.0
-	add_child(_line)
+	_fiction_note = MenuStyle.label(str(data.get("fiction_note", "")), 22)
+	_fiction_note.position = Vector2(0, -38)
+	_fiction_note.size.x = 1200
+	_fiction_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_line.add_child(_fiction_note)
 	_summary = VBoxContainer.new()
 	_summary.position = Vector2(160, 300)
 	_summary.add_theme_constant_override("separation", 12)

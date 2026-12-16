@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 scratch="$(mktemp -d)"
 trap 'rm -rf -- "$scratch"' EXIT
 export XDG_DATA_HOME="$scratch/data" XDG_CONFIG_HOME="$scratch/config" XDG_CACHE_HOME="$scratch/cache"
-mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" build/windows
+mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
 run() {
   local name="$1" ; shift
   echo ">>> $name"
@@ -16,7 +16,7 @@ run() {
     playthrough) seconds=3600 ;;
   esac
   timeout --kill-after=20s "$seconds" "$GODOT" --headless --path . "$@" 2>&1 | tee "$scratch/$name.log" || result=$?
-  if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|^ERROR:' "$scratch/$name.log" > "$scratch/diagnostics"; then
+  if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|^ERROR:|^WARNING: (ObjectDB instances leaked|.*RID.*leaked)|resources still in use at exit' "$scratch/$name.log" > "$scratch/diagnostics"; then
     head -25 "$scratch/diagnostics" | sed 's/^/::error::/'
     return 1
   fi
@@ -24,14 +24,17 @@ run() {
 }
 run import --import
 case "${1:-all}" in
-  all|smoke)
+  all|smoke|source)
     run media res://tests/media_wiring.tscn
     run flow res://tests/flow_runner.tscn
-    run export --export-pack 'Windows Desktop' build/windows/alpha-0.2.pck
-    python3 tools/check_pck.py build/windows/alpha-0.2.pck
+    if [[ "${1:-all}" != source ]]; then
+      mkdir -p build/windows
+      run export --export-pack 'Windows Desktop' build/windows/alpha-0.2.pck
+      python3 tools/check_pck.py build/windows/alpha-0.2.pck
+    fi
     ;;
   units|playthrough) ;;
-  *) echo "Expected all, smoke, units or playthrough" >&2 ; exit 2 ;;
+  *) echo "Expected all, smoke, source, units or playthrough" >&2 ; exit 2 ;;
 esac
 if [[ "${1:-all}" == all || "${1:-all}" == units ]]; then
   run units res://tests/test_runner.tscn

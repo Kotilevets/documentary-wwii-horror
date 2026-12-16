@@ -312,6 +312,7 @@ func _build_figure() -> Node3D:
 	enemy.remove_child(visual)
 	enemy.free()
 	visual.name = "Figure"
+	preload("res://src/rendering/figure_mesh.gd").fit(visual)
 	var strip: Array[GeometryInstance3D] = []
 	for n in visual.find_children("*", "GeometryInstance3D", true, false):
 		var gi := n as GeometryInstance3D

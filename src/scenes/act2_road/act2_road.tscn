@@ -1,5 +1,6 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
+[ext_resource type="Script" path="res://src/rendering/scene_quality.gd" id="q_env"]
 [ext_resource type="Script" path="res://src/scenes/act2_road/act2_road.gd" id="1_level"]
 [ext_resource type="Script" path="res://src/scenes/act2_road/act2_layout.gd" id="2_layout"]
 [ext_resource type="PackedScene" path="res://src/player/player.tscn" id="3_player"]
@@ -35,6 +36,7 @@ distortion_floor = 0.4
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("Env_night")
+script = ExtResource("q_env")
 
 [node name="Moon" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.75, 0.6, 0)

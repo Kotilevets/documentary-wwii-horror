@@ -40,14 +40,8 @@ func _ready() -> void:
 	_build_shoulders()
 
 
-func _process(_delta: float) -> void:
-	if enemy == null:
-		return
-	for gi in _all_geometry():
-		gi.set_instance_shader_parameter("feet_origin", enemy.global_position)
-		gi.set_instance_shader_parameter("grotesque", enemy.grotesque)
-
-
+# The parent's Enemy._ready collects these pieces after our _ready.
+# Its regular shader update covers the shell, including detached plates.
 func plates() -> Array[MeshInstance3D]:
 	return _plates
 
@@ -117,6 +111,21 @@ func _plate(size: Vector3, pos: Vector3, rot: Vector3, mat: Material) -> void:
 	_spin.append(Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)))
 
 
+func _oval(span: Vector3) -> SphereMesh:
+	var shape := SphereMesh.new()
+	shape.radius = span.x * 0.5
+	shape.height = span.y
+	shape.radial_segments = 12
+	shape.rings = 6
+	return shape
+
+
+func _feature(span: Vector3, pos: Vector3, tilt: float, mat: Material) -> void:
+	var mi := _piece(_oval(span), pos, Vector3(0, 0, tilt), mat)
+	mi.scale.z = span.z / span.x
+	_face.append(mi)
+
+
 ## The ordinary face, there all along under the shell.
 func _build_face() -> void:
 	var dark := _material(0.08, 0.6)
@@ -124,12 +133,10 @@ func _build_face() -> void:
 	var metal := _material(0.55, 0.3)
 	for side in [-1.0, 1.0]:
 		var s := side as float
-		# Eyes, tired: lids half down, bags under them.
-		_face.append(_piece(_box(Vector3(0.026, 0.009, 0.01)), Vector3(0.042 * s, 1.648, -0.112), Vector3.ZERO, dark))
-		_face.append(_piece(_box(Vector3(0.032, 0.012, 0.008)), Vector3(0.042 * s, 1.633, -0.111), Vector3.ZERO, skin_shadow))
-		# Brows sag at the outer ends.
-		_face.append(_piece(_box(Vector3(0.038, 0.007, 0.01)), Vector3(0.044 * s, 1.672, -0.111),
-				Vector3(0, 0, -0.25 * s), dark))
+		_feature(Vector3(0.029, 0.008, 0.009), Vector3(0.042 * s, 1.648, -0.102), -0.06 * s, dark)
+		_feature(Vector3(0.031, 0.008, 0.009), Vector3(0.042 * s, 1.635, -0.108), -0.13 * s, skin_shadow)
+		_feature(Vector3(0.043, 0.007, 0.011), Vector3(0.044 * s, 1.672, -0.105), -0.21 * s, dark)
+		_feature(Vector3(0.021, 0.051, 0.033), Vector3(0.101 * s, 1.626, -0.002), 0.13 * s, skin_shadow)
 		# Round glasses.
 		var ring := TorusMesh.new()
 		ring.inner_radius = 0.019
@@ -138,8 +145,7 @@ func _build_face() -> void:
 		ring.ring_segments = 6
 		_face.append(_piece(ring, Vector3(0.042 * s, 1.648, -0.122), Vector3(PI * 0.5, 0, 0), metal))
 	_face.append(_piece(_box(Vector3(0.02, 0.004, 0.004)), Vector3(0, 1.65, -0.124), Vector3.ZERO, metal))
-	_face.append(_piece(_box(Vector3(0.022, 0.045, 0.026)), Vector3(0, 1.618, -0.118), Vector3(-0.2, 0, 0), skin_shadow))
-	_face.append(_piece(_box(Vector3(0.05, 0.006, 0.006)), Vector3(0, 1.578, -0.11), Vector3.ZERO, dark))
+	_feature(Vector3(0.051, 0.004, 0.008), Vector3(0, 1.578, -0.109), -0.055, dark)
 
 
 ## Plaster carapace over the face: a grid of angular plates, hollow slits.
@@ -175,14 +181,6 @@ func _build_shoulders() -> void:
 		var s := side as float
 		_plate(Vector3(0.2, 0.035, 0.3), Vector3(0.22 * s, 1.47, 0), Vector3(0, 0, -0.45 * s), metal)
 		_plate(Vector3(0.16, 0.03, 0.26), Vector3(0.3 * s, 1.4, 0), Vector3(0, 0, -0.9 * s), metal)
-
-
-func _all_geometry() -> Array[GeometryInstance3D]:
-	var out: Array[GeometryInstance3D] = []
-	for c in get_children():
-		if c is GeometryInstance3D:
-			out.append(c as GeometryInstance3D)
-	return out
 
 
 func _on_crack(before: float) -> void:

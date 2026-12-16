@@ -181,6 +181,10 @@ func _scan_lights() -> void:
 	if root == null:
 		return
 	for n in root.find_children("*", "Light3D", true, false):
+		# Presentation-only bounce must never turn a graphics preference
+		# into a different level of visibility for the player.
+		if n.has_meta(&"visual_bounce"):
+			continue
 		if n is OmniLight3D or n is SpotLight3D:
 			_lights.append(n as Light3D)
 

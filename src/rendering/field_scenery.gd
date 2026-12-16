@@ -1,7 +1,9 @@
 extends Node3D
 ## Ground cover and airborne detail. Purely visual, on the same flat ground as
 ## the three act layouts. No collision, navigation, shadows or visibility logic.
-## The two materials belong to this level so the clock stops during a pause.
+## Wind clocks belong to the level so they stop during a pause.
+
+const Hamlet := preload("res://src/rendering/hamlet.gd")
 
 const BEND := """
 shader_type spatial;
@@ -21,6 +23,29 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = vec3(UV.x * mix(0.36, 1.0, UV.y));
+	ROUGHNESS = 1.0;
+}
+"""
+
+## A single override per level on the existing crown batches. World-space
+## distance from the trunk weights the sway, so forks remain connected.
+const RUSTLE := """
+shader_type spatial;
+render_mode world_vertex_coords, cull_disabled, specular_disabled;
+uniform float seconds = 0.0;
+
+void vertex() {
+	vec2 foot = MODEL_MATRIX[3].xz;
+	float phase = dot(foot, vec2(0.52, -0.23)) - 1.65 * seconds;
+	float gain = smoothstep(0.37, 3.2, length(VERTEX.xz - foot));
+	// Apply the same world direction to differently rotated crowns.
+	float gust = 0.14 * sin(phase) + 0.044 * sin(phase * 2.19 + VERTEX.y * 0.31);
+	vec3 wind = vec3(gust, 0.032 * sin(phase + 0.7), -0.36 * gust);
+	VERTEX += wind * gain;
+}
+
+void fragment() {
+	ALBEDO = vec3(0.024);
 	ROUGHNESS = 1.0;
 }
 """
@@ -62,6 +87,10 @@ static var _tuft: ArrayMesh
 static var _flake: ArrayMesh
 var _grass: ShaderMaterial
 var _air: ShaderMaterial
+var _wind: ShaderMaterial
+var _crowns: Node3D
+var _plume: SmoulderSmoke
+var _sway := false
 var _drift: MultiMeshInstance3D
 var _act := -1
 var _elapsed := 0.0
@@ -86,6 +115,18 @@ func _apply_settings() -> void:
 	var moving := visible and not GameState.flag("reduce_motion")
 	if _drift != null:
 		_drift.visible = moving
+	# Keep the original static crown meshes even with scenery disabled.
+	var sway := moving and GameState.graphics_quality() > 0
+	if _crowns != null and _sway != sway:
+		_sway = sway
+		for branch in _crowns.get_children():
+			var stand := branch as MultiMeshInstance3D
+			if stand != null:
+				stand.material_override = _wind if sway else null
+				stand.extra_cull_margin = 0.36 if sway else 0.0
+	if _plume != null:
+		_plume.visible = sway
+		_plume.speed_scale = 1.0 if sway else 0.0
 	set_process(moving)
 
 
@@ -93,6 +134,8 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	_grass.set_shader_parameter("seconds", _elapsed)
 	_air.set_shader_parameter("seconds", _elapsed)
+	if _sway:
+		_wind.set_shader_parameter("seconds", _elapsed)
 
 
 func _plant() -> void:
@@ -102,8 +145,13 @@ func _plant() -> void:
 	_rng.seed = 30593 + _act
 	_grass = _material(BEND)
 	_air = _material(FALL)
+	_wind = _material(RUSTLE)
+	var layout := "Forest" if _act == 0 else "Layout"
+	_crowns = get_parent().get_node_or_null(layout + "/ForestCrowns") as Node3D
+	Hamlet.new().attach(self, _act)
 	match _act:
 		0:
+			_chimney_smoke()
 			# Short weeds under the windows. Leave the whole doorway clear.
 			_band(Rect2(-3.1, 2.27, 3.3, 0.52), 12, 0.82)
 			_band(Rect2(-4.46, 2.7, 0.72, 6.5), 14, 0.92)
@@ -138,6 +186,23 @@ func _plant() -> void:
 			_band(Rect2(-14, -132, 12, 25), 110, 0.98)
 			_band(Rect2(2.1, -132, 21, 25), 142, 1.03)
 			_fall(Rect2(-4.7, -33, 8, 33), 0.15, 5.2, 2.8, 8.5, 0.087, 0.13, 61)
+
+
+## A narrow, fading plume. This is separate from the ruin smoke controlled
+## by MemoryFlash. It uses the same alpha-hash material through the film pass.
+func _chimney_smoke() -> void:
+	_plume = SmoulderSmoke.new()
+	_plume.name = "ChimneyWisp"
+	_plume.position = Hamlet.FLUE + Vector3.UP * 0.065
+	_plume.height = 3.5
+	_plume.wind = Vector3(0.13, 0, -0.047)
+	add_child(_plume)
+	_plume.amount = 24
+	_plume.spread = 4.0
+	_plume.emission_box_extents = Vector3(0.09, 0.03, 0.09)
+	_plume.scale_amount_min = 0.29
+	_plume.scale_amount_max = 0.46
+	_plume.visibility_range_end = 48.0
 
 
 static func _material(source: String) -> ShaderMaterial:

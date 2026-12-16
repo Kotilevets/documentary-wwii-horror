@@ -35,7 +35,7 @@ const MENU_SCENE := "res://src/ui/main_menu.tscn"
 ## (ComfortPanel; docs/ARCHITECTURE.md, «Удобство»): by default the game as
 ## it was before 02.12.2026.
 const DEFAULT_SETTINGS := {"mouse_sensitivity": 1.0, "volume": 0.8,
-		"act1_hints": true, "scenery": true, "music_volume": 0.65, "fullscreen": false, "keys": {},
+		"act1_hints": true, "scenery": true, "graphics_quality": 1, "music_volume": 0.65, "fullscreen": false, "keys": {},
 		"brightness": 1.0, "brightness_checked": false, "sound_delay_ms": 0,
 		"fov": 75.0, "world_volume": 1.0, "invert_y": false, "crouch_toggle": false, "vibration": true,
 		"reduce_motion": false, "heart_double": false, "strong_items": false}
@@ -286,6 +286,8 @@ func apply_settings() -> void:
 	if not flag("vibration"):
 		_stop_rumble()
 	if DisplayServer.get_name() != "headless":
+		# Scale only the world buffer. Captions, documents and menus stay native.
+		get_viewport().scaling_3d_scale = 0.8 if graphics_quality() == 0 else 1.0
 		var fs: bool = settings.get("fullscreen", false)
 		var mode := DisplayServer.window_get_mode()
 		if fs and mode != DisplayServer.WINDOW_MODE_FULLSCREEN:
@@ -328,6 +330,16 @@ func fov() -> float:
 ## «Громкость окружения»: the World bus after the hiding place's muffle, 0..1.
 func world_volume() -> float:
 	return clampf(float(settings.get("world_volume", 1.0)), 0.0, 1.0)
+
+
+## Old profiles use the original resolution and inexpensive distance fog.
+func graphics_quality() -> int:
+	var value = settings.get("graphics_quality", 1)
+	return int(value) if _valid_quality(value) else 1
+
+
+static func _valid_quality(value: Variant) -> bool:
+	return _is_num(value) and float(value) in [0.0, 1.0, 2.0]
 
 
 ## A yes/no setting; anything but true or false in the file reads as its default.
@@ -615,6 +627,10 @@ static func _clean_settings(raw: Variant, dropped: Array) -> Dictionary:
 		out["music_volume"] = clampf(float(s["music_volume"]), 0.0, 1.0)
 	elif s.has("music_volume"):
 		dropped.append("settings.music_volume")
+	if _valid_quality(s.get("graphics_quality")):
+		out["graphics_quality"] = int(s["graphics_quality"])
+	elif s.has("graphics_quality"):
+		dropped.append("settings.graphics_quality")
 	for key in DEFAULT_SETTINGS:
 		if typeof(DEFAULT_SETTINGS[key]) != TYPE_BOOL:
 			continue

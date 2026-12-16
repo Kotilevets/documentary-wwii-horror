@@ -1,5 +1,6 @@
-[gd_scene load_steps=42 format=3]
+[gd_scene load_steps=43 format=3]
 
+[ext_resource type="Script" path="res://src/rendering/scene_quality.gd" id="q_env"]
 [ext_resource type="Script" path="res://src/scenes/act1_village/act1_village.gd" id="1_level"]
 [ext_resource type="Script" path="res://src/props/board_floor.gd" id="bf_boards"]
 [ext_resource type="PackedScene" path="res://src/player/player.tscn" id="2_player"]
@@ -76,6 +77,7 @@ distortion_floor = 0.55
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("Env_night")
+script = ExtResource("q_env")
 
 [node name="Moon" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.75, 0.6, 0)

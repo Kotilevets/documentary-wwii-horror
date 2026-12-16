@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## walk / crouch / sprint, hiding spots, breath control, panic-driven FOV.
 
 signal hidden_changed(is_hidden: bool)
+signal binding_started
 
 const STAND_EYE := 1.35
 const CROUCH_EYE := 0.65
@@ -340,7 +341,8 @@ func use_item(item: ItemData) -> bool:
 		# He binds the wound: the satchel shut, a few seconds standing.
 		Inventory.remove_item("bandage")
 		satchel.close()
-		wound.start_binding()
+		if wound.start_binding():
+			binding_started.emit()
 		return true
 	satchel.refuse()
 	return false

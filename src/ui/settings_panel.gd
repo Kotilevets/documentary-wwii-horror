@@ -12,6 +12,7 @@ var _music: HSlider
 var _delay: HSlider
 var _delay_label: Label
 var _fullscreen: Button
+var _quality: Button
 var _back: Button
 var _controls_button: Button
 var _controls: ControlsPanel
@@ -47,6 +48,11 @@ func _ready() -> void:
 		GameState.set_setting("fullscreen", not bool(GameState.settings.get("fullscreen", false)))
 		MenuStyle.set_text(_fullscreen, _fs_text()))
 	add_child(_fullscreen)
+	_quality = MenuStyle.button(_quality_text(), 26)
+	_quality.pressed.connect(func() -> void:
+		GameState.set_setting("graphics_quality", (GameState.graphics_quality() + 1) % 3)
+		MenuStyle.set_text(_quality, _quality_text()))
+	add_child(_quality)
 	_brightness_button = MenuStyle.button("Яркость", 26)
 	_brightness_button.pressed.connect(show_brightness)
 	add_child(_brightness_button)
@@ -154,6 +160,7 @@ func focus() -> void:
 	_delay.set_value_no_signal(GameState.sound_delay() * 1000.0)
 	_delay_label.text = _delay_text()
 	MenuStyle.set_text(_fullscreen, _fs_text())
+	MenuStyle.set_text(_quality, _quality_text())
 	_mouse.grab_focus()
 
 
@@ -167,6 +174,11 @@ func _slider(title: String, lo: float, hi: float, value: float, on_change: Calla
 
 func _delay_text() -> String:
 	return "Задержка звука (беспроводные наушники): %d мс" % roundi(GameState.sound_delay() * 1000.0)
+
+
+func _quality_text() -> String:
+	var tiers := ["Экономный   ·   80 %", "Обычный   ·   100 %", "Высокий   ·   100 %"]
+	return "Графика    ‹   %s   ›" % tiers[GameState.graphics_quality()]
 
 
 func _fs_text() -> String:

@@ -2,22 +2,14 @@ name: Render the three acts
 on:
   push:
     branches:
-      - codex/wwii-0.2.0-alpha
+      - codex/wwii-gameplay-work
     paths:
       - 'tools/presentation_check.*'
+      - 'tools/check_*.gd'
       - '.github/workflows/presentation.yml'
-      - 'src/ui/field_guide.gd'
-      - 'src/ui/breath_*.gd'
-      - 'src/ui/pause_menu.gd'
-      - 'src/player/breath_control.gd'
-      - 'src/core/panic_system.gd'
-      - 'src/act3/interrogation.gd'
-      - 'src/inventory/satchel_view.gd'
-      - 'src/ui/main_menu.gd'
-      - 'src/ui/archive_ui.gd'
-      - 'assets/data/archive/*.json'
-      - 'src/rendering/field_scenery.gd'
-      - 'src/player/reach_gesture.gd'
+      - 'src/**'
+      - 'assets/**'
+      - 'project.godot'
   workflow_dispatch:
 permissions:
   contents: read
@@ -55,4 +47,4 @@ jobs:
             --write-movie "$RUNNER_TEMP/alpha.png" --rendering-method forward_plus \
             --rendering-driver vulkan res://tools/presentation_check.tscn 2>&1 | tee "$RUNNER_TEMP/frames.log"
           grep 'PRESENTATION failures 0' "$RUNNER_TEMP/frames.log"
-          if grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' "$RUNNER_TEMP/frames.log"; then exit 1; fi
+          if grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL |^WARNING: (ObjectDB instances leaked|.*RID.*leaked)|resources still in use at exit' "$RUNNER_TEMP/frames.log"; then exit 1; fi

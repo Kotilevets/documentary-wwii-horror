@@ -17,6 +17,10 @@ extends Node
 ## OCCLUDED_BUS (low-passed, quieter) into World (docs/ARCHITECTURE.md,
 ## "Звук сквозь стены"); checked OCCLUSION_INTERVAL times a second.
 
+# Local actor recordings live outside the exported resources. Never fill
+# missing speech with another role or an invented line.
+const VOICE_IDS := ["de_door", "de_speech", "de_shout", "polizei_speech", "polizei_shout"]
+const MAX_VOICE_BYTES := 2 * 1024 * 1024
 const BANK_PATH := "res://assets/data/sound_bank.json"
 const PLACEHOLDER_DIR := "res://assets/audio/placeholder/"
 const MIX_RATE := 22050
@@ -48,6 +52,7 @@ signal played(id: String, player: AudioStreamPlayer3D)
 const LOOP_KINDS := ["clock", "kettle", "wind", "ragged", "flareburn"]
 
 var _bank: Dictionary = {}
+var _local_voices: Dictionary = {}
 var _placeholders: Dictionary = {}  # kind -> AudioStreamWAV, filled lazily
 var _missing: Dictionary = {}       # id -> true
 var _rng := RandomNumberGenerator.new()
@@ -69,6 +74,35 @@ func _ready() -> void:
 	else:
 		push_error("Sfx: cannot read %s" % BANK_PATH)
 	_ensure_world_bus()
+	# Tests and authored renders need the bank to be independent of any
+	# files installed next to the development engine.
+	if DisplayServer.get_name() != "headless" and Engine.get_write_movie_path().is_empty():
+		var folder := "res://music" if FileAccess.file_exists("res://music/preview.cfg") else \
+				OS.get_executable_path().get_base_dir().path_join("music")
+		_load_local_voices(folder)
+
+
+func _load_local_voices(folder: String) -> void:
+	for id: String in VOICE_IDS:
+		var takes: Array[AudioStreamMP3] = []
+		for i in range(1, 4):
+			var path := folder.path_join("%s_%02d.mp3" % [id, i])
+			if not FileAccess.file_exists(path):
+				continue
+			var file := FileAccess.open(path, FileAccess.READ)
+			if file == null:
+				continue
+			var length := file.get_length()
+			file.close()
+			if length < 1 or length > MAX_VOICE_BYTES:
+				continue
+			var take := AudioStreamMP3.load_from_file(path)
+			if take == null or take.get_length() <= 0.0 or take.get_length() > 15.0:
+				continue
+			take.loop = false
+			takes.append(take)
+		if not takes.is_empty():
+			_local_voices[id] = takes
 
 
 func _ensure_world_bus() -> void:
@@ -109,7 +143,7 @@ func _physics_process(delta: float) -> void:
 func update_occlusion() -> void:
 	var alive: Array[AudioStreamPlayer3D] = []
 	for p in _world_players:
-		if is_instance_valid(p) and p.is_inside_tree():
+		if is_instance_valid(p) and p.is_inside_tree() and not p.is_queued_for_deletion():
 			alive.append(p)
 			p.bus = OCCLUDED_BUS if is_occluded(p.global_position) else WORLD_BUS
 	_world_players = alive
@@ -238,7 +272,8 @@ func play_at(id: String, position: Vector3, volume_scale: float = 1.0,
 	p.stream = stream
 	p.volume_db = float(entry.get("volume_db", 0.0)) + linear_to_db(maxf(volume_scale, 0.01))
 	p.max_distance = float(entry.get("max_distance", 40.0))
-	p.pitch_scale = _rng.randf_range(0.93, 1.07)
+	# Preserve the actors' voices. Variations come from actual takes.
+	p.pitch_scale = 1.0 if id in VOICE_IDS else _rng.randf_range(0.93, 1.07)
 	p.bus = bus_of(id)
 	if parent == null:
 		parent = get_tree().current_scene if get_tree().current_scene != null else get_tree().root
@@ -277,6 +312,9 @@ func stream_for(id: String) -> AudioStream:
 			var stream := _for_event(rec, is_loop(id))
 			if stream != null:
 				return stream
+	if _local_voices.has(id):
+		var takes: Array = _local_voices[id]
+		return takes[_rng.randi() % takes.size()] as AudioStream
 	_missing[id] = true
 	var kind: String = entry.get("placeholder", "")
 	if kind == "":

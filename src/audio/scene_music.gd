@@ -3,34 +3,58 @@ extends AudioStreamPlayer
 ## Scene-owned music. Only the World bus hears it, never gameplay AI.
 
 const PREVIEW := "res://music/preview.cfg"
+# The package excludes the whole local music folder, including its cfg.
+# Keep the three original names available beside the executable as well.
+const TAKES := {
+	"menu": "1. Главная тема (Напев  Колыбельная).mp3",
+	"dream": "Сон между актами искажённая память.mp3",
+	"dugout": "Землянка у костра Акт III (вариант с гармонью).mp3",
+}
 const RATE := 8000
 static var _loops: Array[AudioStreamWAV] = []
 var _layer := -1
 var _gain := 0.0
 var _leaving := false
+var _cue := ""
+var _presence := 0.0
 
 
 static func start(scene: Node, cue: String) -> void:
-	if scene.has_node("SceneMusic"):
+	if not TAKES.has(cue) or scene.has_node("SceneMusic"):
 		return
 	if cue in ["menu", "dream"]:
 		score(scene, 0.84 if cue == "dream" else 1.0)
-	var cfg := PREVIEW
-	if not FileAccess.file_exists(cfg) and not scene.scene_file_path.is_empty():
-		cfg = OS.get_executable_path().get_base_dir().path_join("music/preview.cfg")
-	var config := ConfigFile.new()
-	if not FileAccess.file_exists(cfg) or config.load(cfg) != OK:
-		return
-	var file := str(config.get_value("tracks", cue, ""))
-	if file != file.get_file() or file.get_extension().to_lower() != "mp3":
-		return
-	var path := cfg.get_base_dir().path_join(file)
-	if not FileAccess.file_exists(path):
+	var folder := PREVIEW.get_base_dir()
+	if not FileAccess.file_exists(PREVIEW) and not scene.scene_file_path.is_empty():
+		folder = OS.get_executable_path().get_base_dir().path_join("music")
+	var path := resolve_take(folder, cue)
+	if path.is_empty():
 		return
 	var track := AudioStreamMP3.load_from_file(path)
-	if track != null:
+	if track != null and track.get_length() > 0.0:
 		track.loop = false
-		_attach(scene, "SceneMusic", track, -1, 1.0)
+		_attach(scene, "SceneMusic", track, -1, 1.0, cue)
+
+
+static func take_name(config: ConfigFile, cue: String) -> String:
+	if not TAKES.has(cue):
+		return ""
+	var file := str(config.get_value("tracks", cue, TAKES[cue]))
+	if file != file.get_file() or file.contains(":") or file.contains("\\") or file.get_extension().to_lower() != "mp3":
+		return ""
+	return file
+
+
+static func resolve_take(folder: String, cue: String) -> String:
+	var cfg := folder.path_join("preview.cfg")
+	var config := ConfigFile.new()
+	if FileAccess.file_exists(cfg) and config.load(cfg) != OK:
+		return ""
+	var file := take_name(config, cue)
+	if file.is_empty():
+		return ""
+	var path := folder.path_join(file)
+	return path if FileAccess.file_exists(path) else ""
 
 
 static func score(scene: Node, pitch: float = 1.0) -> void:
@@ -43,7 +67,7 @@ static func score(scene: Node, pitch: float = 1.0) -> void:
 	_attach(scene, "Tension", _loops[1], 1, pitch)
 
 
-static func _attach(scene: Node, title: String, audio: AudioStream, layer: int, pitch: float) -> void:
+static func _attach(scene: Node, title: String, audio: AudioStream, layer: int, pitch: float, cue: String = "") -> void:
 	var music := SceneMusic.new()
 	music.name = title
 	music.stream = audio
@@ -52,6 +76,8 @@ static func _attach(scene: Node, title: String, audio: AudioStream, layer: int, 
 	music.process_mode = Node.PROCESS_MODE_PAUSABLE
 	music.volume_db = -100.0
 	music._layer = layer
+	music._cue = cue
+	music._presence = 1.0 if layer < 0 else 0.0
 	scene.add_child(music)
 	music.finished.connect(music.queue_free)
 	music.play()
@@ -77,16 +103,37 @@ static func _tone(root: float, top: float) -> AudioStreamWAV:
 	return audio
 
 
+## x is the recorded cue, y the low drone, z the dissonant layer.
+## Don't double the bed when a real take is present. Tension can still
+## enter above it as the melody retreats, without speeding up the take.
+static func mix_for(panic: float, recorded: float) -> Vector3:
+	var stress := smoothstep(0.18, 0.92, panic)
+	var weight := clampf(recorded, 0.0, 1.0)
+	return Vector3(0.085 * weight * (1.0 - 0.68 * stress),
+			0.070 * (1.0 - stress) * (1.0 - weight),
+			0.058 * stress * (1.0 - 0.18 * weight))
+
+
+static func tail_weight(length: float, elapsed: float) -> float:
+	if length <= 0.0:
+		return 0.0
+	return smoothstep(0.0, minf(length * 0.4, 3.0), length - elapsed)
+
+
 func _process(delta: float) -> void:
 	var scene := get_parent()
 	var boy := Stealth.player as Player
 	var hush := is_instance_valid(boy) and (boy.is_hidden or (boy.breath != null and boy.breath.holding))
-	var panic := smoothstep(0.18, 0.92, PanicSystem.level) if scene.is_in_group("levels") else 0.0
-	var target := 0.085
-	if _layer >= 0:
-		target = 0.070 * (1.0 - panic) if _layer == 0 else 0.058 * panic
-		if scene.has_node("SceneMusic"):
-			target = 0.0
+	var panic := PanicSystem.level if scene.is_in_group("levels") else 0.0
+	var take := scene.get_node_or_null("SceneMusic") as SceneMusic
+	if _layer < 0:
+		# A resumed road scene can have left the dugout without crossing its trigger again.
+		if _cue == "dugout" and scene.has_method("guide_stage") and scene.call("guide_stage") != "DUGOUT":
+			_leaving = true
+		_presence = tail_weight(stream.get_length(), get_playback_position())
+	var weight := take._presence if take != null and not take._leaving else 0.0
+	var gains := mix_for(panic, weight)
+	var target: float = gains[_layer + 1]
 	var fade := scene.get_node_or_null("Overlay/Fade") as ColorRect
 	if fade != null:
 		target *= 1.0 - fade.modulate.a
@@ -94,7 +141,7 @@ func _process(delta: float) -> void:
 	target *= volume
 	if hush or _leaving:
 		target = 0.0
-	var tau := 0.07 if hush or volume == 0.0 else (0.15 if _leaving else 1.25)
+	var tau := 0.07 if hush or volume == 0.0 else (0.24 if target < _gain else 0.95)
 	_gain = lerpf(_gain, target, 1.0 - exp(-delta / tau))
 	volume_db = linear_to_db(maxf(0.00001, _gain))
 	if _leaving and _gain < 0.0001:

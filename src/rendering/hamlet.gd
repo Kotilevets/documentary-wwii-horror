@@ -1,0 +1,300 @@
+extends RefCounted
+## Set dressing only. Keep the existing collision, sound walls, cover and
+## interaction rays. Batch by place, not by component, so the far end of
+## a street and the inside of a house can drop out of view independently.
+
+const TIMBER := 0.095
+const EDGE := 0.17
+const IRON := 0.032
+const LINEN := 0.34
+const CHAR := 0.016
+const FLUE := Vector3(1.95, 4.65, 7.07)
+static var _cache: Dictionary = {}
+var _surface: SurfaceTool
+
+
+func attach(root: Node3D, act: int) -> void:
+	match act:
+		0:
+			_place(root, "InsideIzba", Vector3(0, 0, 6), 19.0, _room)
+			_place(root, "IzbaWoodwork", Vector3(0, 0, 6), 50.0, _cabin)
+			_place(root, "Neighbour", Vector3(-9, 0, 8), 50.0, _neighbour)
+			_place(root, "BarnTimber", Vector3(12, 0, -4), 68.0, _barn)
+		1:
+			_place(root, "Hearths", Vector3(0, 0, -30), 46.0, _hearths)
+		2:
+			_place(root, "Bunks", Vector3(0, 0, 8), 20.0, _shelter)
+			_place(root, "VillageStreet", Vector3(0, 0, -70), 54.0, _street)
+
+
+func _place(root: Node3D, label: String, origin: Vector3, distance: float, make: Callable) -> void:
+	if not _cache.has(label):
+		_surface = SurfaceTool.new()
+		_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.roughness = 0.92
+		_surface.set_material(mat)
+		make.call()
+		_surface.index()
+		_cache[label] = _surface.commit()
+		_surface = null
+	var piece := MeshInstance3D.new()
+	piece.name = label
+	piece.position = origin
+	piece.mesh = _cache[label]
+	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	piece.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	piece.visibility_range_end = distance
+	piece.visibility_range_end_margin = 3.0
+	root.add_child(piece)
+
+
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tone: float) -> void:
+	_surface.set_normal((c - a).cross(b - a).normalized())
+	_surface.set_color(Color(tone, tone, tone))
+	_surface.add_vertex(a)
+	_surface.add_vertex(b)
+	_surface.add_vertex(c)
+	_surface.add_vertex(a)
+	_surface.add_vertex(c)
+	_surface.add_vertex(d)
+
+
+func _face(p: Vector3, u: Vector3, v: Vector3, tone: float) -> void:
+	_quad(p - u - v, p - u + v, p + u + v, p + u - v, tone)
+
+
+func _board(p: Vector3, size: Vector3, tone: float, basis := Basis.IDENTITY) -> void:
+	var x := basis.x * (size.x * 0.5)
+	var y := basis.y * (size.y * 0.5)
+	var z := basis.z * (size.z * 0.5)
+	_face(p + x, y, z, tone * 0.88)
+	_face(p - x, z, y, tone * 0.88)
+	_face(p + y, z, x, tone)
+	_face(p - y, x, z, tone * 0.64)
+	_face(p + z, x, y, tone)
+	_face(p - z, y, x, tone)
+
+
+## Lathe the sides, rim and inside of a vessel from a hand-drawn profile.
+func _vessel(at: Vector3, scale_factor: float, tone: float) -> void:
+	var profile := PackedVector2Array([Vector2(0.062, 0), Vector2(0.115, 0.11),
+			Vector2(0.116, 0.15), Vector2(0.081, 0.21), Vector2(0.088, 0.22),
+			Vector2(0.086, 0.23), Vector2(0.071, 0.23), Vector2(0.054, 0.04)])
+	var shades := PackedFloat32Array([0.85, 1.0, 0.92, 0.65, 1.28, 1.08, 0.28])
+	for i in 14:
+		var a := Vector3.RIGHT.rotated(Vector3.DOWN, TAU * i / 14.0)
+		var b := Vector3.RIGHT.rotated(Vector3.DOWN, TAU * (i + 1) / 14.0)
+		for j in profile.size() - 1:
+			var r := profile[j] * scale_factor
+			var s := profile[j + 1] * scale_factor
+			var p := at + Vector3.UP * r.y
+			var q := at + Vector3.UP * s.y
+			_quad(p + a * r.x, p + b * r.x, q + b * s.x, q + a * s.x, tone * shades[j])
+	_board(at + Vector3.UP * 0.037 * scale_factor, Vector3(0.109, 0.01, 0.109) * scale_factor, CHAR)
+
+
+## A folded length of homespun. The two woven bands follow the folds.
+func _linen(at: Vector3, width: float, length: float, tilt := 0.0) -> void:
+	var depths := PackedFloat32Array([0.0, 0.018, 0.007, 0.036, 0.023, 0.006, 0.032, 0.012, 0.0])
+	var hems := PackedFloat32Array([0, 0.78, 0.83, 0.86, 0.89, 1])
+	for i in depths.size() - 1:
+		var a := at + Vector3(width * (i / 8.0 - 0.5), 0, depths[i])
+		var b := at + Vector3(width * ((i + 1) / 8.0 - 0.5), 0, depths[i + 1])
+		var u := Vector3(tilt, -length - depths[i] * 0.46, 0.013)
+		var v := Vector3(tilt, -length - depths[i + 1] * 0.46, 0.013)
+		for j in hems.size() - 1:
+			var tone := TIMBER if j == 1 or j == 3 else LINEN
+			_quad(a + u * hems[j], b + v * hems[j], b + v * hems[j + 1], a + u * hems[j + 1], tone)
+
+
+func _room() -> void:
+	# Leave the hatch and the view from below clear.
+	for i in 20:
+		var z := -2.185 + 0.23 * i
+		var tone := 0.081 + float((i * 13) % 7) * 0.007
+		if i >= 5 and i < 10:
+			_floorboard(-2.8, -1.08, z, tone)
+			_floorboard(-0.12, 2.8, z, tone)
+		else:
+			_floorboard(-2.8, 2.8, z, tone)
+	# Inside window casings, the table cupboard and a hanging towel.
+	_window(Vector3(-1.5, 1.5, -2.3), 0.0, false)
+	_window(Vector3(-2.8, 1.5, 0), PI * 0.5, false)
+	_board(Vector3(-1.4, 0.71, 0.84), Vector3(1.26, 0.077, 0.07), EDGE)
+	for i in 6:
+		_board(Vector3(-1.895 + 0.198 * i, 0.354, 0.837),
+				Vector3(0.188, 0.605, 0.039), TIMBER + float(i % 3) * 0.012)
+	for x in [-1.52, -1.28]:
+		_board(Vector3(x, 0.53, 0.8), Vector3(0.108, 0.03, 0.05), IRON)
+	_board(Vector3(-0.795, 0.42, 1.2), Vector3(0.06, 0.054, 0.59), EDGE)
+	# Shelf with bowls on the wall beside the front window, not in its opening.
+	_board(Vector3(-0.15, 1.57, -2.155), Vector3(1.38, 0.06, 0.29), EDGE)
+	for x in [-0.69, 0.39]:
+		_board(Vector3(x, 1.44, -2.18), Vector3(0.056, 0.28, 0.046), TIMBER, Basis(Vector3.RIGHT, 0.8))
+	_vessel(Vector3(-0.58, 1.6, -2.16), 1.0, 0.17)
+	_vessel(Vector3(-0.29, 1.6, -2.13), 0.69, 0.27)
+	_vessel(Vector3(-0.106, 1.6, -2.14), 0.53, 0.27)
+	_linen(Vector3(0.215, 1.597, -2.005), 0.31, 0.635, 0.018)
+	# Flue above the stove, dark opening, cast rim and ash drawer.
+	_board(Vector3(1.95, 2.18, 1.07), Vector3(0.62, 1.09, 0.58), 0.26)
+	_board(Vector3(1.9, 1.766, 1.0), Vector3(1.46, 0.082, 1.46), 0.27)
+	_board(Vector3(1.188, 1.04, 1.01), Vector3(0.033, 0.49, 0.8), IRON)
+	_board(Vector3(1.163, 1.04, 1.01), Vector3(0.024, 0.381, 0.69), 0.006)
+	_board(Vector3(1.15, 0.78, 1.01), Vector3(0.16, 0.055, 0.88), 0.16)
+	_board(Vector3(1.184, 0.44, 1.01), Vector3(0.04, 0.21, 0.48), IRON)
+	_board(Vector3(1.15, 0.48, 1.01), Vector3(0.045, 0.04, 0.16), EDGE)
+	_vessel(Vector3(1.507, 1.807, 0.586), 1.25, 0.11)
+	# The top of the door is above the swing of its leaf.
+	_board(Vector3(1.5, 2.155, -2.266), Vector3(1.56, 0.16, 0.105), TIMBER)
+	for x in [0.83, 2.17]:
+		_board(Vector3(x, 1.035, -2.271), Vector3(0.116, 2.07, 0.085), EDGE)
+
+
+func _floorboard(left: float, right: float, z: float, tone: float) -> void:
+	_board(Vector3((left + right) * 0.5, 0.002, z), Vector3(right - left, 0.01, 0.225), tone)
+	for x in [left + 0.085, right - 0.085]:
+		_face(Vector3(x, 0.008, z), Vector3.BACK * 0.012, Vector3.RIGHT * 0.009, IRON)
+
+
+## The two real openings of the playable house get only an outer casing.
+## On closed houses a dark recess, muntins and folded shutters break up
+## the facades without suggesting an entrance.
+func _window(at: Vector3, yaw: float, closed: bool) -> void:
+	var turn := Basis(Vector3.UP, yaw)
+	for side in [-1.0, 1.0]:
+		var sign_x := float(side)
+		_board(at + turn * Vector3(sign_x * 0.455, 0, 0.033), Vector3(0.103, 0.8, 0.081), EDGE, turn)
+		_board(at + turn * Vector3(0, sign_x * 0.35, 0.046), Vector3(1.14, 0.092, 0.131), EDGE, turn)
+	if not closed:
+		return
+	_board(at + turn.z * 0.012, Vector3(0.813, 0.615, 0.041), CHAR, turn)
+	_board(at + turn.z * 0.044, Vector3(0.032, 0.632, 0.032), TIMBER, turn)
+	_board(at + turn * Vector3(0, 0.06, 0.041), Vector3(0.85, 0.032, 0.032), TIMBER, turn)
+	for side in [-1.0, 1.0]:
+		var centre := at + turn * Vector3(float(side) * 0.714, 0, 0.043)
+		for j in 3:
+			_board(centre + turn.x * (0.127 * (j - 1)), Vector3(0.121, 0.715, 0.048), TIMBER + 0.011 * j, turn)
+		for y in [-0.216, 0.216]:
+			_board(centre + turn * Vector3(0, y, 0.028), Vector3(0.388, 0.058, 0.036), IRON, turn)
+
+
+func _gable(half_width: float, half_depth: float, base: float, rise: float) -> void:
+	var pitch := atan2(rise, half_width)
+	var length := Vector2(half_width, rise).length()
+	_board(Vector3(0, base + rise, 0), Vector3(0.16, 0.13, half_depth * 2.0 + 0.34), EDGE)
+	for side in [-1.0, 1.0]:
+		var s := float(side)
+		_board(Vector3(s * half_width, base, 0), Vector3(0.13, 0.17, half_depth * 2.0), TIMBER)
+		for z in [-half_depth, half_depth]:
+			_board(Vector3(s * half_width * 0.5, base + rise * 0.5, z),
+					Vector3(length + 0.31, 0.15, 0.12), EDGE, Basis(Vector3.BACK, -s * pitch))
+		_board(Vector3(0, base + rise * 0.5, s * half_depth), Vector3(0.114, rise, 0.1), TIMBER)
+
+
+func _chimney(at: Vector3, top: float) -> void:
+	_board(at + Vector3.UP * ((top + 2.8) * 0.5), Vector3(0.48, top - 2.8, 0.47), 0.146)
+	_board(at + Vector3.UP * (top - 0.11), Vector3(0.582, 0.124, 0.546), 0.173)
+	_board(at + Vector3.UP * top, Vector3(0.327, 0.02, 0.33), CHAR)
+
+
+func _cabin() -> void:
+	_window(Vector3(-1.5, 1.5, -2.5), PI, false)
+	_window(Vector3(-3.0, 1.5, 0), -PI * 0.5, false)
+	_gable(3.4, 2.7, 2.8, 1.7)
+	_chimney(Vector3(FLUE.x, 0, FLUE.z - 6.0), FLUE.y)
+	for side in [-1.0, 1.0]:
+		for z in [-2.5, 2.5]:
+			for i in 12:
+				var p := Vector3(2.94 * float(side), 0.116 + i * 0.23, z)
+				var dims := Vector3(0.47, 0.21, 0.2) if i % 2 == 0 else Vector3(0.2, 0.21, 0.49)
+				_board(p, dims, 0.083 + 0.013 * float(i % 3))
+	_board(Vector3(1.5, 2.128, -2.54), Vector3(1.67, 0.21, 0.19), TIMBER)
+	for x in [0.81, 2.19]:
+		_board(Vector3(x, 1.01, -2.532), Vector3(0.14, 2.02, 0.151), EDGE)
+	# A broken wheel leaned against the blank side of the house.
+	_wheel(Vector3(3.158, 0.515, 0.37), -0.164)
+
+
+func _wheel(centre: Vector3, lean: float) -> void:
+	var axis := Basis(Vector3.BACK, lean)
+	_board(centre, Vector3(0.212, 0.16, 0.16), TIMBER, axis)
+	for i in 24:
+		var rot := axis * Basis(Vector3.RIGHT, TAU * i / 24.0)
+		_board(centre + rot.y * 0.482, Vector3(0.067, 0.064, 0.132), TIMBER, rot)
+		_board(centre + rot.y * 0.517, Vector3(0.069, 0.014, 0.137), IRON, rot)
+		if i % 2 == 0 and i != 4:
+			_board(centre + rot.y * 0.263, Vector3(0.034, 0.392, 0.032), EDGE, rot)
+
+
+func _neighbour() -> void:
+	_gable(2.9, 2.45, 2.8, 1.5)
+	_chimney(Vector3(-1.2, 0, 0.49), 4.52)
+	_window(Vector3(-1.13, 1.47, -2.25), PI, true)
+	_window(Vector3(1.13, 1.47, -2.25), PI, true)
+	_window(Vector3(2.5, 1.47, -0.42), PI * 0.5, true)
+	_wheel(Vector3(2.65, 0.515, 1.31), 0.14)
+
+
+func _barn() -> void:
+	_gable(3.31, 2.81, 3.49, 1.28)
+	var pitch := atan2(1.28, 3.31)
+	var length := Vector2(3.31, 1.28).length()
+	for side in [-1.0, 1.0]:
+		var s := float(side)
+		for i in 19:
+			_board(Vector3(s * 1.655, 4.13, (i - 9) * 0.296),
+					Vector3(length, 0.095, 0.29), 0.052 + float(i % 4) * 0.006, Basis(Vector3.BACK, -s * pitch))
+		# Flush boards close the triangle above the existing wall.
+		for i in 21:
+			var x := (i - 10) * 0.284
+			var h := 1.27 * (1.0 - absf(x) / 3.31)
+			_board(Vector3(x, 3.5 + h * 0.5, 2.47 * s), Vector3(0.278, h, 0.056), TIMBER)
+		_board(Vector3(-3.02, 1.25, 1.498 * s), Vector3(0.16, 2.5, 0.17), EDGE)
+	_board(Vector3(-3.032, 2.554, 0), Vector3(0.19, 0.19, 3.31), TIMBER)
+
+
+func _hearths() -> void:
+	# Soot-dark caps and staggered courses of broken brick. The stove
+	# openings and the footprint of the house in the memory stay clear.
+	for side in [-1.0, 1.0]:
+		for i in 4:
+			var p := Vector3(float(side) * 8.5, 4.4, 12.9 - i * 8)
+			_board(p, Vector3(0.723, 0.069, 0.726), CHAR)
+			for j in 4:
+				if (i + j) % 4 == 1:
+					continue
+				var turn := Basis(Vector3.UP, j * PI * 0.5)
+				_board(p + turn * Vector3(0.072, 0.086, 0.272), Vector3(0.544, 0.11, 0.152), 0.069, turn)
+			# An empty pot left on the ledge, beside the flue.
+			if i == 2:
+				_vessel(Vector3(8.06 * float(side), 1.1, p.z - 0.795), 0.71, 0.047)
+
+
+func _shelter() -> void:
+	# Rolled bedding and the folded edge of a striped blanket on the bunk.
+	_board(Vector3(-2, 0.527, 1.82), Vector3(1.09, 0.061, 2.46), 0.125)
+	for i in 4:
+		_board(Vector3(-2, 0.566, 2.53 + 0.064 * i), Vector3(1.069, 0.011, 0.032), LINEN)
+	for i in 12:
+		var turn := Basis(Vector3.RIGHT, i * TAU / 12.0)
+		_board(Vector3(-2, 0.633, 0.202) + turn.y * 0.128, Vector3(0.925, 0.031, 0.071), EDGE, turn)
+	# Ceramic pots near the fire and two rough ceiling joists.
+	_vessel(Vector3(-1.418, 0.0, -1.11), 0.85, TIMBER)
+	_vessel(Vector3(-1.567, 0.0, -1.365), 0.62, 0.25)
+	for z in [-2.04, 1.82]:
+		_board(Vector3(0, 2.25, z), Vector3(5.28, 0.16, 0.18), TIMBER)
+
+
+func _street() -> void:
+	for i in 6:
+		var west := i < 4
+		var x := -9.0 if west else 6.5
+		var z := (18.0 - 10.0 * i) if west else (18.0 - 36.0 * (i - 4))
+		var sign_x := 1.0 if west else -1.0
+		_chimney(Vector3(x - sign_x * 1.12, 0, z + 1.27), 4.82)
+		for shift in [-1.46, 1.46]:
+			_window(Vector3(x + sign_x * 2.5, 1.51, z + shift), sign_x * PI * 0.5, true)
+		_board(Vector3(x + sign_x * 2.69, 3.022, z), Vector3(0.237, 0.137, 6.53), TIMBER)
