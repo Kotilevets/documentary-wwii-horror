@@ -167,6 +167,9 @@ func _practice(boy: Player) -> void:
 	var air := boy.breath.air
 	PauseMenu._practice_button.pressed.emit()
 	await _frames(3)
+	print("CHECK practice bounds=", bounds, " panel=", practice.get_global_rect(),
+			" back=", practice._back.get_global_rect(), " focus=", practice._back.has_focus(),
+			" visible=", practice.is_visible_in_tree())
 	_check(practice.is_visible_in_tree() and practice._back.has_focus()
 			and bounds.encloses(practice.get_global_rect()) and practice.get_global_rect().encloses(practice._back.get_global_rect()),
 			"practice and back button fit on screen")
@@ -248,15 +251,24 @@ func _rhythm(level: LevelBase) -> void:
 	breath.air = 0.001
 	breath.step(0.1, true, 2.0)
 	await _frames(2)
+	_trace_breath(guide, boy)
 	_check(breath.recovering() and guide._heading == "Воздух кончился" and not guide._detail.contains("Зажмите"),
 			"no impossible hold request while recovering")
 	breath.step(1.6, true, 2.0)
 	await _frames(2)
+	_trace_breath(guide, boy)
 	_check(not breath.recovering() and guide._detail.contains("полосе"), "the cue returns with control")
 	boy.try_interact()
 	await _frames(2)
 	_check(not boy.is_hidden and not guide._rhythm and guide._result_left == 0.0,
 			"no breath result follows him out of hiding")
+
+
+func _trace_breath(guide: Node, boy: Player) -> void:
+	var b := boy.breath
+	print("CHECK hidden=", boy.is_hidden, " visible=", guide.visible, " rhythm=", guide._rhythm,
+			" lock=", b.recovering(), " holding=", b.holding, " air=", b.air, " near=", b.nearest_enemy_distance(),
+			" echo=", TraumaEcho.showing_in(get_tree()), " heading=", guide._heading, " detail=", guide._detail)
 
 
 func _satchel(level: LevelBase) -> void:
