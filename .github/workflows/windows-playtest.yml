@@ -27,6 +27,49 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Export, check, package and smoke-test without publishing
+      - name: Export, inspect and smoke-test the Windows package
         shell: pwsh
         run: ./tools/build_alpha.ps1
+      # One authorized handoff. Ordinary pushes, reruns and manual checks stay build-only.
+      - name: Compare the ZIP with the tested files
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/wwii-0.2.0-alpha' && github.event.before == '90fc81c2eef230b3e84f87b4b35d1977b2acaed4' && github.run_attempt == '1'
+        id: handoff
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zips = @(Get-ChildItem -LiteralPath build -File -Filter 'wwii-horror-playtest-*.zip')
+          if ($zips.Count -ne 1) { throw 'Expected exactly one playtest ZIP.' }
+          $zip = $zips[0]
+          $folder = Join-Path $zip.DirectoryName $zip.BaseName
+          $expected = @('Игра.exe', 'Игра.pck', 'override.cfg', 'Лицензия Godot.txt', 'ВЕРСИЯ.txt', 'ПРОЧТИ.txt', 'АНКЕТА.txt', 'Клавиши.txt')
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
+          try {
+            if ($archive.Entries.Count -ne $expected.Count) { throw 'Unexpected file count.' }
+            foreach ($name in $expected) {
+              $entry = $archive.GetEntry($zip.BaseName + '/' + $name)
+              if ($null -eq $entry -or $entry.Length -eq 0) { throw "Missing or empty file $name" }
+              $stream = $entry.Open()
+              try {
+                $hash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash
+              } finally { $stream.Dispose() }
+              $disk = Get-FileHash -LiteralPath (Join-Path $folder $name) -Algorithm SHA256
+              if ($hash -ne $disk.Hash) { throw "File mismatch $name" }
+              Write-Host "Verified $name"
+            }
+          } finally { $archive.Dispose() }
+          $outputFile = Join-Path $env:RUNNER_TEMP 'WWII-0.2.0-alpha.1-Windows-x64.zip'
+          Copy-Item -LiteralPath $zip.FullName -Destination $outputFile
+          $digest = (Get-FileHash -LiteralPath $outputFile -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($digest -ne (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()) {
+            throw 'ZIP hash mismatch.'
+          }
+          Write-Host "Windows ZIP SHA256 $digest"
+          "package=$outputFile" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8
+      - name: Share the verified ZIP for one day
+        if: steps.handoff.outcome == 'success' && github.run_attempt == '1'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.handoff.outputs.package }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
