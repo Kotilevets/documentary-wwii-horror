@@ -32,11 +32,16 @@ jobs:
         run: ./tools/build_alpha.ps1
       # One authorized handoff. Ordinary pushes, reruns and manual checks stay build-only.
       - name: Compare the ZIP with the tested files
-        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/wwii-0.2.0-alpha' && github.event.before == '90fc81c2eef230b3e84f87b4b35d1977b2acaed4' && github.run_attempt == '1'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/wwii-0.2.0-alpha' && github.event.before == '335b0c2c454a0fbb11d94de1ba049805edb20a63' && github.run_attempt == '1'
         id: handoff
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $version = '0.2.0-alpha.2'
+          $setting = 'config/version="' + $version + '"'
+          if ((Get-Content -LiteralPath project.godot -Encoding utf8) -cnotcontains $setting) {
+            throw 'The playtest version does not match the project.'
+          }
           $zips = @(Get-ChildItem -LiteralPath build -File -Filter 'wwii-horror-playtest-*.zip')
           if ($zips.Count -ne 1) { throw 'Expected exactly one playtest ZIP.' }
           $zip = $zips[0]
@@ -57,7 +62,7 @@ jobs:
               Write-Host "Verified $name"
             }
           } finally { $archive.Dispose() }
-          $outputFile = Join-Path $env:RUNNER_TEMP 'WWII-0.2.0-alpha.1-Windows-x64.zip'
+          $outputFile = Join-Path $env:RUNNER_TEMP ("WWII-{0}-Windows-x64.zip" -f $version)
           Copy-Item -LiteralPath $zip.FullName -Destination $outputFile
           $digest = (Get-FileHash -LiteralPath $outputFile -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($digest -ne (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()) {
