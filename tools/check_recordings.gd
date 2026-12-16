@@ -46,6 +46,8 @@ func _run() -> void:
 			await get_tree().process_frame
 			await get_tree().process_frame
 			_check(weak.get_ref() == null, cue + " frees its MP3 when leaving")
+		if cue == "menu":
+			await _private_mix(root)
 		root.queue_free()
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -96,3 +98,96 @@ func _check_take_order(cue: String, index: int) -> void:
 			and internal.resource_path == SceneMusic.SCORE_DIR.path_join(base),
 			cue + " loads the imported recording without a preview")
 	_check(SceneMusic.load_take(folder, "../unknown") == null, cue + " ignores unknown slots")
+
+
+func _private_mix(menu: Node) -> void:
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(PrivateScore.ROOT)):
+		_check(false, "refusing to alter an existing collection")
+		return
+	var button := menu.get("_music_button") as Button
+	var panel := menu.get("_music_panel") as MusicPanel
+	var originals := DirAccess.get_files_at("res://music")
+	var folder := ProjectSettings.globalize_path("user://fixture-drops")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var files := PackedStringArray()
+	var before := {}
+	var alternates := {}
+	var keys := CUES.keys()
+	for i in keys.size():
+		var cue := str(keys[i])
+		var base := str(SceneMusic.TAKES[cue])
+		var alt := base.get_basename() + ("1.mp3" if cue == "dream" else " 1.mp3")
+		var src := ProjectSettings.globalize_path("res://music/" + base)
+		var other := ProjectSettings.globalize_path("res://music/" + str(SceneMusic.TAKES[keys[(i + 1) % keys.size()]]))
+		before[src] = FileAccess.get_sha256(src)
+		alternates[cue] = AudioStreamMP3.load_from_file(other).data
+		_check(DirAccess.copy_absolute(other, folder.path_join(alt)) == OK
+				and DirAccess.copy_absolute(src, folder.path_join(base)) == OK, cue + " fixtures copied")
+		files.append(folder.path_join(alt))
+		files.append(folder.path_join(base))
+	panel._drop(files)
+	_check(not PrivateScore.available("menu", "main"), "hidden panel ignores drops")
+	button.pressed.emit()
+	await get_tree().process_frame
+	_check(panel.is_visible_in_tree(), "private music opens from the menu")
+	panel._make_dialog()
+	_check(panel._dialog.access == FileDialog.ACCESS_FILESYSTEM and not panel._dialog.visible,
+			"file picker only opens on request")
+	var bad := folder.path_join("unknown.mp3")
+	var f := FileAccess.open(bad, FileAccess.WRITE)
+	f.store_string("not music")
+	f.close()
+	panel.import_files(PackedStringArray([bad]))
+	_check(PrivateScore.selected("menu") == "", "unknown file ignored")
+	_check(PrivateScore.identify("1. Главная тема (Напев Колыбельная).MP3") == ["menu", "main"],
+			"normalised spaces and upper case extension")
+	panel._drop(files)
+	for cue: String in CUES:
+		_check(PrivateScore.available(cue, "main") and PrivateScore.available(cue, "alt")
+				and PrivateScore.selected(cue) == "main", cue + " imports both takes, main preferred")
+		panel._choose(cue, "alt")
+		var clip := PrivateScore.load_track(cue)
+		_check(PrivateScore.selected(cue) == "alt" and clip != null and clip.data == alternates[cue],
+				cue + " selected alternate loads")
+	_check(not PrivateScore.import_file(bad, "menu", "alt") and PrivateScore.load_track("menu").data == alternates.menu,
+			"invalid replacement preserves the previous track")
+	_check(not PrivateScore.import_file(files[0], "../other", "alt")
+			and not PrivateScore.import_file(files[0], "menu", "../other"), "destination keys are fixed")
+	panel._listen("dream")
+	await get_tree().process_frame
+	var bed := menu.get_node("Undertone") as AudioStreamPlayer
+	_check(panel._player.playing and bed.stream_paused and (panel._player.stream as AudioStreamMP3).data == alternates.dream,
+			"preview plays only the selected take")
+	panel._stop()
+	_check(not bed.stream_paused and not panel._player.playing, "stop resumes the menu bed")
+	panel._back()
+	await get_tree().process_frame
+	var chosen := menu.get_node_or_null("SceneMusic") as SceneMusic
+	_check(chosen != null and chosen.playing and (chosen.stream as AudioStreamMP3).data == alternates.menu,
+			"the menu picks up the new theme immediately")
+	_check(not panel.visible and button.has_focus(), "back restores menu focus")
+	button.pressed.emit()
+	panel._ask_clear()
+	panel._back()
+	_check(PrivateScore.available("menu", "alt") and panel.visible, "cancel preserves the selection")
+	panel._ask_clear()
+	panel._confirm_clear()
+	for cue: String in CUES:
+		_check(not PrivateScore.available(cue, "main") and not PrivateScore.available(cue, "alt")
+				and PrivateScore.load_track(cue) == null, cue + " copies removed")
+	panel._target = "dream"
+	panel._slot = "alt"
+	panel._dialog.file_selected.emit(files[1])
+	_check(PrivateScore.selected("dream") == "alt" and PrivateScore.load_track("dream").data == alternates.dugout,
+			"individual file assignment works independently of its name")
+	panel._ask_clear()
+	panel._confirm_clear()
+	panel._back()
+	await get_tree().process_frame
+	var restored := menu.get_node_or_null("SceneMusic") as SceneMusic
+	_check(restored != null and restored.playing and (restored.stream as AudioStreamMP3).data == alternates.dugout,
+			"clearing the private theme restores the adjacent file")
+	_check(originals == DirAccess.get_files_at("res://music")
+			and before.keys().all(func(path: String) -> bool: return FileAccess.get_sha256(path) == before[path])
+			and Array(files).all(func(path: String) -> bool: return FileAccess.file_exists(path)),
+			"all source files are intact")

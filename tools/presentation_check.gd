@@ -162,6 +162,16 @@ func _menu_archive() -> void:
 	GameState._no_save = ""
 	menu._show(menu._main)
 	_check(not menu._save_notice.visible, "no stale save warning on a writable profile")
+	var music := menu._music_panel as MusicPanel
+	menu._music_button.pressed.emit()
+	await _frames(3)
+	_check(music.is_visible_in_tree() and music._pick.has_focus() and bounds.encloses(music.get_global_rect())
+			and bounds.encloses(music._back_button.get_global_rect()), "the private music picker fits the screen")
+	_check(music._clear.disabled and music._count.text.contains("0 из 3"),
+			"a fresh profile has no imported tracks")
+	music._back()
+	await _frames(2)
+	_check(menu._main.visible and menu._music_button.has_focus(), "leaving music restores the menu focus")
 	var reader := menu._archive as ArchiveUI
 	reader.open_document(GameState.archive[0])
 	for i in 3:

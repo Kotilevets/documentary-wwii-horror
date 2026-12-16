@@ -5,11 +5,7 @@ extends AudioStreamPlayer
 const PREVIEW := "res://music/preview.cfg"
 # The package excludes the whole local music folder, including its cfg.
 # Keep the three original names available beside the executable as well.
-const TAKES := {
-	"menu": "1. Главная тема (Напев  Колыбельная).mp3",
-	"dream": "Сон между актами искажённая память.mp3",
-	"dugout": "Землянка у костра Акт III (вариант с гармонью).mp3",
-}
+const TAKES := PrivateScore.NAMES
 const SCORE_DIR := "res://assets/audio/score"
 const RATE := 8000
 static var _loops: Array[AudioStreamWAV] = []
@@ -28,7 +24,11 @@ static func start(scene: Node, cue: String) -> void:
 	var folder := PREVIEW.get_base_dir()
 	if not FileAccess.file_exists(PREVIEW) and not scene.scene_file_path.is_empty():
 		folder = OS.get_executable_path().get_base_dir().path_join("music")
-	var track := load_take(folder, cue)
+	var track: AudioStreamMP3
+	if DisplayServer.get_name() != "headless" and Engine.get_write_movie_path().is_empty():
+		track = PrivateScore.load_track(cue)
+	if track == null:
+		track = load_take(folder, cue)
 	if track != null:
 		_attach(scene, "SceneMusic", track, -1, 1.0, cue)
 
@@ -79,8 +79,7 @@ static func resolve_take(folder: String, cue: String) -> String:
 	if file != TAKES[cue]:
 		return ""
 	# The supplied dream alternate has no space before its trailing 1.
-	var suffix := "1.mp3" if cue == "dream" else " 1.mp3"
-	var alternate := folder.path_join(file.get_basename() + suffix)
+	var alternate := folder.path_join(PrivateScore.alt_name(cue))
 	return alternate if FileAccess.file_exists(alternate) else ""
 
 

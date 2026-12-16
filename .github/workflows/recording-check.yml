@@ -11,6 +11,7 @@ on:
       - '.github/workflows/recording-check.yml'
       - 'src/audio/**'
       - 'src/ui/main_menu.gd'
+      - 'src/ui/music_panel.gd'
       - 'src/scenes/**'
       - 'assets/data/sound_bank.json'
       - 'project.godot'

@@ -13,6 +13,8 @@ var _film: ShaderMaterial
 var _main: VBoxContainer
 var _acts: VBoxContainer
 var _settings: SettingsPanel
+var _music_button: Button
+var _music_panel: MusicPanel
 var _archive: ArchiveUI
 var _new_game: Button
 var _confirm: VBoxContainer
@@ -62,7 +64,9 @@ func wants_brightness_check() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not _main.visible and not _archive.is_open:
-		if _confirm.visible:
+		if _music_panel.visible:
+			_music_panel._back()
+		elif _confirm.visible:
 			_cancel_start()
 		elif not (_settings.visible and _settings.back()):
 			_show(_main)
@@ -185,6 +189,9 @@ func _build() -> void:
 	var settings := MenuStyle.button("Настройки")
 	settings.pressed.connect(func() -> void: _show(_settings))
 	_main.add_child(settings)
+	_music_button = MenuStyle.button("Музыка")
+	_music_button.pressed.connect(func() -> void: _show(_music_panel))
+	_main.add_child(_music_button)
 	var quit := MenuStyle.button("Выход")
 	quit.pressed.connect(GameState.quit_game)
 	_main.add_child(quit)
@@ -226,9 +233,26 @@ func _build() -> void:
 	_settings.closed.connect(func() -> void: _show(_main))
 	add_child(_settings)
 
+	_music_panel = MusicPanel.new()
+	_music_panel.position = Vector2(160, 350)
+	_music_panel.closed.connect(_close_music)
+	add_child(_music_panel)
+
 	_archive = ARCHIVE_UI.new()
 	_archive.recapture_mouse = false
 	add_child(_archive)
+
+
+func _close_music(changed: bool) -> void:
+	if changed:
+		var previous := get_node_or_null("SceneMusic") as SceneMusic
+		if previous != null:
+			previous.stop()
+			remove_child(previous)
+			previous.queue_free()
+		SceneMusic.start(self, "menu")
+	_show(_main)
+	_music_button.grab_focus()
 
 
 func _column() -> VBoxContainer:
@@ -243,9 +267,11 @@ func _show(panel: Control) -> void:
 	_save_notice.text = GameState.save_warning()
 	_save_notice.visible = panel == _main and not _save_notice.text.is_empty()
 	_film.set_shader_parameter("show_still", panel == _main or panel == _acts)
-	for p in [_main, _acts, _settings, _confirm]:
+	for p in [_main, _acts, _settings, _confirm, _music_panel]:
 		(p as Control).visible = p == panel
 	if panel == _settings:
 		_settings.focus()
+	elif panel == _music_panel:
+		_music_panel.enter()
 	else:
 		MenuStyle.focus_first(panel)
