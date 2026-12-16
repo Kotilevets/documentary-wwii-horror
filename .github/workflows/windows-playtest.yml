@@ -1,19 +1,7 @@
-name: Windows package check
+name: Windows playtest on an explicit version tag
 on:
   push:
-    branches:
-      - codex/wwii-0.2.0-alpha
-    paths:
-      - 'src/**'
-      - 'assets/**'
-      - 'project.godot'
-      - 'export_presets.cfg'
-      - 'tools/build_alpha.ps1'
-      - 'tools/make_playtest_build.py'
-      - 'tools/check_pck.py'
-      - 'docs/playtest/**'
-      - '.github/workflows/windows-playtest.yml'
-  workflow_dispatch:
+    tags: ['playtest-v[0-9]*']
 permissions:
   contents: read
 concurrency:
@@ -27,17 +15,24 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Require a tag matching the version before any export
+        shell: pwsh
+        run: |
+          $setting = Get-Content -LiteralPath project.godot -Encoding utf8 | Where-Object { $_ -cmatch '^config/version="' }
+          if ($setting -cnotmatch '^config/version="([0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?)"$') { throw 'Missing or invalid version' }
+          $version = $Matches[1]
+          if ($env:GITHUB_REF_NAME -cne "playtest-v$version") { throw 'Wrong version tag' }
+          "PLAYTEST_VERSION=$version" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
       - name: Export, inspect and smoke-test the Windows package
         shell: pwsh
         run: ./tools/build_alpha.ps1
-      # One authorized handoff. Ordinary pushes, reruns and manual checks stay build-only.
       - name: Compare the ZIP with the tested files
-        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/wwii-0.2.0-alpha' && github.event.before == '335b0c2c454a0fbb11d94de1ba049805edb20a63' && github.run_attempt == '1'
+        if: github.run_attempt == '1'
         id: handoff
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = '0.2.0-alpha.2'
+          $version = $env:PLAYTEST_VERSION
           $setting = 'config/version="' + $version + '"'
           if ((Get-Content -LiteralPath project.godot -Encoding utf8) -cnotcontains $setting) {
             throw 'The playtest version does not match the project.'

@@ -1,0 +1,44 @@
+name: Check SteamPipe template only
+on:
+  push:
+    branches: [codex/wwii-gameplay-work]
+    paths:
+      - 'tools/steam/**'
+      - '.github/workflows/steam-preview-check.yml'
+      - '.github/workflows/windows-playtest.yml'
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check that the future packaging workflow accepts tags only
+        shell: ruby {0}
+        run: |
+          require 'yaml'
+          require 'json'
+          flow = YAML.safe_load_file('.github/workflows/windows-playtest.yml')
+          event = flow['on'] || flow[true]
+          abort 'Expected a version tag trigger only' unless event == {'push' => {'tags' => ['playtest-v[0-9]*']}}
+          steps = flow.fetch('jobs').fetch('package').fetch('steps')
+          scripts = steps.filter_map { |s| s['run'] }
+          abort 'Version check must precede export' unless scripts.first.include?('GITHUB_REF_NAME') && scripts[1].include?('build_alpha.ps1')
+          abort 'The verified handoff must use the tag version' unless steps[-2]['if'] == "github.run_attempt == '1'" && scripts[-1].include?('PLAYTEST_VERSION')
+          abort 'Unexpected artifact retention' unless steps.last.dig('with', 'retention-days') == 1
+          File.write(File.join(ENV.fetch('RUNNER_TEMP'), 'review.json'), JSON.generate(scripts))
+      - name: Parse PowerShell steps without invoking them
+        shell: pwsh
+        run: |
+          $parts = Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'review.json') -Raw | ConvertFrom-Json
+          foreach ($part in $parts) {
+            $issues = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseInput($part, [ref]$null, [ref]$issues)
+            if ($issues.Count) { throw $issues[0].Message }
+          }
+      - name: Validate file allowlist and preview flag in memory
+        shell: pwsh
+        run: ./tools/steam/prepare_preview.ps1 -CheckOnly
