@@ -22,6 +22,7 @@ var _cancel: Button
 var _accept: Button
 var _origin: Button
 var _pending_act := -1
+var _save_notice: Label
 var continue_button: Button
 var archive_button: Button
 var act_buttons: Array[Button] = []
@@ -161,6 +162,11 @@ func _build() -> void:
 		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	_save_notice = MenuStyle.label("", 24, MenuStyle.BRIGHT)
+	_save_notice.position = Vector2(162, 902)
+	_save_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_save_notice)
+
 	_main = _column()
 	continue_button = MenuStyle.button(GameState.continue_title())
 	continue_button.pressed.connect(_continue_game)
@@ -234,6 +240,8 @@ func _column() -> VBoxContainer:
 
 
 func _show(panel: Control) -> void:
+	_save_notice.text = GameState.save_warning()
+	_save_notice.visible = panel == _main and not _save_notice.text.is_empty()
 	_film.set_shader_parameter("show_still", panel == _main or panel == _acts)
 	for p in [_main, _acts, _settings, _confirm]:
 		(p as Control).visible = p == panel

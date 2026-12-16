@@ -93,6 +93,11 @@ var _tremble_b := 0.0
 @onready var player: Player = get_parent()
 
 
+## After a gasp the button cannot take effect yet.
+func recovering() -> bool:
+	return _lockout > 0.0
+
+
 func _physics_process(delta: float) -> void:
 	var hold_input := Input.is_action_pressed("hold_breath")
 	step(delta, hold_input, nearest_enemy_distance())

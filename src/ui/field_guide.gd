@@ -1,9 +1,12 @@
 extends Control
 ## A read-only view over the active scene. Never synthesizes or consumes input.
 
-const PAPER := Color("f5eddb")
-const INK := Color("10181bed")
-const ACCENT := Color("a6dfd0")
+const Meter := preload("res://src/ui/breath_meter.gd")
+const PAPER := Meter.PAPER
+const INK := Meter.INK
+const ACCENT := Meter.ACCENT
+var _result := ""
+var _result_left := 0.0
 var level: LevelBase
 var boy: Player
 var act: int
@@ -34,6 +37,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	PanicSystem.heartbeat.connect(_beat)
+	if boy.breath != null:
+		boy.breath.sound_made.connect(_breath_result)
 	visible = false
 
 
@@ -54,18 +59,34 @@ func _key(action: String) -> String:
 	return Controls.key_name(Controls.key_of(action))
 
 
-func _process(_delta: float) -> void:
+func _breath_result(kind: String, _loudness: float) -> void:
+	if not visible or not _rhythm or not boy.is_hidden or boy.satchel.is_open or get_tree().paused:
+		return
+	match kind:
+		"sip": _result = "Тихий вдох"
+		"exhale": _result = "Громкий выдох"
+		"sob": _result = "Всхлип"
+		_: return
+	_result_left = 0.85
+
+
+func _process(delta: float) -> void:
 	visible = (GameState.flag("act1_hints") and not get_tree().paused and not level._ending
-			and is_instance_valid(boy) and not boy.is_input_locked() and not boy.archive_ui.is_open
+			and is_instance_valid(boy) and not boy.seized and not boy.crawling and not boy.archive_ui.is_open
 			and level.fade.modulate.a < 0.45 and not TraumaEcho.showing_in(get_tree()))
 	if not visible:
+		_result_left = 0.0
+		_rhythm = false
 		return
+	_result_left = maxf(0.0, _result_left - delta)
 	_heading = ""
 	_detail = ""
 	_pin = ""
 	_reticle = false
 	_rhythm = false
 	_update_hint()
+	if not _rhythm:
+		_result_left = 0.0
 	visible = not _heading.is_empty()
 	queue_redraw()
 
@@ -81,6 +102,12 @@ func _mark(point: Vector3, title: String) -> void:
 
 
 func _update_hint() -> void:
+	if boy.satchel.is_open:
+		_satchel_hint()
+		return
+	if boy.wound != null and boy.wound.is_binding():
+		_say("Идёт перевязка", "Подождите ещё %d с." % ceili(boy.wound.binding))
+		return
 	var aimed := boy.interact_ray.get_collider() as Interactable
 	if aimed != null and not aimed.can_interact(boy):
 		aimed = null
@@ -95,7 +122,9 @@ func _update_hint() -> void:
 			_say("Переведите дух", "Побудьте среди деревьев ещё %d с." % left)
 		return
 	if aimed is Pickup and not boy.busy() and (act != 0 or (level.get_node("Invasion") as InvasionSequence).beat == InvasionSequence.Beat.ESCAPE):
-		_say("Осмотрите находку", "%s  ·  Взять" % _key("interact"))
+		var item := (aimed as Pickup).item
+		var name_text := item.display_name if item != null else "Находка"
+		_say(name_text, "%s  ·  Взять" % _key("interact"))
 		_reticle = true
 		return
 	match act:
@@ -104,18 +133,56 @@ func _update_hint() -> void:
 		2: _garrison(aimed)
 
 
+func _satchel_hint() -> void:
+	var close := "%s  ·  Закрыть" % _key("inventory")
+	var item := boy.satchel.selected_item()
+	if item == null:
+		_say("Сумка пуста", close)
+		return
+	var choose := "Крестовина" if _pad else "%s / %s" % [_key("move_left"), _key("move_right")]
+	var action := ""
+	if item.document_id != "":
+		action = "%s  ·  Прочитать" % _key("interact")
+	elif item.id == "bread":
+		action = "%s  ·  Съесть" % _key("interact") if boy.hunger != null and boy.hunger.wants_bread() else "Пока сыт"
+	elif item.id == "bandage":
+		action = "%s  ·  Перевязать руку" % _key("interact") if boy.wound != null and boy.wound.bleeding else "Рука цела"
+	elif item.id == "forged_pass":
+		action = "На посту пропуск проверят сами"
+	var count := Inventory.count(item.id)
+	var title := item.display_name + ("   × %d" % count if count > 1 else "")
+	var options := PackedStringArray()
+	if not action.is_empty():
+		options.append(action)
+	if Inventory.items().size() > 1:
+		options.append(choose + "  ·  Выбрать")
+	options.append(close)
+	_say(title, "     ".join(options))
+
+
 func _hidden_hint() -> void:
 	var breath := boy.breath
 	if breath != null and breath.nearest_enemy_distance() < breath.threat_radius + 1.0:
 		_rhythm = true
 		var key := _key("hold_breath")
-		if breath.holding:
-			_say("Дышите в такт сердцу", "В светлой полосе отпустите %s и сразу зажмите снова." % key)
+		if breath.recovering():
+			_result_left = 0.0
+			_say("Воздух кончился", "Переведите дух. Сейчас задержать дыхание нельзя.")
+		elif breath.holding:
+			_say("Дышите в такт сердцу", "Когда точка в полосе, отпустите %s и сразу зажмите снова." % key)
 		else:
 			_say("Шаги рядом", "Зажмите %s, чтобы задержать дыхание." % key)
+		if _result_left > 0.0:
+			_heading = _result
 		return
 	if act == 0:
 		var beat := (level.get_node("Invasion") as InvasionSequence).beat
+		if beat == InvasionSequence.Beat.PROLOGUE:
+			_say("Вы в укрытии", "Дышите свободно. Когда шаги приблизятся, зажмите %s." % _key("hold_breath"))
+			return
+		if beat in [InvasionSequence.Beat.INVASION, InvasionSequence.Beat.KNOCK]:
+			_say("Шаги приближаются", "Оставайтесь в укрытии. Дождитесь шкалы дыхания.")
+			return
 		if beat != InvasionSequence.Beat.ESCAPE:
 			if beat in [InvasionSequence.Beat.LEAVE, InvasionSequence.Beat.LINGER, InvasionSequence.Beat.RETURN]:
 				_say("Пока оставайтесь в укрытии", "Ещё один осмотр. Дышите свободно, пока тихо.")
@@ -165,7 +232,10 @@ func _road(aimed: Interactable) -> void:
 		_mark(Vector3(13.0, 0.25, -84.0), "Лаз")
 	elif pos.z > -118.0:
 		if boy.wound != null and boy.wound.bleeding:
-			_say("Рука ранена", "%s  ·  Откройте сумку. Если есть бинт, примените его." % _key("inventory"))
+			if Inventory.has_item("bandage"):
+				_say("Рука ранена", "%s  ·  Откройте сумку и выберите бинт." % _key("inventory"))
+			else:
+				_say("Бинта в сумке нет", "Можно идти дальше. За стогами снова будет видна дорога.")
 		else:
 			_say("Дойдите до перекрёстка", "За стогами снова будет видна дорога.")
 		_mark(Vector3(7, 1, -123), "Перекрёсток")
@@ -181,8 +251,11 @@ func _garrison(aimed: Interactable) -> void:
 	var bundle := level.get_node("Bundle") as Interactable
 	var office := level.get_node("Interrogation") as Interrogation
 	if office.running:
-		var keys := "Крестовина и A" if _pad else "1, 2 или 3"
-		_say("Выберите ответ", "%s  ·  Между вопросами рассмотрите вещи в кабинете." % keys)
+		if office.accepting_answers():
+			var keys := "Крестовина, затем A" if _pad else "1, 2, 3 или стрелки и %s" % _key("interact")
+			_say("Выберите ответ", keys)
+		else:
+			_say("Осмотритесь", "Пока нет вопроса, задержите взгляд на вещах в кабинете.")
 		return
 	if boy.is_seated:
 		return
@@ -225,9 +298,7 @@ func _draw() -> void:
 	if _heading.is_empty() or size.x < 160.0:
 		return
 	var font := ThemeDB.fallback_font
-	var w := maxf(font.get_string_size(_heading, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x,
-			font.get_string_size(_detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x)
-	var width := minf(size.x - 96.0, maxf(460.0, w + 54.0))
+	var width := _panel_width(font)
 	var h := 168.0 if _rhythm else 100.0
 	draw_rect(Rect2(48, 48, width, h), INK)
 	draw_rect(Rect2(48, 48, 3, h), ACCENT)
@@ -242,15 +313,18 @@ func _draw() -> void:
 		_draw_pin(font)
 
 
+func _panel_width(font: Font) -> float:
+	# The target must not move when the key, instruction or result changes.
+	if _rhythm:
+		return minf(size.x - 96.0, Meter.WIDTH)
+	var w := maxf(font.get_string_size(_heading, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x,
+			font.get_string_size(_detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x)
+	return minf(size.x - 96.0, maxf(460.0, w + 54.0))
+
+
 func _draw_rhythm(width: float) -> void:
-	var half := width * 0.5 - 28.0
-	var mid := Vector2(48.0 + width * 0.5, 160)
-	var band := half * sin(PI * PanicSystem.beat_window() / PanicSystem.beat_period())
-	draw_rect(Rect2(mid - Vector2(half, 2), Vector2(half * 2, 4)), Color("637471"))
-	draw_rect(Rect2(mid - Vector2(band, 9), Vector2(band * 2, 18)), ACCENT)
-	var dot := mid + Vector2.RIGHT * _side * half * sin(PI * PanicSystem.beat_phase)
-	draw_circle(dot, 10.0, INK, true, -1.0, true)
-	draw_circle(dot, 7.0, PAPER, true, -1.0, true)
+	Meter.draw_track(self, Vector2(48.0 + width * 0.5, 160), width - 56.0,
+			PanicSystem.beat_phase, _side, PanicSystem.beat_period())
 	draw_string(ThemeDB.fallback_font, Vector2(72, 201), "Воздух", HORIZONTAL_ALIGNMENT_LEFT, 96, 19, PAPER)
 	draw_rect(Rect2(166, 190, width - 146.0, 6), Color("42504e"))
 	draw_rect(Rect2(166, 190, (width - 146.0) * boy.breath.air, 6), ACCENT)

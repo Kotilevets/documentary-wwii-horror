@@ -63,16 +63,25 @@ const BEAT_WINDOW := 0.16
 const BEAT_SHARE := 0.2
 
 
+## The pause exercise has its own clock. Only the timing rules are shared.
+func window_for(period: float) -> float:
+	return minf(BEAT_WINDOW, BEAT_SHARE * period)
+
+
 func beat_window() -> float:
-	return minf(BEAT_WINDOW, BEAT_SHARE * beat_period())
+	return window_for(beat_period())
 
 
 ## True when now is within `window` seconds of a heartbeat (by default the
 ## breath window, beat_window()).
 func is_on_beat(window: float = -1.0) -> bool:
-	var w := beat_window() if window < 0.0 else window
-	var t := beat_phase * beat_period()
-	return t <= w or beat_period() - t <= w
+	return on_beat_at(beat_phase, beat_period(), window)
+
+
+func on_beat_at(phase: float, period: float, window: float = -1.0) -> bool:
+	var w := window_for(period) if window < 0.0 else window
+	var t := phase * period
+	return t <= w or period - t <= w
 
 
 ## One-off spike (gunshot, violent scene, flare).

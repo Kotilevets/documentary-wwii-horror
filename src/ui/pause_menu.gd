@@ -6,6 +6,11 @@ extends CanvasLayer
 ## the game window loses focus, or when a level lands after it lost it
 ## (docs/ARCHITECTURE.md, «Пауза»).
 
+const Practice := preload("res://src/ui/breath_practice.gd")
+var _practice: Practice
+var _practice_button: Button
+var _status: Label
+var _notice: Label
 var is_open := false
 ## False from the moment another window takes the focus until it comes back.
 var _app_focused := true
@@ -68,7 +73,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	if is_open:
-		if _confirm.visible:
+		if _practice.visible:
+			_back_from_practice()
+		elif _confirm.visible:
 			_cancel_leave()
 		elif _settings.visible:
 			if not _settings.back():
@@ -103,16 +110,27 @@ func close() -> void:
 
 
 func restart_act() -> void:
-	GameState.clear_run()
-	LevelBase._checkpoint = {}
-	TraumaEcho.forget_all()
-	_leave()
-	get_tree().reload_current_scene()
+	_finish_transition(get_tree().reload_current_scene(), true)
 
 
 func to_main_menu() -> void:
+	_finish_transition(get_tree().change_scene_to_file(GameState.MENU_SCENE), false)
+
+
+func _finish_transition(err: Error, restart: bool) -> void:
+	# SceneTree detaches the previous scene on success and enters the next
+	# one on the following frame. A failed request must leave the act intact.
+	if err != OK:
+		_show_list()
+		_notice.text = "Не удалось начать акт заново." if restart else "Не удалось открыть главное меню."
+		_notice.show()
+		(_restart if restart else _menu).grab_focus()
+		return
+	if restart:
+		GameState.clear_run()
+		LevelBase._checkpoint = {}
+		TraumaEcho.forget_all()
 	_leave()
-	get_tree().change_scene_to_file(GameState.MENU_SCENE)
 
 
 func _leave() -> void:
@@ -140,9 +158,17 @@ func _build() -> void:
 	_root.add_child(_list)
 	_list.add_child(MenuStyle.label("Пауза", 40, MenuStyle.BRIGHT))
 	_add_button(_list, "Продолжить", close)
+	_practice_button = _add_button(_list, "Тренировка дыхания", _open_practice)
 	_add_button(_list, "Настройки", _show_settings)
 	_restart = _add_button(_list, "Начать акт заново", _ask_restart)
 	_menu = _add_button(_list, "Главное меню", _ask_menu)
+	_status = MenuStyle.label("", 24, MenuStyle.BRIGHT)
+	_list.add_child(_status)
+	_notice = MenuStyle.label("", 24, MenuStyle.BRIGHT)
+	_list.add_child(_notice)
+	_practice = Practice.new()
+	_root.add_child(_practice)
+	_practice.closed.connect(_back_from_practice)
 	_confirm = VBoxContainer.new()
 	# A second click at the previous button must never accept the prompt.
 	_confirm.position = Vector2(160, 260)
@@ -215,8 +241,29 @@ func _confirm_leave() -> void:
 		to_main_menu()
 
 
+func _open_practice() -> void:
+	if is_open and _list.visible and _practice_button.visible:
+		_list.hide()
+		_practice.begin()
+
+
+func _back_from_practice() -> void:
+	_show_list()
+	_practice_button.grab_focus()
+
+
 func _show_list() -> void:
 	_pending = null
+	_practice.hide()
+	var level := get_tree().get_first_node_in_group("levels")
+	var in_act := level != null and level.has_node("ActGuide/Hints")
+	_practice_button.visible = in_act
+	_status.visible = in_act
+	_status.text = "Контрольной точки пока нет."
+	if GameState.has_resumable_run():
+		_status.text = "Контрольная точка   ·   " + GameState.continue_title().trim_prefix("Продолжить: ")
+	_notice.text = GameState.save_warning()
+	_notice.visible = not _notice.text.is_empty()
 	_confirm.hide()
 	_settings.visible = false
 	_list.visible = true

@@ -9587,6 +9587,10 @@ func _test_act3() -> void:
 	await _wait(0.4)
 	await _until(func() -> bool: return asked.size() >= 1, 4.0)
 	check(asked.size() == 1, "the first question is asked", asked)
+	var guide := level.get_node("ActGuide/Hints") as Control
+	guide.call("_garrison", null)
+	check(it.accepting_answers() and guide.get("_heading") == "Выберите ответ",
+			"the answer prompt is tied to the visible options")
 
 	# Looking at the kettle grounds him: the illusion weakens, the shell cracks.
 	var kettle := level.get_node("OfficeScene/Details/Kettle") as GazeTarget
@@ -9602,6 +9606,9 @@ func _test_act3() -> void:
 
 	# Holding the story: each answer weakens the nightmare.
 	it.answer(0)  # from Ольховка
+	guide.call("_garrison", null)
+	check(not it.accepting_answers() and guide.get("_heading") == "Осмотритесь",
+			"no answer prompt between questions")
 	check(it.outcomes == ["consistent"] and absf(it.illusion - 0.46) < 0.02, "the legend holds", it.illusion)
 	await _wait(0.4)
 	await _until(func() -> bool: return asked.size() >= 2 and not it._waiting, 4.0)
@@ -9982,6 +9989,7 @@ func _test_progress_file() -> void:
 	_write_file(path, newer)
 	GameState.load_progress()
 	check(GameState.reached == 3, "a file of a newer format is read as far as this build knows it")
+	check(not GameState.save_warning().is_empty(), "the player is warned about a read-only newer save")
 	GameState.set_setting("volume", 0.9)
 	GameState.act_started(GameState.ACTS[0].scene)
 	check(FileAccess.get_file_as_string(path) == newer and not FileAccess.file_exists(path + ".tmp"),
@@ -9989,6 +9997,18 @@ func _test_progress_file() -> void:
 	_remove_files(files)
 	GameState.load_progress()
 	check(GameState.loaded_from == "" and GameState._no_save == "", "the next load forgets that guard")
+	check(GameState.save_warning().is_empty(), "the previous read-only warning has cleared")
+	# A regular file cannot be used as the directory of a temporary save.
+	GameState.save()
+	var intact := FileAccess.get_file_as_string(path)
+	GameState.save_path = path + "/child.json"
+	GameState.save()
+	check(not GameState.save_warning().is_empty() and FileAccess.get_file_as_string(path) == intact,
+			"an unwritable target warns the player and leaves the old file intact")
+	GameState.save_path = path
+	GameState.save()
+	check(GameState.save_warning().is_empty(), "a successful retry clears the write warning")
+	_remove_files(files)
 	GameState.reset()
 	GameState.apply_settings()
 

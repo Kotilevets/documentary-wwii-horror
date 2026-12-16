@@ -135,8 +135,12 @@ func _process(delta: float) -> void:
 		answer(-1)
 
 
+func accepting_answers() -> bool:
+	return running and not _waiting
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not running or _waiting:
+	if not accepting_answers():
 		return
 	var n := _answers.get_child_count()
 	if event.is_action_pressed("ui_up") or event.is_action_pressed("move_forward"):

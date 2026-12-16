@@ -79,6 +79,7 @@ var loaded_from := ""
 ## Why the progress is not written this run ("" - it is): the file is of a newer
 ## format, or an unreadable file could not be put aside.
 var _no_save := ""
+var _write_failed := false
 ## The part of the game whose frames are counted ("game: frames"); "" - none.
 var _frames_scene := ""
 var _frames := FrameStats.new()
@@ -379,6 +380,15 @@ func _stop_rumble() -> void:
 		Input.stop_joy_vibration(pad)
 
 
+## Distinguish a resumable in-memory checkpoint from a durable save.
+func save_warning() -> String:
+	if _no_save != "":
+		return "Запись отключена. Новые изменения останутся только до закрытия игры."
+	if _write_failed:
+		return "Не удалось записать прогресс. При закрытии игры изменения могут пропасть."
+	return ""
+
+
 ## Renders and headless runs neither write the player's real progress nor put it aside.
 func _real_file_kept() -> bool:
 	return save_path == SAVE_PATH and Player.is_scripted_run()
@@ -389,6 +399,7 @@ func _real_file_kept() -> bool:
 func save() -> void:
 	if _real_file_kept() or _no_save != "":
 		return
+	_write_failed = true
 	var text := JSON.stringify({
 		"version": FORMAT_VERSION, "reached": reached, "last_act": last_act, "finished": finished,
 		"archive": archive, "settings": settings, "run": run, "story": _story_of(run),
@@ -412,6 +423,7 @@ func save() -> void:
 					error_string(err)])
 			return
 	var moved := DirAccess.rename_absolute(tmp, save_path)
+	_write_failed = moved != OK
 	if moved != OK:
 		push_warning("GameState: cannot move %s to %s (%s); the next start reads it there" % [tmp,
 				save_path, error_string(moved)])
@@ -459,6 +471,7 @@ func load_progress() -> void:
 	reset()
 	loaded_from = ""
 	_no_save = ""
+	_write_failed = false
 	var from := save_path
 	var d = read_progress(save_path)
 	if d == null and FileAccess.file_exists(save_path) and not _real_file_kept():

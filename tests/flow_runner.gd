@@ -79,6 +79,53 @@ func wait_scene(path: String, timeout: float = 20.0, old_id: int = 0) -> bool:
 	return false
 
 
+func _practice_check(level: LevelBase) -> void:
+	var practice := PauseMenu._practice
+	var air := level.player.breath.air
+	var phase := PanicSystem.beat_phase
+	var previous := GameState.run.duplicate(true)
+	var saved := FileAccess.get_file_as_string(GameState.save_path)
+	GameState.settings["act1_hints"] = false
+	PauseMenu.open()
+	PauseMenu._practice_button.pressed.emit()
+	check(practice.is_visible_in_tree() and get_tree().paused and practice._back.has_focus(),
+			"practice is optional even with the HUD off")
+	var period := 60.0 / PanicSystem.REST_BPM
+	practice._wait_up = true
+	practice.step(0.0, true)
+	practice.step(0.0, false)
+	check(practice._hits == 0 and practice._feedback.is_empty(), "opening with the key down cannot earn a breath")
+	practice.step(0.0, true)
+	practice.step(period * 0.3, false)
+	check(practice._hits == 0 and practice._feedback.contains("Поздно"), "late release gets a specific cue")
+	practice.step(0.0, true)
+	practice.step(period * 0.4, false)
+	check(practice._hits == 0 and practice._feedback.contains("Рано"), "early release gets a different cue")
+	practice.step(0.0, true)
+	practice.step(period * 0.25, false)
+	practice.step(0.0, true)
+	practice.step(period * 0.1, false)
+	check(practice._hits == 1, "two releases around one beat count once")
+	for i in 2:
+		practice.step(period * 0.5, true)
+		practice.step(period * 0.5, false)
+	check(practice._hits == 3, "three separate quiet breaths complete the exercise")
+	var back := InputEventAction.new()
+	back.action = "ui_cancel"
+	back.pressed = true
+	PauseMenu._unhandled_input(back)
+	check(PauseMenu._practice_button.has_focus() and not practice.visible and get_tree().paused,
+			"back returns to the paused list with focus")
+	PauseMenu._practice_button.pressed.emit()
+	check(practice._hits == 0 and not practice._held, "fresh practice has no previous attempt")
+	practice._back.pressed.emit()
+	check(GameState.run == previous and FileAccess.get_file_as_string(GameState.save_path) == saved
+			and phase == PanicSystem.beat_phase and air == level.player.breath.air,
+			"rehearsal leaves the real heartbeat, air, checkpoint and progress file alone")
+	PauseMenu.close()
+	GameState.settings["act1_hints"] = true
+
+
 func _run() -> void:
 	GameState.save_path = "user://test_flow.json"
 	GameState.reset()
@@ -120,6 +167,8 @@ func _run() -> void:
 			guide.call("_process", 0.0)
 			check(not guide.visible, "disabled guide stays hidden")
 			GameState.settings["act1_hints"] = true
+		if i == 0:
+			_practice_check(level)
 		if i == 1:
 			# Pause, restart the act: the same act again, unpaused.
 			PauseMenu.open()
@@ -149,6 +198,19 @@ func _run() -> void:
 			if field != null:
 				var field_at := field.global_position
 				level.save_checkpoint(1)
+				var current := GameState.run.duplicate(true)
+				var checkpoint := LevelBase._checkpoint.duplicate(true)
+				PauseMenu.open()
+				check(PauseMenu._status.is_visible_in_tree() and PauseMenu._status.text.contains("поле"),
+						"pause names the current checkpoint")
+				for restart in [true, false]:
+					var choice := PauseMenu._restart if restart else PauseMenu._menu
+					choice.pressed.emit()
+					PauseMenu._finish_transition(ERR_CANT_OPEN, restart)
+					check(get_tree().paused and choice.has_focus() and PauseMenu._notice.is_visible_in_tree()
+							and GameState.run == current and LevelBase._checkpoint == checkpoint,
+							"failed transition preserves the pause and both copies of the checkpoint (%s)" % restart)
+				PauseMenu.close()
 				LevelBase._checkpoint = {}
 				LevelBase._resume_after_intro = false
 				TraumaEcho.forget_all()
@@ -235,6 +297,8 @@ func _run() -> void:
 			check(dream.is_in_group("levels") and GameState.reached == 2 and GameState.last_act == 1,
 					"the dream opens Act II for «Продолжить»", [GameState.reached, GameState.last_act])
 			PauseMenu.open()
+			check(not PauseMenu._practice_button.visible and not PauseMenu._status.visible,
+					"the interlude does not pretend to have a checkpoint or a practice round")
 			PauseMenu._menu.pressed.emit()
 			check(PauseMenu._warning.text.contains("Акт II") and get_tree().paused,
 					"leaving the dream explains that Continue skips it")
