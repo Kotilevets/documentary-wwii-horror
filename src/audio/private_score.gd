@@ -142,15 +142,28 @@ static func import_file(source: String, cue: String, slot: String) -> bool:
 	return true
 
 
-static func clear_copies() -> bool:
-	# Never enumerate or recursively remove the profile directory.
-	var ok := true
+static func _owned_paths() -> Array[String]:
+	var files: Array[String] = []
 	for cue: String in NAMES:
-		var files := [ROOT.path_join(cue + ".alt")]
+		files.append(ROOT.path_join(cue + ".alt"))
 		for slot: String in SLOTS:
 			var path := _location(cue, slot)
 			files.append_array([path, path + ".bak", path + ".tmp"])
-		for path: String in files:
-			if FileAccess.file_exists(path) and DirAccess.remove_absolute(path) != OK:
-				ok = false
+	return files
+
+
+static func has_copies() -> bool:
+	# A power loss can leave just the staging file. Keep removal available.
+	for path in _owned_paths():
+		if FileAccess.file_exists(path):
+			return true
+	return false
+
+
+static func clear_copies() -> bool:
+	# Never enumerate or recursively remove the profile directory.
+	var ok := true
+	for path in _owned_paths():
+		if FileAccess.file_exists(path) and DirAccess.remove_absolute(path) != OK:
+			ok = false
 	return ok

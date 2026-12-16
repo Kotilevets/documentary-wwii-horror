@@ -39,15 +39,18 @@ func _run() -> void:
 		_check(loaded and absf(track.stream.get_length() - (5.0 + index)) < 0.2
 				and track.playing and track.bus == Sfx.WORLD_BUS, cue + " starts its own MP3 on scene entry")
 		_check(root.has_node("Undertone") and root.has_node("Tension"), cue + " keeps both fallback layers")
-		if loaded:
+		if cue == "menu":
+			# Listen before simulating a scene exit. Selecting and clearing
+			# the private theme both replace the original audio node.
+			await _private_mix(root)
+			track = root.get_node_or_null("SceneMusic") as SceneMusic
+		if loaded and track != null:
 			var weak := weakref(track) as WeakRef
 			SceneMusic.fade_out(root)
 			track._process(2.0)
 			await get_tree().process_frame
 			await get_tree().process_frame
 			_check(weak.get_ref() == null, cue + " frees its MP3 when leaving")
-		if cue == "menu":
-			await _private_mix(root)
 		root.queue_free()
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -155,11 +158,11 @@ func _private_mix(menu: Node) -> void:
 			and not PrivateScore.import_file(files[0], "menu", "../other"), "destination keys are fixed")
 	panel._listen("dream")
 	await get_tree().process_frame
-	var bed := menu.get_node("Undertone") as AudioStreamPlayer
-	_check(panel._player.playing and bed.stream_paused and (panel._player.stream as AudioStreamMP3).data == alternates.dream,
+	var bed := menu.get_node_or_null("Undertone") as AudioStreamPlayer
+	_check(panel._player.playing and bed != null and bed.stream_paused and (panel._player.stream as AudioStreamMP3).data == alternates.dream,
 			"preview plays only the selected take")
 	panel._stop()
-	_check(not bed.stream_paused and not panel._player.playing, "stop resumes the menu bed")
+	_check(bed != null and not bed.stream_paused and not panel._player.playing, "stop resumes the menu bed")
 	panel._back()
 	await get_tree().process_frame
 	var chosen := menu.get_node_or_null("SceneMusic") as SceneMusic
@@ -175,11 +178,29 @@ func _private_mix(menu: Node) -> void:
 	for cue: String in CUES:
 		_check(not PrivateScore.available(cue, "main") and not PrivateScore.available(cue, "alt")
 				and PrivateScore.load_track(cue) == null, cue + " copies removed")
-	panel._target = "dream"
-	panel._slot = "alt"
+	var partial := PrivateScore.ROOT.path_join("menu-main.mp3.tmp")
+	_check(DirAccess.copy_absolute(files[0], ProjectSettings.globalize_path(partial)) == OK, "simulate interrupted copy")
+	panel._refresh()
+	_check(not panel._clear.disabled and PrivateScore.selected("menu") == "", "unfinished import can be removed")
+	panel._ask_clear()
+	panel._confirm_clear()
+	_check(not FileAccess.file_exists(partial) and panel._clear.disabled, "clear also removes interrupted copies")
+	# Show the engine's picker only on the disposable CI display. No native OS dialog.
+	panel._dialog.use_native_dialog = false
+	panel._dialog.current_dir = folder
+	panel._choose("dream", "alt")
+	_check(panel._dialog.visible and panel._dialog.file_mode == FileDialog.FILE_MODE_OPEN_FILE,
+			"empty slots offer single-file selection")
+	panel._dialog.hide()
 	panel._dialog.file_selected.emit(files[1])
 	_check(PrivateScore.selected("dream") == "alt" and PrivateScore.load_track("dream").data == alternates.dugout,
 			"individual file assignment works independently of its name")
+	(panel._rows.dream.change as Button).pressed.emit()
+	_check(panel._dialog.visible and panel._target == "dream" and panel._slot == "alt",
+			"replace targets the selected slot")
+	panel._dialog.hide()
+	panel._dialog.file_selected.emit(files[3])
+	_check(PrivateScore.load_track("dream").data == alternates.menu, "replace only the selected track")
 	panel._ask_clear()
 	panel._confirm_clear()
 	panel._back()

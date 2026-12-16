@@ -37,7 +37,7 @@ func _ready() -> void:
 	_count = MenuStyle.label("", 23, MenuStyle.BRIGHT)
 	bar.add_child(_count)
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 5
 	grid.add_theme_constant_override("v_separation", 14)
 	grid.add_theme_constant_override("h_separation", 25)
 	_body.add_child(grid)
@@ -57,6 +57,11 @@ func _ready() -> void:
 		listen.pressed.connect(_listen.bind(cue))
 		grid.add_child(listen)
 		entries["listen"] = listen
+		var change := MenuStyle.button("Заменить…", 25)
+		change.custom_minimum_size.x = 205
+		change.pressed.connect(_replace.bind(cue))
+		grid.add_child(change)
+		entries["change"] = change
 		_rows[cue] = entries
 	_status = MenuStyle.label("", 23, MenuStyle.BRIGHT)
 	_body.add_child(_status)
@@ -116,12 +121,20 @@ func _refresh() -> void:
 			MenuStyle.set_text(_rows[cue][slot], label)
 		var listen := _rows[cue].listen as Button
 		listen.disabled = selected.is_empty()
+		(_rows[cue].change as Button).disabled = selected.is_empty()
 		MenuStyle.set_text(listen, "Стоп" if _playing == cue else "Слушать")
 	_count.text = "Сцены с записями   ·   %d из 3" % count
-	_clear.disabled = count == 0
+	_clear.disabled = count == 0 and not PrivateScore.has_copies()
+
+
+func _replace(cue: String) -> void:
+	var slot := PrivateScore.selected(cue)
+	if not slot.is_empty():
+		_open_files(cue, slot)
 
 
 func _open_files(cue: String = "", slot: String = "") -> void:
+	_stop()
 	if _dialog == null:
 		_make_dialog()
 	_target = cue
