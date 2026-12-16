@@ -59,7 +59,14 @@ func _run() -> void:
 		_check(voice != null and voice.stream is AudioStreamMP3 and voice.stream in takes
 				and voice.playing and Sfx.is_world_bus(voice.bus) and voice.global_position == point
 				and is_equal_approx(voice.pitch_scale, 1.0), id + " is a spatial unpitched take")
+	# Short sounds such as the dream ambience can belong to the current
+	# scene (this runner), which outlives each of the scenes under test.
+	for player in find_children("*", "AudioStreamPlayer3D", true, false):
+		player.stop()
+		player.queue_free()
 	room.queue_free()
-	await get_tree().create_timer(0.5, true, false, true).timeout
+	await get_tree().process_frame
+	await get_tree().create_timer(0.75, true, false, true).timeout
+	_check(Sfx._world_players.is_empty(), "all positional sources returned to the mixer")
 	print("RECORDING failures ", failures)
 	get_tree().quit(1 if failures else 0)

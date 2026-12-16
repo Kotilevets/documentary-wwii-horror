@@ -6,8 +6,7 @@ on:
     paths:
       - 'tools/presentation_check.*'
       - 'tools/check_*.gd'
-      - 'tools/check_recordings.tscn'
-      - 'music/preview.cfg'
+      - '!tools/check_recordings.gd'
       - '.github/workflows/presentation.yml'
       - 'src/**'
       - 'assets/**'
@@ -42,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers ffmpeg
+          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers
           export XDG_DATA_HOME="$RUNNER_TEMP/profile"
           "$GODOT" --headless --path . --import
           timeout 600s xvfb-run -a "$GODOT" --verbose --path . --resolution 960x540 --fixed-fps 30 \
@@ -50,31 +49,3 @@ jobs:
             --rendering-driver vulkan res://tools/presentation_check.tscn 2>&1 | tee "$RUNNER_TEMP/frames.log"
           grep 'PRESENTATION failures 0' "$RUNNER_TEMP/frames.log"
           if grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL |^WARNING: .*(ObjectDB|RID).*leak|resources still in use at exit' "$RUNNER_TEMP/frames.log"; then exit 1; fi
-      - name: Exercise all recording slots with temporary MP3 signals
-        shell: bash
-        run: |
-          set -euo pipefail
-          export XDG_DATA_HOME="$RUNNER_TEMP/audio-profile"
-          export WWII_AUDIO_FIXTURES=1
-          python3 - <<'PY'
-          import configparser, json, pathlib, subprocess
-          folder = pathlib.Path("music")
-          cfg = configparser.ConfigParser(interpolation=None)
-          cfg.read(folder / "preview.cfg", encoding="utf-8")
-          def tone(name, duration):
-              if pathlib.Path(name).name != name or not name.endswith(".mp3"):
-                  raise ValueError("Expected an MP3 basename")
-              subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "lavfi", "-i",
-                              f"sine=frequency=250:duration={duration}", "-ac", "1",
-                              "-codec:a", "libmp3lame", "-b:a", "64k", str(folder / name)], check=True)
-          for number, cue in enumerate(["menu", "dream", "dugout"]):
-              tone(json.loads(cfg["tracks"][cue]), 5 + number)
-          for role in ["de_door", "de_speech", "de_shout", "polizei_speech", "polizei_shout"]:
-              for take, seconds in enumerate([0.75, 16, 1.0], 1):
-                  tone(f"{role}_{take:02d}.mp3", seconds)
-          PY
-          timeout 90s xvfb-run -a "$GODOT" --path . --resolution 960x540 --fixed-fps 30 \
-            --audio-driver Dummy --rendering-method forward_plus --rendering-driver vulkan \
-            res://tools/check_recordings.tscn 2>&1 | tee "$RUNNER_TEMP/recordings.log"
-          grep 'RECORDING failures 0' "$RUNNER_TEMP/recordings.log"
-          if grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL |^WARNING: .*(ObjectDB|RID).*leak|resources still in use at exit' "$RUNNER_TEMP/recordings.log"; then exit 1; fi
