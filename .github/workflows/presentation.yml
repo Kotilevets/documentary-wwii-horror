@@ -7,6 +7,9 @@ on:
       - 'tools/presentation_check.*'
       - '.github/workflows/presentation.yml'
       - 'src/ui/field_guide.gd'
+      - 'src/ui/main_menu.gd'
+      - 'src/ui/archive_ui.gd'
+      - 'assets/data/archive/*.json'
       - 'src/rendering/field_scenery.gd'
       - 'src/player/reach_gesture.gd'
   workflow_dispatch:

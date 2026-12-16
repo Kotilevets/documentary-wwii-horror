@@ -57,11 +57,56 @@ func _run() -> void:
 			await _village(level)
 		level.queue_free()
 		await _frames(2)
+	await _menu_archive()
 	# Let the mixer finish releasing heartbeat playback from the last level.
 	# Quit on the scene tree tick, outside frame_post_draw.
 	await get_tree().create_timer(0.45, true, false, true).timeout
 	print("PRESENTATION failures ", failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func _menu_archive() -> void:
+	GameState.reset()
+	GameState.last_act = 2
+	GameState.reached = 3
+	GameState.run = {"scene": GameState.ACTS[2].scene, "checkpoint": {"marker": "Checkpoint"}}
+	GameState.archive.assign(["act1_registration_notice", "act1_kommandantur_order", "act2_arbeitsamt_summons"])
+	var menu := preload("res://src/ui/main_menu.tscn").instantiate()
+	add_child(menu)
+	menu._show(menu._acts)
+	await _frames(2)
+	var act := menu.act_buttons[2] as Button
+	var before := act.get_global_rect()
+	act.pressed.emit()
+	await _frames(3)
+	var bounds: Rect2 = menu.get_global_rect()
+	var accept := menu._accept as Button
+	_check(menu._cancel.has_focus() and menu._confirm.visible and not before.intersects(accept.get_global_rect()),
+			"restarting requires a separate deliberate action")
+	_check(bounds.encloses(accept.get_global_rect()) and bounds.encloses(menu._saved_place.get_global_rect())
+			and menu._saved_place.text.contains("допрос"), "the checkpoint and both choices fit the menu")
+	menu._cancel.pressed.emit()
+	_check(act.has_focus() and GameState.has_resumable_run(), "cancel preserves progress and focus")
+	menu._show(menu._main)
+	var reader := menu._archive as ArchiveUI
+	reader.open_document(GameState.archive[0])
+	for i in 3:
+		await _frames(3)
+		var page := reader._doc_text
+		var title := "Фрагмент документа" if i < 2 else "Игровой реквизит"
+		_check(page.is_visible_in_tree() and page.get_parsed_text().contains(title)
+				and reader.current_document == GameState.archive[i], "archive leaf %d has its provenance" % (i + 1))
+		_check(page.get_content_height() <= page.size.y and bounds.encloses(page.get_global_rect())
+				and bounds.encloses(reader._index.get_global_rect()), "archive leaf %d fits on paper" % (i + 1))
+		reader._tabs.current_tab = 1
+		await _frames(2)
+		_check(reader._note_text.is_visible_in_tree() and reader._note_text.get_parsed_text().contains("ЭБИД" if i == 2 else "архив Брянской области"),
+				"source tab is readable on leaf %d" % (i + 1))
+		if i < 2:
+			reader._next.pressed.emit()
+	reader.close()
+	menu.queue_free()
+	await _frames(2)
 
 
 func _village(level: LevelBase) -> void:
