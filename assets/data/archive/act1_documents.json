@@ -4,24 +4,36 @@
     "act": 1,
     "type": "order",
     "title": {
-      "ru": "Приказ местной комендатуры населению",
-      "de": "Bekanntmachung der Ortskommandantur"
+      "ru": "Приказ № 18 о комендантском часе",
+      "de": ""
     },
-    "text_status": "pending",
-    "text": { "ru": "", "de": "" },
-    "player_note": { "ru": "Местные и полевые комендатуры (Ortskommandantur, Feldkommandantur) управляли тыловыми районами оккупированной территории и объявляли населению обязательные распоряжения." },
+    "place": "Брянск",
+    "date": "1942-11-23",
+    "archive_id": "ГАБО. Ф. 1757. Оп. 1. Д. 3. Л. 2.",
+    "text_status": "verified",
+    "excerpt": true,
+    "original_language": "ru",
+    "text": {
+      "ru": "[…]\nОт 18:00 часов вечера до 5:00 часов утра.\n\nИсключения допускаются только с письменным разрешением местной комендатуры. […]",
+      "de": ""
+    },
     "archive_note": {
-      "ru": "Местные и полевые комендатуры (Ortskommandantur, Feldkommandantur) управляли тыловыми районами оккупированной территории и объявляли населению обязательные распоряжения. Подлинный текст для этой записки нужно выбрать из переведённых трофейных приказов (источники ниже) и внести дословно, с указанием архивного шифра."
+      "ru": "В Брянске местный комендант запретил жителям выходить из дома по ночам. Приказ от 23 ноября 1942 года действовал до 28 февраля 1943 года. Он касается Брянска. Деревня в игре вымышлена."
     },
-    "related": ["ref_jurisdiction_decree_1941", "ref_chgk"],
+    "related": [
+      "ref_jurisdiction_decree_1941",
+      "ref_chgk"
+    ],
     "sources": [
       {
-        "title": "Дело № 93: переведённые трофейные приказы, инструкции и памятки (ЦАМО РФ)",
-        "url": "https://wwii.germandocsinrussia.org/ru/nodes/1891-delo-93-perevedennye-trofeynye-dokumenty-o-boevyh-deystviyah-nemetskih-voysk-prikazy-instruktsii-pisma-pamyatki-o-politicheskih-zadachah-nemetskih-soldat-na-vostoke"
+        "kind": "catalogue",
+        "title": "Электронная библиотека исторических документов · ГАБО. Ф. 1757. Оп. 1. Д. 3. Л. 2.",
+        "url": "https://docs.historyrussia.org/ru/nodes/364354-prikaz-locale-nil-18-mestnogo-komendanta-g-bryanska-o-vvedenii-komendantskogo-chasa-bryansk-23-noyabrya-1942-g"
       },
       {
-        "title": "Российско-германский проект по оцифровке германских документов",
-        "url": "https://germandocsinrussia.org/"
+        "kind": "transcript",
+        "title": "Государственный архив Брянской области · Текст публикации",
+        "url": "https://archive-bryansk.ru/2023/%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B5-%D1%81%D0%B2%D0%B8%D0%B4%D0%B5%D1%82%D0%B5%D0%BB%D1%8C%D1%81%D1%82%D0%B2%D0%B0-3/"
       }
     ]
   },
@@ -30,24 +42,35 @@
     "act": 1,
     "type": "notice",
     "title": {
-      "ru": "Объявление о регистрации жителей",
+      "ru": "Объявление о регистрации мужской молодёжи",
       "de": ""
     },
-    "text_status": "pending",
-    "text": { "ru": "", "de": "" },
-    "player_note": { "ru": "Для игрового объявления не указаны дата и место публикации." },
-    "archive_note": {
-      "ru": "Заготовка под подлинное объявление оккупационных властей. Документ и его региональную привязку (Беларусь, Псковщина или Брянщина) выбрать в базе проекта «Без срока давности» или в проекте Росархива, затем внести текст дословно."
+    "place": "Клинцы",
+    "date": "1941-12-31",
+    "archive_id": "ГАБО. Ф. 2608. Оп. 1. Д. 10. Л. 21 об.",
+    "text_status": "verified",
+    "excerpt": true,
+    "original_language": "ru",
+    "text": {
+      "ru": "Регистрация мужской молодежи в возрасте 14–18 лет, не посещающей школу, будет производиться в Клинцах […]",
+      "de": ""
     },
-    "related": ["ref_chgk"],
+    "archive_note": {
+      "ru": "В Клинцах в третьем номере газеты «Новый путь» напечатали расписание явки. Юношей, которые не ходили в школу, разделили по первой букве фамилии. Им предписали прийти в один из пяти дней с 5 по 9 января 1942 года."
+    },
+    "related": [
+      "ref_chgk"
+    ],
     "sources": [
       {
-        "title": "«Без срока давности»: онлайн-база архивных документов",
-        "url": "https://xn--90ag.xn--80aabgieomn8afgsnjq.xn--p1ai/"
+        "kind": "catalogue",
+        "title": "Электронная библиотека исторических документов · ГАБО. Ф. 2608. Оп. 1. Д. 10. Л. 21 об.",
+        "url": "https://docs.historyrussia.org/ru/nodes/364329-obyavlenie-o-registratsii-muzhskoy-molodezhi-klintsy-31-dekabrya-1941-g"
       },
       {
-        "title": "Росархив: «Преступления нацистов и их пособников против мирного населения СССР»",
-        "url": "http://victims.rusarchives.ru"
+        "kind": "transcript",
+        "title": "Государственный архив Брянской области · Текст публикации",
+        "url": "https://archive-bryansk.ru/2023/%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B5-%D1%81%D0%B2%D0%B8%D0%B4%D0%B5%D1%82%D0%B5%D0%BB%D1%8C%D1%81%D1%82%D0%B2%D0%B0/"
       }
     ]
   },

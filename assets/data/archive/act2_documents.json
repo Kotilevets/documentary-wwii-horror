@@ -8,13 +8,25 @@
       "de": "Arbeitsamt"
     },
     "text_status": "pending",
-    "text": { "ru": "", "de": "" },
-    "player_note": { "ru": "По повесткам биржи труда (Arbeitsamt) жителей оккупированных районов вызывали для отправки на принудительные работы в Германию." },
+    "text": {
+      "ru": "",
+      "de": ""
+    },
+    "player_note": {
+      "ru": "В 1942 году Белгородская контора труда выдала повестку об отправке на принудительные работы в Германию. Ссылка в справке ведёт к описанию этого документа из другого региона. Происхождение игровой повестки неизвестно."
+    },
     "archive_note": {
       "ru": "Заготовка под подлинную повестку биржи труда (Arbeitsamt): так жителей оккупированных районов вызывали для отправки на принудительные работы в Германию (остарбайтеры). Документ выбрать в картотеке Arolsen Archives или в базе «Без срока давности» и внести текст дословно, с шифром."
     },
-    "related": ["ref_chgk", "ref_burned_villages"],
+    "related": [
+      "ref_chgk",
+      "ref_burned_villages"
+    ],
     "sources": [
+      {
+        "title": "ЭБИД · Повестка Белгородской конторы труда, 1942 год. ГАНИБО. Ф. 2098. Оп. 1. Д. 28614. Л. 16.",
+        "url": "https://docs.historyrussia.org/ru/nodes/364006-povestka-belgorodskoy-kontory-truda-na-imya-kuzmy-kurezhskogo-dlya-otpravki-na-prinuditelnye-raboty-v-germaniyu-1942-g"
+      },
       {
         "title": "Arolsen Archives: картотека остарбайтеров и узников",
         "url": "https://collections.arolsen-archives.org/en/"

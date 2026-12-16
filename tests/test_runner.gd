@@ -1363,12 +1363,28 @@ func _test_archive() -> void:
 			var host: String = s.url.split("/")[2]
 			check(allowed_hosts.has(host), "%s source host is listed in HISTORICAL_ARCHIVE.md" % id, host)
 	var order := ArchiveDB.get_document("act1_kommandantur_order")
-	var shown := ArchiveUI.render_document(order)
-	check(shown.contains("Игровой реквизит"), "no unverified facsimile is presented as authentic")
+	var registration := ArchiveDB.get_document("act1_registration_notice")
+	var register := FileAccess.get_file_as_string("res://docs/HISTORICAL_ARCHIVE.md")
+	for record: Dictionary in [order, registration]:
+		var fragment := ArchiveUI.render_document(record)
+		check(ArchiveUI._verified(record) and fragment.contains("Фрагмент документа")
+				and fragment.contains(record.place) and fragment.contains(record.archive_id)
+				and fragment.contains(record.text.ru) and not fragment.contains("Перевод"),
+				"original fragment, location and archival reference are visible for " + str(record.id))
+		for source in record.sources:
+			check(register.contains(source.url), "archive register lists " + str(source.kind) + " for " + str(record.id))
+	var shown := ArchiveUI.render_document(ArchiveDB.get_document("act2_arbeitsamt_summons"))
+	check(shown.contains("Игровой реквизит"), "a catalogue entry alone does not authenticate the prop")
 	var incomplete := order.duplicate(true)
 	incomplete["text_status"] = "verified"
 	incomplete["archive_id"] = ""
 	check(not ArchiveUI._verified(incomplete), "a status without a reference is insufficient")
+	incomplete = registration.duplicate(true)
+	incomplete.sources.pop_back()
+	check(not ArchiveUI._verified(incomplete), "a fragment needs the transcript link")
+	incomplete = order.duplicate(true)
+	incomplete.text.ru = ""
+	check(not ArchiveUI._verified(incomplete), "an empty transcription cannot be shown as a fragment")
 	check(shown.contains("ещё не внесён"), "pending text is shown honestly, not invented")
 	var note := ArchiveUI.render_archive_note(order)
 	check(note.contains("1941") and note.contains("ЧГК"), "archive note includes related references")

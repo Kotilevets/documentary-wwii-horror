@@ -14,6 +14,14 @@ var _main: VBoxContainer
 var _acts: VBoxContainer
 var _settings: SettingsPanel
 var _archive: ArchiveUI
+var _new_game: Button
+var _confirm: VBoxContainer
+var _question: Label
+var _saved_place: Label
+var _cancel: Button
+var _accept: Button
+var _origin: Button
+var _pending_act := -1
 var continue_button: Button
 var archive_button: Button
 var act_buttons: Array[Button] = []
@@ -53,21 +61,61 @@ func wants_brightness_check() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not _main.visible and not _archive.is_open:
-		if not (_settings.visible and _settings.back()):
+		if _confirm.visible:
+			_cancel_start()
+		elif not (_settings.visible and _settings.back()):
 			_show(_main)
 		get_viewport().set_input_as_handled()
+
+
+## Only menu actions that replace a saved checkpoint need confirmation.
+func _request_start(i: int, source: Button) -> void:
+	if not GameState.is_open(i) or _confirm.visible:
+		return
+	if not GameState.has_resumable_run():
+		start_act(i)
+		return
+	_pending_act = i
+	_origin = source
+	_question.text = "Начать новую игру?" if source == _new_game else "Начать акт заново?"
+	_saved_place.text = "Будет потеряна точка «%s»." % GameState.continue_title().trim_prefix("Продолжить: ")
+	MenuStyle.set_text(_accept, "Начать заново  ·  " + str(GameState.ACTS[i].title))
+	_show(_confirm)
+
+
+func _cancel_start() -> void:
+	if _pending_act < 0:
+		return
+	_pending_act = -1
+	_show(_main if _origin == _new_game else _acts)
+	_origin.grab_focus()
+	_origin = null
+
+
+func _accept_start() -> void:
+	if _pending_act < 0:
+		return
+	var act := _pending_act
+	_pending_act = -1
+	_origin = null
+	start_act(act)
 
 
 func start_act(i: int) -> void:
 	if not GameState.is_open(i):
 		return
-	# A chosen act, and «Новая игра», start from the beginning of it.
+	# The scene enters the tree on the next frame. Keep the save on load failure.
+	var tree := get_tree()
+	var err := tree.change_scene_to_file(GameState.ACTS[i].scene)
+	if err != OK:
+		push_error("Could not open act %d: %s" % [i + 1, error_string(err)])
+		_show(_main)
+		return
 	GameState.clear_run()
 	LevelBase._checkpoint = {}
 	LevelBase._resume_after_intro = false
 	LevelBase._retry_opening = false
 	TraumaEcho.forget_all()
-	get_tree().change_scene_to_file(GameState.ACTS[i].scene)
 
 
 func _continue_game() -> void:
@@ -118,9 +166,9 @@ func _build() -> void:
 	continue_button.pressed.connect(_continue_game)
 	continue_button.visible = GameState.reached > 1 or GameState.last_act > 0 or GameState.has_resumable_run()
 	_main.add_child(continue_button)
-	var new_game := MenuStyle.button("Новая игра")
-	new_game.pressed.connect(start_act.bind(0))
-	_main.add_child(new_game)
+	_new_game = MenuStyle.button("Новая игра")
+	_new_game.pressed.connect(_request_start.bind(0, _new_game))
+	_main.add_child(_new_game)
 	var acts := MenuStyle.button("Акты")
 	acts.pressed.connect(func() -> void: _show(_acts))
 	_main.add_child(acts)
@@ -140,12 +188,32 @@ func _build() -> void:
 	for i in GameState.ACTS.size():
 		var b := MenuStyle.button(str(GameState.ACTS[i].title))
 		b.disabled = not GameState.is_open(i)
-		b.pressed.connect(start_act.bind(i))
+		b.pressed.connect(_request_start.bind(i, b))
 		_acts.add_child(b)
 		act_buttons.append(b)
 	var back := MenuStyle.button("Назад", 30)
 	back.pressed.connect(func() -> void: _show(_main))
 	_acts.add_child(back)
+
+	# Place confirmation outside the row of the original buttons so a
+	# double click cannot trigger a destructive action.
+	_confirm = _column()
+	_confirm.position = Vector2(160, 380)
+	_question = MenuStyle.label("", 40, MenuStyle.BRIGHT)
+	_confirm.add_child(_question)
+	_saved_place = MenuStyle.label("", 26)
+	_confirm.add_child(_saved_place)
+	_confirm.add_child(MenuStyle.label("Документы в архиве останутся.", 24))
+	_cancel = MenuStyle.button("Отмена", 32)
+	_cancel.pressed.connect(_cancel_start)
+	_confirm.add_child(_cancel)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 108
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_confirm.add_child(gap)
+	_accept = MenuStyle.button("", 26)
+	_accept.pressed.connect(_accept_start)
+	_confirm.add_child(_accept)
 
 	_settings = SettingsPanel.new()
 	_settings.position = Vector2(160, 380)
@@ -167,7 +235,7 @@ func _column() -> VBoxContainer:
 
 func _show(panel: Control) -> void:
 	_film.set_shader_parameter("show_still", panel == _main or panel == _acts)
-	for p in [_main, _acts, _settings]:
+	for p in [_main, _acts, _settings, _confirm]:
 		(p as Control).visible = p == panel
 	if panel == _settings:
 		_settings.focus()

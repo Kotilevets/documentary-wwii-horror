@@ -107,6 +107,8 @@ func _run() -> void:
 		check(GameState.reached == i + 1 and GameState.last_act == i, "progress marks act %d" % (i + 1),
 				[GameState.reached, GameState.last_act])
 		check(not get_tree().paused, "the act starts unpaused")
+		if i == 2:
+			check(GameState.run.is_empty(), "Act III retires the road checkpoint after arriving")
 		var guide := level.get_node_or_null("ActGuide/Hints") as Control
 		check(guide != null and guide.mouse_filter == Control.MOUSE_FILTER_IGNORE, "guide never captures the mouse")
 		check(level.has_node("FieldScenery") and level.player.camera.has_node("ReachGesture"), "visual detail attached")
@@ -173,8 +175,32 @@ func _run() -> void:
 				PauseMenu.to_main_menu()
 				check(await wait_scene(MENU), "back to the menu after resume")
 				menu = get_tree().current_scene
-				menu.start_act(i)
-				check(await wait_scene(path), "choosing the same act starts it afresh")
+				var previous := GameState.run.duplicate(true)
+				menu._new_game.pressed.emit()
+				await get_tree().process_frame
+				check(menu._confirm.visible and menu._cancel.has_focus()
+						and menu._saved_place.text.contains("поле"), "new game names the checkpoint with Cancel focused")
+				var cancel_start := InputEventAction.new()
+				cancel_start.action = &"ui_cancel"
+				cancel_start.pressed = true
+				menu._unhandled_input(cancel_start)
+				check(menu._new_game.has_focus() and GameState.run == previous,
+						"back keeps the checkpoint and restores the new game button")
+				menu._show(menu._acts)
+				await get_tree().process_frame
+				var button := menu.act_buttons[i] as Button
+				var button_rect := button.get_global_rect()
+				button.pressed.emit()
+				await get_tree().process_frame
+				await get_tree().process_frame
+				check(menu._confirm.visible and menu._cancel.has_focus()
+						and not button_rect.intersects(menu._accept.get_global_rect()), "double click cannot replace a save")
+				menu._cancel.pressed.emit()
+				check(menu._acts.visible and button.has_focus() and GameState.run == previous,
+						"Cancel returns to the selected act without discarding a save")
+				button.pressed.emit()
+				menu._accept.pressed.emit()
+				check(await wait_scene(path), "confirming the same act starts it afresh")
 				level = get_tree().current_scene as LevelBase
 				check(not level.resumed and level.checkpoint_index == -1 and GameState.run.is_empty(),
 						"choosing an act clears the checkpoint")
@@ -182,6 +208,7 @@ func _run() -> void:
 		if i == 1:
 			# Paused on the end card, the next scene waits for the game to go on
 			# (until 20.11.2026 its 5 s ran under the pause menu).
+			level.save_checkpoint(1)
 			var card := [false]
 			level.slice_finished.connect(func() -> void: card[0] = true)
 			level._on_reached_forest()
@@ -194,6 +221,9 @@ func _run() -> void:
 				await get_tree().process_frame
 			check(card[0] and current_path() == path and PauseMenu.is_open and get_tree().paused,
 					"paused on the end card, the next act waits", current_path())
+			var on_disk: Dictionary = GameState.read_progress(GameState.save_path)
+			check(GameState.has_resumable_run() and on_disk.get("run", {}).get("checkpoint", {}).get("marker") == "Field",
+					"the checkpoint stays on disk while the end card is paused")
 			check(level.caption.text.begins_with("Конец Акта II. Дорога"),
 					"the end card of Act II reads like the others", level.caption.text)
 			PauseMenu.close()

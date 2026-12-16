@@ -67,7 +67,7 @@ func open_document(document_id: String) -> void:
 	_note_text.text = render_archive_note(doc)
 	_tabs.current_tab = 0
 	var path := "res://assets/textures/archive/%s.png" % document_id
-	_scan.texture = load(path) as Texture2D if _verified(doc) and ResourceLoader.exists(path, "Texture2D") else null
+	_scan.texture = load(path) as Texture2D if not doc.get("excerpt", false) and _verified(doc) and ResourceLoader.exists(path, "Texture2D") else null
 	_tabs.set_tab_hidden(_scan.get_index(), _scan.texture == null)
 	_tabs.visible = true
 	_journal.visible = false
@@ -154,9 +154,25 @@ static func _summary(doc: Dictionary) -> String:
 
 static func _verified(doc: Dictionary) -> bool:
 	var words: Dictionary = doc.get("text", {})
-	return (doc.get("text_status") == "verified" and str(doc.get("archive_id", "")).strip_edges() != ""
-			and not doc.get("sources", []).is_empty()
-			and (str(words.get("ru", "")).strip_edges() != "" or str(words.get("de", "")).strip_edges() != ""))
+	var ref := str(doc.get("archive_id", "")).strip_edges()
+	if doc.get("text_status") != "verified" or ref.is_empty():
+		return false
+	if str(words.get("ru", "")).strip_edges().is_empty() and str(words.get("de", "")).strip_edges().is_empty():
+		return false
+	var excerpt := bool(doc.get("excerpt", false))
+	if excerpt and (str(doc.get("date", "")).is_empty() or str(doc.get("place", "")).is_empty()
+			or str(words.get(str(doc.get("original_language", "")), "")).strip_edges().is_empty()):
+		return false
+	var catalogue := false
+	var transcript := false
+	for source in doc.get("sources", []):
+		if not str(source.get("url", "")).begins_with("https://"):
+			continue
+		if str(source.get("title", "")).contains(ref):
+			catalogue = true
+		if source.get("kind") == "transcript":
+			transcript = true
+	return catalogue and (not excerpt or transcript)
 
 
 static func render_document(doc: Dictionary) -> String:
@@ -165,18 +181,31 @@ static func render_document(doc: Dictionary) -> String:
 	if de_title != "":
 		out += "[i]%s[/i]\n" % de_title
 	if doc.has("date"):
-		out += "[color=#595959]%s[/color]\n" % doc.date
+		var stamp := str(doc.date)
+		var parts := stamp.split("-")
+		if parts.size() == 3:
+			stamp = "%s.%s.%s" % [parts[2], parts[1], parts[0]]
+		if doc.has("place"):
+			stamp = "%s   ·   %s" % [doc.place, stamp]
+		out += "[color=#595959]%s[/color]\n" % stamp
 	out += "\n"
 	if not _verified(doc):
 		out += "[b]Игровой реквизит[/b]\n\n%s\n\n" % _summary(doc)
 		out += "[color=#595959]Подлинный текст документа ещё не внесён. Во вкладке «Архивная справка» собраны материалы по теме.[/color]\n"
+		return out
+	if doc.get("excerpt", false):
+		out += "[b]Фрагмент документа[/b]\n\n"
+		out += "[font_size=23]%s[/font_size]\n\n" % str(doc.text[doc.original_language])
+		out += "[color=#595959]%s\n\nМноготочие в скобках обозначает пропуск. " % doc.archive_id
+		out += "Полный текст доступен по ссылке в «Архивной справке».[/color]\n"
 		return out
 	out += "[b]Подлинный документ[/b]    %s\n\n" % doc.archive_id
 	var text: Dictionary = doc.get("text", {})
 	if text.get("de", "") != "":
 		out += "[b]Original:[/b]\n%s\n\n" % text.de
 	if text.get("ru", "") != "":
-		out += "[b]Перевод:[/b]\n%s\n" % text.ru
+		var heading := "Текст на русском" if doc.get("original_language") == "ru" else "Перевод"
+		out += "[b]%s[/b]\n%s\n" % [heading, text.ru]
 	return out
 
 
@@ -184,7 +213,8 @@ static func render_archive_note(doc: Dictionary) -> String:
 	var out := "[font_size=22][b]Архивная справка[/b][/font_size]\n\n"
 	out += "%s\n\n" % _summary(doc)
 	out += "[i]Ссылки открываются в браузере.[/i]\n\n"
-	out += "[b]Источники по теме[/b]\n" + _render_sources(doc.get("sources", []))
+	var heading := "Публикация документа" if _verified(doc) else "Источники по теме"
+	out += "[b]%s[/b]\n" % heading + _render_sources(doc.get("sources", []))
 	for ref_id in doc.get("related", []):
 		var ref := ArchiveDB.get_document(ref_id)
 		if ref.is_empty():

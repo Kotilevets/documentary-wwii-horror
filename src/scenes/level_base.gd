@@ -626,7 +626,8 @@ func _on_reached_forest() -> void:
 	if _ending:
 		return
 	_ending = true
-	GameState.clear_run()
+	# Keep Continue available if the player leaves during the end card.
+	# The next act, dream or epilogue retires the checkpoint on arrival.
 	var t := create_tween()
 	t.tween_interval(2.0)
 	t.tween_property(fade, "modulate:a", 1.0, 2.5)
