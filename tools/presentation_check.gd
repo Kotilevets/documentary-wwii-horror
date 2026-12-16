@@ -55,6 +55,10 @@ func _run() -> void:
 		GameState.set_setting("scenery", true)
 		if i == 0:
 			await _village(level)
+		elif i == 1:
+			await _satchel(level)
+		elif i == 2:
+			await _paper(level)
 		level.queue_free()
 		await _frames(2)
 	await _menu_archive()
@@ -87,7 +91,15 @@ func _menu_archive() -> void:
 			and menu._saved_place.text.contains("допрос"), "the checkpoint and both choices fit the menu")
 	menu._cancel.pressed.emit()
 	_check(act.has_focus() and GameState.has_resumable_run(), "cancel preserves progress and focus")
+	GameState._no_save = "read-only fixture"
 	menu._show(menu._main)
+	await _frames(2)
+	_check(menu._save_notice.is_visible_in_tree() and bounds.encloses(menu._save_notice.get_global_rect())
+			and not menu._save_notice.get_global_rect().intersects(menu._main.get_global_rect()),
+			"a read-only profile warning fits below the main menu")
+	GameState._no_save = ""
+	menu._show(menu._main)
+	_check(not menu._save_notice.visible, "no stale save warning on a writable profile")
 	var reader := menu._archive as ArchiveUI
 	reader.open_document(GameState.archive[0])
 	for i in 3:
@@ -121,6 +133,16 @@ func _village(level: LevelBase) -> void:
 	_check(arm.visible and arm.get_child_count() >= 2, "reach has both a hand and a sleeve")
 	await _frames(18)
 	_check(not arm.visible, "hand leaves the view")
+	var bag_guide := level.get_node("ActGuide/Hints")
+	boy.hunger.level = 0.0
+	boy.satchel.open()
+	await _frames(2)
+	_check(bag_guide.visible and bag_guide._pin.is_empty() and bag_guide._heading == "Хлеб"
+			and bag_guide._detail.contains("Пока сыт"), "satchel identifies bread and hides the hatch marker")
+	boy.hunger.level = 0.5
+	await _frames(2)
+	_check(bag_guide._detail.contains("Съесть"), "bread becomes usable when hungry")
+	boy.satchel.close()
 	var hatch := level.get_node("IzbaA/CellarHatch") as HideSpot
 	boy.global_position = hatch.stand_point()
 	await _frames(2)
@@ -129,3 +151,161 @@ func _village(level: LevelBase) -> void:
 	await _frames(2)
 	var hints := level.get_node("ActGuide/Hints") as Control
 	_check(hints.visible and str(hints.get("_pin")).is_empty(), "cellar no longer marked from inside")
+	_check(hints.get("_heading") == "Вы в укрытии", "an early arrival does not imply a search has started")
+	await _practice(boy)
+	await _rhythm(level)
+
+
+func _practice(boy: Player) -> void:
+	var practice := PauseMenu._practice
+	PauseMenu.open()
+	await _frames(3)
+	var bounds := PauseMenu._root.get_global_rect()
+	_check(PauseMenu._practice_button.is_visible_in_tree() and bounds.encloses(PauseMenu._list.get_global_rect()),
+			"expanded pause menu fits the viewport")
+	var phase := PanicSystem.beat_phase
+	var air := boy.breath.air
+	PauseMenu._practice_button.pressed.emit()
+	await _frames(3)
+	_check(practice.is_visible_in_tree() and practice._back.has_focus()
+			and bounds.encloses(practice.get_global_rect()) and practice.get_global_rect().encloses(practice._back.get_global_rect()),
+			"practice and back button fit on screen")
+	_key(KEY_SPACE, true)
+	await _frames(3)
+	_check(practice._held and practice.visible, "Space starts holding without activating Back")
+	_key(KEY_SPACE, false)
+	await _frames(3)
+	_check(not practice._held and practice.visible and not practice._feedback.is_empty(),
+			"releasing Space gives feedback instead of closing practice")
+	_trigger(1.0)
+	await _frames(3)
+	_check(practice._held, "RT uses the same exercise")
+	_trigger(0.0)
+	await _frames(3)
+	_check(not practice._held and phase == PanicSystem.beat_phase and air == boy.breath.air,
+			"live breath and heartbeat remain frozen through both input devices")
+	practice._back.pressed.emit()
+	Controls.apply_keys({"hold_breath": KEY_R})
+	PauseMenu._practice_button.pressed.emit()
+	_key(KEY_R, true)
+	await _frames(3)
+	_check(practice._held and practice._key == Controls.key_name(KEY_R), "practice follows a remapped key")
+	_key(KEY_R, false)
+	await _frames(2)
+	_key(KEY_ESCAPE, true)
+	_key(KEY_ESCAPE, false)
+	await _frames(2)
+	_check(get_tree().paused and not practice.visible and PauseMenu._practice_button.has_focus(),
+			"Esc returns to pause without resuming play")
+	Controls.apply_keys({})
+	PauseMenu.close()
+	await _frames(2)
+
+
+func _key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func _trigger(value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_TRIGGER_RIGHT
+	event.axis_value = value
+	Input.parse_input_event(event)
+
+
+func _rhythm(level: LevelBase) -> void:
+	var story := level.get_node("Invasion") as InvasionSequence
+	var guide := level.get_node("ActGuide/Hints")
+	var boy := level.player
+	var breath := boy.breath
+	breath.set_physics_process(false)
+	story.soldier.global_position = boy.global_position + Vector3.RIGHT * 2.0
+	breath.step(0.01, true, 2.0)
+	await _frames(2)
+	var font := ThemeDB.fallback_font
+	var width: float = guide._panel_width(font)
+	_check(guide._rhythm and guide._detail.contains("полосе")
+			and font.get_string_size(guide._detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x <= width - 36.0,
+			"the release instruction fits above the track")
+	PanicSystem.beat_phase = 0.0
+	breath.step(0.01, false, 2.0)
+	await _frames(2)
+	_check(guide._heading == "Тихий вдох" and width == guide._panel_width(font),
+			"a quiet breath leaves the target in place")
+	guide._pad = true
+	breath.step(0.01, true, 2.0)
+	await _frames(2)
+	_check(guide._detail.contains("RT") and width == guide._panel_width(font), "RT does not shift the target")
+	PanicSystem.beat_phase = 0.5
+	breath.step(0.01, false, 2.0)
+	await _frames(2)
+	_check(guide._heading == "Громкий выдох" and width == guide._panel_width(font),
+			"missing the beat reports the actual exhale")
+	breath.air = 0.001
+	breath.step(0.1, true, 2.0)
+	await _frames(2)
+	_check(breath.recovering() and guide._heading == "Воздух кончился" and not guide._detail.contains("Зажмите"),
+			"no impossible hold request while recovering")
+	breath.step(1.6, true, 2.0)
+	await _frames(2)
+	_check(not breath.recovering() and guide._detail.contains("полосе"), "the cue returns with control")
+	boy.try_interact()
+	await _frames(2)
+	_check(not boy.is_hidden and not guide._rhythm and guide._result_left == 0.0,
+			"no breath result follows him out of hiding")
+
+
+func _satchel(level: LevelBase) -> void:
+	var boy := level.player
+	var guide := level.get_node("ActGuide/Hints")
+	boy.satchel.open()
+	await _frames(2)
+	_check(guide._heading == "Сумка пуста" and guide._detail.contains("Закрыть"), "an empty bag only offers close")
+	GameState.set_setting("act1_hints", false)
+	await _frames(2)
+	_check(not guide.visible, "turning hints off also hides the satchel text")
+	GameState.set_setting("act1_hints", true)
+	boy.satchel.close()
+	boy.wound.set_bleeding(true)
+	var at := boy.global_position
+	boy.global_position = Vector3(13, 0, -92)
+	guide._road(null)
+	_check(guide._heading.contains("Бинта") and not guide._detail.contains("сумку"), "no hint to use a missing bandage")
+	Inventory.add_item(preload("res://assets/data/items/bandage.tres"))
+	guide._road(null)
+	_check(guide._detail.contains("Откройте"), "available bandage leads to the satchel")
+	boy.global_position = at
+	Inventory.add_item(preload("res://assets/data/items/bread.tres"))
+	boy.satchel.open()
+	await _frames(2)
+	_check(guide._heading == "Бинт" and guide._detail.contains("Перевязать") and guide._detail.contains("Выбрать"),
+			"the selected bandage offers binding and selection")
+	boy.satchel.select_step(1)
+	await _frames(2)
+	_check(guide._heading == "Хлеб" and guide._pin.is_empty(), "changing selection updates the label")
+	boy.satchel.select_step(-1)
+	boy.use_item(boy.satchel.selected_item())
+	await _frames(2)
+	_check(guide._heading == "Идёт перевязка" and not boy.satchel.is_open, "binding replaces unavailable controls")
+
+
+func _paper(level: LevelBase) -> void:
+	var boy := level.player
+	var guide := level.get_node("ActGuide/Hints")
+	Inventory.add_item(preload("res://assets/data/items/forged_pass.tres"))
+	Inventory.add_item(preload("res://assets/data/items/doc_registration_notice.tres"))
+	boy.satchel.open()
+	await _frames(2)
+	_check(guide._detail.contains("проверят"), "the pass is automatic")
+	boy.satchel.select_step(1)
+	await _frames(2)
+	_check(guide._detail.contains("Прочитать"), "a document can be reopened")
+	boy.use_item(boy.satchel.selected_item())
+	await _frames(2)
+	_check(boy.archive_ui.is_open and not guide.visible, "the reader takes priority over the guide")
+	boy.archive_ui.close()
+	await _frames(2)
