@@ -171,6 +171,7 @@ func _practice(boy: Player) -> void:
 			" back=", practice._back.get_global_rect(), " focus=", practice._back.has_focus(),
 			" visible=", practice.is_visible_in_tree())
 	_check(practice.is_visible_in_tree() and practice._back.has_focus()
+			and bounds.get_center().is_equal_approx(practice.get_global_rect().get_center())
 			and bounds.encloses(practice.get_global_rect()) and practice.get_global_rect().encloses(practice._back.get_global_rect()),
 			"practice and back button fit on screen")
 	_key(KEY_SPACE, true)
@@ -226,8 +227,11 @@ func _rhythm(level: LevelBase) -> void:
 	var boy := level.player
 	var breath := boy.breath
 	breath.set_physics_process(false)
-	story.soldier.global_position = boy.global_position + Vector3.RIGHT * 2.0
-	breath.step(0.01, true, 2.0)
+	# Exercise recovery in hiding, not the capture that would interrupt it.
+	story.soldier.global_position = boy.global_position + Vector3.RIGHT * 4.0
+	var distance := breath.nearest_enemy_distance()
+	_check(boy.is_hidden and distance < breath.threat_radius and distance > 2.5, "breathing fixture stays in the hiding sequence")
+	breath.step(0.01, true, distance)
 	await _frames(2)
 	var font := ThemeDB.fallback_font
 	var width: float = guide._panel_width(font)
@@ -235,30 +239,31 @@ func _rhythm(level: LevelBase) -> void:
 			and font.get_string_size(guide._detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x <= width - 36.0,
 			"the release instruction fits above the track")
 	PanicSystem.beat_phase = 0.0
-	breath.step(0.01, false, 2.0)
+	breath.step(0.01, false, distance)
 	await _frames(2)
 	_check(guide._heading == "Тихий вдох" and width == guide._panel_width(font),
 			"a quiet breath leaves the target in place")
 	guide._pad = true
-	breath.step(0.01, true, 2.0)
+	breath.step(0.01, true, distance)
 	await _frames(2)
 	_check(guide._detail.contains("RT") and width == guide._panel_width(font), "RT does not shift the target")
 	PanicSystem.beat_phase = 0.5
-	breath.step(0.01, false, 2.0)
+	breath.step(0.01, false, distance)
 	await _frames(2)
 	_check(guide._heading == "Громкий выдох" and width == guide._panel_width(font),
 			"missing the beat reports the actual exhale")
 	breath.air = 0.001
-	breath.step(0.1, true, 2.0)
+	breath.step(0.1, true, distance)
 	await _frames(2)
 	_trace_breath(guide, boy)
-	_check(breath.recovering() and guide._heading == "Воздух кончился" and not guide._detail.contains("Зажмите"),
+	_check(boy.is_hidden and guide.visible and breath.recovering() and guide._heading == "Воздух кончился" and not guide._detail.contains("Зажмите"),
 			"no impossible hold request while recovering")
-	breath.step(1.6, true, 2.0)
+	for i in 96:
+		breath.step(1.0 / 60.0, true, distance)
 	await _frames(2)
 	_trace_breath(guide, boy)
-	_check(not breath.recovering() and guide._detail.contains("полосе"), "the cue returns with control")
-	boy.try_interact()
+	_check(boy.is_hidden and guide.visible and not breath.recovering() and guide._detail.contains("полосе"), "the cue returns with control")
+	_check(boy.try_interact(), "exit the hiding place interactively")
 	await _frames(2)
 	_check(not boy.is_hidden and not guide._rhythm and guide._result_left == 0.0,
 			"no breath result follows him out of hiding")

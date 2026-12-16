@@ -19,8 +19,13 @@ var _focused := true
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(1080, 620)
-	set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	# This hand-drawn Control has no intrinsic minimum size. Centre all
+	# four edges explicitly, also when the user changes window size.
+	set_anchors_preset(Control.PRESET_CENTER)
+	offset_left = -540.0
+	offset_top = -310.0
+	offset_right = 540.0
+	offset_bottom = 310.0
 	_back = MenuStyle.button("Назад к паузе", 30)
 	_back.position = Vector2(92, 514)
 	add_child(_back)
@@ -97,7 +102,7 @@ func _draw() -> void:
 	_line(74, "Тренировка дыхания", 40, Meter.PAPER)
 	_line(126, "Игра на паузе. Попробуйте сделать три тихих вдоха.", 26, Meter.PAPER)
 	_line(190, "Зажмите %s на клавиатуре или RT на геймпаде." % _key, 25, Meter.PAPER)
-	_line(230, "Отпустите, когда точка в светлой полосе, и сразу зажмите снова.", 25, Meter.PAPER)
+	_line(230, "Отпустите в светлой полосе и сразу зажмите снова.", 25, Meter.PAPER)
 	var side := 1.0 if floori(_clock) % 2 == 0 else -1.0
 	Meter.draw_track(self, Vector2(540, 303), Meter.WIDTH - 56.0, fmod(_clock, 1.0), side, PERIOD)
 	var prompt := "Дыхание задержано" if _held else "Зажмите кнопку"
