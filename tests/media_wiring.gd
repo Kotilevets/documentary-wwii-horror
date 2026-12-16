@@ -95,18 +95,13 @@ func _exercise() -> void:
 		SceneMusic.start(scene, cue)
 		SceneMusic.start(scene, cue)
 		var track := scene.get_node_or_null("SceneMusic") as AudioStreamPlayer
-		if fallback or not FileAccess.file_exists(SceneMusic.PREVIEW):
-			verify(track == null, cue + " silent")
-		else:
-			var config := ConfigFile.new()
-			config.load(SceneMusic.PREVIEW)
-			var filename := str(config.get_value("tracks", cue, ""))
-			var present := FileAccess.file_exists("res://music/" + filename)
-			verify((track != null) == present, cue + " availability")
-			if present and track != null:
-				verify(track.playing and scene.get_child_count() == 1 and track.bus == Sfx.WORLD_BUS
-						and track.stream is AudioStreamMP3 and not track.stream.loop, cue + " preview")
-				track.stop()
+		var bundled := ResourceLoader.exists(SceneMusic.SCORE_DIR.path_join(str(SceneMusic.TAKES[cue])), "AudioStreamMP3")
+		var local := not SceneMusic.resolve_take("res://music", cue).is_empty()
+		verify((track != null) == (local or bundled), cue + " has the expected music source")
+		if track != null:
+			verify(track.playing and scene.get_child_count() == 1 and track.bus == Sfx.WORLD_BUS
+					and track.stream is AudioStreamMP3 and not track.stream.loop, cue + " one-shot recording")
+			track.stop()
 		scene.free()
 	await get_tree().process_frame
 	# Real door and pickup recordings may outlast this scene-level test.

@@ -29,6 +29,7 @@ func _check(ok: bool, message: String) -> void:
 func _run() -> void:
 	var index := 0
 	for cue: String in CUES:
+		_check_take_order(cue, index)
 		var root := (load(CUES[cue]) as PackedScene).instantiate()
 		if root is LevelBase:
 			(root as LevelBase).play_intro = false
@@ -70,3 +71,28 @@ func _run() -> void:
 	_check(Sfx._world_players.is_empty(), "all positional sources returned to the mixer")
 	print("RECORDING failures ", failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func _check_take_order(cue: String, index: int) -> void:
+	var folder := "user://numbered"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	var base := str(SceneMusic.TAKES[cue])
+	var alt := base.get_basename() + ("1.mp3" if cue == "dream" else " 1.mp3")
+	# Each test has a disposable profile. Use the actual submitted spellings.
+	var alt_path := folder.path_join(alt)
+	var primary := "res://music".path_join(base)
+	var result := DirAccess.copy_absolute(ProjectSettings.globalize_path(primary),
+			ProjectSettings.globalize_path(alt_path))
+	var other := SceneMusic.load_take(folder, cue)
+	_check(result == OK and SceneMusic.resolve_take(folder, cue) == alt_path and other != null
+			and absf(other.get_length() - (5.0 + index)) < 0.2, cue + " accepts its numbered alternate")
+	var main_path := folder.path_join(base)
+	result = DirAccess.copy_absolute(ProjectSettings.globalize_path(primary),
+			ProjectSettings.globalize_path(main_path))
+	_check(result == OK and SceneMusic.resolve_take(folder, cue) == main_path,
+			cue + " prefers the original when both are available")
+	var internal := SceneMusic.load_take("user://no-local-music", cue)
+	_check(internal != null and not internal.loop and internal.get_length() > 0.0
+			and internal.resource_path == SceneMusic.SCORE_DIR.path_join(base),
+			cue + " loads the imported recording without a preview")
+	_check(SceneMusic.load_take(folder, "../unknown") == null, cue + " ignores unknown slots")

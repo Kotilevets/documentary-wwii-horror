@@ -6,6 +6,8 @@ on:
     paths:
       - 'tools/check_recordings.*'
       - 'music/preview.cfg'
+      - 'assets/audio/score/**'
+      - 'tools/check_pck.py'
       - '.github/workflows/recording-check.yml'
       - 'src/audio/**'
       - 'src/ui/main_menu.gd'
@@ -44,26 +46,50 @@ jobs:
           export XDG_DATA_HOME="$RUNNER_TEMP/audio-profile"
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers ffmpeg
-          "$GODOT" --headless --path . --import
           export WWII_AUDIO_FIXTURES=1
           python3 - <<'PY'
           import configparser, json, pathlib, subprocess
           folder = pathlib.Path("music")
           cfg = configparser.ConfigParser(interpolation=None)
           cfg.read(folder / "preview.cfg", encoding="utf-8")
-          def tone(name, duration):
+          score = pathlib.Path("assets/audio/score")
+          score.mkdir(parents=True, exist_ok=True)
+          def tone(name, duration, directory=folder):
               if pathlib.Path(name).name != name or not name.endswith(".mp3"):
                   raise ValueError("Expected an MP3 basename")
               subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "lavfi", "-i",
                               f"sine=frequency=250:duration={duration}", "-ac", "1",
-                              "-codec:a", "libmp3lame", "-b:a", "64k", str(folder / name)], check=True)
+                              "-codec:a", "libmp3lame", "-b:a", "64k", str(directory / name)], check=True)
           for number, cue in enumerate(["menu", "dream", "dugout"]):
-              tone(json.loads(cfg["tracks"][cue]), 5 + number)
+              filename = json.loads(cfg["tracks"][cue])
+              tone(filename, 5 + number)
+              if not (score / filename).exists():
+                  print(f"{cue}: imported test signal")
+                  tone(filename, 8 + number, score)
+              else:
+                  print(f"{cue}: project recording")
+                  subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i",
+                                  str(score / filename), "-map", "0:a:0", "-f", "null", "-"], check=True)
           for role in ["de_door", "de_speech", "de_shout", "polizei_speech", "polizei_shout"]:
               for take, seconds in enumerate([0.75, 16, 1.0], 1):
                   tone(f"{role}_{take:02d}.mp3", seconds)
           PY
-          timeout 90s xvfb-run -a "$GODOT" --path . --resolution 960x540 --verbose \
+          "$GODOT" --headless --path . --import
+          python3 -I - <<'PY'
+          import configparser, pathlib, runpy
+          audit = runpy.run_path("tools/check_pck.py")
+          mapping = audit["score_resources"]()
+          if len(mapping) != 3:
+              raise SystemExit("Expected three imported score tracks")
+          for sidecar, target in mapping.items():
+              remap = configparser.ConfigParser(interpolation=None)
+              remap.read(sidecar, encoding="utf-8")
+              imported = remap["remap"]["path"].strip('"').removeprefix("res://")
+              if imported != target or not pathlib.Path(imported).is_file():
+                  raise SystemExit(f"Unexpected score import {imported} for {target}")
+          print("Verified three music imports without packaging")
+          PY
+          timeout 150s xvfb-run -a "$GODOT" --path . --resolution 960x540 --verbose \
             --audio-driver Dummy --rendering-method forward_plus --rendering-driver vulkan \
             res://tools/check_recordings.tscn 2>&1 | tee "$RUNNER_TEMP/recordings.log"
           grep 'RECORDING failures 0' "$RUNNER_TEMP/recordings.log"

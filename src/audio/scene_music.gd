@@ -10,6 +10,7 @@ const TAKES := {
 	"dream": "Сон между актами искажённая память.mp3",
 	"dugout": "Землянка у костра Акт III (вариант с гармонью).mp3",
 }
+const SCORE_DIR := "res://assets/audio/score"
 const RATE := 8000
 static var _loops: Array[AudioStreamWAV] = []
 var _layer := -1
@@ -27,13 +28,32 @@ static func start(scene: Node, cue: String) -> void:
 	var folder := PREVIEW.get_base_dir()
 	if not FileAccess.file_exists(PREVIEW) and not scene.scene_file_path.is_empty():
 		folder = OS.get_executable_path().get_base_dir().path_join("music")
-	var path := resolve_take(folder, cue)
-	if path.is_empty():
-		return
-	var track := AudioStreamMP3.load_from_file(path)
-	if track != null and track.get_length() > 0.0:
-		track.loop = false
+	var track := load_take(folder, cue)
+	if track != null:
 		_attach(scene, "SceneMusic", track, -1, 1.0, cue)
+
+
+static func load_take(folder: String, cue: String) -> AudioStreamMP3:
+	if not TAKES.has(cue):
+		return null
+	var path := resolve_take(folder, cue)
+	if not path.is_empty():
+		var preview := AudioStreamMP3.load_from_file(path)
+		if preview != null and preview.get_length() > 0.0:
+			preview.loop = false
+			return preview
+	# Imported recordings use Godot remaps. Local configuration cannot
+	# redirect a packaged cue or change the shared import's loop settings.
+	var bundled := SCORE_DIR.path_join(str(TAKES[cue]))
+	if not ResourceLoader.exists(bundled, "AudioStreamMP3"):
+		return null
+	var recording := ResourceLoader.load(bundled, "AudioStreamMP3") as AudioStreamMP3
+	if recording == null or recording.get_length() <= 0.0:
+		return null
+	if recording.loop:
+		recording = recording.duplicate() as AudioStreamMP3
+		recording.loop = false
+	return recording
 
 
 static func take_name(config: ConfigFile, cue: String) -> String:
@@ -54,7 +74,14 @@ static func resolve_take(folder: String, cue: String) -> String:
 	if file.is_empty():
 		return ""
 	var path := folder.path_join(file)
-	return path if FileAccess.file_exists(path) else ""
+	if FileAccess.file_exists(path):
+		return path
+	if file != TAKES[cue]:
+		return ""
+	# The supplied dream alternate has no space before its trailing 1.
+	var suffix := "1.mp3" if cue == "dream" else " 1.mp3"
+	var alternate := folder.path_join(file.get_basename() + suffix)
+	return alternate if FileAccess.file_exists(alternate) else ""
 
 
 static func score(scene: Node, pitch: float = 1.0) -> void:

@@ -12,6 +12,7 @@ of problems.
 """
 import collections
 import configparser
+import hashlib
 import struct
 import sys
 from pathlib import Path
@@ -67,6 +68,25 @@ def expected_files() -> list[str]:
     return out
 
 
+def score_resources() -> dict[str, str]:
+    """Only allow remaps for the three scene tracks, never their private twins."""
+    score = ROOT / "assets/audio/score"
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.read(ROOT / "music/preview.cfg", encoding="utf-8")
+    names = {cfg.get("tracks", key).strip('"') for key in ("menu", "dream", "dugout")}
+    remaps = {}
+    for path in sorted(score.rglob("*")):
+        if path.suffix.lower() != ".mp3":
+            continue
+        if path.parent != score or path.name not in names:
+            raise ValueError(f"Unrecognised score file: {path.name}")
+        source = path.relative_to(ROOT).as_posix()
+        # Godot keys imported streams by the full res:// path, not the basename.
+        key = hashlib.md5(("res://" + source).encode("utf-8"), usedforsecurity=False).hexdigest()
+        remaps[source + ".import"] = f".godot/imported/{path.name}-{key}.mp3str"
+    return remaps
+
+
 def forbidden_prefixes() -> tuple[str, ...]:
     """Catch imported copies too, including a pack audited on a clean clone."""
     config = configparser.ConfigParser(interpolation=None)
@@ -84,13 +104,16 @@ def main() -> int:
     have = set(paths)
     problems = 0
 
-    for p in expected_files():
+    score = score_resources()
+    for p in [*expected_files(), *score, *score.values()]:
         if p not in have and p + ".remap" not in have:
             print("MISSING  ", p)
             problems += 1
     forbidden = forbidden_prefixes()
     for p in paths:
-        if p.startswith(forbidden):
+        if p in score or p in score.values():
+            continue
+        if p.startswith(forbidden) or p.lower().endswith((".mp3", ".mp3.import", ".mp3str")):
             print("FORBIDDEN", p)
             problems += 1
 
