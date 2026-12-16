@@ -227,6 +227,14 @@ func _road(aimed: Interactable) -> void:
 		_say("Выйдите к полю", "Справа от дороги, за последним домом.")
 		_mark(Vector3(7.3, 1, -45), "Поле")
 	elif pos.z > -84.0:
+		# Optional supplies. Never turn the player back or point to a collected item.
+		if pos.z >= -51.0 and not Inventory.has_item("bandage"):
+			var supply := level.get_node_or_null("Layout/Pickup_bandage") as Pickup
+			if supply != null and not supply.is_queued_for_deletion() and supply.is_visible_in_tree() and pos.distance_squared_to(supply.global_position) <= 36.0:
+				_say("Рядом бинт", "Можно взять его или идти дальше к ограде.")
+				_mark(supply.global_position, "Бинт")
+				_reticle = pos.distance_squared_to(supply.global_position) < 7.84
+				return
 		_say("Найдите лаз в ограде", "Ищите голубой отблеск у земли. Смотрите под ноги.")
 		_reticle = pos.z < -79.0
 		_mark(Vector3(13.0, 0.25, -84.0), "Лаз")

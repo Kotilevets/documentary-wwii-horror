@@ -141,12 +141,19 @@ func _physics_process(delta: float) -> void:
 
 
 func update_occlusion() -> void:
-	var alive: Array[AudioStreamPlayer3D] = []
-	for p in _world_players:
-		if is_instance_valid(p) and p.is_inside_tree() and not p.is_queued_for_deletion():
-			alive.append(p)
-			p.bus = OCCLUDED_BUS if is_occluded(p.global_position) else WORLD_BUS
-	_world_players = alive
+	for i in range(_world_players.size() - 1, -1, -1):
+		var p := _world_players[i]
+		if not is_instance_valid(p) or not p.is_inside_tree() or p.is_queued_for_deletion():
+			_world_players.remove_at(i)
+			continue
+		var target := OCCLUDED_BUS if is_occluded(p.global_position) else WORLD_BUS
+		if p.bus != target:
+			p.bus = target
+
+
+func _forget_world_player(source: AudioStreamPlayer3D) -> void:
+	# A level can leave while physics (and hence occlusion) is still paused.
+	_world_players.erase(source)
 
 
 ## A wall of a building or a shut door between the boy's ears and `pos`
@@ -282,6 +289,7 @@ func play_at(id: String, position: Vector3, volume_scale: float = 1.0,
 	# "occlude": false in the bank - a sound in his head (the memory's room).
 	if p.bus == WORLD_BUS and bool(entry.get("occlude", true)):
 		_world_players.append(p)
+		p.tree_exiting.connect(_forget_world_player.bind(p), CONNECT_ONE_SHOT)
 		if is_occluded(position):
 			p.bus = OCCLUDED_BUS
 	if not is_loop(id):

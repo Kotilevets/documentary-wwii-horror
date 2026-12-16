@@ -356,14 +356,18 @@ func fade_from_black() -> void:
 
 
 func _apply_debug_args() -> void:
+	_apply_options(OS.get_cmdline_user_args())
+
+
+func _apply_options(options: PackedStringArray) -> void:
 	# --comfort before the rest: GameState.apply_settings binds the keys anew,
 	# and that lets go of an action an argument pressed (--crouch), and puts
 	# back the saved brightness over --brightness.
 	var args: Array[String] = []
-	for arg in OS.get_cmdline_user_args():
+	for arg in options:
 		if arg.begins_with("--comfort="):
 			args.append(arg)
-	for arg in OS.get_cmdline_user_args():
+	for arg in options:
 		if not arg.begins_with("--comfort="):
 			args.append(arg)
 	for arg in args:

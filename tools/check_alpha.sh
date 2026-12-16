@@ -16,7 +16,7 @@ run() {
     playthrough) seconds=3600 ;;
   esac
   timeout --kill-after=20s "$seconds" "$GODOT" --headless --path . "$@" 2>&1 | tee "$scratch/$name.log" || result=$?
-  if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|^ERROR:|^WARNING: (ObjectDB instances leaked|.*RID.*leaked)|resources still in use at exit' "$scratch/$name.log" > "$scratch/diagnostics"; then
+  if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|^ERROR:|^WARNING: .*(ObjectDB|RID).*leak|resources still in use at exit' "$scratch/$name.log" > "$scratch/diagnostics"; then
     head -25 "$scratch/diagnostics" | sed 's/^/::error::/'
     return 1
   fi

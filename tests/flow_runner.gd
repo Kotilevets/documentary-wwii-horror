@@ -227,6 +227,8 @@ func _run() -> void:
 				level = get_tree().current_scene as LevelBase
 				var back := level.player.global_position.distance_to(field_at)
 				check(back < 1.5 and level.checkpoint_index == 1, "the boy is back at the field", back)
+				check(level._ground_last.distance_to(field_at) < 1.5 and (level._ground_prev == Vector3.INF
+						or level._ground_prev.distance_to(field_at) < 1.5), "fall recovery follows the restored checkpoint")
 				var bad := GameState.run.duplicate(true)
 				bad.checkpoint.items = [["res://assets/data/items/../fake.tres", 1]]
 				check(GameState.sanitize({"run": bad}, []).run.is_empty(), "a path outside items is rejected")

@@ -47,4 +47,4 @@ jobs:
             --write-movie "$RUNNER_TEMP/alpha.png" --rendering-method forward_plus \
             --rendering-driver vulkan res://tools/presentation_check.tscn 2>&1 | tee "$RUNNER_TEMP/frames.log"
           grep 'PRESENTATION failures 0' "$RUNNER_TEMP/frames.log"
-          if grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL |^WARNING: (ObjectDB instances leaked|.*RID.*leaked)|resources still in use at exit' "$RUNNER_TEMP/frames.log"; then exit 1; fi
+          if grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL |^WARNING: .*(ObjectDB|RID).*leak|resources still in use at exit' "$RUNNER_TEMP/frames.log"; then exit 1; fi

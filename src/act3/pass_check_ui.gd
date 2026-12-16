@@ -17,6 +17,7 @@ var _sample: PassView
 var _candidate: PassView
 var _counter: Label
 var _today: Label
+var _help: Label
 ## The key press that opened the view must not also pick a pass.
 var _opened_frame := -1
 
@@ -97,6 +98,13 @@ func _refresh() -> void:
 	_candidate.pass_data = c[index] if not c.is_empty() else {}
 	_counter.text = "%d / %d" % [index + 1, c.size()]
 	_today.text = PassRules.human_date(str(data.get("today", "")))
+	_help.visible = GameState.flag("act1_hints")
+	if _help.visible:
+		_help.text = ("Слева образец. Сравните с ним листы справа и выберите один.\n"
+				+ "%s / %s или крестовина  ·  Листать        %s / A  ·  Взять        Esc / B  ·  Назад") % [
+					Controls.key_name(Controls.key_of("move_left")),
+					Controls.key_name(Controls.key_of("move_right")),
+					Controls.key_name(Controls.key_of("interact"))]
 
 
 func _build() -> void:
@@ -133,6 +141,7 @@ func _build() -> void:
 	next.pressed.connect(step.bind(1))
 	for b in [prev, next]:
 		(b as Button).flat = true
+		(b as Button).focus_mode = Control.FOCUS_NONE
 		(b as Button).add_theme_font_size_override("font_size", 40)
 	for n in [prev, _counter, next]:
 		bar.add_child(n)
@@ -147,6 +156,18 @@ func _build() -> void:
 	_today.position = Vector2(-60, 40)
 	_today.add_theme_font_size_override("font_size", 26)
 	_root.add_child(_today)
+	_help = Label.new()
+	_root.add_child(_help)
+	_help.set_anchors_preset(Control.PRESET_CENTER)
+	_help.offset_left = -700
+	_help.offset_right = 700
+	_help.offset_top = 260
+	_help.offset_bottom = 365
+	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_help.add_theme_font_size_override("font_size", 25)
+	_help.add_theme_color_override("font_color", Color(0.9, 0.87, 0.77))
 
 
 func _column(view: Control, title: String) -> VBoxContainer:

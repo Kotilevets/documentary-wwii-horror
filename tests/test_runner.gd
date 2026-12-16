@@ -4703,6 +4703,7 @@ func _test_occlusion() -> void:
 	for p in Sfx._world_players:
 		if not is_instance_valid(p):
 			gone += 1
+	check(gone == 0, "departing sound nodes leave the registry before the next occlusion pass", gone)
 	Sfx.update_occlusion()
 	check(Sfx._world_players.all(func(p: AudioStreamPlayer3D) -> bool: return is_instance_valid(p)),
 			"freed sounds drop out of the list", gone)
@@ -7938,6 +7939,8 @@ func _test_fall_back() -> void:
 	level.play_intro = false
 	level.next_level = ""
 	add_child(level)
+	check(level._ground_last == level.player.global_position and level._ground_prev == Vector3.INF,
+			"fall recovery is ready before the first physics tick")
 	await frames(3)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		e.set_physics_process(false)
@@ -7991,10 +7994,21 @@ func _test_fall_back() -> void:
 	check(player.global_position.distance_to(c) < 0.3,
 			"where the level puts him is where a fall takes him back, not where he stood before",
 			player.global_position)
-	var src := FileAccess.get_file_as_string("res://src/scenes/level_base.gd")
-	check(src.contains("\t_reset_ground()\n\t_apply_debug_args.call_deferred()")
-			and src.contains("\t\t\t\t_debug_arg(key, value)\n\t# --spawn, --pos and the level's own arguments may have moved him.\n\t_reset_ground()\n"),
-			"the start, a checkpoint and --spawn or --pos reset the places the net remembers")
+	# Exercise the parser and the actual recovery location. Whitespace or a
+	# moved helper must not flip the result of this regression test.
+	level._ground_prev = a
+	level._apply_options(PackedStringArray(["--pos=1.5,0,-4"]))
+	var override_at := Vector3(1.5, 0, -4)
+	check(player.global_position.is_equal_approx(override_at) and level._ground_prev == Vector3.INF
+			and level._ground_last == override_at and level._ground_clock == 0.0,
+			"a position override replaces the recovery point")
+	level._ground_prev = override_at
+	level._apply_options(PackedStringArray(["--spawn=Center"]))
+	check(player.global_position.is_equal_approx(center) and level._ground_last == center
+			and level._ground_prev == Vector3.INF, "a named start forgets the earlier position")
+	player.global_position = center + Vector3(0, -3, 0)
+	level._return_from_fall()
+	check(player.global_position.is_equal_approx(center), "a fall really returns to the named start")
 	level.queue_free()
 	await frames(2)
 

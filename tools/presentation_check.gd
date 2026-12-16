@@ -64,8 +64,17 @@ func _run() -> void:
 			await _satchel(level)
 		elif i == 2:
 			await _paper(level)
+		var watchers: Array[WeakRef] = []
+		for part in ["Undertone", "Tension", "FieldScenery", "ActGuide/Hints", "Environment"]:
+			watchers.append(weakref(level.get_node(part)))
+		watchers.append(weakref(level.player.camera.get_node("ReachGesture")))
+		watchers.append(weakref(level))
 		level.queue_free()
 		await _frames(2)
+		_check(watchers.all(func(ref: WeakRef) -> bool: return ref.get_ref() == null),
+				"act %d releases its music, environment, guide and hands" % (i + 1))
+		_check(Sfx._world_players.all(func(sound: AudioStreamPlayer3D) -> bool: return is_instance_valid(sound)),
+				"act %d leaves no dangling sources" % (i + 1))
 	await _menu_archive()
 	# Let the mixer finish releasing heartbeat playback from the last level.
 	# Quit on the scene tree tick, outside frame_post_draw.
@@ -343,6 +352,12 @@ func _satchel(level: LevelBase) -> void:
 	boy.satchel.close()
 	boy.wound.set_bleeding(true)
 	var at := boy.global_position
+	boy.global_position = Vector3(7.3, 0, -44.8)
+	guide._road(null)
+	_check(guide._pin == "Бинт" and guide._detail.contains("дальше"), "a nearby optional bandage has a marker")
+	boy.global_position = Vector3(7.3, 0, -54)
+	guide._road(null)
+	_check(guide._pin == "Лаз", "walking past the bandage restores the route")
 	boy.global_position = Vector3(13, 0, -92)
 	guide._road(null)
 	_check(guide._heading.contains("Бинта") and not guide._detail.contains("сумку"), "no hint to use a missing bandage")
@@ -367,6 +382,21 @@ func _satchel(level: LevelBase) -> void:
 func _paper(level: LevelBase) -> void:
 	var boy := level.player
 	var guide := level.get_node("ActGuide/Hints")
+	var passes := level.get_node("PassCheckUI") as PassCheckUI
+	passes.open()
+	await _frames(3)
+	var bounds := passes._help.get_global_rect()
+	_check(passes._help.is_visible_in_tree() and passes._root.get_global_rect().encloses(bounds)
+			and not passes._candidate.get_global_rect().intersects(bounds), "pass controls are on screen below the papers")
+	passes.step(1)
+	_check(passes.index == 1 and passes._help.text.contains(Controls.key_name(Controls.key_of("interact"))),
+			"turning a page keeps the current action binding")
+	passes.close()
+	GameState.set_setting("act1_hints", false)
+	passes.open()
+	_check(not passes._help.visible, "disabled hints keep the pass comparison clean")
+	passes.close()
+	GameState.set_setting("act1_hints", true)
 	Inventory.add_item(preload("res://assets/data/items/forged_pass.tres"))
 	Inventory.add_item(preload("res://assets/data/items/doc_registration_notice.tres"))
 	boy.satchel.open()
