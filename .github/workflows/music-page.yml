@@ -1,0 +1,35 @@
+name: Check offline music picker
+on:
+  push:
+    branches: [codex/wwii-gameplay-work]
+    paths:
+      - 'docs/music.html'
+      - 'music/preview.cfg'
+      - 'tools/check_music_page.py'
+      - '.github/workflows/music-page.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs/music.html
+            music/preview.cfg
+            tools/check_music_page.py
+          sparse-checkout-cone-mode: false
+      - name: Test offline selection and local music files in Chrome
+        shell: bash
+        run: |
+          set -euo pipefail
+          google-chrome --version
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python3 -m venv "$RUNNER_TEMP/music-check"
+          py="$RUNNER_TEMP/music-check/bin/python"
+          "$py" -m pip install --disable-pip-version-check playwright==1.55.0
+          "$py" tools/check_music_page.py

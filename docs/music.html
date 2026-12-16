@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src data:">
+<title>Музыка для игры · Архив свидетеля</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f4efdf;--muted:#c0c5ba;--amber:#f6cb84;--edge:#444e49;--dark:#151d1d}
+body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 75% 0%,#283331 0,transparent 58%),var(--dark);min-height:100vh;font:16px/1.48 system-ui,sans-serif}
+main{width:min(980px,90%);margin:auto;padding:clamp(22px,6vh,72px) 0}
+.eyebrow,.n{color:var(--amber);font:600 13px/1.4 system-ui;letter-spacing:2px;text-transform:uppercase}
+h1,h2,p{margin:0}h1{font:400 clamp(37px,6vw,65px)/1.08 Georgia,serif;margin:15px 0}
+h2{font:400 23px/1.2 Georgia,serif;margin:5px 0}
+p,small{color:var(--muted)}small{font-size:14px}code{color:var(--ink);font:1em monospace}
+button,input,label{font:inherit}button,.pick{cursor:pointer;display:inline-block;padding:13px 22px;background:var(--amber);color:#18211f;border:0;border-radius:4px;font-weight:650;text-align:center}
+button:hover,.pick:hover{background:#ffde9e}button:disabled{background:#46514e;color:#ccc;cursor:not-allowed}
+button:focus-visible,#files:focus-visible+.pick,label:has(:focus-visible){outline:3px solid white;outline-offset:3px}
+#drop{border:1px dashed #82948c;border-radius:7px;display:flex;align-items:center;gap:12px 25px;flex-wrap:wrap;padding:22px;margin-top:24px}
+#drop.over{border-color:var(--amber);background:#33413c}
+#files{position:absolute;width:1px;height:1px;opacity:0}
+#status{padding:14px 0;font-size:15px;overflow-wrap:anywhere}
+article{border-top:1px solid var(--edge);display:grid;grid-template-columns:1fr 1.25fr 1.15fr;gap:14px;align-items:center;padding:20px 0}
+.choices{display:flex;gap:8px;flex-wrap:wrap}
+.take{display:flex;gap:7px;align-items:center;border:1px solid #57615b;padding:9px 10px;border-radius:5px;cursor:pointer;font-size:15px}
+.take:has(:checked){background:#423b2a;color:var(--amber);border-color:#ad905c}
+.take:has(:disabled){opacity:.5;cursor:default}
+input[type=radio]{accent-color:var(--amber);width:16px;height:16px;margin:0}
+audio{display:block;width:100%;height:38px;min-width:0}
+footer{display:flex;gap:20px;align-items:center;border-top:1px solid var(--edge);padding:24px 0}
+footer p{flex:1}
+@media(max-width:850px){article{grid-template-columns:1fr 1fr}audio{grid-column:1/-1}}
+@media(max-width:620px){article{grid-template-columns:1fr}footer{align-items:stretch;flex-direction:column}#drop{flex-direction:column;align-items:stretch}}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">Архив свидетеля &nbsp; / &nbsp; Звук</div>
+<h1>Музыка для игры</h1>
+<p>Выберите все шесть MP3 или по одному файлу для каждой сцены. Прослушайте варианты и оставьте по одному. Файлы обрабатываются в браузере и никуда не отправляются.</p>
+<div id="drop">
+<input type="file" id="files" multiple accept=".mp3,audio/mpeg" aria-label="Выбрать MP3">
+<label for="files" class="pick">Выбрать MP3</label>
+<p>Или перетащите записи сюда. Можно добавлять по одной.</p>
+</div>
+<p id="status" role="status" aria-live="polite">Готово 0 из 3. Основной дубль отмечен в проекте, запасной имеет цифру 1 в конце имени.</p>
+<section id="cues" aria-label="Сцены"></section>
+<footer>
+<button id="save" disabled>Скачать music.zip</button>
+<p>Распакуйте папку <code>music</code> рядом с <code>Игра.exe</code> и перезапустите игру. В архив входят три записи и <code>preview.cfg</code>. Если у вас уже есть папка <code>music</code>, сохраните её копию.</p>
+</footer>
+<small>Для версии 0.2.0-alpha.2 и рабочей ветки. Звуковые файлы сохраняются без перекодирования.</small>
+</main>
+<script>
+'use strict';
+const cues=[
+  ['menu','Главное меню','Колыбельная','1. Главная тема (Напев  Колыбельная)'],
+  ['dream','Между актами','Искажённая память','Сон между актами искажённая память'],
+  ['dugout','Акт III','Землянка у костра','Землянка у костра Акт III (вариант с гармонью)']
+];
+const $=id=>document.getElementById(id);
+const norm=name=>name.normalize('NFC').replace(/\s+/gu,' ').trim().toLowerCase();
+const slots=new Map(), rows=[], save=$('save');
+let pending=0, writing=false;
+for(const [cue,scene,title,base] of cues){
+  const card=document.createElement('article');
+  card.innerHTML='<header><div class="n"></div><h2></h2></header><div class="choices" role="radiogroup"></div><audio controls preload="metadata"></audio>';
+  card.querySelector('.n').textContent=scene;
+  card.querySelector('h2').textContent=title;
+  const group=card.querySelector('.choices'), player=card.querySelector('audio');
+  group.setAttribute('aria-label',scene);
+  player.setAttribute('aria-label',title);
+  const row={cue,player,options:[],manual:false};
+  for(const [id,label,ending] of [['main','Основной',''],['alt','Дубль 1',cue==='dream'?'1':' 1']]){
+    const choice=document.createElement('label'), radio=document.createElement('input');
+    choice.className='take';radio.type='radio';radio.name=cue;radio.value=id;radio.disabled=true;
+    choice.append(radio,document.createTextNode(label));group.append(choice);
+    const name=base+ending+'.mp3';
+    const slot={name,radio,file:null,url:null,revision:0};
+    slots.set(norm(name),slot);row.options.push(slot);
+    radio.onchange=()=>{row.manual=true;refresh()};
+  }
+  rows.push(row);$('cues').append(card);
+}
+function selected(row){return row.options.find(s=>s.radio.checked&&s.file)}
+function refresh(note=''){
+  let ready=0;
+  for(const row of rows){
+    const active=(row.manual&&selected(row))||row.options.find(s=>s.file);
+    if(!active)continue;
+    active.radio.checked=true;ready++;
+    if(row.player.getAttribute('src')!==active.url){
+      row.player.pause();row.player.src=active.url;
+    }
+  }
+  $('status').textContent=(pending?'Проверяю записи…':'Готово '+ready+' из 3. ')+note;
+  save.disabled=ready!==rows.length||pending>0||writing;
+}
+document.addEventListener('play',e=>rows.forEach(({player})=>{if(player!==e.target)player.pause()}),true);
+function playable(url){
+  return new Promise(resolve=>{
+    const a=new Audio();
+    const timeout=setTimeout(()=>finish(false),12000);
+    function finish(ok){
+      clearTimeout(timeout);a.onerror=a.onloadedmetadata=null;a.removeAttribute('src');a.load();resolve(ok);
+    }
+    a.onloadedmetadata=()=>finish(Number.isFinite(a.duration)&&a.duration>0);
+    a.onerror=()=>finish(false);a.preload='metadata';a.src=url;
+  });
+}
+async function ingest(files){
+  if(writing||!files.length)return;
+  pending++;refresh();
+  const skipped=[];
+  try{
+    await Promise.all([...files].map(async file=>{
+      const s=slots.get(norm(file.name));
+      if(!s||!file.size||file.size>128*1024*1024){skipped.push(file.name);return}
+      const revision=++s.revision, url=URL.createObjectURL(file);
+      if(!await playable(url)||s.revision!==revision){
+        URL.revokeObjectURL(url);skipped.push(file.name);return;
+      }
+      if(s.url)URL.revokeObjectURL(s.url);
+      s.file=file;s.url=url;s.radio.disabled=false;
+    }));
+  }finally{
+    pending--;refresh(skipped.length?'Пропущены неизвестные или нечитаемые файлы '+skipped.join(', '):'');
+  }
+}
+$('files').onchange=e=>{ingest([...e.target.files]);e.target.value=''};
+document.ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};
+document.ondragleave=()=>$('drop').classList.remove('over');
+document.ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');ingest([...e.dataTransfer.files])};
+
+// A small ZIP32 writer for four known, already compressed files.
+// Copy the MP3 bytes as-is. The UTF-8 flag preserves Cyrillic in Windows.
+const utf8=new TextEncoder();
+const table=Uint32Array.from({length:256},(_,c)=>{
+  for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);
+  return c>>>0;
+});
+async function crc32(blob){
+  let c=0xffffffff;
+  for(let at=0;at<blob.size;at+=1048576){
+    const bytes=new Uint8Array(await blob.slice(at,at+1048576).arrayBuffer());
+    for(const b of bytes)c=table[(c^b)&255]^(c>>>8);
+  }
+  return (c^0xffffffff)>>>0;
+}
+function u16(n){return new Uint8Array([n,n>>>8])}
+function u32(n){return new Uint8Array([n,n>>>8,n>>>16,n>>>24])}
+async function archive(entries){
+  let offset=0;
+  const data=[],directory=[];
+  for(const [name,file] of entries){
+    const path=utf8.encode('music/'+name);
+    const info=[u16(20),u16(0x0800),u16(0),u16(0),u16(33),
+      u32(await crc32(file)),u32(file.size),u32(file.size),u16(path.length),u16(0)];
+    const header=new Blob([u32(0x04034b50),...info,path]);
+    data.push(header,file);
+    directory.push(u32(0x02014b50),u16(20),...info,u16(0),u16(0),u16(0),u32(0),u32(offset),path);
+    offset+=header.size+file.size;
+  }
+  const index=new Blob(directory);
+  return new Blob([...data,index,u32(0x06054b50),u16(0),u16(0),u16(entries.length),
+    u16(entries.length),u32(index.size),u32(offset),u16(0)],{type:'application/zip'});
+}
+save.onclick=async()=>{
+  if(writing||pending||!rows.every(selected))return;
+  const picks=rows.map(selected);
+  const cfg=['[tracks]',...rows.map((r,i)=>r.cue+'='+JSON.stringify(picks[i].name)),''].join('\n');
+  writing=true;refresh('Готовлю папку с музыкой…');
+  for(const s of slots.values())s.radio.disabled=true;
+  $('files').disabled=true;
+  let notice='';
+  try {
+    const zip=await archive([['preview.cfg',new Blob([cfg])],...picks.map(s=>[s.name,s.file])]);
+    const link=document.createElement('a');
+    const url=URL.createObjectURL(zip);
+    link.href=url;link.download='music.zip';document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    notice='Архив готов. Распакуйте его в папку с игрой.';
+  }catch{
+    notice='Не удалось прочитать все записи. Выберите доступные файлы ещё раз.';
+  }finally{
+    for(const s of slots.values())s.radio.disabled=!s.file;
+    $('files').disabled=false;writing=false;refresh(notice);
+  }
+};
+</script>
+</body>
+</html>
