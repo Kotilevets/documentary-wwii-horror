@@ -96,6 +96,18 @@ static func _bough(st: SurfaceTool, rng: RandomNumberGenerator, base: Vector3, d
 			var edge := mid + across * (float(side) * length * rng.randf_range(0.46, 0.92))
 			_face(st, p, edge, mid - Vector3.UP * 0.08)
 			_face(st, p, base.lerp(end, t + 0.17), edge)
+			# Short, uneven hanging sprays break up the straight lower edge.
+			# Keep the original random stream for all the main branches.
+			var beat := sin(13.71 * p.y + 2.84 * edge.z + 4.9 * edge.x)
+			var hang := minf(0.20, length * (0.25 + 0.14 * beat))
+			var droop := edge.lerp(mid, 0.22) + d * length * 0.19
+			droop.y = maxf(2.61, droop.y - hang)
+			_face(st, edge, p.lerp(mid, 0.68), droop)
+			if beat > 0.14:
+				var spray := edge.lerp(p, 0.36)
+				var spur := spray + across * (float(side) * length * 0.27)
+				spur.y = maxf(2.61, spur.y - hang * 0.92)
+				_face(st, spray, spur, edge)
 
 
 ## A bare branch changes direction at its joints. Smaller forks point up.
@@ -110,6 +122,26 @@ static func _fork(st: SurfaceTool, rng: RandomNumberGenerator, base: Vector3, d:
 		var twig := elbow + (aim * 0.63 + Vector3.UP * 0.25) * span
 		_limb(st, elbow, twig, 0.04, 0.008)
 		_limb(st, elbow, elbow + (d * 0.08 + Vector3.UP * 0.47) * span, 0.034, 0.005)
+		# Alternate the finer shoots around the joint. Crossed tapered faces
+		# are legible from below without adding another mesh or material.
+		var stagger := sin(4.31 * elbow.z + 2.75 * elbow.x)
+		var shoot := elbow.lerp(twig, 0.51 + 0.17 * stagger)
+		var split := shoot + (Vector3.UP * (0.18 + 0.07 * stagger)
+				+ d * 0.10 - across * float(side) * 0.058) * span
+		_shoot(st, shoot, split, 0.018)
+		var spur := joint.lerp(elbow, 0.43 + 0.14 * stagger)
+		var bud := spur + (aim * 0.25 - d * 0.14 + Vector3.UP * (0.18 - 0.09 * stagger)) * span
+		_shoot(st, spur, bud, 0.022)
+		if stagger > -0.29:
+			_shoot(st, spur.lerp(bud, 0.65), bud + across * float(side) * 0.115 * span, 0.011)
+
+
+static func _shoot(st: SurfaceTool, start: Vector3, end: Vector3, width: float) -> void:
+	var axis := (end - start).normalized()
+	var side := axis.cross(Vector3.FORWARD if absf(axis.z) < 0.9 else Vector3.UP).normalized() * width
+	var top := axis.cross(side)
+	_face(st, start - side, start + side, end)
+	_face(st, start - top, start + top, end)
 
 
 static func _limb(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float) -> void:

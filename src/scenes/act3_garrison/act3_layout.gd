@@ -192,11 +192,11 @@ func _dugout() -> void:
 
 
 func _forest_path() -> void:
-	_box(Vector3(1.6, 0.02, 40), Vector3(0, 0.012, -16), "earth", false)
+	_box(Vector3(1.6, 0.02, 40), Vector3(0, 0.012, -16), "earth", false).set_meta(&"trail", true)
 	# Fallen trunks and bushes along the path.
-	_box(Vector3(4.0, 0.5, 0.5), Vector3(-3.5, 0.25, -12), "bark", true, 0.3)
-	_box(Vector3(1.8, 1.2, 1.8), Vector3(3.8, 0.6, -24), "bark", true, 0.4)
-	_box(Vector3(2.2, 1.0, 1.6), Vector3(-4.0, 0.5, -33), "bark", true, -0.2)
+	_box(Vector3(4.0, 0.5, 0.5), Vector3(-3.5, 0.25, -12), "bark", true, 0.3).set_meta(&"windfall", true)
+	_box(Vector3(1.8, 1.2, 1.8), Vector3(3.8, 0.6, -24), "bark", true, 0.4).set_meta(&"windfall", true)
+	_box(Vector3(2.2, 1.0, 1.6), Vector3(-4.0, 0.5, -33), "bark", true, -0.2).set_meta(&"windfall", true)
 
 
 ## The checkpoint: wire across the path, a barrier pole, a sentry hut.

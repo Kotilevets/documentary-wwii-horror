@@ -7,6 +7,11 @@ const Hamlet := preload("res://src/rendering/hamlet.gd")
 const RoadWear := preload("res://src/rendering/road_wear.gd")
 const Verge := preload("res://src/rendering/verge.gd")
 const GroundDetails := preload("res://src/rendering/ground_details.gd")
+const Bark := preload("res://src/rendering/bark.gd")
+const Woodland := preload("res://src/rendering/woodland.gd")
+const Treeline := preload("res://src/rendering/treeline.gd")
+const Ruins := preload("res://src/rendering/ruins.gd")
+const Windfall := preload("res://src/rendering/windfall.gd")
 
 const BEND := """
 shader_type spatial;
@@ -100,8 +105,12 @@ var _elapsed := 0.0
 var _rng := RandomNumberGenerator.new()
 var _lanes: Array[CSGBox3D] = []
 var _track: ShaderMaterial
+var _trail: CSGBox3D
 var _pads: Array[CSGBox3D] = []
 var _ash: ShaderMaterial
+var _wood: Node3D
+var _bark_active := false
+var _windfall: Windfall
 
 
 func attach(level: LevelBase) -> void:
@@ -119,8 +128,15 @@ func _apply_settings() -> void:
 	visible = GameState.flag("scenery")
 	if visible and _grass == null:
 		_plant()
+	if visible != _bark_active:
+		Bark.apply(_wood, visible)
+		_bark_active = visible
+		if _windfall != null:
+			_windfall.show_foliage(visible)
 	for lane in _lanes:
 		lane.material_override = _track if visible else null
+	if _trail != null:
+		_trail.material_override = _track if visible else null
 	for pad in _pads:
 		pad.material_override = _ash if visible else null
 	var moving := visible and not GameState.flag("reduce_motion")
@@ -157,11 +173,17 @@ func _prepare_road() -> void:
 		for child in level.get_node("Layout").get_children():
 			if child is CSGBox3D and child.has_meta(&"lane"):
 				_lanes.append(child)
+			elif child is CSGBox3D and child.has_meta(&"trail"):
+				_trail = child
 	if _lanes.is_empty():
 		return
 	var main := _lanes[0]
 	_track = RoadWear.make(main.material as StandardMaterial3D, main.position.x,
 			main.size.x * 0.5, 11.0 + _act * 7.0)
+	if _trail != null:
+		# Two stacked surfaces share the same world-space map. The worn
+		# centre follows the footpath while the broad ruts return at the gate.
+		_track.set_shader_parameter(&"footpath", Vector2(_trail.position.z, _trail.size.z * 0.5))
 	if _lanes.size() == 2:
 		var cross := _lanes[1]
 		RoadWear.crossing(_track, cross.position.z, cross.size.z * 0.5)
@@ -176,7 +198,13 @@ func _plant() -> void:
 	_air = _material(FALL)
 	_wind = _material(RUSTLE)
 	var layout := "Forest" if _act == 0 else "Layout"
-	_crowns = get_parent().get_node_or_null(layout + "/ForestCrowns") as Node3D
+	_wood = get_parent().get_node(layout) as Node3D
+	_crowns = _wood.get_node_or_null("ForestCrowns") as Node3D
+	Woodland.attach(self, _wood)
+	Treeline.new().attach(self, _act)
+	if _act == 2:
+		_windfall = Windfall.new()
+		_windfall.attach(self, _wood)
 	Hamlet.new().attach(self, _act)
 	_prepare_road()
 	if _act == 1:
@@ -187,6 +215,7 @@ func _plant() -> void:
 			var size := _pads[0].size
 			_ash = GroundDetails.ash_material(Vector2(size.x, size.z) * 0.5)
 	GroundDetails.new().attach(self, _act)
+	Ruins.new().attach(self, _act)
 	Verge.attach(self, _act)
 	match _act:
 		0:

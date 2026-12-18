@@ -14,6 +14,7 @@ uniform float road_x;
 uniform float half_width = 2.0;
 uniform float cross_z;
 uniform float cross_width = 0.0;
+uniform vec2 footpath = vec2(0.0);
 
 varying vec3 world_p;
 varying vec3 world_n;
@@ -88,6 +89,13 @@ void fragment() {
 	float moist = smoothstep(0.44, 0.766, level);
 	float edge = 0.019 + min(0.07, 0.36*span);
 	float water = smoothstep(0.776 - edge, 0.776 + edge, level);
+	float path = smoothstep(0.0, 3.2, footpath.y - abs(p.y - footpath.x));
+	float stride = p.x - road_x - 0.36 * (pools.g - 0.5) - 0.13 * (clods.b - 0.5);
+	float walked = path * (1.0 - smoothstep(0.14, 0.73, abs(stride) + 0.22 * (grit.g - 0.5)));
+	rut *= 1.0 - path * 0.82;
+	ridge *= 1.0 - path * 0.73;
+	tilt *= 1.0 - path * 0.73;
+	water *= 1.0 - path * 0.81;
 	float silt = 1.0 - smoothstep(0.002, 0.038 + edge, abs(level - 0.735));
 	float mud = base * (1.02 - 0.255*rut + 0.18*ridge - 0.14*moist - 0.14*silt
 				- 0.30*verge + 0.17*(pools.g - 0.5) + 0.24*(grit.g - 0.5)
@@ -104,6 +112,7 @@ void fragment() {
 	float stone = (1.0 - smoothstep(size*0.52, size, dist))
 			* smoothstep(0.69, 0.83, scatter.b) * (1.0 - smoothstep(0.006, 0.036, span));
 	mud = mix(mud, base * (0.85 + 0.84 * scatter.g), stone);
+	mud *= 1.0 - path * 0.21 + walked * (0.25 + 0.19 * wash.r);
 
 	// Diffuse sky return at grazing angles, plus real direct-light specular.
 	// No emission or screen lookup. Shadow, moon and fog stay in control.

@@ -2,7 +2,13 @@ extends WorldEnvironment
 ## A private Environment per act. No global shader changes, light scans per
 ## frame, altered interaction layers or exposure differences between tiers.
 
+const NIGHT := preload("res://src/rendering/shaders/winter_night.gdshader")
+const Wear := preload("res://src/rendering/road_wear.gd")
 var _density := 0.0
+var _act := -1
+var _mist_color: Color
+var _night: Sky
+var _dressed := false
 var _lights: Array[OmniLight3D] = []
 var _moon: DirectionalLight3D
 var _quality := -1
@@ -13,6 +19,8 @@ func _ready() -> void:
 	_density = environment.fog_density
 	_moon = get_parent().get_node_or_null("Moon") as DirectionalLight3D
 	var act := GameState.act_index(get_parent().scene_file_path)
+	_act = act
+	_mist_color = environment.fog_light_color
 	if act == 0:
 		_bounce(Vector3(-2.48, 1.46, 6), Color(0.78, 0.83, 0.92), 0.22, 3.1)
 		_bounce(Vector3(-1.35, 1.95, 7.1), Color(1.0, 0.93, 0.84), 0.14, 2.4)
@@ -45,15 +53,38 @@ func _bounce(at: Vector3, tint: Color, strength: float, reach: float) -> void:
 	_lights.append(glow)
 
 
+func _sky() -> Sky:
+	if _night == null:
+		var material := ShaderMaterial.new()
+		material.shader = NIGHT
+		material.set_shader_parameter(&"cloud_map", Wear.noise_tile())
+		material.set_shader_parameter(&"moon_dir", _moon.global_basis.z.normalized())
+		material.set_shader_parameter(&"weather", Vector2(0.12 + 0.28 * _act, 0.15 * _act))
+		material.set_shader_parameter(&"horizon", [0.061, 0.051, 0.066][_act])
+		_night = Sky.new()
+		_night.radiance_size = Sky.RADIANCE_SIZE_128
+		_night.process_mode = Sky.PROCESS_MODE_QUALITY
+		_night.sky_material = material
+	return _night
+
+
 func _refresh() -> void:
 	var quality := GameState.graphics_quality()
 	environment.volumetric_fog_temporal_reprojection_enabled = not GameState.flag("reduce_motion")
-	if quality == _quality:
+	var dressed := _act in [0, 1, 2] and _moon != null and GameState.flag("scenery")
+	if quality == _quality and dressed == _dressed:
 		return
 	_quality = quality
+	_dressed = dressed
 	var detail := quality == 2 and RenderingServer.get_current_rendering_method() == "forward_plus" \
 			and DisplayServer.get_name() != "headless"
 	var env := environment
+	env.background_mode = Environment.BG_SKY if dressed else Environment.BG_COLOR
+	env.sky = _sky() if dressed else null
+	env.fog_light_color = Color(0.196, 0.196, 0.196) if dressed else _mist_color
+	env.fog_sky_affect = 0.0 if dressed else 1.0
+	env.fog_height = 0.52 if dressed else 0.0
+	env.fog_height_density = 0.07 if dressed else 0.0
 	env.ssao_enabled = detail
 	env.ssao_radius = 0.65
 	env.ssao_intensity = 1.15
@@ -66,7 +97,7 @@ func _refresh() -> void:
 	env.volumetric_fog_albedo = Color(0.65, 0.65, 0.67)
 	env.volumetric_fog_length = 39.0
 	env.volumetric_fog_ambient_inject = 0.22
-	env.fog_density = _density * (0.78 if detail else 1.0)
+	env.fog_density = _density * (0.78 if detail else 1.0) * (0.85 if dressed else 1.0)
 	if _moon != null:
 		_moon.directional_shadow_max_distance = [32.0, 65.0, 96.0][quality]
 		_moon.shadow_blur = [1.0, 1.1, 1.35][quality]
