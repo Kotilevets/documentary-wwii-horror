@@ -171,3 +171,9 @@ Private test only. Check account terms before redistribution. Original files and
 
 - [Циферблат](../src/rendering/shaders/clock_face.gdshader) и [силуэты крон](../src/rendering/forest_crowns.gd) созданы в коде этой версии проекта. Автор доработки — Codex по заданию автора игры. Внешних изображений и моделей эти эффекты не используют. Действуют условия проекта.
 - [Фон главного меню](../assets/textures/ui/wall_clock.png) снят в Godot 4.7.2 из [комнаты сна](../src/scenes/interlude_night/night_dream.tscn) с собственными ходиками игры. В кадре нет сторонних персонажей. Автор кадра — Codex по заданию автора игры. Условия исходных игровых материалов сохраняются. Кадр игровой, не архивная фотография.
+
+## Локальная проба Dust · 18 декабря 2026
+
+Чайник для сравнения в актах II и III — локальная проба по описанию, без заимствованных изображений. Исходную программу подготовила [Sandflow Dust Research v1 2B](https://huggingface.co/Sandflow/dust-research-v1-2b) в [формате Q5_K_M от prithivMLmods](https://huggingface.co/prithivMLmods/dust-research-v1-2b-GGUF). Codex по заданию автора игры исправил форму, сопряжения, габариты, оси, место выхода пара и плотность сетки. Экспорт через [Sand3D 1.7.0](https://github.com/Sandflow-ai/sand3d) и Blender 5.2.5. Художественный реквизит без претензии на историческую атрибуцию.
+
+Веса Sandflow выпущены по [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). [Разъяснение Sandflow](https://huggingface.co/Sandflow/dust-research-v1-9b/discussions/2) касается применения модели для коммерческой игры. Разрешение на такое использование не получено. Файл `assets/refs/dust/kettle.glb` остаётся локальным, исключён из Git и экспорта. Игра без него использует штатный чайник. Сравнение из исходников запускается сценой `res://tools/check_kettle_view.tscn`.

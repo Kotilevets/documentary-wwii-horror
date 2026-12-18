@@ -482,6 +482,8 @@ func _handle(at: Vector3, turn: Basis, radius: float, thickness: float, steps: i
 
 
 func _kettle(at: Vector3) -> void:
+	if preload("res://src/rendering/kettle_study.gd").append(_surface, at):
+		return
 	# Blackened skirt, pale shoulder and a knob under the high bail.
 	_turn_profile(at, PackedVector2Array([Vector2(0.135, 0), Vector2(0.176, 0.041),
 			Vector2(0.187, 0.113), Vector2(0.176, 0.175), Vector2(0.116, 0.223),

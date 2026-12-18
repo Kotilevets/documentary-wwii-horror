@@ -422,6 +422,10 @@ class OfficeProps:
 	func furnish(machine: Node3D, frame: Node3D, pot: Node3D) -> MeshInstance3D:
 		_place(pot, "Enamel", Vector3.ZERO, 12.0, _kettle.bind(Vector3.ZERO))
 		(pot.get_node("Enamel") as MeshInstance3D).scale = Vector3.ONE * 0.56
+		if preload("res://src/rendering/kettle_study.gd").wanted():
+			# Leave the locator, audio and gaze target in place. The rounded
+			# belly needs two centimetres of clearance from the stove pipe.
+			(pot.get_node("Enamel") as MeshInstance3D).position.z = -0.02
 		_place(frame, "Print", Vector3.ZERO, 12.0, _portrait)
 		_place(machine, "Housing", Vector3.ZERO, 12.0, _housing)
 		_place(machine, "Carriage", Vector3.ZERO, 12.0, _platen)
