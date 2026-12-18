@@ -364,9 +364,18 @@ func _office() -> void:
 	spill.omni_range = 3.2
 	spill.shadow_enabled = true
 	o.add_child(spill)
-	# Iron stove in the corner; the kettle on it is a GazeTarget's object.
-	_box(Vector3(0.5, 0.6, 0.5), Vector3(1.3, 0.3, 1.5), "metal", true, 0.0, o)
-	_cyl(0.06, 2.4, Vector3(1.3, 0.6, 1.65), "metal", o, false)
+	# Keep the original stove collider and the gaze anchor independent
+	# of the optional study. Only the visible flue follows the new collar.
+	var studies := preload("res://src/rendering/study_props.gd")
+	studies.place(o, "phone", Vector3(0.53, 0.785, -0.249), -1.38)
+	var original := _box(Vector3(0.5, 0.6, 0.5), Vector3(1.3, 0.3, 1.5), "metal", true, 0.0, o)
+	var iron := studies.place(o, "stove", Vector3(1.3, 0, 1.5), -2.29)
+	if iron == null:
+		_cyl(0.06, 2.4, Vector3(1.3, 0.6, 1.65), "metal", o, false)
+	else:
+		original.hide()
+		var collar := iron.transform * Vector3(0, 0.72, -0.18)
+		_cyl(0.048, 3.0 - collar.y, collar, "metal", o, false)
 	var kettle := Node3D.new()
 	kettle.name = "Kettle"
 	kettle.position = Vector3(1.3, 0.6, 1.5)

@@ -2,47 +2,20 @@ extends RefCounted
 ## Editor-only study. Never preload a local reference into an export.
 ## Convert once per batch. Only vertices, normals and greys reach the level.
 
+const Props := preload("res://src/rendering/study_props.gd")
 const PATH := "res://assets/refs/dust/kettle.glb"
 const LIMIT := 2577  # The rest of Hearths needs 1519 of 4096 triangles.
 
 
 static func wanted() -> bool:
-	return OS.has_feature("editor") and not OS.get_cmdline_user_args().has("--stock-kettle") and ResourceLoader.exists(PATH, "PackedScene")
+	return Props.enabled() and not OS.get_cmdline_user_args().has("--stock-kettle") and ResourceLoader.exists(PATH, "PackedScene")
 
 
 static func append(surface: SurfaceTool, at: Vector3) -> bool:
 	if not wanted():
 		return false
-	var scene := ResourceLoader.load(PATH, "PackedScene") as PackedScene
-	if scene == null:
-		return false
-	var root := scene.instantiate()
-	if root == null:
-		return false
-	var parts: Array = []
-	if PropVisual.prepare(root, 1):
-		_collect(root, Transform3D.IDENTITY, parts)
-	root.free()
-	var count := 0
-	var bounds := AABB()
-	var first := true
-	for part: Dictionary in parts:
-		var positions: PackedVector3Array = part.raw[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = part.raw[Mesh.ARRAY_NORMAL]
-		if normals.size() != positions.size():
-			return false
-		count += part.ids.size()
-		for p in positions:
-			var point: Vector3 = part.pose * p
-			if first:
-				bounds = AABB(point, Vector3.ZERO)
-				first = false
-			else:
-				bounds = bounds.expand(point)
-	if count < 3 or count > LIMIT * 3 or count % 3 != 0:
-		return false
-	if absf(bounds.position.y) > 0.005 or bounds.size.distance_to(Vector3(0.372, 0.399, 0.553)) > 0.028:
-		push_warning("Unexpected kettle dimensions, restoring the original: " + str(bounds))
+	var parts := Props.read_parts(PATH, Vector3(0.372, 0.399, 0.553), LIMIT)
+	if parts.is_empty():
 		return false
 	for part: Dictionary in parts:
 		var pose: Transform3D = part.pose
@@ -57,25 +30,6 @@ static func append(surface: SurfaceTool, at: Vector3) -> bool:
 			surface.set_color(Color(grey, grey, grey))
 			surface.add_vertex(at + p)
 	return true
-
-
-static func _collect(node: Node3D, parent: Transform3D, parts: Array) -> void:
-	var pose := parent * node.transform
-	if node is MeshInstance3D:
-		var mesh := (node as MeshInstance3D).mesh
-		for i in mesh.get_surface_count():
-			if mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
-				continue
-			var raw := mesh.surface_get_arrays(i)
-			if not raw[Mesh.ARRAY_NORMAL] is PackedVector3Array:
-				continue
-			var ids = raw[Mesh.ARRAY_INDEX]
-			if ids == null or ids.size() == 0:
-				ids = range(raw[Mesh.ARRAY_VERTEX].size())
-			parts.append({"pose": pose, "raw": raw, "ids": ids, "label": str(node.name).to_lower()})
-	for child in node.get_children():
-		if child is Node3D:
-			_collect(child, pose, parts)
 
 
 static func _tone(label: String, p: Vector3, n: Vector3) -> float:

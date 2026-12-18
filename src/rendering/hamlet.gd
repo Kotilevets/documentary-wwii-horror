@@ -3,6 +3,7 @@ extends RefCounted
 ## interaction rays. Batch by place, not by component, so the far end of
 ## a street and the inside of a house can drop out of view independently.
 
+const Studies := preload("res://src/rendering/study_props.gd")
 const TIMBER := 0.095
 const EDGE := 0.17
 const IRON := 0.032
@@ -18,14 +19,20 @@ func attach(root: Node3D, act: int) -> void:
 	match act:
 		0:
 			_place(root, "InsideIzba", Vector3(0, 0, 6), 19.0, _room)
+			Studies.place(root, "lantern", Vector3(-1.4, 1.2 - Studies.LANTERN_CENTRE, 7.2), -0.29)
+			Studies.place(root, "bottle", Vector3(-0.106, 1.6, 3.86), 0.12)
+			Studies.place(root, "bowl", Vector3(-0.313, 1.6, 3.864))
 			_place(root, "IzbaWoodwork", Vector3(0, 0, 6), 50.0, _cabin)
 			_place(root, "Neighbour", Vector3(-9, 0, 8), 50.0, _neighbour)
 			_place(root, "BarnTimber", Vector3(12, 0, -4), 68.0, _barn)
 		1:
 			_place(root, "Hearths", Vector3(0, 0, -30), 46.0, _hearths)
 			_place(root, "CampDishes", Vector3(-5.72, 0, -111.33), 28.0, _camp_dishes)
+			Studies.place(root, "mug", Vector3(-5.689, 0.656, -110.637), -0.22, 1.32)
 		2:
 			_place(root, "Bunks", Vector3(0, 0, 8), 20.0, _shelter)
+			Studies.place(root, "messkit", Vector3(-1.702, 0.5575, 10.321), 1.82)
+			Studies.place(root, "can", Vector3(-1.913, 0, 6.884), 0.55)
 			_place(root, "VillageStreet", Vector3(0, 0, -70), 54.0, _street)
 
 
@@ -114,6 +121,13 @@ func _turn_profile(at: Vector3, profile: PackedVector2Array, shades: PackedFloat
 ## Open wire guards around the existing point light. No glass pass or
 ## additional light. The tank hangs above the two pickups on the table.
 func _lamp(at: Vector3) -> void:
+	if Studies.load_mesh("lantern") != null:
+		# Tin reflector on the suspension rod just above the wire bail.
+		_turn_profile(at, PackedVector2Array([Vector2(0.004, 0.255), Vector2(0.032, 0.25),
+				Vector2(0.108, 0.227), Vector2(0.11, 0.222)]),
+				PackedFloat32Array([0.75, 1, 0.35]), 1.0, EDGE)
+		_board(at + Vector3.UP * 0.772, Vector3(0.009, 1.14, 0.009), IRON)
+		return
 	_turn_profile(at, PackedVector2Array([Vector2(0.003, -0.162), Vector2(0.081, -0.162),
 			Vector2(0.091, -0.149), Vector2(0.083, -0.111), Vector2(0.044, -0.087),
 			Vector2(0.039, -0.061), Vector2(0.015, -0.061), Vector2(0.006, -0.025)]),
@@ -185,8 +199,10 @@ func _room() -> void:
 	for x in [-0.69, 0.39]:
 		_board(Vector3(x, 1.44, -2.18), Vector3(0.056, 0.28, 0.046), TIMBER, Basis(Vector3.RIGHT, 0.8))
 	_vessel(Vector3(-0.58, 1.6, -2.16), 1.0, 0.17)
-	_vessel(Vector3(-0.29, 1.6, -2.13), 0.69, 0.27)
-	_vessel(Vector3(-0.106, 1.6, -2.14), 0.53, 0.27)
+	if Studies.load_mesh("bowl") == null:
+		_vessel(Vector3(-0.29, 1.6, -2.13), 0.69, 0.27)
+	if Studies.load_mesh("bottle") == null:
+		_vessel(Vector3(-0.106, 1.6, -2.14), 0.53, 0.27)
 	_linen(Vector3(0.215, 1.597, -2.005), 0.31, 0.635, 0.018)
 	# Flue above the stove, dark opening, cast rim and ash drawer.
 	_board(Vector3(1.95, 2.18, 1.07), Vector3(0.62, 1.09, 0.58), 0.26)
@@ -522,7 +538,8 @@ func _camp_dishes() -> void:
 			_board(Vector3(x, 0.273, z), Vector3(0.072, 0.55, 0.083), TIMBER)
 	_board(Vector3(-0.109, 0.405, 0), Vector3(0.053, 0.088, 1.85), TIMBER)
 	_linen(Vector3(0.223, 0.652, 0.666), 0.325, 0.472, 0.021, east, 0.347)
-	_enamel_cup(Vector3(0.031, 0.652, 0.693), east, 1.0)
+	if Studies.load_mesh("mug") == null:
+		_enamel_cup(Vector3(0.031, 0.652, 0.693), east, 1.0)
 	_enamel_cup(Vector3(-0.027, 0.65, -0.886), Basis(Vector3.UP, -1.87), 0.83)
 	for i in 3:
 		var at := Vector3(0.058 * cos(i * 2.48), 0.65, 0.276 - i * 0.425)
