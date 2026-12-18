@@ -183,9 +183,12 @@ func _dugout() -> void:
 	_fire.shadow_enabled = true
 	d.add_child(_fire)
 	# Table and bench; the passes lie on the table (Act3Garrison/Bundle).
-	_box(Vector3(1.4, 0.06, 0.8), Vector3(1.4, 0.75, 9.4), "plank", true, 0.0, d)
-	_box(Vector3(1.2, 0.72, 0.6), Vector3(1.4, 0.36, 9.4), "plank", true, 0.0, d)
-	_box(Vector3(1.3, 0.42, 0.3), Vector3(1.4, 0.21, 8.6), "plank", true, 0.0, d)
+	var yard := preload("res://src/rendering/yard.gd")
+	if not yard.place(d, "table", Vector3(1.4, 0, 9.4)):
+		_box(Vector3(1.4, 0.06, 0.8), Vector3(1.4, 0.75, 9.4), "plank", true, 0.0, d)
+		_box(Vector3(1.2, 0.72, 0.6), Vector3(1.4, 0.36, 9.4), "plank", true, 0.0, d)
+	if not yard.place(d, "bench", Vector3(1.4, 0, 8.6)):
+		_box(Vector3(1.3, 0.42, 0.3), Vector3(1.4, 0.21, 8.6), "plank", true, 0.0, d)
 
 
 func _forest_path() -> void:

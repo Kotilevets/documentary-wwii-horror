@@ -33,6 +33,7 @@ var _mats: Dictionary = {}
 func _ready() -> void:
 	_ground()
 	_burned_village()
+	preload("res://src/rendering/yard.gd").burned(self)
 	_checkpoint_and_field()
 	_field_wire()
 	_camp()

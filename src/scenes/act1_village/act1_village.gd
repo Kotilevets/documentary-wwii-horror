@@ -20,6 +20,7 @@ func _start_story(full: bool) -> void:
 	if invasion.look_back_point != null:
 		hatch.view_point.look_at(invasion.look_back_point.global_position + Vector3(0, 0.68, -0.22))
 	preload("res://src/rendering/forest_crowns.gd").attach($Forest)
+	preload("res://src/rendering/yard.gd").village(self)
 	# The village uses materials set directly in the scene, unlike the road.
 	for node in find_children("*", "CSGPrimitive3D", true, false):
 		var primitive := node as CSGPrimitive3D
