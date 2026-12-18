@@ -11,10 +11,17 @@ const SIZES := {
 	"messkit": Vector3(0.185, 0.150, 0.116),
 	"phone": Vector3(0.310, 0.192, 0.138),
 	"stove": Vector3(0.500, 0.730, 0.500),
+	"iron": Vector3(0.224, 0.126, 0.116),
+	"spool": Vector3(0.048, 0.077, 0.048),
+	"case": Vector3(0.546, 0.164, 0.346),
+	"shoe": Vector3(0.191, 0.126, 0.082),
+	"glasses": Vector3(0.170, 0.052, 0.175),
+	"flask": Vector3(0.154, 0.245, 0.087),
 }
 const LANTERN_CENTRE := 0.171
 const DIR := "res://assets/refs/dust/"
 static var _cache: Dictionary = {}
+static var _falloff: Texture2D
 
 
 static func enabled() -> bool:
@@ -39,6 +46,39 @@ static func place(parent: Node3D, key: String, base: Vector3, yaw := 0.0, size :
 	return visual
 
 
+## Thin contact patch on the supporting surface. It does not participate
+## in visibility rays, the shadow atlas or the gameplay lighting model.
+static func rest(parent: Node3D, key: String, base: Vector3, yaw: float) -> bool:
+	var prop := place(parent, key, base, yaw)
+	if prop == null:
+		return false
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		return true
+	if _falloff == null:
+		var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var uv := (Vector2(x, y) - Vector2.ONE * 31.5) / 31.5
+				var r := pow(absf(uv.x), 3) + pow(absf(uv.y), 3)
+				var density := 0.68 * (1.0 - smoothstep(0.12, 0.96, r))
+				image.set_pixel(x, y, Color(0, 0, 0, density))
+		image.generate_mipmaps()
+		_falloff = ImageTexture.create_from_image(image)
+	var patch := Decal.new()
+	patch.name = prop.name + "Contact"
+	var size := prop.get_aabb().size
+	patch.size = Vector3(size.x * 1.44, 0.008, size.z * 1.42)
+	patch.position = base
+	patch.rotation.y = yaw
+	patch.texture_albedo = _falloff
+	patch.normal_fade = 0.78
+	patch.distance_fade_enabled = true
+	patch.distance_fade_begin = 9.0
+	patch.distance_fade_length = 4.0
+	parent.add_child(patch)
+	return true
+
+
 static func load_mesh(key: String) -> ArrayMesh:
 	if not enabled() or not SIZES.has(key):
 		return null
@@ -57,6 +97,7 @@ static func load_mesh(key: String) -> ArrayMesh:
 		var normals: PackedVector3Array = part.raw[Mesh.ARRAY_NORMAL]
 		var mat := part.material as BaseMaterial3D
 		var lit := key == "lantern" and mat != null and mat.resource_name.to_lower().begins_with("glow")
+		var glass := key == "glasses" and mat != null and mat.resource_name.begins_with("optical")
 		var value := 0.18 if mat == null else mat.albedo_color.srgb_to_linear().get_luminance()
 		var grey := clampf(value * 0.68 + 0.022, 0.028, 0.59)
 		for index: int in part.ids:
@@ -67,12 +108,21 @@ static func load_mesh(key: String) -> ArrayMesh:
 			if lit:
 				shade = 0.23 + 0.62 * smoothstep(0.09, 0.01, absf(p.y - LANTERN_CENTRE))
 			surface.set_normal(n)
+			if key == "glasses":
+				surface.set_uv(Vector2(1.0 if glass else 0.0, 0.0))
 			surface.set_color(Color(shade, shade, shade, 0.0 if lit else 1.0))
 			surface.add_vertex(p)
 	surface.index()
 	var finish := ShaderMaterial.new()
 	finish.shader = _finish()
-	finish.set_shader_parameter("bounce", 0.22 if key == "stove" else 0.085)
+	var bounce := 0.085
+	if key in ["stove", "flask"]:
+		bounce = 0.22
+	elif key in ["case", "shoe", "iron"]:
+		bounce = 0.31
+	elif key == "glasses":
+		bounce = 0.47
+	finish.set_shader_parameter("bounce", bounce)
 	surface.set_material(finish)
 	var mesh := surface.commit()
 	_cache[key] = mesh
@@ -99,6 +149,14 @@ void fragment() {
 	ROUGHNESS = 0.82;
 	SPECULAR = 0.23;
 	EMISSION = COLOR.rgb * ((1.0 - COLOR.a) * 1.25 + bounce * reflected);
+	if (UV.x > 0.5) {
+		// A broad reflection rolls over the domed objective as the eye moves.
+		float angle = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+		vec3 ray = reflect(-VIEW, normalize(NORMAL));
+		float strip = 1.0 - smoothstep(0.0, 0.18, abs(ray.y + 0.72 - 0.28 * ray.x));
+		EMISSION += vec3(0.014 + 0.09 * pow(1.0 - angle, 2.0) + 0.16 * strip);
+		ROUGHNESS = 0.21;
+	}
 }
 """
 	return _shader

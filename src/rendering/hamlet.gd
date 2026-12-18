@@ -22,6 +22,10 @@ func attach(root: Node3D, act: int) -> void:
 			Studies.place(root, "lantern", Vector3(-1.4, 1.2 - Studies.LANTERN_CENTRE, 7.2), -0.29)
 			Studies.place(root, "bottle", Vector3(-0.106, 1.6, 3.86), 0.12)
 			Studies.place(root, "bowl", Vector3(-0.313, 1.6, 3.864))
+			Studies.rest(root, "iron", Vector3(-1.628, 1.2, 3.799), -0.19)
+			var bobbin := Vector3(-1.345, 1.2, 3.807)
+			if Studies.rest(root, "spool", bobbin, 0.0):
+				_place(root, "Mending", bobbin, 9.0, _mending)
 			_place(root, "IzbaWoodwork", Vector3(0, 0, 6), 50.0, _cabin)
 			_place(root, "Neighbour", Vector3(-9, 0, 8), 50.0, _neighbour)
 			_place(root, "BarnTimber", Vector3(12, 0, -4), 68.0, _barn)
@@ -29,11 +33,89 @@ func attach(root: Node3D, act: int) -> void:
 			_place(root, "Hearths", Vector3(0, 0, -30), 46.0, _hearths)
 			_place(root, "CampDishes", Vector3(-5.72, 0, -111.33), 28.0, _camp_dishes)
 			Studies.place(root, "mug", Vector3(-5.689, 0.656, -110.637), -0.22, 1.32)
+			var luggage := Vector3(5.346, 0.04, -25.605)
+			if Studies.rest(root, "case", luggage, -1.31):
+				_place(root, "Cinders", luggage, 15.0, _cinders)
+			Studies.rest(root, "shoe", Vector3(5.135, 0.04, -25.142), -0.37)
 		2:
 			_place(root, "Bunks", Vector3(0, 0, 8), 20.0, _shelter)
 			Studies.place(root, "messkit", Vector3(-1.702, 0.5575, 10.321), 1.82)
 			Studies.place(root, "can", Vector3(-1.913, 0, 6.884), 0.55)
+			var optics := Vector3(0.937, 0.78, 9.222)
+			if Studies.rest(root, "glasses", optics, -0.2):
+				_place(root, "NeckStrap", optics, 10.0, _neck_strap)
+			Studies.rest(root, "flask", Vector3(1.222, 0.78, 9.126), -0.28)
 			_place(root, "VillageStreet", Vector3(0, 0, -70), 54.0, _street)
+
+
+## A loose end leads from the spindle, between two buttons and over the
+## front edge of the sill. The camera can approach from the room or outside.
+func _mending() -> void:
+	var path := PackedVector3Array([
+		Vector3(0.015, 0.035, 0.005), Vector3(0.025, 0.018, 0.02),
+		Vector3(0.036, 0.004, 0.032), Vector3(0.038, 0.0014, 0.04),
+		Vector3(0.029, 0.0014, 0.051), Vector3(0.012, 0.0014, 0.052),
+		Vector3(-0.019, 0.0014, 0.045), Vector3(-0.047, 0.0014, 0.048),
+		Vector3(-0.061, 0.0014, 0.059), Vector3(-0.059, 0.0014, 0.069),
+		Vector3(-0.044, 0.0014, 0.077), Vector3(-0.03, 0.0014, 0.087),
+		Vector3(-0.022, 0.0014, 0.105), Vector3(-0.023, 0.0014, 0.129),
+		Vector3(-0.023, -0.003, 0.131), Vector3(-0.024, -0.058, 0.131),
+		Vector3(-0.016, -0.098, 0.137), Vector3(-0.018, -0.11, 0.139)])
+	for i in path.size() - 1:
+		var a := path[i]
+		# Follow the arc of the loose strand, pinning it to the wood
+		# until it goes over the edge rather than cutting through the sill.
+		for j in range(1, 5):
+			var b := path[i].cubic_interpolate(path[i + 1], path[maxi(0, i - 1)],
+					path[mini(i + 2, path.size() - 1)], float(j) * 0.25)
+			if i < 13:
+				b.y = maxf(0.0014, b.y)
+			var turn := Basis(Quaternion(Vector3.UP, a.direction_to(b)))
+			_board((a + b) * 0.5, Vector3(0.0011, a.distance_to(b) + 0.00023, 0.0011), 0.54, turn)
+			a = b
+	for at in [Vector3(-0.036, 0, 0.061), Vector3(0.011, 0, 0.08)]:
+		_turn_profile(at, PackedVector2Array([Vector2(0.009, 0), Vector2(0.01, 0.002),
+				Vector2(0.009, 0.003), Vector2(0.007, 0.003), Vector2(0.006, 0.002),
+				Vector2(0.0, 0.002)]), PackedFloat32Array([0.58, 1, 0.8, 0.68, 0.9]), 1.0, 0.36)
+		for pin in [-1, 1]:
+			_board(at + Vector3(0.002 * pin, 0.002, 0), Vector3(0.0019, 0.0005, 0.0019), IRON)
+
+
+func _cinders() -> void:
+	# Charred splinters lie on the exposed ash, clear of the brass handle.
+	for i in 32:
+		var a := float(i) * 2.4
+		var at := Vector3(cos(a) * (0.28 + 0.041 * (i % 5)), 0, sin(a) * (0.39 + 0.084 * (i % 3)))
+		if at.x < -0.11 and at.z > 0.32:
+			continue
+		var h := 0.002 + 0.002 * (i % 4)
+		_board(at + Vector3.UP * h * 0.5, Vector3(0.009 + 0.013 * (i % 5), h, 0.009),
+				CHAR + (i % 3) * 0.014, Basis(Vector3.UP, a * 0.38))
+
+
+func _neck_strap() -> void:
+	# Both tips go through the two brass eyes. Keep the loop behind the
+	# instrument, away from the sample pass and the stack to the right.
+	var turn := Basis(Vector3.UP, -0.2)
+	var half := PackedVector3Array([
+		Vector3(0.079, 0.032, -0.01), Vector3(0.086, 0.032, -0.01),
+		Vector3(0.098, 0.011, -0.012), Vector3(0.106, 0.002, -0.018),
+		Vector3(0.119, 0.002, -0.038), Vector3(0.123, 0.002, -0.068),
+		Vector3(0.116, 0.002, -0.103), Vector3(0.102, 0.002, -0.124),
+		Vector3(0.079, 0.002, -0.139), Vector3(0.044, 0.002, -0.142),
+		Vector3(0, 0.002, -0.137)])
+	for side in [-1.0, 1.0]:
+		var mirror := Vector3(side, 1, 1)
+		for i in half.size() - 1:
+			var a := turn * (half[i] * mirror)
+			var b := turn * (half[i + 1] * mirror)
+			var along := a.direction_to(b)
+			var across := along.cross(Vector3.UP).normalized()
+			var axes := Basis(across, along.cross(across), along)
+			var width := 0.009 if i < 3 else 0.016
+			_board((a + b) * 0.5, Vector3(width, 0.0023, a.distance_to(b) + 0.003), 0.089, axes)
+			if i == 3:
+				_board((a + b) * 0.5, Vector3(width + 0.002, 0.003, 0.008), 0.284, axes)
 
 
 func _place(root: Node3D, label: String, origin: Vector3, distance: float, make: Callable) -> void:
@@ -44,6 +126,10 @@ func _place(root: Node3D, label: String, origin: Vector3, distance: float, make:
 		mat.vertex_color_use_as_albedo = true
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mat.roughness = 0.92
+		if label == "NeckStrap" or label == "Mending":
+			# Retain a trace of reflected light on leather and thread.
+			mat.emission_enabled = true
+			mat.emission = Color(0.115, 0.115, 0.115)
 		_surface.set_material(mat)
 		make.call()
 		_surface.index()
