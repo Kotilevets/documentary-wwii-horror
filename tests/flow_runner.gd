@@ -12,6 +12,7 @@ extends Node
 const MENU := "res://src/ui/main_menu.tscn"
 const EPILOGUE := "res://src/scenes/epilogue/epilogue.tscn"
 const DREAM := "res://src/scenes/interlude_night/night_dream.tscn"
+const EPILOGUE_SCRIPT := preload("res://src/scenes/epilogue/epilogue.gd")
 
 var failures := 0
 var passes := 0
@@ -222,6 +223,7 @@ func _profile_checks() -> void:
 	legacy.finished = true
 	legacy.erase("epilogue")
 	check(GameState.sanitize(legacy, []).epilogue.is_empty(), "a legacy completion has no guessed ending")
+	_interview_checks(legacy.duplicate(true))
 	for malformed in [null, 1, [], {"album": [], "memories": [], "scouted": "bad"},
 			{"album": [], "memories": [order], "scouted": []},
 			{"album": [], "memories": [], "scouted": ["Trucks", "Trucks"]},
@@ -238,6 +240,39 @@ func _profile_checks() -> void:
 			"a later discovery cannot turn the original empty ending into a different page")
 	GameState.reset()
 	GameState.save()
+
+
+func _interview_checks(profile: Dictionary) -> void:
+	var original := {"memories": [], "scouted": ["Trucks"], "album": []}
+	profile.epilogue = original.duplicate(true)
+	profile.run.story.interview = "portrait"
+	var clean := GameState.sanitize(profile, [])
+	check(not clean.run.story.has("interview") and clean.epilogue == original,
+			"neither the garrison nor a legacy ending can invent an interview")
+	profile.run.story.stage = "RELEASED"
+	profile.run.checkpoint.marker = "Released"
+	profile.run.story.erase("interview")
+	clean = GameState.sanitize(profile, [])
+	check(clean.run.story.stage == "RELEASED" and not clean.run.story.has("interview"),
+			"an old release checkpoint still opens without an office memory")
+	for malformed in [1, null, ["kettle"], "unwritten"]:
+		profile.run.story.interview = malformed
+		profile.epilogue.interview = malformed
+		clean = GameState.sanitize(profile, [])
+		check(clean.run.story.stage == "RELEASED" and not clean.run.story.has("interview")
+				and clean.epilogue == original, "a bad optional detail leaves the original account intact")
+	var pages := {}
+	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(EPILOGUE_SCRIPT.DATA_PATH))
+	for note in ["corrected", "quiet", "typewriter", "portrait", "kettle"]:
+		profile.run.story.interview = note
+		profile.epilogue.interview = note
+		clean = GameState.sanitize(profile, [])
+		var lines := EPILOGUE_SCRIPT.testimony(source, [], [], [], note)
+		check(clean.run.story.get("interview") == note and clean.epilogue.get("interview") == note
+				and lines.size() == 4 and lines[1] == source.interview.get(note) and not lines[1].is_empty(),
+				"the release and saved ending retain a single office detail: " + note)
+		pages[lines[1]] = true
+	check(pages.size() == 5, "five distinct memories of the office")
 
 
 func _run() -> void:
@@ -422,7 +457,28 @@ func _run() -> void:
 			PauseMenu.close()
 		else:
 			if i == 2:
-				level.get("scouted").append("Trucks")
+				level._debug_arg("garrison", "")
+				level.call("_on_scouted", level.get_node("Scout/Trucks"))
+				level.call("_begin_interrogation", 0.15, true)
+				var it := level.get_node("Interrogation") as Interrogation
+				var kettle := level.get_node("OfficeScene/Details/Kettle") as GazeTarget
+				kettle.done = true
+				kettle.fixed.emit(kettle)
+				for choice in [0, 1, 2, 0, 1]:
+					it._next_question()
+					it.answer(choice)
+				check(not level._story_state().has("interview") and not GameState.run.story.has("interview"),
+						"a live interrogation cannot commit testimony early")
+				it._release()
+				var previous_id := level.get_instance_id()
+				GameState.load_progress()
+				check(GameState.run.story.get("interview") == "kettle" and GameState.last_interview.is_empty(),
+						"only the release checkpoint owns the interview before the act ends")
+				check(GameState.resume_checkpoint(2) == OK, "the release checkpoint opens")
+				check(await wait_scene(path, 20.0, previous_id), "reloading at the gate after release")
+				level = get_tree().current_scene as LevelBase
+				check(level.resumed and level.get("interview_note") == "kettle" and not level.player.is_seated,
+						"the gate restores the office detail without replaying the interview")
 			level._on_reached_forest()
 		if i == 0:
 			check(await wait_scene(DREAM), "after the village comes the night (the dream)", current_path())
@@ -448,6 +504,9 @@ func _run() -> void:
 	check(GameState.finished and GameState.reached == GameState.ACTS.size(), "the game is marked finished")
 	var ep := get_tree().current_scene
 	var completed_pages: Array = ep._pages.duplicate()
+	check(ep.lines.size() > 3 and ep.lines[3] == ep.data.interview.kettle and ep.lines.count(ep.data.interview.kettle) == 1
+			and GameState.last_epilogue.get("interview") == "kettle" and GameState.last_interview.is_empty(),
+			"after the road, one detail from the office is filed with the ending")
 	check(ep.lines.has(ep.data.crossroads) and ep.lines.has(ep.data.window_toy) and not ep.lines.has(ep.data.cellar)
 			and ep.lines.front() == ep.data.reports.Trucks and ep.lines.back() == ep.data.past_archive,
 			"the live ending remembers only this road, this report and the old album notice")

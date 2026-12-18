@@ -23,10 +23,14 @@ func _frames(count: int) -> void:
 
 
 ## Optional lossless references alongside the test movie, never in the project.
+func _taking_stills() -> bool:
+	return OS.get_cmdline_user_args().has("--stills") and not Engine.get_write_movie_path().is_empty()
+
+
 func _still(stem: String) -> void:
-	var movie := Engine.get_write_movie_path()
-	if movie.is_empty() or not OS.get_cmdline_user_args().has("--stills"):
+	if not _taking_stills():
 		return
+	var movie := Engine.get_write_movie_path()
 	var frame := get_viewport().get_texture().get_image()
 	_check(frame.save_png(movie.get_base_dir().path_join(stem + ".png")) == OK, "saved " + stem)
 
@@ -72,6 +76,7 @@ func _run() -> void:
 		preload("res://tools/check_epilogue.gd").check(level, _check)
 		await _quality(level, i)
 		if i == 0:
+			await preload("res://tools/check_patrol.gd").check(level, _check)
 			await _sounds(level)
 			await _village(level)
 		elif i == 1:
@@ -79,6 +84,7 @@ func _run() -> void:
 			await _road_memory(level)
 		elif i == 2:
 			await _paper(level)
+			await _interview(level)
 		var watchers: Array[WeakRef] = []
 		for part in ["Undertone", "Tension", "FieldScenery", "ActGuide/Hints", "ActGuide/Sounds", "Environment"]:
 			watchers.append(weakref(level.get_node(part)))
@@ -90,12 +96,70 @@ func _run() -> void:
 				"act %d releases its music, environment, guide and hands" % (i + 1))
 		_check(Sfx._world_players.all(func(sound: AudioStreamPlayer3D) -> bool: return is_instance_valid(sound)),
 				"act %d leaves no dangling sources" % (i + 1))
+		if i == 0:
+			await _dream()
 	await _menu_archive()
 	# Let the mixer finish releasing heartbeat playback from the last level.
 	# Quit on the scene tree tick, outside frame_post_draw.
 	await get_tree().create_timer(0.45, true, false, true).timeout
 	print("PRESENTATION failures ", failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func _interview(level: LevelBase) -> void:
+	var it := level.get_node("Interrogation") as Interrogation
+	var boy := level.player
+	var original := GameState.memories.duplicate()
+	GameState.memories.assign([GameState.RETURN_SEEN])
+	level.call("_on_pass_chosen", "pass_c")
+	it.opening_pause = 1.0
+	it.pause_between = 0.6
+	level.call("_begin_interrogation", 0.15, true)
+	await _frames(65)
+	var keys := it.details_root.get_node("Typewriter") as GazeTarget
+	boy.look_towards(keys.global_position)
+	await _frames(53)
+	_check(keys.done and it._thought.text == it.data.anchors.Typewriter[GameState.RETURN_SEEN],
+			"the typewriter brings back the second search")
+	var remaining := it.time_left
+	await _frames(8)
+	_check(is_equal_approx(remaining, it.time_left) and it.accepting_answers(), "a pause for breath leaves choices active")
+	_still("Typewriter")
+	boy.look_towards(it.investigator.global_position + Vector3.UP * 1.62)
+	it.answer(0)
+	await _frames(21)
+	it.answer(0)
+	await _frames(72)
+	_check(it.accepting_answers() and it.questions()[it.q_index].id == "q_work", "a lie leads to its own question")
+	var screen := get_viewport().get_visible_rect()
+	_check(screen.encloses(it._answers.get_global_rect()) and screen.encloses(it._line.get_global_rect())
+			and it._line.get_global_rect().position.y >= it._thought.get_global_rect().end.y,
+			"the interpreter, the boy and his thought have separate on-screen lines")
+	_still("Office")
+	it.answer(2)
+	_check(it.outcomes == ["consistent", "contradiction", "amended"], "the boy corrects the reason for his journey")
+	var rail := level.get_node("Layout/Office/Typewriter/Carriage") as MeshInstance3D
+	await _frames(18)
+	_check(rail.position.z > 0.0, "the typed answer moves the carriage")
+	var portrait := it.details_root.get_node("Portrait") as GazeTarget
+	boy.look_towards(portrait.global_position)
+	await _frames(58)
+	_check(portrait.done and it._thought.text == it.data.anchors.Portrait.ordinary,
+			"without the remembered toy the boy only sees the picture frame")
+	boy.look_towards(it.investigator.global_position + Vector3.UP * 1.62)
+	it.answer(2)
+	await _frames(22)
+	it.answer(0)
+	await _frames(90)
+	_check(it.is_revealed and it.shell.is_shattered and is_zero_approx(rail.position.z)
+			and rail.get_node("Sheet").position.y > 0.0, "the shell falls and the carriage feeds the next line")
+	_still("Reveal")
+	GameState.set_setting("reduce_motion", true)
+	level.get_node("Layout").type_line()
+	await _frames(9)
+	_check(is_zero_approx(rail.position.z), "reduced motion keeps the carriage still")
+	GameState.set_setting("reduce_motion", false)
+	GameState.memories.assign(original)
 
 
 func _quality(level: LevelBase, act: int) -> void:
@@ -479,6 +543,26 @@ func _trace_breath(guide: Node, boy: Player) -> void:
 			" echo=", TraumaEcho.showing_in(get_tree()), " heading=", guide._heading, " detail=", guide._detail)
 
 
+func _dream() -> void:
+	var dream := preload("res://src/scenes/interlude_night/night_dream.tscn").instantiate() as LevelBase
+	dream.play_intro = false
+	add_child(dream)
+	await _frames(2)
+	preload("res://tools/check_dream_trace.gd").check(dream, _check)
+	if _taking_stills():
+		dream.player.global_position = Vector3(-0.15, 0, 0.1)
+		dream.player.look_towards(Vector3(-1.4, 0.76, 1.0))
+		await _frames(3)
+		_still("Dream")
+	# Sfx parents the room tone to this runner, which outlives the dream.
+	var tone := get_node_or_null("Sfx_memory_room_tone") as AudioStreamPlayer3D
+	if tone != null:
+		tone.stop()
+		tone.queue_free()
+	dream.queue_free()
+	await _frames(2)
+
+
 func _satchel(level: LevelBase) -> void:
 	var boy := level.player
 	var guide := level.get_node("ActGuide/Hints")
@@ -568,6 +652,17 @@ func _road_memory(level: LevelBase) -> void:
 	await _frames(2)
 	_check(not home.is_visible_in_tree() and mem.present_only.visible and not Perception.in_safe_zone(),
 			"the house is gone and the smoke returns at the ruin")
+	if _taking_stills():
+		# Last views before unloading. Don't save a checkpoint by jumping to the camp.
+		level.set_physics_process(false)
+		boy.global_position = Vector3(6.74, 0.04, -25.88)
+		boy.look_towards(Vector3(7.85, 1.22, -25.39))
+		await _frames(3)
+		_still("Stove")
+		boy.global_position = Vector3(-4.05, 0, -110.9)
+		boy.look_towards(Vector3(-5.72, 0.61, -111.33))
+		await _frames(3)
+		_still("Dishes")
 	GameState.set_setting("act1_hints", true)
 
 

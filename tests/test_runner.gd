@@ -9479,7 +9479,7 @@ func _test_interrogation_rules() -> void:
 	check(it.evaluate(by_id.q_pass, 1) == "suspicious", "'found it' is suspicious")
 	check(it.evaluate(by_id.q_name, 2) == "contradiction", "going to the station contradicts the aunt")
 	it.claims = {"from": "Ольховка"}
-	check(it.evaluate(by_id.q_again, 0) == "consistent", "the same answer again is consistent")
+	check(it.evaluate(by_id.q_again, 1) == "consistent", "the same answer again is consistent")
 	it.claims = {"pass_from": "староста"}
 	check(it.evaluate({"answers": [{"text": "x", "claims": {"pass_from": "нашёл"}}]}, 0) == "contradiction",
 			"an answer against an earlier answer is a contradiction")
@@ -9636,14 +9636,14 @@ func _test_act3() -> void:
 	check(it.outcomes == ["consistent"] and absf(it.illusion - 0.46) < 0.02, "the legend holds", it.illusion)
 	await _wait(0.4)
 	await _until(func() -> bool: return asked.size() >= 2 and not it._waiting, 4.0)
-	it.answer(0)  # to the aunt, for salt
+	it.answer(1)  # to the aunt, for salt
 	await _wait(0.4)
 	await _until(func() -> bool: return heard.count("typewriter_keys") >= 2, 3.0)
 	check(not it.is_revealed, "not yet")
 	check(heard.has("kettle_lid") and heard.count("typewriter_keys") == 2,
 			"the kettle lid rattles; each answer is typed into the protocol", heard)
 	await _until(func() -> bool: return asked.size() >= 3 and not it._waiting, 4.0)
-	it.answer(0)  # the elder wrote the pass
+	it.answer(2)  # the elder wrote the pass
 	await _wait(0.4)
 	await _until(func() -> bool: return asked.size() >= 4 and not it._waiting, 4.0)
 	it.answer(0)  # aunt Masha
@@ -9661,7 +9661,7 @@ func _test_act3() -> void:
 	check(inv.visual.get_node("Armband").visible, "the red armband stays")
 	var released := [false]
 	it.released.connect(func() -> void: released[0] = true)
-	it.answer(0)
+	it.answer(1)  # repeat the village
 	await _wait(3.8)
 	check(released[0] and level.stage == level.Stage.RELEASED and not player.is_seated, "released", level.stage)
 	check(player.global_position.distance_to(level.get_node("Spawns/Released").global_position) < 0.5,
@@ -9859,7 +9859,7 @@ func _test_briefing_legend() -> void:
 		var stem := word.left(word.length() - 1) if word.length() > 4 else word
 		if not told.contains(stem):
 			missing.append([key, stem])
-	check(legend.size() == 4 and missing.is_empty(), "the briefing gives the legend: name, village, aunt, salt", missing)
+	check(legend.size() == 5 and missing.is_empty(), "the briefing gives the legend and the issuer of the pass", missing)
 
 # --- game shell --------------------------------------------------------------------
 

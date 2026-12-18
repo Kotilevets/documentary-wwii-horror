@@ -15,7 +15,7 @@ static func check(level: LevelBase, verify: Callable) -> void:
 	field.call("_apply_settings")
 	var expected := [
 		["InsideIzba", "IzbaWoodwork", "Neighbour", "BarnTimber"],
-		["Hearths"],
+		["Hearths", "CampDishes"],
 		["Bunks", "VillageStreet"],
 	]
 	for part in expected[act]:
@@ -27,6 +27,9 @@ static func check(level: LevelBase, verify: Callable) -> void:
 		if chunk != null and chunk.mesh != null:
 			var faces := chunk.mesh.get_faces()
 			verify.call(not faces.is_empty() and faces.size() <= 4096 * 3, label + " triangle budget " + str(part))
+			if part == "CampDishes":
+				verify.call(chunk.position.x + chunk.mesh.get_aabb().end.x < -5.07,
+						"dishes and linen stay behind the camp wire")
 			_openings(str(part), faces, verify)
 	verify.call(field.find_children("*", "CollisionObject3D", true, false).is_empty()
 			and field.find_children("*", "NavigationRegion3D", true, false).is_empty(),
@@ -75,6 +78,13 @@ static func _openings(part: String, faces: PackedVector3Array, verify: Callable)
 			verify.call(_hit(faces, Vector3(-7.1, 1.04, 4.4), Vector3(-7.56, 1.04, 4.4))
 					and not _hit(faces, Vector3(-7.1, 0.58, 4.4), Vector3(-7.78, 0.49, 4.4)),
 					"oven arch frames the bread without closing the opening")
+			verify.call(_hit(faces, Vector3(7.5, 1.487, 4.49), Vector3(8.15, 1.487, 4.49))
+					and not _hit(faces, Vector3(7.5, 1.42, 4.49), Vector3(8.15, 1.42, 4.49)),
+					"kettle has an open handle above its lid")
+		"CampDishes":
+			verify.call(_hit(faces, Vector3(0.35, 0.35, 0.71), Vector3(0.17, 0.35, 0.71))
+					and _hit(faces, Vector3(0.35, 0.74, 0.28), Vector3(0.0, 0.74, 0.28)),
+					"linen hangs below the empty bowls")
 		"VillageStreet":
 			verify.call(_hit(faces, Vector3(-8.1, 7, -25), Vector3(-8.1, 5.2, -25))
 					and _hit(faces, Vector3(-5, 3.7, -25), Vector3(-6, 3.7, -25))

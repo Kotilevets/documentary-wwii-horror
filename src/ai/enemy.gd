@@ -44,6 +44,13 @@ const SHOULDER_HALF := 0.15
 const LISTEN_MIN := 0.5
 const LISTEN_MAX := 1.0
 const HEEL_TURN := 12.0
+## After a chase in the village one nearby patrolman can cover the
+## direction where the boy was last seen. Neither man repeats the call
+## during the search, even if the pursuer briefly regains sight of him.
+const CALL_RANGE := 12.0
+const CALL_COOLDOWN := 12.0
+const WATCH_MIN := 1.65
+const WATCH_MAX := 2.4
 
 @export var kind: Kind = Kind.SOLDIER
 ## Red armband (stencil 1). Set per character according to the historical brief.
@@ -93,6 +100,11 @@ var _path_i := 0
 var _search_time := 0.0
 ## Heading the search looks around (towards where the boy was lost).
 var _search_yaw := 0.0
+var _chase_sighting := Vector3.INF
+var _call_cooldown := 0.0
+var _watch_left := 0.0
+var _watch_length := WATCH_MAX
+var _watch_yaw := 0.0
 var _caught := false
 var _visuals: Array[GeometryInstance3D] = []
 # Keep the original bounds when an alternate skin covers the uniform.
@@ -342,6 +354,9 @@ func _on_gave_up() -> void:
 ## released, the one who caught him forgets about him).
 func stand_down() -> void:
 	_caught = false
+	_chase_sighting = Vector3.INF
+	_call_cooldown = 0.0
+	_watch_left = 0.0
 	if captive_spill != null:
 		captive_spill.queue_free()
 		captive_spill = null
@@ -403,6 +418,7 @@ func _feed_panic(p: Player, sees: bool, delta: float) -> void:
 
 
 func _update_state(p: Player, sees: bool, delta: float) -> void:
+	_call_cooldown = maxf(0.0, _call_cooldown - delta)
 	if suspicion >= 1.0 and state != State.ALERT:
 		_set_state(State.ALERT)
 		PanicSystem.spike(0.3)
@@ -417,6 +433,11 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 
 	match state:
 		State.PATROL:
+			if _watch_left > 0.0:
+				if _on_round():
+					_watch_direction(delta)
+					return
+				_watch_left = 0.0
 			if not _script_route.is_empty():
 				if _move_towards(_script_route[0], walk_speed, delta):
 					_script_route.pop_front()
@@ -448,6 +469,9 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 				_on_gave_up()
 		State.ALERT:
 			if sees:
+				# last_known can subsequently be overwritten by a dog, a
+				# sound or a search of a wardrobe. Keep only the sighting.
+				_chase_sighting = p.global_position if _on_round() else Vector3.INF
 				_move_towards(p.global_position, chase_speed, delta)
 				var d := global_position.distance_to(p.global_position)
 				# Grab across a table or a bench when the map lets him no closer.
@@ -455,12 +479,80 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 				if d < catch_distance or blocked:
 					_catch()
 			elif _move_towards(last_known, chase_speed * 0.8, delta):
+				if _chase_sighting.is_finite():
+					_recheck_near(_chase_sighting)
+					_call_patrol(_chase_sighting)
+					_chase_sighting = Vector3.INF
 				if _go_to_obvious_spot():
 					return
 				if _check_target_spot():
 					return
 				suspicion = 0.8
 				_begin_search(8.0)
+
+
+## A dog, a posted guard or anyone in a scripted sequence never takes part.
+func _on_round() -> bool:
+	return patrol_route != null and gait.body == Gait.Body.HUMAN and not passive and not _caught \
+			and not posted and not hold_position and not has_script_route() and not searches_hiding_spots \
+			and not is_inspecting() and is_visible_in_tree() and can_process()
+
+
+## Seeing someone back at a searched opening is new evidence. Reconsider
+## one visible opening on arrival, without querying its occupant. The usual
+## approach, delay and torch rules still apply. No new sighting, no repeat.
+func _recheck_near(sighting: Vector3) -> void:
+	if _checked.is_empty() or not _on_round() or get_parent().scene_file_path != GameState.ACTS[0].scene:
+		return
+	var closest: HideSpot = null
+	var radius := 1.8
+	for spot in _checked:
+		if not is_instance_valid(spot) or spot.search_check == HideSpot.SearchCheck.NONE:
+			continue
+		var opening := spot.check_point()
+		var distance := opening.distance_to(sighting)
+		if distance < radius and global_position.distance_to(spot.stand_point()) < 2.5 and _can_look_at(opening):
+			closest = spot
+			radius = distance
+	if closest != null:
+		_checked.erase(closest)
+		_tried.erase(closest)
+
+
+func _call_patrol(sighting: Vector3) -> void:
+	if _call_cooldown > 0.0 or get_parent().scene_file_path != GameState.ACTS[0].scene or not _on_round():
+		return
+	var other: Enemy = null
+	var nearest := CALL_RANGE
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var man := node as Enemy
+		if man == null or man == self or man.get_parent() != get_parent() or man.state != State.PATROL \
+				or man.suspicion > 0.0 or man._call_cooldown > 0.0 or not man._on_round():
+			continue
+		var distance := global_position.distance_to(man.global_position)
+		if distance < nearest and _can_look_at(man.global_position + Vector3.UP * man.eye_height):
+			other = man
+			nearest = distance
+	if other == null:
+		return
+	var to := sighting - other.global_position
+	other._watch_yaw = atan2(-to.x, -to.z) if Vector2(to.x, to.z).length() > 0.1 else other.rotation.y
+	other._watch_length = other._listen_rng.randf_range(WATCH_MIN, WATCH_MAX)
+	other._watch_left = other._watch_length
+	other._call_cooldown = CALL_COOLDOWN
+	_call_cooldown = CALL_COOLDOWN
+	# Only audible to the player. No Stealth noise, alarm or hiding-spot check.
+	Sfx.play_at(_voice("speech"), global_position + Vector3.UP * eye_height)
+	Sfx.play_at("enemy_pivot", other.global_position + Vector3.UP * 0.1)
+
+
+## Stay on the same waypoint. Turn first, then scan across the bearing.
+func _watch_direction(delta: float) -> void:
+	_watch_left = maxf(0.0, _watch_left - delta)
+	var sweep := maxf(0.0, _watch_length - _watch_left - 0.4) / (_watch_length - 0.4)
+	var want := _watch_yaw + 0.5 * sin(sweep * TAU)
+	rotation.y = lerp_angle(rotation.y, want, minf(1.0, HEEL_TURN * delta))
+	_apply_gravity_only(delta)
 
 
 ## Arrived where the boy was lost: look around, centred on that place when
@@ -754,6 +846,8 @@ func _set_state(s: State) -> void:
 	# 1.0: ALERT and its run come next frame).
 	var went_to_look := s == State.SUSPICIOUS and state == State.PATROL and suspicion < 1.0
 	if s != state:
+		_chase_sighting = Vector3.INF
+		_watch_left = 0.0
 		_listen_left = 0.0
 		_pivot_due = false
 		state = s

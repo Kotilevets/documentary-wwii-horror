@@ -1532,7 +1532,7 @@ func _act3() -> void:
 	var left_paused := get_tree().paused
 	var legend: Dictionary = Interrogation.load_data().get("legend", {})
 	var seen_text := " ".join(PackedStringArray(bot.briefing_seen)).to_lower()
-	var legend_told := legend.size() == 4
+	var legend_told := legend.size() == 5
 	for key in legend:
 		var word := str(legend[key]).split(" ")[0].to_lower()
 		legend_told = legend_told and seen_text.contains(word.left(word.length() - 1) if word.length() > 4 else word)

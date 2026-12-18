@@ -45,6 +45,7 @@ var stage: Stage = Stage.DUGOUT
 ## Id of the pass the boy took ("" - none).
 var chosen_pass := ""
 var scouted: Array[String] = []
+var interview_note := ""
 var briefing: Dictionary = {}
 var pass_data: Dictionary = {}
 
@@ -69,6 +70,7 @@ func _start_story(full: bool) -> void:
 	exit_zone.body_entered.connect(_on_exit)
 	interrogation.released.connect(_on_released)
 	interrogation.failed.connect(_on_failed)
+	interrogation.typing.connect(layout.type_line)
 	for t in scout_targets():
 		t.active = false
 		t.fixed.connect(_on_scouted)
@@ -229,13 +231,14 @@ func _detain(suspicion: float, delay: float = 1.0) -> void:
 func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 	SceneMusic.fade_out(self)
 	stage = Stage.INTERROGATION
+	interview_note = ""
 	_saved = {"suspicion": suspicion, "pass": chosen_pass}
 	if with_fade:
 		remember_place("Checkpoint")
 	for t in scout_targets():
 		t.active = false
 	var p := chosen_pass_data()
-	interrogation.start(suspicion, not p.is_empty() and PassRules.is_valid(p, pass_data))
+	interrogation.start(suspicion, PassRules.flaws(p, pass_data))
 	fade.modulate.a = 1.0
 	var t := create_tween()
 	t.tween_interval(0.5 if with_fade else 0.2)
@@ -244,6 +247,7 @@ func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 
 func _on_released() -> void:
 	stage = Stage.RELEASED
+	interview_note = GameState.interview_id(interrogation.testimony_id())
 	_saved = {}
 	remember_place("Released")
 	var t := create_tween()
@@ -273,13 +277,16 @@ func guide_stage() -> String:
 
 
 func _story_state() -> Dictionary:
-	return {
+	var state := {
 		"stage": Stage.keys()[stage],
 		"pass": chosen_pass,
 		"scouted": scouted.duplicate(),
 		"revealed": stage == Stage.RELEASED and interrogation.is_revealed,
 		"suspicion": float(_saved.get("suspicion", 0.0)),
 	}
+	if stage == Stage.RELEASED and not interview_note.is_empty():
+		state["interview"] = interview_note
+	return state
 
 
 func _skip_place_restore() -> bool:
@@ -294,6 +301,7 @@ func _apply_story_state(state: Dictionary) -> void:
 	if idx < 0:
 		return
 	stage = idx as Stage
+	interview_note = ""
 	chosen_pass = str(state.get("pass", chosen_pass))
 	scouted.clear()
 	# A rejected or missing pass leads directly to the office. Even a damaged
@@ -308,6 +316,7 @@ func _apply_story_state(state: Dictionary) -> void:
 	if stage == Stage.RELEASED:
 		# LevelBase already placed him at the gate and started the fade.
 		# Restore the outcome without seating him or replaying the shatter.
+		interview_note = GameState.interview_id(state.get("interview"))
 		if state.get("revealed", false) == true:
 			interrogation.is_revealed = true
 			interrogation.illusion = 0.0
@@ -352,6 +361,7 @@ func _debug_arg(key: String, value: String) -> void:
 func _on_reached_forest() -> void:
 	if not _ending and not next_level.is_empty():
 		GameState.last_scouted.assign(scouted)
+		GameState.last_interview = interview_note if stage == Stage.RELEASED else ""
 	super._on_reached_forest()
 
 

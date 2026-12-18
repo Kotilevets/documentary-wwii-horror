@@ -92,6 +92,8 @@ var memories: Array[String] = []
 var at_entrance := false
 var _entrances: Dictionary = {}
 var last_scouted: Array[String] = []
+## A single detail of the completed interview, pending the end card.
+var last_interview := ""
 ## Independent of the live act and of later additions to the album. An older
 ## profile may be finished without having recorded these facts.
 var last_epilogue: Dictionary = {}
@@ -243,6 +245,7 @@ func act_index(scene_path: String) -> int:
 ## A level has started: open it, remember it for "Продолжить".
 func act_started(scene_path: String) -> void:
 	last_scouted.clear()
+	last_interview = ""
 	act_reached(scene_path)
 
 
@@ -260,13 +263,24 @@ func act_reached(scene_path: String) -> void:
 
 
 func game_finished(album: Array) -> void:
-	last_epilogue = _clean_epilogue({"memories": memories, "scouted": last_scouted, "album": album}, archive)
+	last_epilogue = _clean_epilogue({"memories": memories, "scouted": last_scouted,
+			"interview": last_interview, "album": album}, archive)
+	last_scouted.clear()
+	last_interview = ""
 	finished = true
 	reached = ACTS.size()
 	at_entrance = false
 	_entrances.erase(ACTS.back().scene)
 	_store_current_run()
 	save()
+
+
+## Optional in both a release checkpoint and a saved ending. Older profiles
+## keep their original pages. Never use free text from the progress file.
+static func interview_id(value: Variant) -> String:
+	if value is String and value in ["corrected", "quiet", "typewriter", "portrait", "kettle"]:
+		return value
+	return ""
 
 
 ## Reject an incomplete record instead of inventing a different ending.
@@ -293,6 +307,9 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 			return {}
 		if result.memories.has(id) and not result.album.has(id):
 			return {}
+	var note := interview_id(raw.get("interview"))
+	if not note.is_empty():
+		result["interview"] = note
 	return result
 
 
@@ -666,6 +683,7 @@ func load_progress() -> void:
 ## Forget everything (tests; not offered in the menu).
 func reset() -> void:
 	last_scouted.clear()
+	last_interview = ""
 	last_epilogue = {}
 	memories.clear()
 	_entrances.clear()
@@ -884,9 +902,14 @@ static func _clean_run(raw: Variant, dropped: Array) -> Dictionary:
 		dropped.append("run.echo")
 		echo = {}
 	var state := _clean_story(story, dropped)
-	if not _valid_place(_act_of(str(scene)), cleaned, state):
+	var act := _act_of(str(scene))
+	if not _valid_place(act, cleaned, state):
 		dropped.append("run.place")
 		return {}
+	if act == 2 and state.stage == "RELEASED":
+		var note := interview_id(story.get("interview"))
+		if not note.is_empty():
+			state["interview"] = note
 	return {
 		"scene": str(scene),
 		"schema": int((raw as Dictionary)["schema"]),

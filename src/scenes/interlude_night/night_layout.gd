@@ -22,6 +22,8 @@ var clock: WallClock
 var stools: Array[CSGBox3D] = []
 var bowls: Array[Node3D] = []
 var bread: Node3D
+var _outgoing: Node3D
+var _returning: Node3D
 var _mats: Dictionary = {}
 var _flicker := 0.0
 var _lamp_energy := 0.9
@@ -87,6 +89,64 @@ func set_table(stage: int) -> void:
 func block_doorway(on: bool) -> void:
 	door_block.use_collision = on
 	door_light.visible = on
+
+
+## Between blinks the tracks change direction. At the family's table
+## the boot has come down exactly where the bread used to be.
+func set_tracks(stage: int) -> void:
+	if stage in [1, 2] and _outgoing == null:
+		var sole := _mud_print()
+		_outgoing = Node3D.new()
+		_outgoing.name = "Leaving"
+		$Room.add_child(_outgoing)
+		_print_at(_outgoing, sole, Vector3(0.55, 0.003, -1.1), -0.85)
+		_print_at(_outgoing, sole, Vector3(1.1, 0.003, -1.45), -0.56)
+		_print_at(_outgoing, sole, Vector3(1.4, 0.003, -2.1), -0.15)
+		_returning = Node3D.new()
+		_returning.name = "Returning"
+		$Room.add_child(_returning)
+		_print_at(_returning, sole, Vector3(1.4, 0.003, -2.1), 2.85)
+		_print_at(_returning, sole, Vector3(1.1, 0.003, -1.45), 2.36)
+		_print_at(_returning, sole, Vector3(0.55, 0.003, -1.1), 2.12)
+		_print_at(_returning, sole, Vector3(-0.02, 0.003, -0.58), 2.48)
+		_print_at(_returning, sole, Vector3(-0.35, 0.003, -0.02), 2.22)
+		_print_at(_returning, sole, Vector3(-1.4, 0.753, 1.0), 1.86, 1.35)
+	if _outgoing != null:
+		_outgoing.visible = stage == 1
+		_returning.visible = stage == 2
+
+
+func _print_at(parent: Node3D, sole: Mesh, at: Vector3, yaw: float, size := 1.0) -> void:
+	var mark := MeshInstance3D.new()
+	mark.mesh = sole
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mark.position = at
+	mark.rotation.y = yaw
+	mark.scale = Vector3.ONE * size
+	parent.add_child(mark)
+
+
+## One flat mesh for all the marks. Broken strips of mud under the toe,
+## a clean gap at the arch and a separate, heavier heel. No collision.
+func _mud_print() -> ArrayMesh:
+	var mud := StandardMaterial3D.new()
+	mud.albedo_color = Color(0.045, 0.035, 0.025)
+	mud.roughness = 1.0
+	mud.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	mesh.set_material(mud)
+	mesh.set_normal(Vector3.UP)
+	# Front and back of each strip, half widths at either end, in mm.
+	for strip in [[-171, -149, 24, 53], [-149, -117, 53, 65], [-110, -80, 66, 68],
+			[-74, -42, 68, 61], [-36, 4, 59, 44], [45, 122, 49, 51], [122, 148, 51, 34]]:
+		var left := Vector3(-strip[2], 0, strip[0]) * 0.001
+		var right := Vector3(strip[2], 0, strip[0]) * 0.001
+		var end_left := Vector3(-strip[3], 0, strip[1]) * 0.001
+		var end_right := Vector3(strip[3], 0, strip[1]) * 0.001
+		for v in [left, right, end_left, end_left, right, end_right]:
+			mesh.add_vertex(v)
+	return mesh.commit()
 
 
 # --- building --------------------------------------------------------------------

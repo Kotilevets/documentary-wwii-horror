@@ -23,6 +23,7 @@ func attach(root: Node3D, act: int) -> void:
 			_place(root, "BarnTimber", Vector3(12, 0, -4), 68.0, _barn)
 		1:
 			_place(root, "Hearths", Vector3(0, 0, -30), 46.0, _hearths)
+			_place(root, "CampDishes", Vector3(-5.72, 0, -111.33), 28.0, _camp_dishes)
 		2:
 			_place(root, "Bunks", Vector3(0, 0, 8), 20.0, _shelter)
 			_place(root, "VillageStreet", Vector3(0, 0, -70), 54.0, _street)
@@ -98,15 +99,15 @@ func _vessel(at: Vector3, scale_factor: float, tone: float) -> void:
 
 
 func _turn_profile(at: Vector3, profile: PackedVector2Array, shades: PackedFloat32Array,
-		scale_factor: float, tone: float) -> void:
+		scale_factor: float, tone: float, turn := Basis.IDENTITY) -> void:
 	for i in 14:
-		var a := Vector3.RIGHT.rotated(Vector3.DOWN, TAU * i / 14.0)
-		var b := Vector3.RIGHT.rotated(Vector3.DOWN, TAU * (i + 1) / 14.0)
+		var a := turn * Vector3.RIGHT.rotated(Vector3.DOWN, TAU * i / 14.0)
+		var b := turn * Vector3.RIGHT.rotated(Vector3.DOWN, TAU * (i + 1) / 14.0)
 		for j in profile.size() - 1:
 			var r := profile[j] * scale_factor
 			var s := profile[j + 1] * scale_factor
-			var p := at + Vector3.UP * r.y
-			var q := at + Vector3.UP * s.y
+			var p := at + turn.y * r.y
+			var q := at + turn.y * s.y
 			_quad(p + a * r.x, p + b * r.x, q + b * s.x, q + a * s.x, tone * shades[j])
 
 
@@ -127,14 +128,18 @@ func _lamp(at: Vector3) -> void:
 
 
 ## A folded length of homespun. The two woven bands follow the folds.
-func _linen(at: Vector3, width: float, length: float, tilt := 0.0) -> void:
+func _linen(at: Vector3, width: float, length: float, tilt := 0.0,
+		turn := Basis.IDENTITY, overhang := 0.0) -> void:
 	var depths := PackedFloat32Array([0.0, 0.018, 0.007, 0.036, 0.023, 0.006, 0.032, 0.012, 0.0])
 	var hems := PackedFloat32Array([0, 0.78, 0.83, 0.86, 0.89, 1])
 	for i in depths.size() - 1:
-		var a := at + Vector3(width * (i / 8.0 - 0.5), 0, depths[i])
-		var b := at + Vector3(width * ((i + 1) / 8.0 - 0.5), 0, depths[i + 1])
-		var u := Vector3(tilt, -length - depths[i] * 0.46, 0.013)
-		var v := Vector3(tilt, -length - depths[i + 1] * 0.46, 0.013)
+		var a := at + turn * Vector3(width * (i / 8.0 - 0.5), 0, depths[i])
+		var b := at + turn * Vector3(width * ((i + 1) / 8.0 - 0.5), 0, depths[i + 1])
+		if overhang > 0.0:
+			_quad(b, a, a - turn.z * (depths[i] + overhang),
+					b - turn.z * (depths[i + 1] + overhang), LINEN)
+		var u := turn * Vector3(tilt, -length - depths[i] * 0.46, 0.013)
+		var v := turn * Vector3(tilt, -length - depths[i + 1] * 0.46, 0.013)
 		for j in hems.size() - 1:
 			var tone := TIMBER if j == 1 or j == 3 else LINEN
 			_quad(a + u * hems[j], b + v * hems[j], b + v * hems[j + 1], a + u * hems[j + 1], tone)
@@ -463,6 +468,69 @@ func _hearths() -> void:
 				_vessel(Vector3(8.06 * float(side), 1.1, p.z - 0.795), 0.71, 0.047)
 			if side < 0 and i == 1:
 				_oven_arch(Vector3(-7.55, 0.8, p.z - 0.5))
+	# Across the road, still set for two. The smaller cup has rolled to the lip.
+	_kettle(Vector3(7.9, 1.1, 4.47))
+	_enamel_cup(Vector3(7.72, 1.1, 4.81), Basis(Vector3.UP, -1.26), 1.0)
+	_enamel_cup(Vector3(7.72, 1.151, 5.075), Basis(Vector3.BACK, PI * 0.5), 0.78)
+
+
+func _handle(at: Vector3, turn: Basis, radius: float, thickness: float, steps: int) -> void:
+	var span := 2.0 * radius * tan(PI / (2.0 * steps))
+	for i in steps:
+		var arc := turn * Basis(Vector3.BACK, PI * (i + 0.5) / steps)
+		_board(at + arc.x * radius, Vector3(thickness, span, thickness), IRON, arc)
+
+
+func _kettle(at: Vector3) -> void:
+	# Blackened skirt, pale shoulder and a knob under the high bail.
+	_turn_profile(at, PackedVector2Array([Vector2(0.135, 0), Vector2(0.176, 0.041),
+			Vector2(0.187, 0.113), Vector2(0.176, 0.175), Vector2(0.116, 0.223),
+			Vector2(0.129, 0.234), Vector2(0.024, 0.254), Vector2(0.031, 0.282),
+			Vector2(0.001, 0.288)]), PackedFloat32Array([0.11, 0.26, 0.82, 1.0, 0.14, 0.63, 0.1, 0.22]),
+			1.0, 0.33)
+	var west := Basis(Vector3.UP, -PI * 0.5)
+	for side in [-1, 1]:
+		_board(at + Vector3(0, 0.18, 0.169 * side), Vector3(0.039, 0.097, 0.028), IRON)
+	_handle(at + Vector3.UP * 0.221, west, 0.169, 0.019, 14)
+	_turn_profile(at + Vector3(0, 0.108, -0.137), PackedVector2Array([Vector2(0.069, 0),
+			Vector2(0.042, 0.157), Vector2(0.035, 0.246), Vector2(0.043, 0.262),
+			Vector2(0.032, 0.262), Vector2(0.001, 0.221)]), PackedFloat32Array([0.6, 1, 0.22, 0.46, 0.06]),
+			1.0, 0.26, Basis(Vector3.RIGHT, -0.885))
+
+
+func _enamel_cup(at: Vector3, turn: Basis, size: float) -> void:
+	_turn_profile(at, PackedVector2Array([Vector2(0.001, 0), Vector2(0.059, 0),
+			Vector2(0.062, 0.115), Vector2(0.067, 0.12), Vector2(0.066, 0.128),
+			Vector2(0.056, 0.128), Vector2(0.053, 0.008), Vector2(0.001, 0.008)]),
+			PackedFloat32Array([0.34, 1, 0.21, 0.12, 0.17, 0.46, 0.23]), size, 0.41, turn)
+	_handle(at + turn * Vector3(0.058, 0.064, 0) * size, turn * Basis(Vector3.BACK, -PI * 0.5),
+			0.04 * size, 0.012 * size, 8)
+
+
+## Inside the fence, between two posts. The same cup and striped kitchen
+## cloth reappear here among the empty bowls waiting for a ration.
+func _camp_dishes() -> void:
+	var east := Basis(Vector3.UP, PI * 0.5)
+	for i in 3:
+		_board(Vector3((i - 1) * 0.15, 0.62, 0), Vector3(0.144, 0.06, 2.18), TIMBER + 0.023 * i)
+	for side in [-1.0, 1.0]:
+		var z := float(side) * 0.879
+		_board(Vector3(0, 0.554, z), Vector3(0.45, 0.075, 0.087), EDGE)
+		for x in [-0.152, 0.152]:
+			_board(Vector3(x, 0.273, z), Vector3(0.072, 0.55, 0.083), TIMBER)
+	_board(Vector3(-0.109, 0.405, 0), Vector3(0.053, 0.088, 1.85), TIMBER)
+	_linen(Vector3(0.223, 0.652, 0.666), 0.325, 0.472, 0.021, east, 0.347)
+	_enamel_cup(Vector3(0.031, 0.652, 0.693), east, 1.0)
+	_enamel_cup(Vector3(-0.027, 0.65, -0.886), Basis(Vector3.UP, -1.87), 0.83)
+	for i in 3:
+		var at := Vector3(0.058 * cos(i * 2.48), 0.65, 0.276 - i * 0.425)
+		_turn_profile(at, PackedVector2Array([Vector2(0.071, 0), Vector2(0.13, 0.059),
+				Vector2(0.151, 0.111), Vector2(0.141, 0.117), Vector2(0.106, 0.057),
+				Vector2(0.068, 0.014), Vector2(0.001, 0.014)]),
+				PackedFloat32Array([0.51, 0.89, 0.15, 1, 0.56, 0.27]), 1.0 - 0.09 * i, 0.38)
+		if i == 0:
+			_board(at + Vector3(0, 0.099, 0.11), Vector3(0.024, 0.011, 0.238),
+					EDGE, Basis(Vector3.RIGHT, -0.65))
 
 
 ## The one surviving oven mouth faces east. The dark brick shoulders

@@ -12,6 +12,8 @@ var _mats: Dictionary = {}
 var _barrier_pole: Node3D
 var _barrier_block: CSGBox3D
 var _fire: OmniLight3D
+var _carriage: MeshInstance3D
+var _typing: Tween
 var _t := 0.0
 var barrier_open := false
 
@@ -368,12 +370,7 @@ func _office() -> void:
 	kettle.name = "Kettle"
 	kettle.position = Vector3(1.3, 0.6, 1.5)
 	o.add_child(kettle)
-	_cyl(0.1, 0.13, Vector3.ZERO, "metal", kettle, false)
 	Sfx.play_at("kettle_simmer", kettle.global_position + Vector3.UP * 0.1, 1.0, kettle)
-	_cyl(0.04, 0.03, Vector3(0, 0.13, 0), "metal", kettle, false)
-	var spout := _box(Vector3(0.03, 0.03, 0.12), Vector3(0, 0.08, -0.13), "metal", false, 0.0, kettle)
-	spout.rotation.x = deg_to_rad(35)
-	_box(Vector3(0.02, 0.1, 0.12), Vector3(0, 0.2, 0), "metal", false, 0.0, kettle)
 	# Wall clock behind the investigator, to the boy's right: the same tick
 	# as at home; the nightmare slows it down (WallClock.stretch_with_illusion).
 	var clock := WallClock.new()
@@ -387,13 +384,6 @@ func _office() -> void:
 	tw.name = "Typewriter"
 	tw.position = Vector3(0.3, 0.785, 0.45)
 	o.add_child(tw)
-	_box(Vector3(0.26, 0.08, 0.32), Vector3(0, 0.04, 0), "metal", false, 0.0, tw)
-	var keys := _box(Vector3(0.12, 0.05, 0.28), Vector3(0.09, 0.09, 0), "shadow", false, 0.0, tw)
-	keys.rotation.z = deg_to_rad(-15)
-	var roller := _cyl(0.025, 0.34, Vector3(-0.08, 0.1, 0), "metal", tw, false)
-	roller.rotation.x = PI * 0.5
-	roller.position = Vector3(-0.08, 0.13, 0)
-	_box(Vector3(0.01, 0.2, 0.21), Vector3(-0.1, 0.24, 0), "paper", false, 0.0, tw)
 	# Portrait on the wall behind the investigator, to the boy's left.
 	# A generic dark bust in a frame: whose portrait it is, is left to the
 	# author ([НЕ ПОДТВЕРЖДЕНО]); no recognisable face is drawn.
@@ -402,11 +392,130 @@ func _office() -> void:
 	pr.position = Vector3(2.17, 1.95, -1.2)
 	o.add_child(pr)
 	_box(Vector3(0.04, 0.72, 0.56), Vector3.ZERO, "wood", true, 0.0, pr)
-	_box(Vector3(0.02, 0.62, 0.46), Vector3(-0.02, 0, 0), "canvas", false, 0.0, pr)
-	var head := CSGSphere3D.new()
-	head.radius = 0.09
-	head.scale = Vector3(0.3, 1.2, 1.0)
-	head.material = _mat("shadow")
-	head.position = Vector3(-0.035, 0.06, 0)
-	pr.add_child(head)
-	_box(Vector3(0.01, 0.2, 0.36), Vector3(-0.035, -0.2, 0), "shadow", false, 0.0, pr)
+	_carriage = OfficeProps.new().furnish(tw, pr, kettle)
+
+
+## The operator faces west, so each keystroke carries the platen south.
+## Return the carriage and feed one line. Keep all travel inside the desk.
+func type_line() -> void:
+	if _carriage == null:
+		return
+	if _typing != null and _typing.is_valid():
+		_typing.kill()
+	_carriage.position.z = 0.0
+	if GameState.flag("reduce_motion"):
+		return
+	var sheet := _carriage.get_node("Sheet") as MeshInstance3D
+	_typing = create_tween()
+	for delay in [0.0, 0.086, 0.072, 0.156, 0.09, 0.172, 0.081, 0.073]:
+		_typing.tween_property(_carriage, "position:z", 0.0035, 0.035).as_relative().set_delay(delay)
+	_typing.tween_property(_carriage, "position:z", 0.0, 0.17).set_trans(Tween.TRANS_SINE)
+	_typing.parallel().tween_property(sheet, "position:y", minf(0.032, sheet.position.y + 0.005), 0.11)
+
+
+## The same lathe, timber and folded surfaces as the village. One draw
+## surface per rigid part, all local to the original three gaze targets.
+class OfficeProps:
+	extends "res://src/rendering/hamlet.gd"
+
+	func furnish(machine: Node3D, frame: Node3D, pot: Node3D) -> MeshInstance3D:
+		_place(pot, "Enamel", Vector3.ZERO, 12.0, _kettle.bind(Vector3.ZERO))
+		(pot.get_node("Enamel") as MeshInstance3D).scale = Vector3.ONE * 0.56
+		_place(frame, "Print", Vector3.ZERO, 12.0, _portrait)
+		_place(machine, "Housing", Vector3.ZERO, 12.0, _housing)
+		_place(machine, "Carriage", Vector3.ZERO, 12.0, _platen)
+		var rail := machine.get_node("Carriage") as MeshInstance3D
+		_place(rail, "Sheet", Vector3.ZERO, 12.0, _sheet)
+		# The lamp is on the other side. Bake the low-contrast reflected
+		# light on the case and translucent paper without lighting the room.
+		var finish := StandardMaterial3D.new()
+		finish.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		finish.vertex_color_use_as_albedo = true
+		finish.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for part in [machine.get_node("Housing"), rail, rail.get_node("Sheet")]:
+			part.material_override = finish
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		return rail
+
+	func _housing() -> void:
+		# Rubber feet, stepped enamel casting and a recessed panel on the back.
+		for side in [-1, 1]:
+			for x in [-0.102, 0.105]:
+				_board(Vector3(x, 0.009, side * 0.129), Vector3(0.045, 0.018, 0.042), 0.008)
+			_board(Vector3(-0.053, 0.073, 0.153 * side), Vector3(0.183, 0.078, 0.021), 0.036)
+		_board(Vector3(0, 0.032, 0), Vector3(0.29, 0.04, 0.335), 0.022)
+		_board(Vector3(-0.054, 0.071, 0), Vector3(0.174, 0.063, 0.296), 0.049)
+		_board(Vector3(-0.144, 0.071, 0), Vector3(0.008, 0.044, 0.259), 0.016)
+		_board(Vector3(-0.15, 0.074, 0), Vector3(0.005, 0.016, 0.076), 0.151)
+		_board(Vector3(-0.127, 0.106, 0), Vector3(0.061, 0.009, 0.339), 0.214)
+		# Sloping key bank and space bar on the investigator's side.
+		_board(Vector3(0.078, 0.05, 0), Vector3(0.113, 0.038, 0.29),
+				0.011, Basis(Vector3.BACK, -0.31))
+		for i in 3:
+			for j in 10:
+				_board(Vector3(0.044 + 0.034 * i, 0.084 - 0.011 * i, (j - 4.5) * 0.027),
+						Vector3(0.021, 0.012, 0.022), 0.084)
+		_board(Vector3(0.137, 0.055, 0), Vector3(0.017, 0.018, 0.151), 0.035)
+
+	func _platen() -> void:
+		var axis := Basis(Vector3.RIGHT, PI * 0.5)
+		# Long rubber roller on a bright shaft. Banded knobs and end cheeks.
+		_turn_profile(Vector3(-0.089, 0.147, 0), PackedVector2Array([Vector2(0.007, -0.203),
+				Vector2(0.007, -0.154), Vector2(0.03, -0.154), Vector2(0.03, 0.154),
+				Vector2(0.007, 0.154), Vector2(0.007, 0.203)]),
+				PackedFloat32Array([0.82, 0.61, 0.05, 0.31, 0.58]), 1.0, 0.31, axis)
+		_board(Vector3(-0.127, 0.12, 0), Vector3(0.023, 0.017, 0.339), 0.077)
+		for side in [-1.0, 1.0]:
+			var z := float(side)
+			_board(Vector3(-0.094, 0.142, z * 0.162), Vector3(0.081, 0.063, 0.017), 0.062)
+			var knob := Vector3(-0.089, 0.147, z * 0.207)
+			_turn_profile(knob, PackedVector2Array([Vector2(0.001, -0.018), Vector2(0.024, -0.018),
+					Vector2(0.024, -0.013), Vector2(0.024, 0.013), Vector2(0.024, 0.018),
+					Vector2(0.001, 0.018)]), PackedFloat32Array([0.12, 0.63, 0.09, 0.56, 0.12]), 1.0, 0.31, axis)
+			_board(Vector3(-0.149, 0.15, z * 0.087), Vector3(0.014, 0.052, 0.021), 0.116)
+			_board(Vector3(-0.149, 0.178, z * 0.087), Vector3(0.019, 0.012, 0.03), 0.38)
+		_board(Vector3(-0.146, 0.145, 0), Vector3(0.01, 0.008, 0.296), 0.246)
+		# Carriage return lever on the typist's left.
+		_board(Vector3(-0.098, 0.201, 0.206), Vector3(0.013, 0.012, 0.125),
+				0.27, Basis(Vector3.RIGHT, -0.63))
+		_board(Vector3(-0.098, 0.239, 0.272), Vector3(0.033, 0.022, 0.057), 0.043)
+
+	func _sheet() -> void:
+		# Blank reverse, rolling around the platen and curling at the free edge.
+		var bends := PackedVector2Array([Vector2(-0.09, 0.114), Vector2(-0.116, 0.128),
+				Vector2(-0.121, 0.15), Vector2(-0.128, 0.201), Vector2(-0.146, 0.276),
+				Vector2(-0.159, 0.306), Vector2(-0.17, 0.319)])
+		var tones := PackedFloat32Array([0.065, 0.13, 0.29, 0.42, 0.47, 0.56])
+		var half := Vector3.BACK * 0.108
+		for i in bends.size() - 1:
+			var p := Vector3(bends[i].x, bends[i].y, 0)
+			var q := Vector3(bends[i + 1].x, bends[i + 1].y, 0)
+			_quad(p - half, q - half, q + half, p + half, tones[i])
+
+	func _portrait() -> void:
+		_face(Vector3(-0.022, 0, 0), Vector3.BACK * 0.262, Vector3.UP * 0.342, 0.49)
+		_face(Vector3(-0.024, 0, 0), Vector3.BACK * 0.224, Vector3.UP * 0.303, 0.235)
+		for side in [-1, 1]:
+			_board(Vector3(-0.03, 0.346 * side, 0), Vector3(0.027, 0.028, 0.56), 0.035)
+			_board(Vector3(-0.03, 0, 0.266 * side), Vector3(0.027, 0.664, 0.028), 0.035)
+			_board(Vector3(-0.042, 0.331 * side, 0), Vector3(0.009, 0.007, 0.506), 0.195)
+			_board(Vector3(-0.042, 0, 0.251 * side), Vector3(0.009, 0.666, 0.007), 0.195)
+		# A flat, slightly turned silhouette. Each row gives height, left
+		# and right outlines, from the sloping shoulders to the crown.
+		var rows := PackedVector3Array([Vector3(-0.303, -0.222, 0.222), Vector3(-0.194, -0.221, 0.219),
+				Vector3(-0.142, -0.204, 0.194), Vector3(-0.117, -0.165, 0.148),
+				Vector3(-0.074, -0.076, 0.076), Vector3(-0.045, -0.053, 0.059),
+				Vector3(-0.003, -0.056, 0.063), Vector3(0.042, -0.081, 0.094),
+				Vector3(0.087, -0.094, 0.103), Vector3(0.149, -0.088, 0.103),
+				Vector3(0.201, -0.066, 0.089), Vector3(0.234, -0.029, 0.05),
+				Vector3(0.239, -0.006, 0.025)])
+		for i in rows.size() - 1:
+			var a := rows[i]
+			var b := rows[i + 1]
+			_quad(Vector3(-0.026, a.x, a.y), Vector3(-0.026, b.x, b.y),
+					Vector3(-0.026, b.x, b.z), Vector3(-0.026, a.x, a.z), 0.013)
+		for side in [-1, 1]:
+			var top := Vector3(-0.028, -0.057, 0.061 * side)
+			var tip := Vector3(-0.028, -0.112, 0.087 * side)
+			_triangle(top if side < 0 else tip, Vector3(-0.028, -0.124, 0),
+					tip if side < 0 else top, 0.151)

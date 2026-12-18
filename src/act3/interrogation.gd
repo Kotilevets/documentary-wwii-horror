@@ -16,6 +16,7 @@ extends Node
 
 signal question_asked(id: String)
 signal answered(id: String, outcome: String)
+signal typing
 signal revealed
 signal released
 signal failed
@@ -26,7 +27,8 @@ const ILLUSION_DETAIL := -0.34
 const ILLUSION_MISTAKE := 0.1
 const ILLUSION_SILENCE := 0.05
 const SUSPICION := {
-	"contradiction": 0.35, "suspicious": 0.3, "silence": 0.2, "timeout": 0.2, "consistent": -0.05,
+	"contradiction": 0.35, "suspicious": 0.3, "silence": 0.2, "timeout": 0.2,
+	"consistent": -0.05, "amended": 0.0,
 }
 ## A forged pass that does not hold up costs this much more on its question.
 const BAD_PASS_SUSPICION := 0.15
@@ -60,11 +62,19 @@ var is_revealed := false
 ## Outcomes in order, for tests and the end card.
 var outcomes: Array[String] = []
 
+var _questions: Array = []
+var _followed_up := false
+var _session := 0
+var _first_detail := ""
+var _thought_left := 0.0
+var _breath := 0.0
+var _took_breath := false
 var _waiting := true
 var _ui: CanvasLayer
+var _thought: Label
 var _line: Label
 var _bar: ColorRect
-var _bar_full := 520.0
+var _bar_full := 720.0
 var _answers: VBoxContainer
 
 
@@ -92,13 +102,34 @@ func details() -> Array[GazeTarget]:
 
 
 func questions() -> Array:
-	return data.get("questions", [])
+	return data.get("questions", []) if _questions.is_empty() else _questions
 
 
-func start(initial_suspicion: float, valid_pass: bool) -> void:
+func _prepare_questions(flaws: Array[String]) -> void:
+	_questions = (data.questions as Array).duplicate(true)
+	_followed_up = false
+	for index in _questions.size():
+		var q: Dictionary = _questions[index]
+		if q.id == "q_pass":
+			if flaws.has("missing"):
+				_questions[index] = data.variants.missing
+			else:
+				for key in ["route", "date", "stamp"]:
+					if flaws.has(key):
+						q.text = q.flaws[key]
+						break
+
+
+func start(initial_suspicion: float, flaws: Array[String]) -> void:
+	_session += 1
 	running = true
 	suspicion = clampf(initial_suspicion, 0.0, 0.95)
-	pass_valid = valid_pass
+	pass_valid = flaws.is_empty()
+	_prepare_questions(flaws)
+	_first_detail = ""
+	_thought.text = ""
+	_thought_left = 0.0
+	_breath = 0.0
 	illusion = 1.0
 	is_revealed = false
 	claims = {}
@@ -115,6 +146,9 @@ func start(initial_suspicion: float, valid_pass: bool) -> void:
 	PanicSystem.floor_level = ROOM_PANIC
 	PanicSystem.spike(0.3)
 	for d in details():
+		d.held = 0.0
+		d.done = false
+		d.looking = false
 		d.active = true
 	_ui.visible = true
 	_show_line(str(data.get("opening", "")))
@@ -124,11 +158,20 @@ func start(initial_suspicion: float, valid_pass: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	if not running or _waiting:
+	if not running:
 		return
+	if _thought_left > 0.0:
+		_thought_left = maxf(0.0, _thought_left - delta)
+		_thought.modulate.a = minf(1.0, _thought_left * 2.5)
+	if _waiting:
+		return
+	var rest := minf(_breath, delta)
+	_breath -= rest
+	delta -= rest
 	time_left -= delta
 	var q: Dictionary = questions()[q_index]
 	_bar.size.x = _bar_full * clampf(time_left / float(q.get("time", 8.0)), 0.0, 1.0)
+	_bar.color = Color("a4c7c1") if _breath > 0.0 else (Color("dc8c6e") if time_left < 3.0 else Color("d7c59f"))
 	if time_left < 3.0:
 		PanicSystem.apply_continuous(0.12, delta)
 	if time_left <= 0.0:
@@ -165,36 +208,43 @@ func answer(i: int) -> void:
 	if not running or _waiting:
 		return
 	var q: Dictionary = questions()[q_index]
+	if i < -1 or i >= q.answers.size():
+		return
+	_waiting = true
 	var outcome := evaluate(q, i)
-	if i >= 0:
-		claims.merge((q.answers[i] as Dictionary).get("claims", {}), true)
+	var option: Dictionary = q.answers[i] if i >= 0 else {}
+	claims.merge(option.get("claims", {}), true)
 	var add: float = SUSPICION[outcome]
 	if q.get("about_pass", false) and not pass_valid:
 		add += BAD_PASS_SUSPICION
 	suspicion = clampf(suspicion + add, 0.0, 1.0)
 	outcomes.append(outcome)
-	answered.emit(str(q.get("id", "")), outcome)
+	if suspicion < 1.0 and not _followed_up and option.has("follow_up"):
+		_questions.insert(q_index + 1, data.variants[option.follow_up])
+		_followed_up = true
 	match outcome:
 		"consistent":
 			_set_illusion(illusion + ILLUSION_CONSISTENT)
+		"amended":
+			_set_illusion(illusion + ILLUSION_CONSISTENT * 0.5)
 		"silence", "timeout":
 			_set_illusion(illusion + ILLUSION_SILENCE)
 			PanicSystem.spike(0.15)
 		_:
 			_set_illusion(illusion + ILLUSION_MISTAKE)
 			PanicSystem.spike(0.25)
-	_show_line(str((data.get("reactions", {}) as Dictionary).get(outcome, "")))
+	_show_line(str(option.get("reaction", data.reactions[outcome])))
 	_set_answers([])
-	_waiting = true
 	if typewriter != null:
 		_after(typing_delay, _type_answer)
 	if suspicion >= 1.0:
 		_after(pause_between, _fail)
 	else:
 		_after(pause_between, _next_question)
+	answered.emit(str(q.id), outcome)
 
 
-## "consistent", "contradiction", "suspicious", "silence" or "timeout".
+## A correction must name the exact disputed fact and restore its cover value.
 func evaluate(q: Dictionary, i: int) -> String:
 	if i < 0:
 		return "timeout"
@@ -205,12 +255,15 @@ func evaluate(q: Dictionary, i: int) -> String:
 		return "suspicious"
 	var legend: Dictionary = data.get("legend", {})
 	var said: Dictionary = a.get("claims", {})
+	var amended := false
 	for key in said:
 		if legend.has(key) and legend[key] != said[key]:
 			return "contradiction"
 		if claims.has(key) and claims[key] != said[key]:
-			return "contradiction"
-	return "consistent"
+			if key != a.get("amends", "") or not legend.has(key):
+				return "contradiction"
+			amended = true
+	return "amended" if amended else "consistent"
 
 
 func _next_question() -> void:
@@ -221,7 +274,20 @@ func _next_question() -> void:
 		_release()
 		return
 	var q: Dictionary = questions()[q_index]
+	if q.id == "q_name" and not claims.has("going_to"):
+		q.text = q.unmentioned_text
+	if q.id == "q_again":
+		if not claims.has("from"):
+			q.text = q.unanswered_text
+			q.answers[2] = {"text": "…", "silence": true}
+		elif claims["from"] != data.legend["from"]:
+			q = data.variants.village
+			_questions[q_index] = q
+		else:
+			q.answers[0].reaction = q.changed
 	time_left = float(q.get("time", 8.0))
+	_breath = 0.0
+	_took_breath = false
 	selected = 0
 	_show_line(str(q.get("text", "")))
 	var texts: Array[String] = []
@@ -233,11 +299,36 @@ func _next_question() -> void:
 	question_asked.emit(str(q.get("id", "")))
 
 
-func _on_detail_fixed(_t: GazeTarget) -> void:
+func _on_detail_fixed(target: GazeTarget) -> void:
 	if not running:
 		return
+	var key := str(target.name)
+	if _first_detail.is_empty():
+		_first_detail = key.to_lower()
+	var lines: Dictionary = data.anchors.get(key, {})
+	_thought.text = str(lines.get("ordinary", ""))
+	for memory in lines:
+		if GameState.memories.has(memory):
+			_thought.text = str(lines[memory])
+			break
+	_thought_left = 3.4
+	_thought.modulate.a = 1.0
+	if accepting_answers() and not _took_breath:
+		_breath = 2.0
+		_took_breath = true
 	PanicSystem.level = maxf(PanicSystem.level - 0.15, 0.0)
 	_set_illusion(illusion + ILLUSION_DETAIL)
+
+
+## Only the completed interview goes to the epilogue, never an arrest or a skip.
+func testimony_id() -> String:
+	if suspicion >= 1.0 or outcomes.is_empty() or outcomes.size() != questions().size():
+		return ""
+	if "amended" in outcomes:
+		return "corrected"
+	if "silence" in outcomes or "timeout" in outcomes:
+		return "quiet"
+	return _first_detail
 
 
 func _set_illusion(v: float) -> void:
@@ -285,21 +376,38 @@ func _finish() -> void:
 
 func _type_answer() -> void:
 	if running and typewriter != null:
+		typing.emit()
 		Sfx.play_at("typewriter_keys", typewriter.global_position)
 
 
 func _after(seconds: float, f: Callable) -> void:
-	get_tree().create_timer(seconds, false).timeout.connect(f)
+	get_tree().create_timer(seconds, false).timeout.connect(_if_current.bind(_session, f))
+
+
+func _if_current(session: int, f: Callable) -> void:
+	if running and session == _session:
+		f.call()
 
 
 # --- UI ------------------------------------------------------------------------
-# Subtitles at the bottom; no key hints: the options are chosen with the
-# movement/arrow keys and the interact action, or 1-3.
+# The interpreter and the boy's involuntary memory stay on separate lines.
 
 func _build_ui() -> void:
 	_ui = CanvasLayer.new()
 	_ui.layer = 9
 	add_child(_ui)
+	_thought = Label.new()
+	_thought.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_thought.offset_left = -500.0
+	_thought.offset_right = 500.0
+	_thought.offset_top = -374.0
+	_thought.offset_bottom = -324.0
+	_thought.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_thought.add_theme_font_size_override("font_size", 27)
+	_thought.add_theme_color_override("font_color", Color("c4e0da"))
+	_thought.add_theme_constant_override("outline_size", 7)
+	_thought.add_theme_color_override("font_outline_color", Color("161716"))
+	_ui.add_child(_thought)
 	var box := VBoxContainer.new()
 	box.anchor_left = 0.5
 	box.anchor_right = 0.5
@@ -307,14 +415,15 @@ func _build_ui() -> void:
 	box.anchor_bottom = 1.0
 	box.offset_left = -_bar_full * 0.5
 	box.offset_right = _bar_full * 0.5
-	box.offset_top = -250
-	box.offset_bottom = -40
-	box.add_theme_constant_override("separation", 10)
+	box.offset_top = -316
+	box.offset_bottom = -48
+	box.alignment = BoxContainer.ALIGNMENT_END
+	box.add_theme_constant_override("separation", 6)
 	_ui.add_child(box)
 	_line = Label.new()
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_line.add_theme_font_size_override("font_size", 30)
+	_line.add_theme_font_size_override("font_size", 32)
 	_line.add_theme_color_override("font_color", Color(0.92, 0.92, 0.9))
 	_line.add_theme_color_override("font_outline_color", Color.BLACK)
 	_line.add_theme_constant_override("outline_size", 6)
@@ -325,7 +434,7 @@ func _build_ui() -> void:
 	_bar = ColorRect.new()
 	_bar.color = Color(0.7, 0.7, 0.68, 0.8)
 	_bar.position = Vector2(0, 6)
-	_bar.size = Vector2(_bar_full, 3)
+	_bar.size = Vector2(_bar_full, 5)
 	track.add_child(_bar)
 	_answers = VBoxContainer.new()
 	_answers.add_theme_constant_override("separation", 4)
@@ -340,13 +449,17 @@ func _set_answers(texts: Array[String]) -> void:
 	for c in _answers.get_children():
 		_answers.remove_child(c)
 		c.queue_free()
-	for t in texts:
+	for index in texts.size():
 		var l := Label.new()
-		l.text = t
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 24)
-		l.add_theme_color_override("font_outline_color", Color.BLACK)
-		l.add_theme_constant_override("outline_size", 5)
+		l.text = texts[index]
+		l.set_meta("answer", texts[index])
+		l.add_theme_font_size_override("font_size", 26)
+		var paper := StyleBoxFlat.new()
+		paper.content_margin_left = 22
+		paper.content_margin_top = 6
+		paper.content_margin_bottom = 6
+		paper.border_width_left = 5
+		l.add_theme_stylebox_override("normal", paper)
 		_answers.add_child(l)
 	_bar.visible = not texts.is_empty()
 	_highlight()
@@ -355,5 +468,9 @@ func _set_answers(texts: Array[String]) -> void:
 func _highlight() -> void:
 	for i in _answers.get_child_count():
 		var l := _answers.get_child(i) as Label
-		l.add_theme_color_override("font_color",
-				Color(0.95, 0.95, 0.93) if i == selected else Color(0.5, 0.5, 0.49))
+		var paper := l.get_theme_stylebox("normal") as StyleBoxFlat
+		var chosen := i == selected
+		paper.bg_color = Color("302a20f2") if chosen else Color("100f0ece")
+		paper.border_color = Color("edcf91") if chosen else Color("49463d")
+		l.add_theme_color_override("font_color", Color("ffe6af") if chosen else Color("e4dfd4"))
+		l.text = ("%d    " % (i + 1) if GameState.flag("act1_hints") else "") + str(l.get_meta("answer"))

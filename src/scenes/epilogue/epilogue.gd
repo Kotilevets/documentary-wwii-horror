@@ -39,7 +39,8 @@ func _ready() -> void:
 	data = d if typeof(d) == TYPE_DICTIONARY else {}
 	_build()
 	if not replay_facts.is_empty():
-		lines = testimony(data, replay_facts.memories, replay_facts.scouted, replay_facts.album)
+		lines = testimony(data, replay_facts.memories, replay_facts.scouted, replay_facts.album,
+				replay_facts.get("interview"))
 		_pages = shown_lines()
 		_build_advance()
 		_next_page()
@@ -53,9 +54,8 @@ func _ready() -> void:
 	var available := GameState.collectible_documents()
 	_available = available.size()
 	_finds = known_finds(GameState.archive, available)
+	lines = testimony(data, GameState.memories, GameState.last_scouted, _finds, GameState.last_interview)
 	GameState.game_finished(_finds)
-	lines = testimony(data, GameState.memories, GameState.last_scouted, _finds)
-	GameState.last_scouted.clear()
 	_story = create_tween()
 	_pages = shown_lines()
 	for i in _pages.size():
@@ -77,7 +77,8 @@ static func known_finds(archive: Array, available: Array) -> Array[String]:
 	return result
 
 
-static func testimony(source: Dictionary, memories: Array, scouted: Array, album: Array) -> Array:
+static func testimony(source: Dictionary, memories: Array, scouted: Array, album: Array,
+		interview: Variant = null) -> Array:
 	var finds := known_finds(memories, album)
 	var seen := known_finds(scouted, ["Trucks", "Drums", "GunNest"])
 	var text := story_lines(source, seen.size(), finds.size(), finds)
@@ -90,6 +91,12 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 		text[0] = reports[key]
 	if finds.is_empty() and not album.is_empty() and source.has("past_archive"):
 		text[-1] = source.past_archive
+	# Prepend the three acts in reverse order, between the scout's report
+	# and the pages about the documents he brought back.
+	var note := GameState.interview_id(interview)
+	var office: Dictionary = source.get("interview", {})
+	if not note.is_empty() and office.has(note):
+		text.insert(1, office[note])
 	if memories.has(GameState.CROSSROADS_SEEN) and source.has("crossroads"):
 		text.insert(1, source.crossroads)
 	if memories.has(GameState.TOY_SEEN) and source.has("window_toy"):

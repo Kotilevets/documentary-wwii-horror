@@ -51,7 +51,66 @@ func _at_gate(level: Node3D, context: String) -> void:
 			and guard.visual.get_node("Helmet").visible, context + ": full panic cannot undo the reveal")
 
 
+## Drive a seated player through the actual question queue without waiting for
+## scene timers. Each run starts in its own office, as on a real retry.
+func _route(pass_id: String, choices: Array, extra: String, note: String) -> void:
+	GameState.start_fresh(2)
+	var level := _enter()
+	if not pass_id.is_empty():
+		level._on_pass_chosen(pass_id)
+	level._begin_interrogation(0.1, false)
+	var it := level.get_node("Interrogation") as Interrogation
+	var base := it.data.duplicate(true)
+	var ids: Array[String] = []
+	for pick in choices:
+		it._next_question()
+		if not it.accepting_answers():
+			break
+		var question: Dictionary = it.questions()[it.q_index]
+		ids.append(question.id)
+		if question.id == "q_pass":
+			var flaw: String = {"pass_a": "stamp", "pass_b": "date", "pass_d": "route"}.get(pass_id, "")
+			_check(question.text == question.flaws.get(flaw, base.questions[2].text), "the question names the actual flaw")
+		if question.id == "q_again" and choices.front() != 0:
+			_check(question.text == (it.data.variants.village.text if choices.front() == 1 else question.unanswered_text),
+					"the return question quotes only a village that was spoken")
+		var before := it.suspicion
+		it.answer(3)
+		_check(it.accepting_answers(), "an out of range choice cannot spend the question")
+		if pick == -1:
+			it._process(it.time_left + 0.1)
+		else:
+			it.answer(pick)
+		it.answer(0)
+		_check(it.outcomes.size() == ids.size(), "a second press cannot submit the next answer")
+		if it.outcomes.back() == "amended":
+			_check(is_equal_approx(before, it.suspicion), "correcting the record neither erases nor repeats the penalty")
+		if question.id == "q_missing" or (question.id == "q_pass" and not it.pass_valid):
+			var penalty := 0.1 if question.id == "q_pass" else -0.05
+			_check(is_equal_approx(it.suspicion, clampf(before + penalty, 0, 1)), "no forged-paper penalty for a missing pass")
+	_check(ids.size() == choices.size() and ids.size() <= 6 and ids.back() == "q_again"
+			and (extra.is_empty() or ids.has(extra)) and it.data == base, "branch stays local to the interview " + str(ids))
+	_check(it.testimony_id() == note and it.suspicion < 1.0, "testimony matches " + str(it.outcomes))
+	if note == "corrected":
+		_check(it.outcomes.count("amended") == 1, "only an explicit correction repairs the statement")
+	if pass_id == "":
+		_check(not ids.has("q_pass") and not it.claims.has("pass_from"), "no paper was produced or discussed")
+	it._release()
+	_check(level.interview_note == note, "release hands the interview to the act")
+	level.free()
+
+
 func _run() -> void:
+	_route("pass_c", [0, 0, 2, 2, 0, 1], "q_work", "corrected")
+	_route("pass_c", [0, 2, 0, 1, 0, 1], "q_walk", "corrected")
+	_route("pass_c", [0, 1, 1, 1, 0, 1], "q_paper", "corrected")
+	_route("pass_a", [1, 1, 2, 0, 1], "", "corrected")
+	_route("pass_b", [0, 1, 2, 0, 1], "", "")
+	_route("pass_d", [0, 1, 2, 0, 1], "", "")
+	_route("", [2, 1, 0, 0, 1], "q_missing", "quiet")
+	_route("pass_c", [-1, 1, 2, 0, 1], "", "quiet")
+	_route("pass_c", [1, 1, 2, 0, 0], "", "")
+	GameState.start_fresh(2)
 	GameState.memories.assign([GameState.RETURN_SEEN])
 	var level := _enter()
 	level._on_pass_chosen("pass_c")
@@ -64,6 +123,7 @@ func _run() -> void:
 	# Save at the release signal, before the live scene's stand-up tween.
 	level.interrogation.is_revealed = true
 	level.interrogation._release()
+	_check(level.interview_note.is_empty(), "a skipped interview cannot invent a memory")
 	level.free()
 	level = _resume_disk()
 	_at_gate(level, "disk")

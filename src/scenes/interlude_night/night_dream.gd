@@ -8,7 +8,8 @@ extends LevelBase
 ##   Every time he goes out through the сени, he is back in the room
 ##   (a blink), and the room is worse:
 ##   Stage 1: the sepia drains away, the ceiling is lower, a stool lies on
-##            the floor, the clock slows, a knock at the window.
+##            the floor, the clock slows, a knock at the window. If he saw
+##            the second search, he hears the boots leave and return instead.
 ##   Stage 2: the table is almost empty, a flare in the window, dogs.
 ##   Stage 3: the door is kicked in, as on the night of the invasion. The
 ##            сени behind it are lit; a figure stands in the doorway, black
@@ -34,6 +35,18 @@ const DOOR_POINT := Vector3(1.5, 1.2, -2.4)
 const TABLE_POINT := Vector3(-1.4, 0.9, 1.0)
 const HATCH_AT := Vector3(-0.4, 0, -1.2)
 const FIGURE_AT := Vector3(1.5, 0, -2.8)
+## Seconds, position along the passage, gain. The same turn on a heel
+## he heard in the izba. The pause belongs to the sound, never the player.
+const RETURN_STEPS := [
+	[0.45, Vector3(1.4, 0.1, -2.1), 0.9],
+	[0.91, Vector3(1.6, 0.1, -2.9), 0.7],
+	[1.36, Vector3(1.4, 0.1, -3.7), 0.55],
+	[2.94, Vector3(1.4, 0.1, -3.7), 0.8, "enemy_pivot"],
+	[3.42, Vector3(1.6, 0.1, -2.9), 0.7],
+	[3.89, Vector3(1.4, 0.1, -2.1), 0.85],
+	[4.42, Vector3(1.1, 0.1, -1.45), 0.95],
+	[4.98, Vector3(0.55, 0.1, -1.1), 1.0],
+]
 
 ## Seconds in the cellar before he wakes.
 @export var wake_after: float = 10.0
@@ -59,6 +72,9 @@ var _looping := false
 var _creak_in := 0.0
 var _t := 0.0
 var _sepia := false
+var _return_time := 0.0
+var _next_step := 0
+var _remembers_return := false
 
 
 func _start_story(full: bool) -> void:
@@ -83,6 +99,11 @@ func apply_stage(n: int) -> void:
 	_knocked = false
 	layout.set_ceiling(CEILINGS[n])
 	layout.set_table(n)
+	_remembers_return = GameState.memories.has(GameState.RETURN_SEEN)
+	layout.set_tracks(n if _remembers_return else 0)
+	if n <= 1:
+		_return_time = 0.0
+		_next_step = 0
 	layout.set_lamp(LAMP[n][0], LAMP[n][1])
 	(layout.clock as WallClock).stretch = CLOCK_STRETCH[n]
 	PanicSystem.floor_level = PANIC_FLOOR[n]
@@ -92,11 +113,13 @@ func apply_stage(n: int) -> void:
 		Perception.exit_safe_zone()
 	match n:
 		1:
-			_after(1.5, _sound.bind("door_knock", Vector3(-3.4, 1.5, 0)))
+			if not _remembers_return:
+				_after(1.5, _sound.bind("door_knock", Vector3(-3.4, 1.5, 0), n))
 		2:
 			layout.flare()
-			_after(0.8, _sound.bind("dog_bark", Vector3(-12, 0.6, 3)))
-			_after(2.6, _sound.bind("dog_bark", Vector3(-10, 0.6, -6)))
+			var delay := maxf(0.0, 5.0 - _return_time) if _remembers_return else 0.0
+			_after(delay + 0.8, _sound.bind("dog_bark", Vector3(-12, 0.6, 3), n))
+			_after(delay + 2.6, _sound.bind("dog_bark", Vector3(-10, 0.6, -6), n))
 		3:
 			_last_room()
 	stage_changed.emit(n)
@@ -128,9 +151,21 @@ func _after(seconds: float, f: Callable) -> void:
 	get_tree().create_timer(seconds, false).timeout.connect(f)
 
 
-func _sound(id: String, at: Vector3) -> void:
-	if not awake:
-		Sfx.play_at(id, at)
+func _sound(id: String, at: Vector3, room: int) -> void:
+	if not waking and not _looping and stage == room:
+		Sfx.play_at(id, at, 1.0, self)
+
+
+## If he runs straight through the passage, the return follows him into
+## the second room. Stop before the real figure starts walking.
+func _advance_return(delta: float) -> void:
+	if not _remembers_return or stage not in [1, 2] or _looping or waking:
+		return
+	_return_time += delta
+	while _next_step < RETURN_STEPS.size() and _return_time >= RETURN_STEPS[_next_step][0]:
+		var step: Array = RETURN_STEPS[_next_step]
+		_next_step += 1
+		Sfx.play_at(step[3] if step.size() > 3 else "step_boot_board", step[1], step[2], self)
 
 
 # --- the loop through the сени --------------------------------------------------
@@ -166,6 +201,7 @@ func _physics_process(delta: float) -> void:
 	if waking or stage < 0:
 		return
 	_stage_time += delta
+	_advance_return(delta)
 	if stage < 3 and not _knocked and _stage_time > knock_after:
 		_knocked = true
 		Sfx.play_at("door_knock", Vector3(1.5, 1.4, -7.8))
