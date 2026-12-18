@@ -61,10 +61,16 @@ def expected_files() -> list[str]:
             out.append(p.relative_to(ROOT).as_posix())
     # Imported sources become <path>.import and a compiled resource.
     for folder, pattern in (("assets/models", "*.glb"),
+                            ("assets/models/dust", "*.glb"),
                             ("assets/textures/pbr", "*/*.png"),
                             ("assets/textures/archive", "*.png")):
         for path in sorted((ROOT / folder).glob(pattern)):
             out.append(path.relative_to(ROOT).as_posix() + ".import")
+    # Each GLB requires its compiled scene as well as the import remap.
+    for model in sorted((ROOT / "assets/models/dust").glob("*.glb")):
+        source = model.relative_to(ROOT).as_posix()
+        key = hashlib.md5(("res://" + source).encode("utf-8"), usedforsecurity=False).hexdigest()
+        out.append(f".godot/imported/{model.name}-{key}.scn")
     return out
 
 

@@ -137,7 +137,7 @@ func _pickup(item: ItemData, pos: Vector3) -> void:
 
 func _ground() -> void:
 	_box(Vector3(120, 1, 200), Vector3(0, -0.5, -70), "ground")
-	_surface(_box(Vector3(4, 0.02, 170), Vector3(0, 0.01, -72), "road", false))
+	_surface(_box(Vector3(4, 0.02, 170), Vector3(0, 0.01, -72), "road", false)).set_meta(&"lane", true)
 	# Edges of the playable strip: dense forest west and east.
 	for z in range(12, -152, -3):
 		_cyl(0.35, 9.0, Vector3(-13 + (z % 2) * 0.6, 0, z), "bark")
@@ -160,7 +160,8 @@ func _burned_village() -> void:
 		for z in [-18.0, -26.0, -34.0, -42.0]:
 			var x: float = side * 7.5
 			# Only the stove and the chimney are left of each house.
-			_surface(_box(Vector3(5.5, 0.04, 4.5), Vector3(x, 0.02, z), "ash", false, 0.0, village))
+			var pad := _box(Vector3(5.5, 0.04, 4.5), Vector3(x, 0.02, z), "ash", false, 0.0, village)
+			_surface(pad).set_meta(&"ash_pad", true)
 			var stove := _box(Vector3(1.5, 1.1, 1.7), Vector3(x + side * 0.8, 0.55, z + 0.6), "brick", true, 0.0, village)
 			if side == -1 and z == MEMORY_HOUSE.z:
 				bread_at = _oven_mouth(stove)
@@ -386,7 +387,7 @@ func _gallows() -> void:
 	sight.position = Vector3(0, 2.2, 0.6)
 	g.add_child(sight)
 	# Crossroads.
-	_surface(_box(Vector3(60, 0.02, 4), Vector3(9, 0.01, -128), "road", false))
+	_surface(_box(Vector3(60, 0.02, 4), Vector3(9, 0.01, -128), "road", false)).set_meta(&"lane", true)
 
 
 ## Distant gunfire beyond the camp, east over the fields and north past the

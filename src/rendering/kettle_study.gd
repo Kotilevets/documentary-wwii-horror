@@ -1,9 +1,9 @@
 extends RefCounted
-## Editor-only study. Never preload a local reference into an export.
+## Optional kettle shared by the road and the interrogation room.
 ## Convert once per batch. Only vertices, normals and greys reach the level.
 
 const Props := preload("res://src/rendering/study_props.gd")
-const PATH := "res://assets/refs/dust/kettle.glb"
+const PATH := Props.DIR + "kettle.glb"
 const LIMIT := 2577  # The rest of Hearths needs 1519 of 4096 triangles.
 
 

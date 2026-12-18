@@ -1,6 +1,6 @@
 extends RefCounted
-## Local art studies only. Static batches contain no imported behaviour or
-## collision. The game never needs these references in an export.
+## Optional game assets. Only verified mesh data reaches the static batches.
+## Missing files retain the original procedural layout.
 
 const SIZES := {
 	"lantern": Vector3(0.202, 0.380, 0.150),
@@ -19,13 +19,13 @@ const SIZES := {
 	"flask": Vector3(0.154, 0.245, 0.087),
 }
 const LANTERN_CENTRE := 0.171
-const DIR := "res://assets/refs/dust/"
+const DIR := "res://assets/models/dust/"
 static var _cache: Dictionary = {}
 static var _falloff: Texture2D
 
 
 static func enabled() -> bool:
-	return OS.has_feature("editor") and not OS.get_cmdline_user_args().has("--stock-props")
+	return not OS.get_cmdline_user_args().has("--stock-props")
 
 
 static func place(parent: Node3D, key: String, base: Vector3, yaw := 0.0, size := 1.0) -> MeshInstance3D:

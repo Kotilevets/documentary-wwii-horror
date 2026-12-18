@@ -1,5 +1,5 @@
 extends RefCounted
-## Editor-only layout pieces. A physical object and its visible mesh are
+## Optional layout pieces. A physical object and its visible mesh are
 ## installed together, before RuntimeNavRegion collects static geometry.
 ## They outlive the optional grass and small props, as do the original walls.
 
@@ -15,6 +15,7 @@ const SIZES := {
 const WOOD := """
 shader_type spatial;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D mottling : repeat_enable, filter_linear_mipmap;
 uniform float worn;
 uniform float fill;
 varying float returned;
@@ -31,10 +32,15 @@ void fragment() {
 	float fibre = texture(grain, vec2(0.017, 0.048) + vec2(0.093, 0.77) * fold).r;
 	float wood = clamp(1.0 - 2.0 * UV2.x, 0.0, 1.0);
 	float detail = mix(1.0, clamp(0.17 + 2.16 * fibre, 0.47, 1.49), wood);
-	float base = local.y + 0.028 * sin(local.x * 17.0 + local.z * 12.0);
-	float age = mix(1.0 - worn, 1.0, smoothstep(0.0, 0.36, base));
+	vec2 surface = vec2(local.x + local.z*0.83, local.y + local.z*0.27);
+	vec3 drip = texture(mottling, surface*vec2(0.195, 0.029)).rgb;
+	vec3 speck = texture(mottling, surface*0.47).rgb;
+	float base = local.y - 0.22 * (drip.g - 0.4) - 0.11 * (speck.r - 0.5);
+	float age = mix(0.94 - worn, 1.0, smoothstep(0.0, 0.43, base));
+	float scuff = smoothstep(0.48, 0.83, 0.67*drip.r + 0.33*speck.g);
+	age *= 1.0 - worn * wood * scuff * 0.96;
 	ALBEDO = COLOR.rgb * detail * age;
-	ROUGHNESS = clamp(UV2.y, 0.38, 0.96);
+	ROUGHNESS = clamp(UV2.y - 0.17 * (1.0 - age) + (speck.b-0.5) * 0.09, 0.38, 0.96);
 	METALLIC = UV2.x * 0.48;
 	SPECULAR = 0.24;
 	EMISSION = ALBEDO * fill * returned * smoothstep(0.0, 0.052, local.y);
@@ -138,6 +144,7 @@ static func _prepare(key: String) -> Dictionary:
 		_shader.code = WOOD
 	var finish := ShaderMaterial.new()
 	finish.shader = _shader
+	finish.set_shader_parameter("mottling", preload("res://src/rendering/road_wear.gd").noise_tile())
 	finish.set_shader_parameter("grain", load("res://assets/textures/procedural/planks_albedo.png"))
 	finish.set_shader_parameter("worn", 0.56 if key == "ruin" else 0.29)
 	finish.set_shader_parameter("fill", 0.27 if key in ["well", "ruin"] else 0.19)

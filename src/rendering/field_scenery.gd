@@ -4,6 +4,9 @@ extends Node3D
 ## Wind clocks belong to the level so they stop during a pause.
 
 const Hamlet := preload("res://src/rendering/hamlet.gd")
+const RoadWear := preload("res://src/rendering/road_wear.gd")
+const Verge := preload("res://src/rendering/verge.gd")
+const GroundDetails := preload("res://src/rendering/ground_details.gd")
 
 const BEND := """
 shader_type spatial;
@@ -95,6 +98,10 @@ var _drift: MultiMeshInstance3D
 var _act := -1
 var _elapsed := 0.0
 var _rng := RandomNumberGenerator.new()
+var _lanes: Array[CSGBox3D] = []
+var _track: ShaderMaterial
+var _pads: Array[CSGBox3D] = []
+var _ash: ShaderMaterial
 
 
 func attach(level: LevelBase) -> void:
@@ -112,6 +119,10 @@ func _apply_settings() -> void:
 	visible = GameState.flag("scenery")
 	if visible and _grass == null:
 		_plant()
+	for lane in _lanes:
+		lane.material_override = _track if visible else null
+	for pad in _pads:
+		pad.material_override = _ash if visible else null
 	var moving := visible and not GameState.flag("reduce_motion")
 	if _drift != null:
 		_drift.visible = moving
@@ -138,6 +149,24 @@ func _process(delta: float) -> void:
 		_wind.set_shader_parameter("seconds", _elapsed)
 
 
+func _prepare_road() -> void:
+	var level := get_parent()
+	if _act == 0:
+		_lanes.append(level.get_node("Road") as CSGBox3D)
+	else:
+		for child in level.get_node("Layout").get_children():
+			if child is CSGBox3D and child.has_meta(&"lane"):
+				_lanes.append(child)
+	if _lanes.is_empty():
+		return
+	var main := _lanes[0]
+	_track = RoadWear.make(main.material as StandardMaterial3D, main.position.x,
+			main.size.x * 0.5, 11.0 + _act * 7.0)
+	if _lanes.size() == 2:
+		var cross := _lanes[1]
+		RoadWear.crossing(_track, cross.position.z, cross.size.z * 0.5)
+
+
 func _plant() -> void:
 	if _tuft == null:
 		_tuft = _make_tuft()
@@ -149,6 +178,16 @@ func _plant() -> void:
 	var layout := "Forest" if _act == 0 else "Layout"
 	_crowns = get_parent().get_node_or_null(layout + "/ForestCrowns") as Node3D
 	Hamlet.new().attach(self, _act)
+	_prepare_road()
+	if _act == 1:
+		for child in get_parent().get_node("Layout/BurnedVillage").get_children():
+			if child is CSGBox3D and child.has_meta(&"ash_pad"):
+				_pads.append(child)
+		if not _pads.is_empty():
+			var size := _pads[0].size
+			_ash = GroundDetails.ash_material(Vector2(size.x, size.z) * 0.5)
+	GroundDetails.new().attach(self, _act)
+	Verge.attach(self, _act)
 	match _act:
 		0:
 			_chimney_smoke()

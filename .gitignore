@@ -29,3 +29,6 @@ __pycache__/
 # References without a clear licence (CLAUDE.md, 6.5): kept locally
 /assets/refs/*
 !/assets/refs/.gitkeep
+
+# Local game assets. Permission for the project is recorded in ASSETS_AND_REFS.
+/assets/models/dust/
