@@ -203,20 +203,39 @@ func _profile_checks() -> void:
 	GameState.resume_entrance(1)
 	GameState.act_started(road)
 	GameState.save_run(road, 1, {"index": 1, "marker": "Field"}, {}, {})
-	GameState.carry_forward(1, [doc], {"saw_crossroads": true})
+	GameState.carry_forward(1, [doc], {"saw_crossroads": true, "saw_toy": true})
 	GameState.act_reached(post)
 	GameState.save_run(post, 1, {"index": -1, "marker": "Garrison"},
 			{"stage": "GARRISON", "pass": "pass_c", "scouted": ["Trucks"]}, {})
 	GameState.load_progress()
-	check(GameState.memories.size() == 4 and GameState.memories.has(GameState.CROSSROADS_SEEN)
+	check(GameState.memories.size() == 5 and GameState.memories.has(GameState.CROSSROADS_SEEN)
+			and GameState.memories.has(GameState.TOY_SEEN)
 			and GameState.memories.has(doc) and GameState._checkpoint_for(0).story.saw_return
 			and GameState._checkpoint_for(1).memories.size() == 2 and not GameState.has_entrance(1)
 			and not GameState.has_entrance(2), "each completed act carries only its own prior memories")
 	var broken := GameState.run.duplicate(true)
 	broken.story["pass"] = "pass_d"
 	check(GameState.sanitize({"run": broken}, []).run.is_empty(), "a rejected pass cannot restore a garrison checkpoint")
-	check(GameState._clean_memories([order, order, "bad", 1, doc, GameState.CROSSROADS_SEEN], 1) == [order],
+	check(GameState._clean_memories([order, order, "bad", 1, doc, GameState.CROSSROADS_SEEN, GameState.TOY_SEEN], 1) == [order],
 			"road saves reject duplicates, bad ids and memories of later events")
+	var legacy := GameState.read_progress(GameState.save_path) as Dictionary
+	legacy.finished = true
+	legacy.erase("epilogue")
+	check(GameState.sanitize(legacy, []).epilogue.is_empty(), "a legacy completion has no guessed ending")
+	for malformed in [null, 1, [], {"album": [], "memories": [], "scouted": "bad"},
+			{"album": [], "memories": [order], "scouted": []},
+			{"album": [], "memories": [], "scouted": ["Trucks", "Trucks"]},
+			{"album": [], "memories": [], "scouted": ["unknown"]}]:
+		legacy.epilogue = malformed
+		clean = GameState.sanitize(legacy, [])
+		check(clean.epilogue.is_empty() and clean.finished and clean.run.scene == post,
+				"an invalid ending cannot replace a checkpoint or introduce false memories")
+	GameState.memories.clear()
+	GameState.game_finished([])
+	GameState._on_document_collected("act1_registration_notice")
+	GameState.load_progress()
+	check(not GameState.last_epilogue.is_empty() and GameState.last_epilogue.album.is_empty(),
+			"a later discovery cannot turn the original empty ending into a different page")
 	GameState.reset()
 	GameState.save()
 
@@ -230,6 +249,7 @@ func _run() -> void:
 	check(await wait_scene(MENU), "the main menu opens")
 	var menu := get_tree().current_scene
 	check(not menu.continue_button.visible, "a first start offers no «Продолжить»")
+	check(not menu.epilogue_button.visible, "a new profile has no epilogue to reread")
 	for button in menu.act_buttons:
 		check(not button.disabled, "all acts are accessible before the first playthrough")
 	var stamp := menu.get_node_or_null("BuildStamp") as Label
@@ -382,6 +402,7 @@ func _run() -> void:
 			level.slice_finished.connect(func() -> void: card[0] = true)
 			var sight := level.get_node("Layout/Gallows/Sight") as DreadSight
 			sight.seen = true
+			level.set("saw_toy", true)
 			level._on_reached_forest()
 			sight.seen = false  # only the state at the instant of finishing counts
 			var t0 := Time.get_ticks_msec()
@@ -426,7 +447,8 @@ func _run() -> void:
 	check(await wait_scene(EPILOGUE), "after Act III comes the epilogue", current_path())
 	check(GameState.finished and GameState.reached == GameState.ACTS.size(), "the game is marked finished")
 	var ep := get_tree().current_scene
-	check(ep.lines.has(ep.data.crossroads) and not ep.lines.has(ep.data.cellar)
+	var completed_pages: Array = ep._pages.duplicate()
+	check(ep.lines.has(ep.data.crossroads) and ep.lines.has(ep.data.window_toy) and not ep.lines.has(ep.data.cellar)
 			and ep.lines.front() == ep.data.reports.Trucks and ep.lines.back() == ep.data.past_archive,
 			"the live ending remembers only this road, this report and the old album notice")
 	ep.show_summary()
@@ -459,14 +481,59 @@ func _run() -> void:
 	var returned := get_tree().current_scene as LevelBase
 	check(returned.resumed and returned.checkpoint_index == 1 and GameState.last_act == 1
 			and GameState.has_resumable_run() and GameState.finished, "returning to the field preserves the ending")
+	GameState._on_document_collected("act1_registration_notice")
+	GameState.load_progress()
 	PauseMenu.open()
 	PauseMenu.to_main_menu()
 	check(await wait_scene(MENU), "back to the menu from a different act's checkpoint")
 	menu = get_tree().current_scene
+	var before_read := FileAccess.get_file_as_string(GameState.save_path)
+	var active := GameState.run.duplicate(true)
+	var prior := GameState.memories.duplicate()
+	check(menu.epilogue_button.is_visible_in_tree() and menu.get_global_rect().encloses(menu._main.get_global_rect())
+			and not menu._main.get_global_rect().intersects(menu._save_notice.get_global_rect()),
+			"the replay button fits the completed menu above save warnings")
+	menu.epilogue_button.pressed.emit()
+	var reader := menu._replay as Control
+	check(reader != null and not menu._main.visible and reader._pages == completed_pages,
+			"reopening after a restart uses the completed account and its original album")
+	if reader != null:
+		for i in completed_pages.size():
+			check(reader._line.text == completed_pages[i] and reader._advance.has_focus(),
+					"the saved ending keeps page %d and the controller focus" % i)
+			reader._advance.pressed.emit()
+		await get_tree().process_frame
+		menu.epilogue_button.pressed.emit()
+		var leave := InputEventAction.new()
+		leave.action = &"ui_cancel"
+		leave.pressed = true
+		menu._replay._unhandled_input(leave)
+		check(menu._replay == null and menu.epilogue_button.has_focus() and menu._main.visible
+				and GameState.run == active and GameState.memories == prior and GameState.last_act == 1
+				and before_read == FileAccess.get_file_as_string(GameState.save_path),
+				"finishing or cancelling the reader keeps the active field save unchanged")
 
 	# From an act back to the menu through the pause.
 	menu.start_act(1)
 	check(await wait_scene(GameState.ACTS[1].scene), "an act chosen from the menu loads")
+	var road := get_tree().current_scene as LevelBase
+	check(road.retry_note.is_empty(), "a manual start has no message from an earlier attempt")
+	var old_road := road.get_instance_id()
+	road.save_checkpoint(1)
+	var saved_road := GameState.run.duplicate(true)
+	road._on_mine(null)
+	check(await wait_scene(GameState.ACTS[1].scene, 20.0, old_road),
+			"the mine cut returns to a new instance of the road")
+	road = get_tree().current_scene as LevelBase
+	PauseMenu.open()
+	check(road.resumed and road.checkpoint_index == 1 and PauseMenu._retry.is_visible_in_tree()
+			and PauseMenu._retry.text.contains("растяжка") and GameState.run == saved_road,
+			"the retry advice arrives on the restored road without changing the saved field")
+	PauseMenu._restart.pressed.emit()
+	PauseMenu._accept.pressed.emit()
+	check(await wait_scene(GameState.ACTS[1].scene, 20.0, road.get_instance_id()),
+			"the player may still restart after a mine")
+	check(get_tree().current_scene.retry_note.is_empty(), "a restart never carries over the previous retry advice")
 	PauseMenu.open()
 	PauseMenu._menu.pressed.emit()
 	check(PauseMenu._confirm.visible and get_tree().paused and not PauseMenu._accept.has_focus()

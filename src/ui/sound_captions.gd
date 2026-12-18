@@ -1,0 +1,136 @@
+extends Control
+## A description of an event already emitted by the sound bank. No polling of
+## enemies, no tracking after a step, no separation of real and phantom steps.
+const Palette := preload("res://src/ui/breath_meter.gd")
+const LIFE := 1.65
+const HEIGHT := 44.0
+const FONT_SIZE := 24
+# Caption, family (repeated sounds share a line), range in metres, priority.
+const CUES := {
+	"step_boot": ["Шаги", "steps", 12, 1],
+	"step_player": ["Шаги", "steps", 12, 1],
+	"step_boot_board": ["Шаги по доскам", "steps", 12, 1],
+	"step_player_board": ["Шаги по доскам", "steps", 12, 1],
+	"floor_creak": ["Скрип половицы", "steps", 9, 1],
+	"enemy_pivot": ["Шорох подошв", "steps", 9, 1],
+	"enemy_break_run": ["Бег", "steps", 18, 3],
+	"step_paw": ["Стук когтей", "dog", 7, 1],
+	"dog_sniff": ["Собака принюхивается", "dog", 9, 2],
+	"dog_whine": ["Скулёж", "dog", 16, 2],
+	"dog_bark": ["Лай", "dog", 42, 3],
+	"door_knock": ["Стук в дверь", "door", 24, 3],
+	"door_kick": ["Удар в дверь", "door", 28, 4],
+	"door_creak": ["Скрип двери", "door", 10, 1],
+	"door_hit": ["Хлопок двери", "door", 12, 2],
+	"engine_far": ["Гул мотора", "outside", 90, 1],
+	"gunshot_far": ["Далёкий выстрел", "outside", 500, 1],
+	"gunfire_burst_far": ["Далёкая очередь", "outside", 500, 1],
+	"flare_launch": ["Свист ракеты", "outside", 120, 3],
+	"de_speech": ["Немецкая речь", "voice", 17, 2],
+	"de_door": ["Крик по-немецки", "voice", 22, 3],
+	"de_shout": ["Крик по-немецки", "voice", 30, 3],
+	"polizei_speech": ["Голос", "voice", 17, 2],
+	"polizei_shout": ["Окрик", "voice", 30, 3],
+}
+
+var level: LevelBase
+var lines: Array[Dictionary] = []
+
+
+func attach(scene: LevelBase) -> void:
+	level = scene
+	name = "Sounds"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+	scene.get_node("ActGuide").add_child(self)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Sfx.played.connect(_heard)
+
+
+func _allowed() -> bool:
+	if not GameState.flag("sound_captions") or get_tree().paused or not level.echo_allowed():
+		return false
+	var boy := level.player
+	return is_instance_valid(boy) and not boy.is_input_locked() and not boy.is_seated \
+			and not boy.archive_ui.is_open and not TraumaEcho.showing_in(get_tree())
+
+
+func _heard(id: String, source: AudioStreamPlayer3D) -> void:
+	if not CUES.has(id) or not _allowed() or not Sfx.is_world_bus(source.bus):
+		return
+	var spec: Array = CUES[id]
+	var ear := level.player.camera.global_transform
+	var offset := source.global_position - ear.origin
+	var far := minf(spec[2], source.max_distance) if source.max_distance > 0 else float(spec[2])
+	# Don't expose distant patrols through walls. Muting the audio output
+	# deliberately leaves captions available to players without sound.
+	var muffled := source.bus == Sfx.OCCLUDED_BUS
+	if offset.length() > far * (0.55 if muffled else 1.0) or source.volume_db < -48.0:
+		return
+	var direction := _direction(ear.basis, offset)
+	if muffled:
+		direction = "приглушённо"
+	elif id == "step_boot_board" and level.player.is_hidden \
+			and level.player.current_hide_spot.under_floor and offset.length() < 1.7:
+		direction = "над головой"
+	_add_line(spec, direction)
+
+
+static func _direction(ear: Basis, offset: Vector3) -> String:
+	var flat := Vector2(offset.x, offset.z)
+	if flat.length_squared() < 1.0:
+		return "рядом"
+	var right := Vector2(ear.x.x, ear.x.z).normalized()
+	var side := right.dot(flat.normalized())
+	if absf(side) > 0.62:
+		return "справа" if side > 0 else "слева"
+	return "позади" if right.cross(flat) > 0 else "впереди"
+
+
+func _add_line(spec: Array, direction: String) -> void:
+	var slot := -1
+	for i in lines.size():
+		if lines[i].family == spec[1]:
+			slot = i
+			break
+	if slot == -1 and lines.size() == 2:
+		slot = 0 if lines[0].priority <= lines[1].priority else 1
+	if slot >= 0 and lines[slot].priority > spec[3]:
+		return
+	var row := {"text": "%s   ·   %s" % [spec[0], direction], "family": spec[1],
+			"priority": spec[3], "left": LIFE}
+	if slot < 0:
+		lines.append(row)
+	else:
+		# A run of footfalls should read as one phrase, even near a sector boundary.
+		if lines[slot].family == row.family and lines[slot].priority == row.priority \
+				and lines[slot].left > LIFE - 0.48 and lines[slot].text != row.text:
+			return
+		lines[slot] = row
+	show()
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if lines.is_empty():
+		return
+	if not _allowed():
+		lines.clear()
+	else:
+		for i in range(lines.size() - 1, -1, -1):
+			lines[i].left -= delta
+			if lines[i].left <= 0.0:
+				lines.remove_at(i)
+	visible = not lines.is_empty()
+	queue_redraw()
+
+
+func _draw() -> void:
+	var font := ThemeDB.fallback_font
+	for i in lines.size():
+		var line := str(lines[i].text)
+		var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+		var at := Vector2(48, size.y - 54 - HEIGHT - i * (HEIGHT + 6))
+		draw_rect(Rect2(at, Vector2(width + 36, HEIGHT)), Palette.INK)
+		draw_string(font, at + Vector2(18, 30), line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Palette.PAPER)

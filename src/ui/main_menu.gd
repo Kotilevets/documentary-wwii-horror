@@ -27,6 +27,8 @@ var _pending_act := -1
 var _save_notice: Label
 var continue_button: Button
 var archive_button: Button
+var epilogue_button: Button
+var _replay: Control
 var act_buttons: Array[Button] = []
 var checkpoint_buttons: Array[Button] = []
 var entrance_buttons: Dictionary = {}
@@ -65,6 +67,8 @@ func wants_brightness_check() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _replay != null:
+		return
 	if event.is_action_pressed("ui_cancel") and not _main.visible and not _archive.is_open:
 		if _music_panel.visible:
 			_music_panel._back()
@@ -152,6 +156,27 @@ func _resume_act(i: int) -> void:
 		_save_notice.show()
 
 
+## A modal reader keeps the same menu, profile and Continue target alive.
+func _read_epilogue() -> void:
+	if _replay != null or GameState.last_epilogue.is_empty() or not _main.visible:
+		return
+	_main.hide()
+	_save_notice.hide()
+	var reader := preload("res://src/scenes/epilogue/epilogue.tscn").instantiate()
+	reader.replay_facts = GameState.last_epilogue
+	reader.reading_closed.connect(_close_epilogue)
+	_replay = reader
+	add_child(reader)
+
+
+func _close_epilogue() -> void:
+	_replay.hide()
+	_replay.queue_free()
+	_replay = null
+	_show(_main)
+	epilogue_button.grab_focus()
+
+
 func _build() -> void:
 	var paper := MenuStyle.backdrop()
 	_film = paper.material as ShaderMaterial
@@ -208,6 +233,12 @@ func _build() -> void:
 	archive_button.disabled = GameState.archive.is_empty()
 	archive_button.pressed.connect(func() -> void: _archive.open_journal())
 	_main.add_child(archive_button)
+	epilogue_button = MenuStyle.button("Перечитать эпилог")
+	epilogue_button.visible = not GameState.last_epilogue.is_empty()
+	epilogue_button.pressed.connect(_read_epilogue)
+	_main.add_child(epilogue_button)
+	if epilogue_button.visible:
+		_main.position.y = 350
 	var settings := MenuStyle.button("Настройки")
 	settings.pressed.connect(func() -> void: _show(_settings))
 	_main.add_child(settings)

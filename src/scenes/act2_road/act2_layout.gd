@@ -189,20 +189,9 @@ func _burned_village() -> void:
 	var focus := Marker3D.new()
 	focus.position = Vector3(0, 1.3, 0)
 	mem.add_child(focus)
-	var ghost := Node3D.new()
-	var walls := MeshInstance3D.new()
-	var wm := BoxMesh.new()
-	wm.size = Vector3(5.0, 2.6, 4.0)
-	walls.mesh = wm
-	walls.position = Vector3(0, 1.3, 0)
-	ghost.add_child(walls)
-	var roof := MeshInstance3D.new()
-	var rm := PrismMesh.new()
-	rm.size = Vector3(4.4, 1.5, 5.6)
-	roof.mesh = rm
-	roof.position = Vector3(0, 3.35, 0)
-	roof.rotation.y = PI * 0.5
-	ghost.add_child(roof)
+	var ghost := preload("res://src/rendering/hamlet.gd").new().remembered_house()
+	mem.use_tones = true
+	mem.half_footprint = Vector2(2.85, 2.52)
 	mem.add_child(ghost)
 	var shape := CollisionShape3D.new()
 	var bs := BoxShape3D.new()

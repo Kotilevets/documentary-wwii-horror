@@ -6,6 +6,11 @@ extends Control
 
 const DATA_PATH := "res://assets/data/epilogue.json"
 
+signal reading_closed
+
+## Set before entering the tree only when opened as a reader in the menu.
+var replay_facts: Dictionary = {}
+
 @export var line_time: float = 5.0
 ## Tests point this elsewhere.
 var data_path := DATA_PATH
@@ -29,22 +34,28 @@ var _available := 0
 
 
 func _ready() -> void:
-	GameState.log_scene(self)
-	get_tree().paused = false
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	if not Player.is_scripted_run():
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	GameState.game_finished()
 	var d = JSON.parse_string(FileAccess.get_file_as_string(data_path))
 	data = d if typeof(d) == TYPE_DICTIONARY else {}
+	_build()
+	if not replay_facts.is_empty():
+		lines = testimony(data, replay_facts.memories, replay_facts.scouted, replay_facts.album)
+		_pages = shown_lines()
+		_build_advance()
+		_next_page()
+		return
+	GameState.log_scene(self)
+	get_tree().paused = false
+	if not Player.is_scripted_run():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	# The museum persists. A new playthrough must not make him testify to
 	# something he never saw, even when the album is complete.
 	var available := GameState.collectible_documents()
 	_available = available.size()
 	_finds = known_finds(GameState.archive, available)
+	GameState.game_finished(_finds)
 	lines = testimony(data, GameState.memories, GameState.last_scouted, _finds)
 	GameState.last_scouted.clear()
-	_build()
 	_story = create_tween()
 	_pages = shown_lines()
 	for i in _pages.size():
@@ -81,6 +92,8 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 		text[-1] = source.past_archive
 	if memories.has(GameState.CROSSROADS_SEEN) and source.has("crossroads"):
 		text.insert(1, source.crossroads)
+	if memories.has(GameState.TOY_SEEN) and source.has("window_toy"):
+		text.insert(1, source.window_toy)
 	if memories.has(GameState.RETURN_SEEN) and source.has("cellar"):
 		text.insert(1, source.cellar)
 	return text
@@ -156,11 +169,7 @@ func show_summary() -> void:
 		_reread = MenuStyle.button("Перечитать эпилог", 30)
 		_reread.pressed.connect(_next_page)
 		_summary.add_child(_reread)
-		_advance = MenuStyle.button("", 27)
-		_advance.position = Vector2(700, 740)
-		_advance.pressed.connect(_next_page)
-		_advance.hide()
-		add_child(_advance)
+		_build_advance()
 	if not _finds.is_empty():
 		_to_archive = MenuStyle.button("Перелистать архив", 30)
 		_to_archive.pressed.connect(_open_archive)
@@ -170,6 +179,14 @@ func show_summary() -> void:
 	_summary.add_child(_to_menu)
 	_summary.visible = true
 	_to_menu.grab_focus()
+
+
+func _build_advance() -> void:
+	_advance = MenuStyle.button("", 27)
+	_advance.position = Vector2(700, 740)
+	_advance.pressed.connect(_next_page)
+	_advance.hide()
+	add_child(_advance)
 
 
 ## Read at the player's pace after the timed sequence (including a skip).
@@ -183,7 +200,8 @@ func _next_page() -> void:
 	_set_line(str(_pages[_page]), _page)
 	_line.modulate.a = 1.0
 	_line.show()
-	var action := "К итогам" if _page + 1 == _pages.size() else "Дальше"
+	var finish := "К итогам" if replay_facts.is_empty() else "В главное меню"
+	var action := finish if _page + 1 == _pages.size() else "Дальше"
 	MenuStyle.set_text(_advance, "%d / %d     %s" % [_page + 1, _pages.size(), action])
 	_advance.show()
 	_advance.grab_focus()
@@ -193,6 +211,9 @@ func _finish_reading() -> void:
 	_page = -1
 	_line.hide()
 	_advance.hide()
+	if not replay_facts.is_empty():
+		reading_closed.emit()
+		return
 	_summary.show()
 	_reread.grab_focus()
 

@@ -97,6 +97,8 @@ var _pickup_nodes := {}
 var resumed := false
 ## This load is a reload after capture in the opening (_retry_opening).
 var again := false
+## Only the new scene of an automatic retry receives a note. Never saved.
+var retry_note := ""
 ## The forest is not a finish line: the slice ends only after this many
 ## seconds in the forest with no enemy alerted or suspicious.
 @export var forest_calm_needed: float = 4.0
@@ -166,6 +168,7 @@ func _ready() -> void:
 	if GameState.act_index(scene_file_path) >= 0:
 		SceneMusic.score(self)
 		preload("res://src/ui/field_guide.gd").new().attach(self)
+		preload("res://src/ui/sound_captions.gd").new().attach(self)
 		preload("res://src/rendering/field_scenery.gd").new().attach(self)
 		preload("res://src/player/reach_gesture.gd").new().attach(player)
 	_reset_ground()
@@ -489,12 +492,15 @@ func _on_caught(enemy: Enemy) -> void:
 	_log_failure("caught", "by %s (%s, %d m)" % [enemy.name, enemy.noticed_how, roundi(enemy.noticed_dist)])
 	_resume_after_intro = _restarts_at_checkpoint()
 	_retry_opening = not _resume_after_intro and _retries_opening()
+	var reason := enemy.noticed_how
+	if reason == "heard" and player.is_hidden:
+		reason = "heard_hidden"
 	player.seized_by(enemy)
 	var t := create_tween()
 	t.tween_interval(SEIZE_HOLD)
 	t.tween_callback(cut_to_black)
 	t.tween_interval(BLACK_HOLD)
-	t.tween_callback(get_tree().reload_current_scene)
+	t.tween_callback(_retry_after_failure.bind(reason))
 
 
 ## The cut after a capture: black at once, the world muffled almost to
@@ -530,7 +536,43 @@ func _on_mine(mine: TripwireMine) -> void:
 	Sfx.play_at("ear_ring", player.camera.global_position)
 	var t := create_tween()
 	t.tween_interval(3.0)
-	t.tween_callback(get_tree().reload_current_scene)
+	t.tween_callback(_retry_after_failure.bind("mine"))
+
+
+func _retry_after_failure(reason: String) -> void:
+	# Manual exits cancel the tween. Wait for a successful automatic reload,
+	# bind only strings to the long-lived menu and consume the very next scene.
+	var tree := get_tree()
+	var path := scene_file_path
+	var offer := GameState.flag("act1_hints") and GameState.act_index(path) in [0, 1]
+	if tree.reload_current_scene() == OK and offer:
+		tree.scene_changed.connect(PauseMenu.retry_loaded.bind(path, reason), CONNECT_ONE_SHOT)
+
+
+## Enemy.noticed_how records what first raised suspicion. It cannot say
+## exactly which footstep or breath led to the final capture.
+func accept_retry(origin: String, reason: String) -> void:
+	if origin != scene_file_path or GameState.act_index(origin) not in [0, 1]:
+		return
+	match reason:
+		"mine":
+			retry_note = "Сработала растяжка. Присядьте и ищите тонкую нить между колышками."
+		"seen":
+			retry_note = "Вас заметили. Перед выходом из укрытия дождитесь, пока патруль отвернётся."
+		"heard_hidden":
+			retry_note = "Вас услышали. В укрытии делайте короткий вдох в такт сердцу."
+		"heard", "noise":
+			retry_note = "Внимание привлёк шум. Пригнувшись, вы идёте тише."
+		"dog":
+			retry_note = "Патруль насторожил лай. Держитесь подальше от овчарки."
+		"scent", "trail":
+			retry_note = "Овчарка учуяла вас. Обходите её маршрут с запасом."
+		"searched":
+			retry_note = "Укрытие обыскали. Если за вами гонятся, сначала скройтесь из виду."
+		"searchlight":
+			retry_note = "Вас заметили в луче прожектора. Дождитесь, пока луч уйдёт, и идите к следующему стогу."
+		_:
+			retry_note = ""
 
 
 func _physics_process(delta: float) -> void:

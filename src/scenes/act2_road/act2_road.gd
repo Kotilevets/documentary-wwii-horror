@@ -9,6 +9,11 @@ extends LevelBase
 ## reach: tests/playthrough_runner.gd). After the camp there is nothing left to be caught by but the camp
 ## guard himself, and the gallows stand in his sight - no checkpoint there.
 
+const WINDOW_TOY := preload("res://src/rendering/hamlet.gd").WINDOW_TOY
+@onready var home: MemoryFlash = $Layout/BurnedVillage/Memory
+var saw_toy := false
+var _toy_time := 0.0
+
 
 func _start_story(full: bool) -> void:
 	if not full:
@@ -22,12 +27,32 @@ func _start_story(full: bool) -> void:
 	t.tween_property(fade, "modulate:a", 0.0, 2.5)
 
 
+## The remembered facade has no collision. The toy may only be seen
+## from the street side, while the image has actually come into focus.
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if saw_toy or _ending:
+		return
+	if not home.house_visible() or player.is_input_locked() or player.busy() \
+			or player.archive_ui.is_open or TraumaEcho.showing_in(get_tree()):
+		_toy_time = 0.0
+		return
+	var toy := home.to_global(WINDOW_TOY + Vector3.UP * 0.16)
+	if player.camera.global_position.x <= toy.x or not Gaze.looks_at(player.camera, toy, 0.25, 7.0):
+		_toy_time = 0.0
+		return
+	_toy_time += delta
+	if _toy_time >= 0.65:
+		saw_toy = true
+
+
 func _story_state() -> Dictionary:
 	var sight := get_node_or_null("Layout/Gallows/Sight") as DreadSight
-	return {"saw_crossroads": sight != null and sight.seen}
+	return {"saw_crossroads": sight != null and sight.seen, "saw_toy": saw_toy}
 
 
 func _apply_story_state(state: Dictionary) -> void:
+	saw_toy = state.get("saw_toy", false) == true
 	var sight := get_node_or_null("Layout/Gallows/Sight") as DreadSight
 	if sight != null:
 		sight.seen = state.get("saw_crossroads", false) == true

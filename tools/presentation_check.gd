@@ -22,6 +22,15 @@ func _frames(count: int) -> void:
 		await RenderingServer.frame_post_draw
 
 
+## Optional lossless references alongside the test movie, never in the project.
+func _still(stem: String) -> void:
+	var movie := Engine.get_write_movie_path()
+	if movie.is_empty() or not OS.get_cmdline_user_args().has("--stills"):
+		return
+	var frame := get_viewport().get_texture().get_image()
+	_check(frame.save_png(movie.get_base_dir().path_join(stem + ".png")) == OK, "saved " + stem)
+
+
 func _run() -> void:
 	for i in GameState.ACTS.size():
 		var packed := load(str(GameState.ACTS[i].scene)) as PackedScene
@@ -59,16 +68,19 @@ func _run() -> void:
 		preload("res://tools/check_people.gd").check(level, _check)
 		preload("res://tools/check_ambience.gd").check(level, _check)
 		preload("res://tools/check_guidance.gd").check(level, _check)
+		preload("res://tools/check_retry.gd").check(level, _check)
 		preload("res://tools/check_epilogue.gd").check(level, _check)
 		await _quality(level, i)
 		if i == 0:
+			await _sounds(level)
 			await _village(level)
 		elif i == 1:
 			await _satchel(level)
+			await _road_memory(level)
 		elif i == 2:
 			await _paper(level)
 		var watchers: Array[WeakRef] = []
-		for part in ["Undertone", "Tension", "FieldScenery", "ActGuide/Hints", "Environment"]:
+		for part in ["Undertone", "Tension", "FieldScenery", "ActGuide/Hints", "ActGuide/Sounds", "Environment"]:
 			watchers.append(weakref(level.get_node(part)))
 		watchers.append(weakref(level.player.camera.get_node("ReachGesture")))
 		watchers.append(weakref(level))
@@ -144,6 +156,7 @@ func _menu_archive() -> void:
 	GameState.act_reached(GameState.ACTS[2].scene)
 	GameState.save_run(GameState.ACTS[2].scene, 1, {"index": -1, "marker": "Checkpoint"}, {"stage": "INTERROGATION"}, {})
 	GameState.archive.assign(["act1_kommandantur_order", "act1_registration_notice", "act2_arbeitsamt_summons"])
+	GameState.last_epilogue = {"memories": [GameState.RETURN_SEEN], "album": [], "scouted": ["Trucks"]}
 	var menu := preload("res://src/ui/main_menu.tscn").instantiate()
 	add_child(menu)
 	menu._show(menu._acts)
@@ -175,6 +188,27 @@ func _menu_archive() -> void:
 			and not menu._save_notice.get_global_rect().intersects(menu._main.get_global_rect()),
 			"a read-only profile warning fits below the main menu")
 	GameState._no_save = ""
+	menu._show(menu._main)
+	menu.epilogue_button.pressed.emit()
+	await _frames(3)
+	_check(menu._replay != null and menu._replay._advance.has_focus()
+			and menu._replay.lines.has(menu._replay.data.cellar), "the menu can re-open the last completed story")
+	menu._replay._next_page()
+	await _frames(2)
+	_still("Epilogue")
+	menu._replay._finish_reading()
+	await _frames(2)
+	_check(menu.epilogue_button.has_focus(), "leaving the story restores menu focus")
+	menu._show(menu._settings)
+	menu._settings.show_comfort()
+	await _frames(3)
+	var comfort: ComfortPanel = menu._settings._comfort
+	_check(bounds.encloses(comfort._back.get_global_rect()) and comfort.switches.sound_captions.is_visible_in_tree(),
+			"the comfort menu fits with the independent sound option")
+	comfort.switches.sound_captions.pressed.emit()
+	_check(GameState.flag("sound_captions"), "the menu enables sound descriptions")
+	comfort.switches.sound_captions.pressed.emit()
+	menu._settings.back()
 	menu._show(menu._main)
 	_check(not menu._save_notice.visible, "no stale save warning on a writable profile")
 	var music := menu._music_panel as MusicPanel
@@ -227,6 +261,50 @@ func _menu_archive() -> void:
 			"starting over names both losses and the confirmation fits")
 	menu.queue_free()
 	await _frames(2)
+
+
+func _sounds(level: LevelBase) -> void:
+	var sounds := level.get_node("ActGuide/Sounds")
+	var ear := level.player.camera.global_transform
+	var source := AudioStreamPlayer3D.new()
+	level.add_child(source)
+	source.max_distance = 15.0
+	source.bus = Sfx.WORLD_BUS
+	source.global_position = ear.origin + ear.basis.x * 3.0
+	sounds._heard("step_boot", source)
+	_check(not sounds.visible and sounds.lines.is_empty(), "sound descriptions are opt-in")
+	GameState.set_setting("sound_captions", true)
+	GameState.set_setting("act1_hints", false)
+	source.global_position = ear.origin + ear.basis.x * 50.0
+	sounds._heard("step_boot", source)
+	source.global_position = ear.origin + ear.basis.x * 3.0
+	source.bus = Sfx.BODY_BUS
+	sounds._heard("step_player", source)
+	_check(sounds.lines.is_empty(), "no markers for distant steps or the boy's own feet")
+	source.bus = Sfx.WORLD_BUS
+	sounds._heard("step_player", source)
+	var phrase: String = sounds.lines[0].text
+	sounds._heard("step_boot", source)
+	_check(sounds.lines.size() == 1 and phrase.contains("справа") and sounds.lines[0].text == phrase,
+			"phantom and real footsteps share a single caption and a bearing")
+	source.bus = Sfx.OCCLUDED_BUS
+	sounds._heard("door_kick", source)
+	_check(sounds.lines.size() == 2 and sounds.lines[1].text.contains("приглушённо"),
+			"the caption for a sound through a wall gives no bearing")
+	source.queue_free()
+	sounds._process(2.0)
+	Sfx.play_at("dog_bark", ear.origin - ear.basis.x * 2.0, 0.6, level)
+	Sfx.play_at("step_boot_board", ear.origin + ear.basis.x * 2.0, 0.7, level)
+	await _frames(3)
+	_still("Sounds")
+	_check(sounds.visible and sounds.lines.size() == 2 and sounds.lines[0].text.contains("слева")
+			and not level.get_node("ActGuide/Hints").visible, "live spatial captions work independently of guidance")
+	PauseMenu.open()
+	await _frames(2)
+	_check(not sounds.visible and sounds.lines.is_empty(), "pause clears sound descriptions")
+	PauseMenu.close()
+	GameState.set_setting("sound_captions", false)
+	GameState.set_setting("act1_hints", true)
 
 
 func _village(level: LevelBase) -> void:
@@ -441,12 +519,70 @@ func _satchel(level: LevelBase) -> void:
 	_check(guide._heading == "Идёт перевязка" and not boy.satchel.is_open, "binding replaces unavailable controls")
 
 
+func _road_memory(level: LevelBase) -> void:
+	var mem := level.get_node("Layout/BurnedVillage/Memory") as MemoryFlash
+	var home := mem.ghost.get_node("BeforeTheFire") as MeshInstance3D
+	_check(not mem.used and not mem.ghost.visible and home.mesh.get_surface_count() == 1
+			and home.mesh.get_faces().size() <= 4096 * 3 and mem.ghost.find_children("*", "CollisionObject3D").is_empty(),
+			"the remembered home is a single hidden draw surface without collision")
+	var boy := level.player
+	mem.set_physics_process(false)
+	for i in 120:
+		if not boy.busy():
+			break
+		await _frames(1)
+	_check(not boy.busy(), "bandaging can finish before the memory starts")
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+		enemy.hide()
+	GameState.set_setting("act1_hints", false)
+	boy.global_position = mem.global_position + Vector3(6.7, 0.04, 2.65)
+	boy.look_towards(mem.global_position + Vector3(1.0, 1.84, 0.0))
+	await _frames(3)
+	_still("Ruins")
+	PanicSystem.level = 0.2
+	boy.satchel.open()
+	_check(not mem._wants_to_remember(), "looking into the bag cannot start a one-off memory")
+	boy.satchel.close()
+	mem._begin()
+	await _frames(55)
+	_check(mem.active and home.is_visible_in_tree() and mem._mat.albedo_color.a > 0.99
+			and mem._mat.vertex_color_use_as_albedo, "the remembered house keeps the tones of its woodwork")
+	_still("Home")
+	_check(not level.get("saw_toy"), "looking at the house alone does not count the toy")
+	var toy := preload("res://src/rendering/hamlet.gd").WINDOW_TOY
+	boy.look_towards(mem.to_global(toy + Vector3.UP * 0.16))
+	boy.satchel.open()
+	await _frames(24)
+	_check(not level.get("saw_toy"), "a covered window cannot supply a memory")
+	boy.satchel.close()
+	await _frames(27)
+	_check(level._story_state().saw_toy, "a sustained look at the horse becomes a memory")
+	_still("Window")
+	var calm := PanicSystem.level
+	boy.global_position = mem.global_position + Vector3(2.78, 0.04, 0.0)
+	mem._inside = true
+	mem._physics_process(1.0 / 60.0)
+	_check(not mem.active and not mem.ghost.visible and is_equal_approx(calm, PanicSystem.level),
+			"approaching the real stove clears the remembered wall without a panic spike")
+	await _frames(2)
+	_check(not home.is_visible_in_tree() and mem.present_only.visible and not Perception.in_safe_zone(),
+			"the house is gone and the smoke returns at the ruin")
+	GameState.set_setting("act1_hints", true)
+
+
 func _paper(level: LevelBase) -> void:
 	var boy := level.player
 	var guide := level.get_node("ActGuide/Hints")
 	var passes := level.get_node("PassCheckUI") as PassCheckUI
 	passes.open()
 	await _frames(3)
+	await preload("res://tools/check_pass_detail.gd").check(passes, _check)
+	passes._detail(PassView.Detail.STAMP_MARK)
+	await _frames(3)
+	_still("Pass")
+	passes._detail(PassView.Detail.WHOLE)
+	await _frames(2)
 	var bounds := passes._help.get_global_rect()
 	_check(passes._help.is_visible_in_tree() and passes._root.get_global_rect().encloses(bounds)
 			and not passes._candidate.get_global_rect().intersects(bounds), "pass controls are on screen below the papers")
@@ -463,6 +599,13 @@ func _paper(level: LevelBase) -> void:
 	Inventory.add_item(preload("res://assets/data/items/doc_registration_notice.tres"))
 	boy.satchel.open()
 	await _frames(2)
+	var probe := GazeTarget.new()
+	level.add_child(probe)
+	probe.position = boy.camera.global_position - boy.camera.global_basis.z * 0.45
+	probe.held = 1.0
+	probe._physics_process(1.0)
+	_check(not probe.looking and not probe.done and probe.held == 0.0, "the bag interrupts a scouting observation")
+	probe.queue_free()
 	_check(guide._detail.contains("проверят"), "the pass is automatic")
 	boy.satchel.select_step(1)
 	await _frames(2)

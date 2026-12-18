@@ -18,6 +18,7 @@ const SWITCHES := [
 	["vibration", "Вибрация"],
 	["reduce_motion", "Меньше движения кадра"],
 	["heart_double", "Показывать удары сердца"],
+	["sound_captions", "Подписи к звукам"],
 	["strong_items", "Сильнее выделять предметы"],
 ]
 

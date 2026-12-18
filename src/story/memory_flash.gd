@@ -12,6 +12,10 @@ signal ended(interrupted: bool)
 
 ## Geometry of the place as it was; hidden until the memory.
 @export var ghost: Node3D
+var use_tones := false
+## Clearance around visual-only walls. A zero footprint keeps the original
+## behaviour for memories that have no facade along the playable path.
+var half_footprint := Vector2.ZERO
 ## The point the boy has to look at (usually the middle of the ruin).
 @export var focus: Marker3D
 ## Signs of the present (smoke over the ruin) hidden while remembering.
@@ -45,6 +49,9 @@ func _ready() -> void:
 	_mat = StandardMaterial3D.new()
 	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
 	_mat.albedo_color = Color(0.62, 0.6, 0.57, 0.0)
+	if use_tones:
+		_mat.vertex_color_use_as_albedo = true
+		_mat.albedo_color = Color(0.98, 0.965, 0.94, 0.0)
 	_mat.roughness = 0.95
 	if ghost != null:
 		for n in ghost.find_children("*", "GeometryInstance3D", true, false):
@@ -58,10 +65,26 @@ func _physics_process(delta: float) -> void:
 		_time += delta
 		if _should_break():
 			_finish(true)
+		elif _at_wall():
+			# Going back to the real stove should never punish the player.
+			_finish(false)
+			ghost.hide()
 		elif _time >= duration:
 			_finish(false)
+	elif used and ghost != null and ghost.visible and _at_wall():
+		ghost.hide()  # approaching during the normal two-second fade
 	elif not used and _inside and _wants_to_remember():
 		_begin()
+
+
+func _at_wall() -> bool:
+	if half_footprint == Vector2.ZERO or ghost == null:
+		return false
+	var boy := Stealth.player as Player
+	if boy == null:
+		return false
+	var eye := to_local(boy.camera.global_position)
+	return absf(eye.x) < half_footprint.x and absf(eye.z) < half_footprint.y
 
 
 func _wants_to_remember() -> bool:
@@ -69,7 +92,9 @@ func _wants_to_remember() -> bool:
 	if TraumaEcho.holds_memories_off(get_tree()):
 		return false
 	var p := Stealth.player as Player
-	if p == null or p.is_hidden or PanicSystem.level > calm_below or _alarm():
+	if p == null or p.is_hidden or p.is_input_locked() or p.busy() or p.archive_ui.is_open:
+		return false
+	if PanicSystem.level > calm_below or _at_wall() or _alarm():
 		return false
 	if Vector2(p.velocity.x, p.velocity.z).length() > still_below:
 		return false
@@ -78,6 +103,10 @@ func _wants_to_remember() -> bool:
 	if Vector2(to.x, to.z).length() < min_distance:
 		return false
 	return (-cam.basis.z).dot(to.normalized()) > look_dot
+
+
+func house_visible() -> bool:
+	return active and ghost != null and ghost.is_visible_in_tree() and _mat.albedo_color.a >= 0.8
 
 
 func _should_break() -> bool:

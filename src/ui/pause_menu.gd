@@ -11,6 +11,7 @@ var _practice: Practice
 var _practice_button: Button
 var _status: Label
 var _notice: Label
+var _retry: Label
 var is_open := false
 ## False from the moment another window takes the focus until it comes back.
 var _app_focused := true
@@ -67,6 +68,24 @@ func focus_lost() -> void:
 func _on_scene_changed() -> void:
 	if not _app_focused:
 		focus_lost()
+
+
+## One-shot callback after an automatic reload. The previous scene has
+## already gone, and the next manual start gets a fresh LevelBase.
+func retry_loaded(origin: String, reason: String) -> void:
+	var level := get_tree().current_scene as LevelBase
+	if level != null:
+		level.accept_retry(origin, reason)
+		# The focus-loss pause may already have opened on scene_changed.
+		if is_open:
+			_retry_line(level)
+
+
+func _retry_line(level: LevelBase) -> void:
+	_retry.text = ""
+	if level != null and not level._ending and GameState.flag("act1_hints"):
+		_retry.text = level.retry_note
+	_retry.visible = not _retry.text.is_empty()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -166,6 +185,10 @@ func _build() -> void:
 	_list.add_child(_status)
 	_notice = MenuStyle.label("", 24, MenuStyle.BRIGHT)
 	_list.add_child(_notice)
+	_retry = MenuStyle.label("", 24, MenuStyle.BRIGHT)
+	_retry.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_retry.hide()
+	_list.add_child(_retry)
 	_practice = Practice.new()
 	_root.add_child(_practice)
 	_practice.closed.connect(_back_from_practice)
@@ -264,6 +287,7 @@ func _show_list() -> void:
 		_status.text = "Контрольная точка   ·   " + GameState.continue_title().trim_prefix("Продолжить: ")
 	_notice.text = GameState.save_warning()
 	_notice.visible = not _notice.text.is_empty()
+	_retry_line(level as LevelBase)
 	_confirm.hide()
 	_settings.visible = false
 	_list.visible = true

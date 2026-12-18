@@ -35,7 +35,8 @@ func _physics_process(delta: float) -> void:
 	if done or not active:
 		return
 	var p := Stealth.player as Player
-	if p == null or not p.is_inside_tree():
+	if p == null or not p.is_inside_tree() or p.is_input_locked() or p.archive_ui.is_open:
+		held = 0.0
 		return
 	# The cellar on the screen (TraumaEcho): nothing here is being looked at.
 	if Gaze.looks_at(p.camera, global_position, radius, max_distance) \

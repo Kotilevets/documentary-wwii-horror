@@ -18,6 +18,10 @@ var _candidate: PassView
 var _counter: Label
 var _today: Label
 var _help: Label
+var _tabs: Array[Button] = []
+var _stick := Vector2.ZERO
+var _latched := false
+const FIELDS := ["Весь лист", "Печать", "Дата", "Маршрут"]
 ## The key press that opened the view must not also pick a pass.
 var _opened_frame := -1
 
@@ -36,6 +40,9 @@ func open() -> void:
 	is_open = true
 	_opened_frame = Engine.get_process_frames()
 	index = 0
+	_stick = Vector2.ZERO
+	_latched = false
+	_detail(PassView.Detail.WHOLE)
 	_refresh()
 	_root.visible = true
 	Perception.push_suppression()
@@ -69,24 +76,76 @@ func step(dir: int) -> void:
 
 
 func choose() -> void:
+	if not is_open or candidates().is_empty():
+		return
 	var c: Dictionary = candidates()[index]
 	pass_chosen.emit(str(c.get("id", "")))
 	close()
 
 
+func _detail(field: int) -> void:
+	var mode := posmod(field, FIELDS.size()) as PassView.Detail
+	_sample.detail = mode
+	_candidate.detail = mode
+	for i in _tabs.size():
+		_tabs[i].set_pressed_no_signal(i == mode)
+
+
+func _take() -> void:
+	if Engine.get_process_frames() != _opened_frame and Flicker.allow_swap():
+		choose()
+
+
+func _back() -> void:
+	if Engine.get_process_frames() != _opened_frame and Flicker.allow_swap():
+		close()
+
+
+func _stick_move(event: InputEventJoypadMotion) -> void:
+	if event.axis == JOY_AXIS_LEFT_X:
+		_stick.x = event.axis_value
+	elif event.axis == JOY_AXIS_LEFT_Y:
+		_stick.y = event.axis_value
+	else:
+		return
+	if _stick.length() < 0.3:
+		_latched = false
+	elif not _latched and _stick.length() > 0.65:
+		_latched = true
+		if absf(_stick.x) > absf(_stick.y):
+			step(int(signf(_stick.x)))
+		else:
+			_detail(_sample.detail + int(signf(_stick.y)))
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_open or Engine.get_process_frames() == _opened_frame:
 		return
-	if event.is_action_pressed("ui_left") or event.is_action_pressed("move_left"):
+	# Honour reassigned controls before the built-in UI shortcuts.
+	if event is InputEventJoypadMotion:
+		_stick_move(event)
+	elif event.is_action_pressed("interact"):
+		_take()
+	elif event.is_action_pressed("move_left"):
 		step(-1)
-	elif event.is_action_pressed("ui_right") or event.is_action_pressed("move_right"):
+	elif event.is_action_pressed("move_right"):
 		step(1)
-	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
-		if Flicker.allow_swap():  # choosing closes the view (Flicker: no strobing)
-			choose()
+	elif event.is_action_pressed("move_forward"):
+		_detail(_sample.detail - 1)
+	elif event.is_action_pressed("move_back"):
+		_detail(_sample.detail + 1)
+	elif event.is_action_pressed("ui_left"):
+		step(-1)
+	elif event.is_action_pressed("ui_right"):
+		step(1)
+	elif event.is_action_pressed("ui_up"):
+		_detail(_sample.detail - 1)
+	elif event.is_action_pressed("ui_down"):
+		_detail(_sample.detail + 1)
+	elif event.is_action_pressed("ui_accept"):
+		_take()
 	elif event.is_action_pressed("ui_cancel"):
-		if Flicker.allow_swap():
-			close()
+		_back()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -96,15 +155,54 @@ func _refresh() -> void:
 	_sample.pass_data = data.get("sample", {})
 	var c := candidates()
 	_candidate.pass_data = c[index] if not c.is_empty() else {}
-	_counter.text = "%d / %d" % [index + 1, c.size()]
-	_today.text = PassRules.human_date(str(data.get("today", "")))
+	_counter.text = "%d из %d" % [index + 1 if not c.is_empty() else 0, c.size()]
+	_today.text = "Сегодня  %s       ·       Пункт назначения  %s" % [
+			PassRules.human_date(str(data.get("today", ""))), str(data.get("destination", ""))]
 	_help.visible = GameState.flag("act1_hints")
 	if _help.visible:
-		_help.text = ("Слева образец. Сравните с ним листы справа и выберите один.\n"
-				+ "%s / %s или крестовина  ·  Листать        %s / A  ·  Взять        Esc / B  ·  Назад") % [
-					Controls.key_name(Controls.key_of("move_left")),
-					Controls.key_name(Controls.key_of("move_right")),
+		_help.text = ("%s / %s  или  ↑ ↓   ·   Сверить поле        %s / %s  или  ← →   ·   Листать\n"
+				+ "На геймпаде — крестовина        %s / A   ·   Взять справа        Esc / B   ·   Назад") % [
+					Controls.key_name(Controls.key_of("move_forward")), Controls.key_name(Controls.key_of("move_back")),
+					Controls.key_name(Controls.key_of("move_left")), Controls.key_name(Controls.key_of("move_right")),
 					Controls.key_name(Controls.key_of("interact"))]
+
+
+func _place(node: Control, rect: Rect2) -> void:
+	_root.add_child(node)
+	node.set_anchors_preset(Control.PRESET_CENTER)
+	node.offset_left = rect.position.x
+	node.offset_top = rect.position.y
+	node.offset_right = rect.end.x
+	node.offset_bottom = rect.end.y
+
+
+func _label(text: String, fs: int, rect: Rect2) -> Label:
+	var label := MenuStyle.label(text, fs, MenuStyle.BRIGHT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_place(label, rect)
+	return label
+
+
+func _button(text: String, rect: Rect2, action: Callable, tab := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.toggle_mode = tab
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", 25)
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var active: bool = state in ["pressed", "hover_pressed"]
+		var box := StyleBoxFlat.new()
+		box.bg_color = PassView.PAPER if active else Color(0.13, 0.13, 0.12, 0.87)
+		box.border_width_bottom = 2
+		box.border_color = MenuStyle.BRIGHT if state == "hover" else MenuStyle.DIM
+		b.add_theme_stylebox_override(state, box)
+		b.add_theme_color_override("font_" + state + "_color" if state != "normal" else "font_color",
+				PassView.INK if active else MenuStyle.BRIGHT)
+	b.pressed.connect(action)
+	_place(b, rect)
+	return b
 
 
 func _build() -> void:
@@ -113,70 +211,29 @@ func _build() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.82)
+	dim.color = Color(0, 0, 0, 0.84)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
-	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_CENTER)
-	row.add_theme_constant_override("separation", 60)
-	row.position = Vector2(-560, -260)
-	_root.add_child(row)
+	_label("Сверка пропусков", 40, Rect2(-600, -464, 1200, 60))
+	_today = _label("", 26, Rect2(-600, -400, 1200, 46))
+	for i in FIELDS.size():
+		_tabs.append(_button(FIELDS[i], Rect2(-416 + 210 * i, -316, 202, 56), _detail.bind(i), true))
+	_label("Образец", 27, Rect2(-628, -232, 600, 40))
+	_label("Из пачки отряда", 27, Rect2(28, -232, 600, 40))
 	_sample = PassView.new()
-	_sample.custom_minimum_size = Vector2(500, 360)
 	_candidate = PassView.new()
-	_candidate.custom_minimum_size = Vector2(500, 360)
-	row.add_child(_column(_sample, "настоящий — образец"))
-	row.add_child(_column(_candidate, "из пачки отряда"))
-	var bar := HBoxContainer.new()
-	bar.set_anchors_preset(Control.PRESET_CENTER)
-	bar.position = Vector2(80, 130)
-	bar.add_theme_constant_override("separation", 24)
-	_root.add_child(bar)
-	var prev := Button.new()
-	prev.text = "‹"
-	prev.pressed.connect(step.bind(-1))
-	_counter = Label.new()
-	var next := Button.new()
-	next.text = "›"
-	next.pressed.connect(step.bind(1))
-	for b in [prev, next]:
-		(b as Button).flat = true
-		(b as Button).focus_mode = Control.FOCUS_NONE
-		(b as Button).add_theme_font_size_override("font_size", 40)
-	for n in [prev, _counter, next]:
-		bar.add_child(n)
-	# No "take" button: the pass in hand is taken by clicking it or with the
-	# interact action, like any object in the world.
+	_place(_sample, Rect2(-628, -180, 600, 416))
+	_place(_candidate, Rect2(28, -180, 600, 416))
 	_candidate.mouse_filter = Control.MOUSE_FILTER_STOP
+	_candidate.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_candidate.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			choose())
-	_today = Label.new()
-	_today.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_today.position = Vector2(-60, 40)
-	_today.add_theme_font_size_override("font_size", 26)
-	_root.add_child(_today)
-	_help = Label.new()
-	_root.add_child(_help)
-	_help.set_anchors_preset(Control.PRESET_CENTER)
-	_help.offset_left = -700
-	_help.offset_right = 700
-	_help.offset_top = 260
-	_help.offset_bottom = 365
-	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_take())
+	_button("Назад", Rect2(-628, 262, 176, 54), _back)
+	_button("‹", Rect2(28, 262, 76, 54), step.bind(-1))
+	_counter = _label("", 24, Rect2(104, 262, 128, 54))
+	_button("›", Rect2(232, 262, 76, 54), step.bind(1))
+	_button("Взять пропуск", Rect2(366, 262, 262, 54), _take)
+	_help = _label("", 24, Rect2(-800, 346, 1600, 116))
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_help.add_theme_font_size_override("font_size", 25)
 	_help.add_theme_color_override("font_color", Color(0.9, 0.87, 0.77))
-
-
-func _column(view: Control, title: String) -> VBoxContainer:
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	col.add_child(view)
-	var l := Label.new()
-	l.text = title
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_color_override("font_color", Color(0.55, 0.55, 0.53))
-	col.add_child(l)
-	return col

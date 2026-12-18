@@ -9,6 +9,7 @@ const IRON := 0.032
 const LINEN := 0.34
 const CHAR := 0.016
 const FLUE := Vector3(1.95, 4.65, 7.07)
+const WINDOW_TOY := Vector3(2.684, 1.178, 0.981)
 static var _cache: Dictionary = {}
 var _surface: SurfaceTool
 
@@ -255,7 +256,7 @@ func _floorboard(left: float, right: float, z: float, tone: float) -> void:
 ## The two real openings of the playable house get only an outer casing.
 ## On closed houses a dark recess, muntins and folded shutters break up
 ## the facades without suggesting an entrance.
-func _window(at: Vector3, yaw: float, closed: bool) -> void:
+func _window(at: Vector3, yaw: float, closed: bool, glass := CHAR) -> void:
 	var turn := Basis(Vector3.UP, yaw)
 	for side in [-1.0, 1.0]:
 		var sign_x := float(side)
@@ -263,7 +264,7 @@ func _window(at: Vector3, yaw: float, closed: bool) -> void:
 		_board(at + turn * Vector3(0, sign_x * 0.35, 0.046), Vector3(1.14, 0.092, 0.131), EDGE, turn)
 	if not closed:
 		return
-	_board(at + turn.z * 0.012, Vector3(0.813, 0.615, 0.041), CHAR, turn)
+	_board(at + turn.z * 0.012, Vector3(0.813, 0.615, 0.041), glass, turn)
 	_board(at + turn.z * 0.044, Vector3(0.032, 0.632, 0.032), TIMBER, turn)
 	_board(at + turn * Vector3(0, 0.06, 0.041), Vector3(0.85, 0.032, 0.032), TIMBER, turn)
 	for side in [-1.0, 1.0]:
@@ -379,6 +380,70 @@ func _barn() -> void:
 	for y in [0.09, 0.71]:
 		_board(Vector3(-1, y, 1.184), Vector3(0.801, 0.072, 0.064), TIMBER)
 		_board(Vector3(-1.416, y, 1.6), Vector3(0.045, 0.072, 0.819), TIMBER)
+
+
+## The road looks west at this gable. The surviving stove and chimney
+## already stand inside its footprint. Everything here is non-colliding.
+func remembered_house() -> Node3D:
+	var ghost := Node3D.new()
+	ghost.name = "RememberedHouse"
+	_place(ghost, "BeforeTheFire", Vector3.ZERO, 28.0, _before_the_fire)
+	return ghost
+
+
+func _before_the_fire() -> void:
+	var east := Basis(Vector3.UP, PI * 0.5)
+	# Stagger the corner joints, with dark chinking behind the log courses.
+	_board(Vector3(0, 1.30, 0), Vector3(4.87, 2.60, 3.87), 0.043)
+	for row in 13:
+		var y := 0.10 + row * 0.20
+		var grain := 0.22 + 0.052 * sin(row * 2.7)
+		for side in [-1.0, 1.0]:
+			var s := float(side)
+			_board(Vector3(s * 2.45, y, 0), Vector3(0.13, 0.189, 4.17 if row % 2 else 4.03), grain)
+			_board(Vector3(0, y, s * 1.93), Vector3(5.04 if row % 2 else 5.26, 0.19, 0.14), grain)
+	# The ridge runs east-west. Complete the old roof around the real flue.
+	var slope := atan2(1.50, 2.22)
+	for side in [-1.0, 1.0]:
+		var s := float(side)
+		for i in 8:
+			_board(Vector3(s * 2.47, 2.695 + 0.19 * i, 0),
+					Vector3(0.09, 0.186, (7.5 - i) * 0.55), 0.18 + (i % 3) * 0.025)
+		var tilt := Basis(Vector3.RIGHT, s * slope)
+		for j in 22:
+			_board(Vector3((j - 10.5) * 0.254, 3.35, s * 1.11), Vector3(0.255, 0.115, 2.78),
+					0.093 + 0.027 * cos(j * 2.1), tilt)
+		for x in [-2.81, 2.81]:
+			_board(Vector3(x, 3.32, s * 1.11), Vector3(0.105, 0.18, 2.89), 0.34, tilt)
+		_board(Vector3(0, 2.51, s * 2.19), Vector3(5.69, 0.14, 0.12), EDGE)
+	_board(Vector3(0, 4.105, 0), Vector3(5.81, 0.122, 0.206), EDGE)
+	_board(Vector3(2.543, 3.09, 0), Vector3(0.045, 0.417, 0.46), CHAR)
+	for i in 4:
+		_board(Vector3(2.57, 2.933 + 0.10 * i, 0), Vector3(0.061, 0.063, 0.52), EDGE)
+	# The toy in the first room is repeated here, at the child's eye level.
+	for z in [-0.96, 0.96]:
+		var pane := Vector3(2.535, 1.48, z)
+		_window(pane, PI * 0.5, true, 0.98 if z > 0 else 0.61)
+		_board(pane + Vector3(0.09, -0.34, 0), Vector3(0.29, 0.074, 1.24), 0.39)
+		_board(pane + Vector3(0.06, 0.445, 0), Vector3(0.157, 0.094, 1.28), 0.37)
+		# Scalloped timber edging and a pair of notched sill brackets.
+		for i in 12:
+			var top := pane + Vector3(0.126, 0.404, (i - 5.5) * 0.099)
+			_triangle(top - east.x * 0.045, top + east.x * 0.045, top - Vector3.UP * 0.075, 0.42)
+		for side in [-1, 1]:
+			var bracket := pane + Vector3(0.07, -0.452, side * 0.44)
+			_board(bracket, Vector3(0.094, 0.188, 0.074), EDGE, Basis(Vector3.BACK, -0.58))
+			_board(bracket - Vector3.UP * 0.106, Vector3(0.092, 0.076, 0.094), TIMBER)
+	_toy_horse(WINDOW_TOY, east)
+	_vessel(Vector3(2.675, 1.178, -1.05), 1.05, 0.36)
+	_window(Vector3(-0.88, 1.43, 2.02), 0, true)
+	_window(Vector3(0.65, 1.43, -2.02), PI, true)
+	for j in 7:
+		_board(Vector3(0.55 + j * 0.158, 0.966, 2.043), Vector3(0.15, 1.907, 0.087), 0.09 + 0.01 * j)
+	for y in [0.42, 1.57]:
+		_board(Vector3(1.011, y, 2.095), Vector3(1.094, 0.085, 0.05), IRON)
+	_board(Vector3(1.011, 2.006, 2.05), Vector3(1.35, 0.17, 0.176), EDGE)
+	_board(Vector3(1.011, 0.07, 2.245), Vector3(1.355, 0.14, 0.44), 0.15)
 
 
 func _hearths() -> void:

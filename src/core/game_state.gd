@@ -39,7 +39,7 @@ const DEFAULT_SETTINGS := {"mouse_sensitivity": 1.0, "volume": 0.8,
 		"act1_hints": true, "scenery": true, "graphics_quality": 1, "music_volume": 0.65, "fullscreen": false, "keys": {},
 		"brightness": 1.0, "brightness_checked": false, "sound_delay_ms": 0,
 		"fov": 75.0, "world_volume": 1.0, "invert_y": false, "crouch_toggle": false, "vibration": true,
-		"reduce_motion": false, "heart_double": false, "strong_items": false}
+		"reduce_motion": false, "heart_double": false, "strong_items": false, "sound_captions": false}
 ## Range of the brightness (the gamma lift in film_common.gdshaderinc).
 const BRIGHTNESS_MIN := 0.7
 const BRIGHTNESS_MAX := 1.6
@@ -83,6 +83,7 @@ var _other_runs: Dictionary = {}
 ## A checkpoint owns a copy, so resuming an old act restores its own context.
 const RETURN_SEEN := "cellar_return"
 const CROSSROADS_SEEN := "road_crossroads"
+const TOY_SEEN := "road_window_toy"
 const VILLAGE_FINDS := ["act1_kommandantur_order", "act1_registration_notice"]
 const ROAD_FIND := "act2_arbeitsamt_summons"
 var memories: Array[String] = []
@@ -91,6 +92,9 @@ var memories: Array[String] = []
 var at_entrance := false
 var _entrances: Dictionary = {}
 var last_scouted: Array[String] = []
+## Independent of the live act and of later additions to the album. An older
+## profile may be finished without having recorded these facts.
+var last_epilogue: Dictionary = {}
 ## Which file the last load_progress() read: "" (none - a new game), the file
 ## itself, or its .tmp or .bak (tests).
 var loaded_from := ""
@@ -255,13 +259,41 @@ func act_reached(scene_path: String) -> void:
 	save()
 
 
-func game_finished() -> void:
+func game_finished(album: Array) -> void:
+	last_epilogue = _clean_epilogue({"memories": memories, "scouted": last_scouted, "album": album}, archive)
 	finished = true
 	reached = ACTS.size()
 	at_entrance = false
 	_entrances.erase(ACTS.back().scene)
 	_store_current_run()
 	save()
+
+
+## Reject an incomplete record instead of inventing a different ending.
+## Only small lists of known ids survive. Never load text from progress.json.
+static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
+	if not raw is Dictionary:
+		return {}
+	var documents := VILLAGE_FINDS + [ROAD_FIND]
+	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, TOY_SEEN, CROSSROADS_SEEN],
+			"scouted": ["Trucks", "Drums", "GunNest"]}
+	var result := {}
+	for field in allowed:
+		var values: Variant = raw.get(field)
+		if not values is Array or values.size() > allowed[field].size():
+			return {}
+		var ids: Array[String] = []
+		for id in values:
+			if not id is String or not allowed[field].has(id) or ids.has(id):
+				return {}
+			ids.append(id)
+		result[field] = ids
+	for id in documents:
+		if result.album.has(id) and not found.has(id):
+			return {}
+		if result.memories.has(id) and not result.album.has(id):
+			return {}
+	return result
 
 
 ## Called only after SceneTree accepts the next scene. Leave the old checkpoint
@@ -276,9 +308,12 @@ func carry_forward(act: int, documents: Array, story: Dictionary) -> void:
 				memories.append(id)
 	elif act == 1:
 		memories.erase(ROAD_FIND)
+		memories.erase(TOY_SEEN)
 		memories.erase(CROSSROADS_SEEN)
 		if documents.has(ROAD_FIND):
 			memories.append(ROAD_FIND)
+		if story.get("saw_toy", false):
+			memories.append(TOY_SEEN)
 		if story.get("saw_crossroads", false):
 			memories.append(CROSSROADS_SEEN)
 	else:
@@ -306,7 +341,7 @@ static func _clean_memories(raw: Variant, act: int) -> Array[String]:
 			if raw.has(id):
 				result.append(id)
 		if act == 2:
-			for id in [ROAD_FIND, CROSSROADS_SEEN]:
+			for id in [ROAD_FIND, TOY_SEEN, CROSSROADS_SEEN]:
 				if raw.has(id):
 					result.append(id)
 	return result
@@ -499,6 +534,7 @@ func save() -> void:
 		"version": FORMAT_VERSION, "reached": reached, "last_act": last_act, "finished": finished,
 		"archive": archive, "settings": settings, "run": run, "story": _story_of(run),
 		"other_runs": _other_runs,
+		"epilogue": last_epilogue,
 		"at_entrance": at_entrance, "entrances": _entrances,
 		"album": {"bookmark": archive_bookmark, "by_date": archive_by_date, "tab": archive_tab},
 	}, "  ")
@@ -609,6 +645,7 @@ func load_progress() -> void:
 	last_act = int(clean["last_act"])
 	finished = bool(clean["finished"])
 	archive.assign(clean["archive"])
+	last_epilogue = clean.epilogue
 	archive_bookmark = clean.album.bookmark
 	archive_by_date = clean.album.by_date
 	archive_tab = clean.album.tab
@@ -629,6 +666,7 @@ func load_progress() -> void:
 ## Forget everything (tests; not offered in the menu).
 func reset() -> void:
 	last_scouted.clear()
+	last_epilogue = {}
 	memories.clear()
 	_entrances.clear()
 	at_entrance = false
@@ -679,6 +717,7 @@ static func sanitize(d: Dictionary, dropped: Array) -> Dictionary:
 	elif d.has("finished"):
 		dropped.append("finished")
 	out["archive"] = _clean_archive(d.get("archive"), dropped)
+	out["epilogue"] = _clean_epilogue(d.get("epilogue"), out.archive) if out.finished else {}
 	out["settings"] = _clean_settings(d.get("settings"), dropped)
 	out["run"] = _clean_run(d.get("run"), dropped)
 	out["other_runs"] = _clean_other_runs(d.get("other_runs"), out.run, dropped)
@@ -964,7 +1003,7 @@ static func _clean_story(story: Dictionary, dropped: Array) -> Dictionary:
 	elif story.has("suspicion"):
 		dropped.append("run.story.suspicion")
 	out["scouted"] = _string_list(story.get("scouted", []), "run.story.scouted", dropped)
-	for field in ["saw_return", "saw_crossroads", "revealed"]:
+	for field in ["saw_return", "saw_crossroads", "saw_toy", "revealed"]:
 		if _is_bool(story.get(field)):
 			out[field] = story[field]
 	return out
