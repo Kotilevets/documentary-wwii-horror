@@ -165,10 +165,9 @@ func _checkpoint_verdict() -> void:
 
 
 func _on_scouted(t: GazeTarget) -> void:
-	if not scouted.has(t.name):
+	if stage == Stage.GARRISON and not scouted.has(t.name):
 		scouted.append(t.name)
-		if stage == Stage.GARRISON:
-			remember_place("Garrison")
+		remember_place("Garrison")
 
 
 func _physics_process(delta: float) -> void:
@@ -206,11 +205,20 @@ func _on_caught(enemy: Enemy) -> void:
 		enemy.stand_down()  # never leave an enemy frozen over a catch nobody handles
 
 
+## Released is a named marker, not a numbered checkpoint. A second arrest
+## outside the gate must put him back there, just like Continue from disk.
+func _resume_checkpoint() -> bool:
+	return stage == Stage.RELEASED and _checkpoint.get("scene") == scene_file_path \
+			and _checkpoint.get("marker") == "Released"
+
+
 func _detain(suspicion: float, delay: float = 1.0) -> void:
 	if stage == Stage.INTERROGATION:
 		return
 	stage = Stage.INTERROGATION
 	_saved = {"suspicion": suspicion, "pass": chosen_pass}
+	for t in scout_targets():
+		t.active = false
 	Stealth.staring = false
 	var t := create_tween()
 	t.tween_interval(delay)
@@ -269,6 +277,7 @@ func _story_state() -> Dictionary:
 		"stage": Stage.keys()[stage],
 		"pass": chosen_pass,
 		"scouted": scouted.duplicate(),
+		"revealed": stage == Stage.RELEASED and interrogation.is_revealed,
 		"suspicion": float(_saved.get("suspicion", 0.0)),
 	}
 
@@ -287,16 +296,26 @@ func _apply_story_state(state: Dictionary) -> void:
 	stage = idx as Stage
 	chosen_pass = str(state.get("pass", chosen_pass))
 	scouted.clear()
-	for id in state.get("scouted", []):
-		if typeof(id) == TYPE_STRING and not scouted.has(id) and id in ["Trucks", "Drums", "GunNest"]:
-			scouted.append(id)
+	# A rejected or missing pass leads directly to the office. Even a damaged
+	# save must not give him observations from inside the garrison in that case.
+	var admitted := stage >= Stage.GARRISON and PassRules.is_valid(chosen_pass_data(), pass_data)
+	if admitted:
+		for id in state.get("scouted", []):
+			if typeof(id) == TYPE_STRING and not scouted.has(id) and id in ["Trucks", "Drums", "GunNest"]:
+				scouted.append(id)
 	if chosen_pass != "" and not Inventory.has_item(PASS_ITEM.id):
 		Inventory.add_item(PASS_ITEM)
 	if stage == Stage.RELEASED:
+		# LevelBase already placed him at the gate and started the fade.
+		# Restore the outcome without seating him or replaying the shatter.
+		if state.get("revealed", false) == true:
+			interrogation.is_revealed = true
+			interrogation.illusion = 0.0
+			Perception.set_illusion_factor(0.0)
 		for enemy in get_tree().get_nodes_in_group("enemies"):
 			if is_ancestor_of(enemy):
 				(enemy as Enemy).stand_down()
-	if stage == Stage.GARRISON or stage == Stage.RELEASED:
+	if admitted and stage in [Stage.GARRISON, Stage.RELEASED]:
 		layout.call("open_barrier")
 	if stage == Stage.GARRISON:
 		for t in scout_targets():
@@ -332,7 +351,7 @@ func _debug_arg(key: String, value: String) -> void:
 
 func _on_reached_forest() -> void:
 	if not _ending and not next_level.is_empty():
-		GameState.last_observations = scouted.size()
+		GameState.last_scouted.assign(scouted)
 	super._on_reached_forest()
 
 

@@ -44,6 +44,7 @@ var _doc_text: RichTextLabel
 var _note_text: RichTextLabel
 var _scan: TextureRect
 var _journal_ids: Array[String] = []
+var _journal_by_date := false
 
 
 func _ready() -> void:
@@ -117,16 +118,21 @@ func _collect() -> void:
 		_available = GameState.collectible_documents()
 	_update_progress(ids)
 	_order.disabled = ids.size() < 2
-	_order.text = "Вернуть порядок находок" if GameState.archive_by_date else "Расположить по дате"
-	if _journal_ids == ids:
+	_order.text = "По порядку находок" if GameState.archive_by_date else "По дате источника"
+	# Sorting can change the captions even when the list is already chronological.
+	if _journal_ids == ids and _journal_by_date == GameState.archive_by_date:
 		return
 	_journal_ids = ids
+	_journal_by_date = GameState.archive_by_date
 	_journal.clear()
 	for i in ids.size():
 		var doc := ArchiveDB.get_document(ids[i])
 		var title := _loc(doc.get("title", {}), ids[i])
-		var stamp := _date_key(ids[i]).left(4)
-		_journal.add_item("%02d    %s    %s" % [i + 1, stamp if stamp != "" else "    —  ", title])
+		var line := "%02d    %s" % [i + 1, title]
+		if GameState.archive_by_date:
+			var stamp := _date_key(ids[i]).left(4)
+			line = "%s     ·     %s" % [line, stamp if stamp != "" else "без даты"]
+		_journal.add_item(line)
 		_journal.set_item_tooltip(i, title)
 
 
@@ -146,7 +152,7 @@ func _update_progress(ids: Array[String]) -> void:
 			lines.append("%s     ·     %d из %d" % [GameState.ACTS[i].title, owned, count])
 			total += count
 			found += owned
-	_total.text = "Найдено %d из %d" % [found, total] if total > 0 else "Найдено %d" % ids.size()
+	_total.text = "Найдено %d из %d за все прохождения" % [found, total] if total > 0 else "Найдено %d" % ids.size()
 	_by_act.text = "\n".join(lines)
 	_by_act.visible = not lines.is_empty()
 
@@ -293,9 +299,9 @@ func _preview_leaf(i: int) -> void:
 		_caption.text += "     ·     " + str(GameState.ACTS[act].title)
 	var title := _loc(doc.get("title", {}), "")
 	var out := "[font_size=32][b]%s[/b][/font_size]\n\n" % title
+	out += _scene_note(doc)
 	if _verified(doc):
-		out += ("Фрагмент документа для сравнения" if doc.get("excerpt", false) else "Подлинный документ") + "\n"
-		out += _stamp(doc) + "\n" + str(doc.archive_id)
+		out += _source_heading(doc) + str(doc.archive_id)
 	else:
 		out += "Игровой реквизит"
 	_preview.text = out + "\n\n" + _summary(doc)
@@ -354,16 +360,17 @@ static func _verified(doc: Dictionary) -> bool:
 	if excerpt and (str(doc.get("date", "")).is_empty() or str(doc.get("place", "")).is_empty()
 			or str(words.get(str(doc.get("original_language", "")), "")).strip_edges().is_empty()):
 		return false
-	var catalogue := false
-	var transcript := false
+	var catalogue := ""
+	var transcript := ""
 	for source in doc.get("sources", []):
-		if not str(source.get("url", "")).begins_with("https://"):
+		var url := str(source.get("url", "")).strip_edges()
+		if not url.begins_with("https://"):
 			continue
-		if str(source.get("title", "")).contains(ref):
-			catalogue = true
+		if source.get("kind") == "catalogue" and str(source.get("title", "")).contains(ref):
+			catalogue = url
 		if source.get("kind") == "transcript":
-			transcript = true
-	return catalogue and (not excerpt or transcript)
+			transcript = url
+	return not catalogue.is_empty() and (not excerpt or (not transcript.is_empty() and transcript != catalogue))
 
 
 static func _stamp(doc: Dictionary) -> String:
@@ -371,9 +378,28 @@ static func _stamp(doc: Dictionary) -> String:
 	var parts := stamp.split("-")
 	if parts.size() == 3:
 		stamp = "%s.%s.%s" % [parts[2], parts[1], parts[0]]
+	var label := _loc(doc.get("date_label", {}), "")
+	if not label.is_empty():
+		stamp = "%s   %s" % [label, stamp]
 	if doc.has("place"):
 		stamp = "%s   ·   %s" % [doc.place, stamp]
 	return stamp
+
+
+static func _scene_note(doc: Dictionary) -> String:
+	var note := _loc(doc.get("scene_note", {}), "")
+	return "" if note.is_empty() else note + "\n\n"
+
+
+static func _source_heading(doc: Dictionary) -> String:
+	var kind := "Фрагмент документа для сравнения" if doc.get("excerpt", false) else "Подлинный документ"
+	var out := "[b]%s[/b]\n" % kind
+	var title := _loc(doc.get("source_title", {}), "")
+	if not title.is_empty():
+		out += title + "\n"
+	if doc.has("date"):
+		out += "[color=#595959]%s[/color]\n" % _stamp(doc)
+	return out
 
 
 static func render_document(doc: Dictionary) -> String:
@@ -381,20 +407,20 @@ static func render_document(doc: Dictionary) -> String:
 	var de_title: String = doc.get("title", {}).get("de", "")
 	if de_title != "":
 		out += "[i]%s[/i]\n" % de_title
-	if doc.has("date") and _verified(doc):
-		out += "[color=#595959]%s[/color]\n" % _stamp(doc)
-	out += "\n"
+	out += _scene_note(doc)
 	if not _verified(doc):
+		if doc.get("type") == "reference":
+			return out + "[b]Архивная справка[/b]\n\n" + _summary(doc)
 		out += "[b]Игровой реквизит[/b]\n\n%s\n\n" % _summary(doc)
-		out += "[color=#595959]Подлинный текст документа ещё не внесён. Во вкладке «Архивная справка» собраны материалы по теме.[/color]\n"
+		out += "[color=#595959]Во вкладке «Архивная справка» собраны материалы по теме.[/color]\n"
 		return out
+	out += _source_heading(doc)
 	if doc.get("excerpt", false):
-		out += "[b]Фрагмент документа для сравнения[/b]\n\n"
-		out += "[font_size=23]%s[/font_size]\n\n" % str(doc.text[doc.original_language])
-		out += "[color=#595959]%s\n\nМноготочие в скобках обозначает пропуск. " % doc.archive_id
-		out += "Полный текст доступен по ссылке в «Архивной справке».[/color]\n"
+		out += "\n[font_size=23]%s[/font_size]\n" % str(doc.text[doc.original_language])
+		out += "[color=#595959]%s\n" % doc.archive_id
+		out += "[…] означает пропуск. Ссылка на полный текст в «Архивной справке».[/color]"
 		return out
-	out += "[b]Подлинный документ[/b]    %s\n\n" % doc.archive_id
+	out += "%s\n\n" % doc.archive_id
 	var text: Dictionary = doc.get("text", {})
 	if text.get("de", "") != "":
 		out += "[b]Original:[/b]\n%s\n\n" % text.de
@@ -406,6 +432,8 @@ static func render_document(doc: Dictionary) -> String:
 
 static func render_archive_note(doc: Dictionary) -> String:
 	var out := "[font_size=22][b]Архивная справка[/b][/font_size]\n\n"
+	if _verified(doc):
+		out += _source_heading(doc) + "\n"
 	out += "%s\n\n" % _summary(doc)
 	out += "[i]Ссылки открываются в браузере.[/i]\n\n"
 	var heading := "Публикация документа" if _verified(doc) else "Источники по теме"
@@ -420,7 +448,7 @@ static func render_archive_note(doc: Dictionary) -> String:
 			var passage := str(ref.text.get("ru", ""))
 			if passage.is_empty():
 				passage = str(ref.text.get("de", ""))
-			out += "\n[b]%s[/b]    %s\n%s\n" % [kind, _stamp(ref), passage]
+			out += "\n[b]%s[/b]\n%s\n%s\n" % [kind, _stamp(ref), passage]
 			out += "[color=#595959]%s[/color]\n\n" % str(ref.archive_id)
 		out += _render_sources(ref.get("sources", []))
 	return out
@@ -573,7 +601,7 @@ func _build_index() -> void:
 	line.add_theme_constant_override("separation", 32)
 	left.add_child(line)
 	_label(line, "Оглавление", 24)
-	_order = _button(line, "Расположить по дате", _order_changed)
+	_order = _button(line, "По дате источника", _order_changed)
 	_journal = ItemList.new()
 	_journal.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_journal.add_theme_color_override("font_color", INK)

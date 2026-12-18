@@ -18,6 +18,8 @@ static func check(reader: ArchiveUI, verify: Callable) -> void:
 			"index and document occupy separate leaves")
 	verify.call(reader._total.text.contains("3 из 3") and reader._by_act.text.contains("2 из 2")
 			and reader._by_act.text.contains("1 из 1"), "counts cover collected objects, not source references")
+	verify.call(reader._total.text.contains("за все прохождения") and reader._total.size.x <= 632,
+			"the collection count explains persistence and fits the index")
 	reader._index.pressed.emit()
 	verify.call(reader._preview.visible and reader._selected_id() == leaf and reader._journal.has_focus(),
 			"index retains the current leaf and gives focus to the list")
@@ -36,6 +38,9 @@ static func check(reader: ArchiveUI, verify: Callable) -> void:
 			and GameState.archive_by_date and GameState.archive_tab == 1 and GameState.archive == before
 			and reader._journal_ids == ["act1_registration_notice", "act1_kommandantur_order", "act2_arbeitsamt_summons"],
 			"chronology keeps the active source open and the undated prop last")
+	verify.call(reader._journal.get_item_text(0).contains("1941") and reader._journal.get_item_text(1).contains("1942")
+			and reader._journal.get_item_text(2).contains("без даты"),
+			"source chronology labels only the dated documents")
 	var other := "act1_kommandantur_order" if leaf != "act1_kommandantur_order" else "act2_arbeitsamt_summons"
 	reader.open_document(other)
 	verify.call(not reader._ribbon.visible and not reader._jump.disabled and reader._tabs.current_tab == 0,
@@ -66,6 +71,10 @@ static func check(reader: ArchiveUI, verify: Callable) -> void:
 	reader._order.pressed.emit()
 	verify.call(reader._journal_ids == before and GameState.archive == before and reader.get_tree().paused,
 			"sorting preserves the pause and the original order of discovery")
+	for i in before.size():
+		var title := reader._journal.get_item_text(i)
+		verify.call(not title.contains("194") and not title.contains("без даты") and not title.contains("№ 18"),
+				"an in-world find does not inherit an archive source date or number")
 	reader.close()
 	reader.open_journal()
 	verify.call(reader._jump.disabled and reader._selected_id() == leaf and not GameState.archive_by_date,

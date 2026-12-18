@@ -207,6 +207,26 @@ func _menu_archive() -> void:
 	reader.close()
 	menu.queue_free()
 	await _frames(2)
+	# A route may be left in the dream or immediately before an act's
+	# first checkpoint. Retain the older checkpoints until new ones exist.
+	GameState.carry_forward(1, [], {"saw_crossroads": true})
+	GameState.act_reached(GameState.ACTS[2].scene)
+	GameState.carry_forward(0, [], {"saw_return": true})
+	GameState.act_reached(GameState.ACTS[1].scene)
+	menu = preload("res://src/ui/main_menu.tscn").instantiate()
+	add_child(menu)
+	menu._show(menu._acts)
+	await _frames(2)
+	_check(menu.entrance_buttons.size() == 2 and menu.entrance_buttons[1].has_focus()
+			and menu.get_global_rect().encloses(menu._acts.get_global_rect()),
+			"both unfinished starts and all checkpoints remain accessible")
+	menu.act_buttons[1].pressed.emit()
+	await _frames(2)
+	_check(menu._saved_place.text.contains("воспоминаниями") and menu._saved_place.text.contains("поле")
+			and menu.get_global_rect().encloses(menu._confirm.get_global_rect()),
+			"starting over names both losses and the confirmation fits")
+	menu.queue_free()
+	await _frames(2)
 
 
 func _village(level: LevelBase) -> void:
@@ -351,6 +371,23 @@ func _rhythm(level: LevelBase) -> void:
 	await _frames(2)
 	_trace_breath(guide, boy)
 	_check(boy.is_hidden and guide.visible and not breath.recovering() and guide._detail.contains("полосе"), "the cue returns with control")
+	story.set_process(false)
+	# Opening the door during PROLOGUE starts a different sequence.
+	story.beat = InvasionSequence.Beat.RETURN
+	story.door.open(true)
+	story.soldier.global_position = story.look_back_point.global_position
+	story.soldier.visible = true
+	guide._pad = false
+	await _frames(16)
+	_check(not level.get("saw_return"), "hiding never makes the boy a witness automatically")
+	story.soldier.visible = false
+	Input.action_press("lean")
+	await _frames(16)
+	_check(not level.get("saw_return"), "an empty doorway cannot be remembered as a sighting")
+	story.soldier.visible = true
+	await _frames(30)
+	Input.action_release("lean")
+	_check(level.get("saw_return") and guide._rhythm, "a deliberate look through the gap preserves the breath track")
 	_check(boy.try_interact(), "exit the hiding place interactively")
 	await _frames(2)
 	_check(not boy.is_hidden and not guide._rhythm and guide._result_left == 0.0,

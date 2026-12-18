@@ -6,6 +6,7 @@ const PAPER := Meter.PAPER
 const INK := Meter.INK
 const ACCENT := Meter.ACCENT
 var _result := ""
+var _timing := ""
 var _result_left := 0.0
 var level: LevelBase
 var boy: Player
@@ -17,6 +18,7 @@ var _detail := ""
 var _pin := ""
 var _target := Vector3.ZERO
 var _rhythm := false
+var _warning := ""
 var _reticle := false
 
 
@@ -67,6 +69,10 @@ func _breath_result(kind: String, _loudness: float) -> void:
 		"exhale": _result = "Громкий выдох"
 		"sob": _result = "Всхлип"
 		_: return
+	# Record the phase when the release was judged, before the next beat.
+	_timing = ""
+	if kind == "exhale":
+		_timing = "Поздно. " if PanicSystem.beat_phase <= 0.5 else "Рано. "
 	_result_left = 0.85
 
 
@@ -84,6 +90,7 @@ func _process(delta: float) -> void:
 	_pin = ""
 	_reticle = false
 	_rhythm = false
+	_warning = ""
 	_update_hint()
 	if not _rhythm:
 		_result_left = 0.0
@@ -121,16 +128,26 @@ func _update_hint() -> void:
 			var left := ceili(maxf(0.0, level.forest_calm_needed - level._forest_calm))
 			_say("Переведите дух", "Побудьте среди деревьев ещё %d с." % left)
 		return
-	if aimed is Pickup and not boy.busy() and (act != 0 or (level.get_node("Invasion") as InvasionSequence).beat == InvasionSequence.Beat.ESCAPE):
+	if aimed is Pickup and not boy.busy() and _can_offer_pickup():
 		var item := (aimed as Pickup).item
 		var name_text := item.display_name if item != null else "Находка"
-		_say(name_text, "%s  ·  Взять" % _key("interact"))
+		var action := "Взять и прочитать" if item != null and item.document_id != "" else "Взять"
+		_say(name_text, "%s  ·  %s" % [_key("interact"), action])
 		_reticle = true
 		return
 	match act:
 		0: _village(aimed)
 		1: _road(aimed)
 		2: _garrison(aimed)
+
+
+func _can_offer_pickup() -> bool:
+	if act != 0:
+		return true
+	# The table is usable during the quiet evening. On a retry he has
+	# just two seconds before the flare, so the hatch takes priority.
+	var beat := (level.get_node("Invasion") as InvasionSequence).beat
+	return beat == InvasionSequence.Beat.ESCAPE or (beat == InvasionSequence.Beat.PROLOGUE and not level.again)
 
 
 func _satchel_hint() -> void:
@@ -162,34 +179,66 @@ func _satchel_hint() -> void:
 
 func _hidden_hint() -> void:
 	var breath := boy.breath
-	if breath != null and breath.nearest_enemy_distance() < breath.threat_radius + 1.0:
+	var beat := InvasionSequence.Beat.ESCAPE
+	if act == 0:
+		beat = (level.get_node("Invasion") as InvasionSequence).beat
+	# Warn a metre early on approach. At the false departure the soldier
+	# stops 6.75 m from the hatch. Only ask for a hold if someone (including
+	# the dog) is actually close enough to trigger the breathing challenge.
+	var lead := 0.0 if beat == InvasionSequence.Beat.LINGER else 1.0
+	if breath != null and breath.nearest_enemy_distance() < breath.threat_radius + lead:
 		_rhythm = true
+		match beat:
+			InvasionSequence.Beat.LEAVE, InvasionSequence.Beat.LINGER:
+				_warning = "Пока не выходите"
+			InvasionSequence.Beat.RETURN:
+				_warning = "Повторный обыск"
+				if boy.current_hide_spot != null and boy.current_hide_spot.under_floor:
+					_warning = "Он вернулся" if level.get("saw_return") else "%s · Смотреть в щель" % _key("lean")
 		var key := _key("hold_breath")
 		if breath.recovering():
 			_result_left = 0.0
 			_say("Воздух кончился", "Переведите дух. Сейчас задержать дыхание нельзя.")
 		elif breath.holding:
-			_say("Дышите в такт сердцу", "Когда точка в полосе, отпустите %s и сразу зажмите снова." % key)
+			_say("Дышите в такт сердцу", "Точка в полосе — отпустите %s и сразу зажмите снова." % key)
 		else:
 			_say("Шаги рядом", "Зажмите %s, чтобы задержать дыхание." % key)
 		if _result_left > 0.0:
 			_heading = _result
+			_detail = _timing + _detail
 		return
 	if act == 0:
-		var beat := (level.get_node("Invasion") as InvasionSequence).beat
 		if beat == InvasionSequence.Beat.PROLOGUE:
-			_say("Вы в укрытии", "Дышите свободно. Когда шаги приблизятся, зажмите %s." % _key("hold_breath"))
+			_say("Вы в укрытии", "Дышите свободно. В паузе (%s) есть тренировка дыхания." % ("Start" if _pad else "Esc"))
 			return
 		if beat in [InvasionSequence.Beat.INVASION, InvasionSequence.Beat.KNOCK]:
-			_say("Шаги приближаются", "Оставайтесь в укрытии. Дождитесь шкалы дыхания.")
+			_say("Шаги приближаются", "Когда появится шкала дыхания, зажмите %s." % _key("hold_breath"))
 			return
 		if beat != InvasionSequence.Beat.ESCAPE:
-			if beat in [InvasionSequence.Beat.LEAVE, InvasionSequence.Beat.LINGER, InvasionSequence.Beat.RETURN]:
-				_say("Пока оставайтесь в укрытии", "Ещё один осмотр. Дышите свободно, пока тихо.")
+			if beat == InvasionSequence.Beat.LINGER and boy.current_hide_spot != null and boy.current_hide_spot.under_floor:
+				_say("Пока не выходите", "Отпустите %s. Чтобы смотреть в щель, держите %s." % [
+						_key("hold_breath"), _key("lean")])
+			elif beat in [InvasionSequence.Beat.LEAVE, InvasionSequence.Beat.LINGER]:
+				_say("Пока не выходите", "Обыск ещё не закончен. Можно отпустить %s." % _key("hold_breath"))
+			elif beat == InvasionSequence.Beat.RETURN:
+				_say("Повторный обыск", "Оставайтесь в укрытии до конца осмотра.")
 			else:
 				_say("Дождитесь конца обыска", "Пока шаги далеко, можно отпустить %s." % _key("hold_breath"))
 			return
-	_say("Рядом тихо", "%s  ·  Выйти из укрытия     %s  ·  Присесть" % [_key("interact"), _key("crouch")])
+	if level._pursued():
+		_say("Вас ищут", "Оставайтесь в укрытии, пока поиски не прекратятся.")
+		return
+	# HideSpot samples care before moving him out. Crouching afterwards
+	# cannot reduce the noise of the lid.
+	if boy.care() < 1.0:
+		_say("Рядом тихо", "%s  ·  Тихо выйти из укрытия" % _key("interact"))
+	else:
+		_say("Рядом тихо", "%s, затем нажмите %s, чтобы выйти тише." % [_crouch_action(), _key("interact")])
+
+
+func _crouch_action() -> String:
+	var action := "Нажмите" if GameState.flag("crouch_toggle") else "Зажмите"
+	return "%s %s" % [action, _key("crouch")]
 
 
 func _village(aimed: Interactable) -> void:
@@ -197,18 +246,24 @@ func _village(aimed: Interactable) -> void:
 	var pos := boy.global_position
 	if story.beat != InvasionSequence.Beat.ESCAPE:
 		var hatch := level.get_node("IzbaA/CellarHatch") as HideSpot
+		var quiet := story.beat == InvasionSequence.Beat.PROLOGUE and not level.again
 		_reticle = true
 		if aimed == hatch:
 			_say("Спрячьтесь в подполе", "%s  ·  Открыть люк и спрятаться" % _key("interact"))
 		elif aimed is HideSpot:
 			_say("Рядом укрытие", "%s  ·  Спрятаться" % _key("interact"))
+		elif aimed == story.door.latch and not story.door.is_open:
+			_say("Не открывайте дверь", "Отойдите от двери и найдите люк в полу у стола.")
+			_mark(hatch.global_position + Vector3.UP * 0.12, "Люк")
 		elif pos.distance_squared_to(hatch.global_position) < 1.4 * 1.4:
-			_say("Люк у ваших ног", "Посмотрите вниз. Наведите точку на крышку и нажмите %s." % _key("interact"))
+			var look := "Правым стиком" if _pad else "Мышью"
+			_say("Люк у ваших ног", "Посмотрите вниз. %s наведите точку на люк и нажмите %s." % [look, _key("interact")])
 			_mark(hatch.global_position + Vector3.UP * 0.12, "Люк")
 		else:
 			var move := _key("move_forward") if _pad else "%s %s %s %s" % [
 					_key("move_forward"), _key("move_left"), _key("move_back"), _key("move_right")]
-			_say("Спрячьтесь в подполе", "Подойдите к люку (%s) и посмотрите вниз." % move)
+			var title := "Найдите люк в подпол" if quiet else "Спрячьтесь в подполе"
+			_say(title, "Подойдите к люку (%s) и посмотрите вниз." % move)
 			_mark(hatch.global_position + Vector3.UP * 0.12, "Люк у стола")
 	else:
 		_escape(aimed)
@@ -217,7 +272,8 @@ func _village(aimed: Interactable) -> void:
 func _escape(aimed: Interactable) -> void:
 	var pos := boy.global_position
 	var ground := Vector2(pos.x, pos.z)
-	if Rect2(-3.0, 3.45, 6.0, 5.1).has_point(ground):
+	var threshold := (level.get_node("Spawns/Doorway") as Node3D).global_position
+	if absf(pos.x) < 3.0 and pos.z > threshold.z and pos.z < 8.55:
 		var door := level.get_node("IzbaDoor") as IzbaDoor
 		if not door.is_open:
 			_reticle = true
@@ -227,15 +283,29 @@ func _escape(aimed: Interactable) -> void:
 			_say("Дверь закрыта", hint)
 			_mark(door.latch.global_position, "Щеколда")
 		else:
-			_say("Выберитесь из избы", "%s  ·  Присядьте и идите к открытой двери." % _key("crouch"))
-			_mark((level.get_node("IzbaA/Door") as Node3D).global_position, "Выход")
+			var step := "" if boy.is_crouching else "%s, чтобы присесть. " % _crouch_action()
+			# From the cellar, a straight line to the opening runs into
+			# the kicked-in leaf. Clear its tip in the aisle by the stove,
+			# line up with the opening and only then turn towards the yard.
+			var aisle := (level.get_node("Invasion/LookBack") as Node3D).global_position
+			var beside_leaf := pos.x < door.global_position.x
+			if beside_leaf or (pos.z > aisle.z - 0.4 and pos.x < threshold.x - 0.3):
+				threshold.z = aisle.z
+				if absf(pos.z - aisle.z) > 0.4:
+					threshold.x = aisle.x
+				step += "Обойдите открытую дверь."
+			else:
+				threshold.z -= 0.35
+				step += "Осмотритесь и выйдите, когда путь свободен."
+			_say("Выберитесь из избы", step)
+			_mark(threshold + Vector3.UP * 0.75, "Выход")
 	elif aimed is HideSpot:
 		_reticle = true
 		_say("Рядом укрытие", "%s  ·  Спрятаться" % _key("interact"))
 	elif Rect2(9.0, -6.5, 6.0, 5.0).has_point(ground):
 		_say("Выйдите из сарая", "В сене можно спрятаться. Когда стихнут шаги, идите к воротам.")
 		_mark((level.get_node("Barn/Gate") as Node3D).global_position, "Ворота")
-	elif pos.z > 0.0 and pos.z < 3.45 and pos.x > -3.0 and pos.x < 4.0:
+	elif pos.z > 0.0 and pos.z <= threshold.z and pos.x > -3.0 and pos.x < 4.0:
 		_say("К сгоревшей избе", "Оставьте дорогу справа. Двигайтесь пригнувшись, когда путь свободен.")
 		_mark((level.get_node("Spawns/Ruin") as Node3D).global_position + Vector3.UP, "К пепелищу")
 	else:
@@ -423,6 +493,11 @@ func _panel_width(font: Font) -> float:
 
 
 func _draw_rhythm(width: float) -> void:
+	# Breath feedback replaces the heading. Keep the second search legible
+	# through both successful and noisy releases, without moving the meter.
+	if not _warning.is_empty():
+		draw_string(ThemeDB.fallback_font, Vector2(48 + width - 318, 87), _warning,
+				HORIZONTAL_ALIGNMENT_RIGHT, 294, 21, PAPER)
 	Meter.draw_track(self, Vector2(48.0 + width * 0.5, 160), width - 56.0,
 			PanicSystem.beat_phase, _side, PanicSystem.beat_period())
 	draw_string(ThemeDB.fallback_font, Vector2(72, 201), "Воздух", HORIZONTAL_ALIGNMENT_LEFT, 96, 19, PAPER)
@@ -440,7 +515,9 @@ func _draw_pin(font: Font) -> void:
 	var on_screen := ahead and bounds.has_point(point)
 	if not on_screen:
 		var direction := point - centre if ahead else Vector2(offset.x, -offset.y)
-		if not ahead and absf(direction.x) < 0.1:
+		# A target directly underfoot calls for looking down, not turning
+		# around. Resolve the left/right tie only for a target behind us.
+		if not ahead and absf(direction.x) < 0.1 and offset.z > absf(offset.y):
 			direction = Vector2.RIGHT
 		direction = direction.normalized()
 		var edge := bounds.size * 0.5

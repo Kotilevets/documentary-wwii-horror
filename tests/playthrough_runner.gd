@@ -121,7 +121,10 @@ func _ready() -> void:
 	for source in find_children("*", "AudioStreamPlayer3D", true, false):
 		source.stop()
 		source.queue_free()
-	await get_tree().create_timer(0.5, true, false, true).timeout
+	# The audio server drains in wall time, even at a simulated frame rate.
+	var drain_until := Time.get_ticks_msec() + 500
+	while Time.get_ticks_msec() < drain_until:
+		await get_tree().process_frame
 	if not _opening_bots.is_empty():
 		var retained := 0
 		for reference in _opening_bots:
@@ -623,6 +626,7 @@ func _hiding(where: String, spot_name: String, route: Array[Vector3]) -> void:
 			check(false, "%s runs at the scene's own timings (no --intro-scale)" % where, arg)
 			return
 	var h := await _hide(Hider.Breath.CAREFUL, spot_name, route)
+	check(not h.spot_info.saw_return, "%s: hiding alone never adds an eyewitness account" % where)
 	print("--- %s: %s; hid in %s, the soldier %.2f m from it, checked %d times, longest %.1f s, dust %d, held %.1f s, least air %.2f, sips %d, peak %s" % [
 			where, h.failed, h.hid_at, h.closest, h.checks, h.checked, h.dust, h.held, h.min_air,
 			h.sounds.count("sip"), h.peak])
@@ -689,6 +693,8 @@ func _hiding(where: String, spot_name: String, route: Array[Vector3]) -> void:
 func _hiding_again(where: String, spot_name: String, route: Array[Vector3]) -> void:
 	_again_start = {}
 	var h := await _hide(Hider.Breath.CAREFUL, spot_name, route, false, true)
+	check(h.spot_info.saw_return == (spot_name == "CellarHatch"),
+			"%s: deliberate observation through the boards only" % where)
 	var hid: String = InvasionSequence.Beat.keys()[h.hid_at] if h.hid_at >= 0 else "-"
 	print("--- %s, again from the flare: %s; start %s; hid in %s, held %.1f s, sips %d, peak %s" % [
 			where, h.failed, _again_start, hid, h.held, h.sounds.count("sip"), h.peak])
@@ -748,6 +754,9 @@ func _hide(mode: int, spot_name: String, route: Array[Vector3], stop_when_turned
 	h.setup(lv, mode)
 	if again:
 		var seq := lv.get_node("Invasion") as InvasionSequence
+		seq.beat_changed.connect(func(b: InvasionSequence.Beat) -> void:
+			if b == InvasionSequence.Beat.LINGER:
+				Input.action_press("lean"))
 		_again_start = {"again": lv.again, "sepia": Perception.in_safe_zone() or seq.prologue_zone.active,
 				"black": (lv.get_node("Overlay/Fade") as ColorRect).modulate.a}
 		seq.beat_changed.connect(func(b: InvasionSequence.Beat) -> void:
@@ -763,6 +772,8 @@ func _hide(mode: int, spot_name: String, route: Array[Vector3], stop_when_turned
 			"damping": spot.noise_damping}
 	await h.play(izba.get_node("RegistrationNotice") as Pickup, izba.get_node("Bread") as Pickup,
 			spot, AT_TABLE, route, 4.0)
+	Input.action_release("lean")
+	h.spot_info["saw_return"] = lv.saw_return
 	Engine.time_scale = 1.0
 	h.teardown()
 	if get_tree().paused:

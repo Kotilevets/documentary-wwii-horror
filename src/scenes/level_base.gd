@@ -642,6 +642,10 @@ func _on_reached_forest() -> void:
 	if _ending:
 		return
 	_ending = true
+	# Snapshot before fading out. Looking around behind the end card can
+	# never add a sight to the boy's account of the road.
+	var documents := Inventory.documents.duplicate()
+	var story := _story_state()
 	# Keep Continue available if the player leaves during the end card.
 	# The next act, dream or epilogue files the checkpoint under its act.
 	var t := create_tween()
@@ -655,4 +659,13 @@ func _on_reached_forest() -> void:
 			# the next scene loaded under the pause menu.
 			get_tree().create_timer(5.0, false).timeout.connect(func() -> void:
 				if is_inside_tree():
-					get_tree().change_scene_to_file(next_level)))
+					_advance_to_next_act(documents, story)))
+
+
+func _advance_to_next_act(documents: Array, story: Dictionary) -> void:
+	var act := GameState.act_index(scene_file_path)
+	var err := get_tree().change_scene_to_file(next_level)
+	if err == OK:
+		GameState.carry_forward(act, documents, story)
+	else:
+		push_error("Could not load %s: %s" % [next_level, error_string(err)])

@@ -47,6 +47,12 @@ func begin() -> void:
 
 
 func _notification(what: int) -> void:
+	# Movie Maker and headless tests drive the same exercise without a
+	# foreground window, like PauseMenu. A real focus loss still freezes it.
+	if what != NOTIFICATION_APPLICATION_FOCUS_OUT and what != NOTIFICATION_APPLICATION_FOCUS_IN:
+		return
+	if Player.is_scripted_run():
+		return
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_focused = false
 		_held = false

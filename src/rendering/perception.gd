@@ -11,6 +11,9 @@ signal distortion_changed(value: float)
 ## A document pauses character physics as it opens. Switch their appearance
 ## synchronously, even when the distortion value was already zero.
 signal suppression_changed
+## Patrols enter the tree before LevelBase sets the new act's appearance.
+## Re-evaluate their silhouettes before the first frame can be drawn.
+signal act_changed
 
 ## 1.0 = fear draws them as monsters, 0.0 = ordinary people. Set per act by
 ## the level (the Act III garrison: 0.5) and by the interrogation (1.0 at its
@@ -94,6 +97,7 @@ func set_act(low: float, illusion: float) -> void:
 	distortion_floor = clampf(low, 0.0, 1.0)
 	distortion = target_distortion()
 	RenderingServer.global_shader_parameter_set("g_distortion", distortion)
+	act_changed.emit()
 
 
 func target_distortion() -> float:
@@ -116,6 +120,7 @@ func reset() -> void:
 	if is_suppressed():
 		_suppressions = 0
 		suppression_changed.emit()
+	act_changed.emit()
 
 
 func _process(delta: float) -> void:

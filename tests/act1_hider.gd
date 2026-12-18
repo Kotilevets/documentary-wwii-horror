@@ -9,8 +9,8 @@ extends RefCounted
 ## What he knows: the heartbeat (a player hears it and sees the vignette), the
 ## air (the frame darkens, g_air) and how far the nearest enemy is - exactly,
 ## where a player guesses it from the steps and the torch in the slits. He
-## lets go at the first physics frame after the beat: up to one frame (0.067
-## game s at x4) late, never early - a player errs both ways.
+## usually releases just after a beat. With less than a quarter of his air
+## left he uses either side of the same quiet window a player can see.
 ## The controls (Breath): NEVER holds his breath; NO_SIPS holds while anyone
 ## is near and never lets go for a sip; OFF_BEAT does as CAREFUL, but lets go
 ## halfway between two heartbeats.
@@ -95,6 +95,9 @@ var bag: Array[String] = []
 
 func setup(lv: Node3D, breath_mode: int) -> void:
 	level = lv
+	# The runner keeps ticking during a document. The actual level must
+	# pause just as it does when it is the game's current scene.
+	level.process_mode = Node.PROCESS_MODE_PAUSABLE
 	tree = lv.get_tree()
 	mode = breath_mode
 	player = lv.get_node("Player") as Player
@@ -226,9 +229,8 @@ func _breathe() -> void:
 			var since_beat := PanicSystem.beat_phase * PanicSystem.beat_period()
 			var just_beat := since_beat <= minf(AFTER_BEAT, PanicSystem.beat_window())
 			if Input.is_action_pressed("hold_breath"):
-				# Let go only just after a beat: near them when the air runs
-				# low (a sip), away from everyone to breathe.
-				if just_beat and (not near or breath.air < SIP_BELOW):
+				var urgent := breath.air < 0.25 and PanicSystem.is_on_beat()
+				if urgent or (just_beat and (not near or breath.air < SIP_BELOW)):
 					Input.action_release("hold_breath")
 			elif near:
 				Input.action_press("hold_breath")
@@ -365,8 +367,14 @@ func _press_event(action: String) -> void:
 	# A person, not a key masher: a key that swaps the whole screen waits
 	# until Flicker would let it (docs/ARCHITECTURE.md, "Вспышки и мерцание").
 	if action in ["interact", "ui_cancel", "ui_accept", "archive_journal", "inventory"]:
+		# Flicker uses real milliseconds. A fixed-fps simulation can race
+		# through the whole prologue in the time it takes to turn a page.
+		var was_paused := tree.paused
+		if not Flicker.swap_ready() and not was_paused:
+			tree.paused = true
 		while not Flicker.swap_ready():
 			await tree.process_frame
+		tree.paused = was_paused
 	var ev := InputEventAction.new()
 	ev.action = action
 	ev.pressed = true

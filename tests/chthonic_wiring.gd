@@ -2,6 +2,9 @@ extends Node
 ## Run normally, or with -- --fallback in a copy without the model or motion library.
 const ENEMY := preload("res://src/ai/enemy.tscn")
 const DOG := preload("res://src/ai/dog.tscn")
+const VILLAGE := preload("res://src/scenes/act1_village/act1_village.tscn")
+const ROAD := preload("res://src/scenes/act2_road/act2_road.tscn")
+const GARRISON := preload("res://src/scenes/act3_garrison/act3_garrison.tscn")
 var checks := 0
 var failures := 0
 
@@ -15,6 +18,8 @@ func check(ok: bool, label: String) -> void:
 
 func _ready() -> void:
 	var fallback := "--fallback" in OS.get_cmdline_user_args()
+	PanicSystem.reset()
+	_set_look(VILLAGE)
 	var host := ENEMY.instantiate() as Enemy
 	host.has_armband = true
 	host.has_torch = true
@@ -72,6 +77,7 @@ func _ready() -> void:
 		check(is_equal_approx(host.figure_top(), reference.figure_top()), "unchanged figure height")
 		await _check_costume(costume, host)
 		await _check_inspection(costume, host)
+		await _check_progression(costume, host)
 		host.grotesque = 0.0
 		await get_tree().physics_frame
 		check(not costume.visible and host.visual.get_node("Helmet").visible, "reveal restores uniform")
@@ -126,7 +132,56 @@ func _check_inspection(costume: Node3D, host: Enemy) -> void:
 	Perception.push_suppression()
 	check(not costume.visible and helmet.visible, "nested inspection starts before the next physics step")
 	Perception.reset()
-	check(not Perception.is_suppressed() and costume.visible and not helmet.visible, "reset clears nested inspection")
+	check(not Perception.is_suppressed() and not costume.visible and helmet.visible, "reset clears nested inspection and old fear")
+
+
+# Use the level's actual exported values without starting the story or AI.
+func _set_look(scene: PackedScene) -> void:
+	var level := scene.instantiate() as LevelBase
+	Perception.set_act(level.distortion_floor, level.illusion_factor)
+	level.free()
+
+
+func _check_progression(costume: Node3D, host: Enemy) -> void:
+	var helmet := host.visual.get_node("Helmet") as MeshInstance3D
+	PanicSystem.set_process(false) # hold each value exactly at the boundary
+	PanicSystem.reset()
+	_set_look(VILLAGE)
+	check(costume.visible and not helmet.visible, "village: the monster is present at rest")
+	_set_look(ROAD)
+	check(costume.visible and not helmet.visible, "road: the lower floor still sustains the monster")
+	_set_look(GARRISON)
+	check(not costume.visible and helmet.visible, "garrison: no frame of the previous act's monster")
+	await get_tree().physics_frame
+	check(not costume.visible and helmet.visible, "calm sentry remains human")
+	PanicSystem.level = 0.45
+	await get_tree().physics_frame
+	check(not costume.visible and helmet.visible, "rising fear below the upper threshold")
+	PanicSystem.level = 0.60
+	await get_tree().physics_frame
+	check(costume.visible and not helmet.visible, "garrison: high panic brings the creature back")
+	PanicSystem.level = 0.45
+	await get_tree().physics_frame
+	check(costume.visible and not helmet.visible, "falling fear holds the silhouette")
+	Perception.push_suppression()
+	check(not costume.visible and helmet.visible, "inspection overrides the remembered form")
+	await get_tree().physics_frame
+	Perception.pop_suppression()
+	check(costume.visible and not helmet.visible, "closing inspection in the middle band keeps the silhouette")
+	PanicSystem.level = 0.30
+	await get_tree().physics_frame
+	check(not costume.visible and helmet.visible, "garrison: the sentry becomes human at the lower threshold")
+	host.process_mode = Node.PROCESS_MODE_DISABLED
+	PanicSystem.level = 1.0
+	check(costume.visible and not helmet.visible, "frozen sentry still reflects the boy's panic")
+	host.process_mode = Node.PROCESS_MODE_INHERIT
+	Perception.push_suppression()
+	Perception.set_illusion_factor(0.0)
+	Perception.pop_suppression()
+	check(not costume.visible and helmet.visible, "the story's reveal overrides even full panic")
+	PanicSystem.reset()
+	PanicSystem.set_process(true)
+	_set_look(VILLAGE)
 
 
 func _check_costume(costume: Node3D, host: Enemy) -> void:

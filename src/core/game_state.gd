@@ -79,8 +79,18 @@ var run: Dictionary = {}
 ## Keeping the rest separate prevents a fresh act from inheriting another
 ## act's story, inventory or echoes.
 var _other_runs: Dictionary = {}
-## From Act III to the epilogue only. Never infer this from older saves.
-var last_observations := -1
+## Only completed acts in this playthrough. The album can contain other lives.
+## A checkpoint owns a copy, so resuming an old act restores its own context.
+const RETURN_SEEN := "cellar_return"
+const CROSSROADS_SEEN := "road_crossroads"
+const VILLAGE_FINDS := ["act1_kommandantur_order", "act1_registration_notice"]
+const ROAD_FIND := "act2_arbeitsamt_summons"
+var memories: Array[String] = []
+## Between reaching an act and its first save, Continue must not select an
+## older attempt left in the Acts menu (including when quitting in the dream).
+var at_entrance := false
+var _entrances: Dictionary = {}
+var last_scouted: Array[String] = []
 ## Which file the last load_progress() read: "" (none - a new game), the file
 ## itself, or its .tmp or .bak (tests).
 var loaded_from := ""
@@ -228,7 +238,7 @@ func act_index(scene_path: String) -> int:
 
 ## A level has started: open it, remember it for "Продолжить".
 func act_started(scene_path: String) -> void:
-	last_observations = -1
+	last_scouted.clear()
 	act_reached(scene_path)
 
 
@@ -248,8 +258,58 @@ func act_reached(scene_path: String) -> void:
 func game_finished() -> void:
 	finished = true
 	reached = ACTS.size()
+	at_entrance = false
+	_entrances.erase(ACTS.back().scene)
 	_store_current_run()
 	save()
+
+
+## Called only after SceneTree accepts the next scene. Leave the old checkpoint
+## intact. A pickup after that checkpoint counts only if he finished the act.
+func carry_forward(act: int, documents: Array, story: Dictionary) -> void:
+	if act == 0:
+		memories.clear()
+		if story.get("saw_return", false):
+			memories.append(RETURN_SEEN)
+		for id in VILLAGE_FINDS:
+			if documents.has(id):
+				memories.append(id)
+	elif act == 1:
+		memories.erase(ROAD_FIND)
+		memories.erase(CROSSROADS_SEEN)
+		if documents.has(ROAD_FIND):
+			memories.append(ROAD_FIND)
+		if story.get("saw_crossroads", false):
+			memories.append(CROSSROADS_SEEN)
+	else:
+		return
+	at_entrance = true
+	_entrances[ACTS[act + 1].scene] = memories.duplicate()
+
+
+func has_entrance(i: int) -> bool:
+	return is_open(i) and _entrances.has(ACTS[i].scene)
+
+
+func resume_entrance(i: int) -> void:
+	if not has_entrance(i):
+		return
+	_store_current_run()
+	memories = _clean_memories(_entrances[ACTS[i].scene], i)
+	at_entrance = true
+
+
+static func _clean_memories(raw: Variant, act: int) -> Array[String]:
+	var result: Array[String] = []
+	if raw is Array and act > 0:
+		for id in VILLAGE_FINDS + [RETURN_SEEN]:
+			if raw.has(id):
+				result.append(id)
+		if act == 2:
+			for id in [ROAD_FIND, CROSSROADS_SEEN]:
+				if raw.has(id):
+					result.append(id)
+	return result
 
 
 func is_open(i: int) -> bool:
@@ -439,6 +499,7 @@ func save() -> void:
 		"version": FORMAT_VERSION, "reached": reached, "last_act": last_act, "finished": finished,
 		"archive": archive, "settings": settings, "run": run, "story": _story_of(run),
 		"other_runs": _other_runs,
+		"at_entrance": at_entrance, "entrances": _entrances,
 		"album": {"bookmark": archive_bookmark, "by_date": archive_by_date, "tab": archive_tab},
 	}, "  ")
 	var tmp := save_path + ".tmp"
@@ -554,11 +615,23 @@ func load_progress() -> void:
 	settings = clean["settings"]
 	run = clean["run"]
 	_other_runs = clean["other_runs"]
+	_entrances.clear()
+	var starts = d.get("entrances")
+	if starts is Dictionary:
+		for i in range(1, ACTS.size()):
+			var scene := str(ACTS[i].scene)
+			if starts.get(scene) is Array:
+				_entrances[scene] = _clean_memories(starts[scene], i)
+	at_entrance = run.is_empty() and has_entrance(last_act) and is_same(d.get("at_entrance"), true)
+	memories = _clean_memories(_entrances[ACTS[last_act].scene] if at_entrance else run.get("memories"), last_act)
 
 
 ## Forget everything (tests; not offered in the menu).
 func reset() -> void:
-	last_observations = -1
+	last_scouted.clear()
+	memories.clear()
+	_entrances.clear()
+	at_entrance = false
 	reached = 1
 	last_act = 0
 	finished = false
@@ -780,6 +853,7 @@ static func _clean_run(raw: Variant, dropped: Array) -> Dictionary:
 		"schema": int((raw as Dictionary)["schema"]),
 		"checkpoint": cleaned,
 		"story": state,
+		"memories": _clean_memories(raw.get("memories"), _act_of(str(scene))),
 		"echo": _clean_echo(echo, dropped),
 		"saved_at": int((raw as Dictionary)["saved_at"]) if _is_num((raw as Dictionary).get("saved_at")) else 0,
 	}
@@ -801,6 +875,9 @@ static func _valid_place(act: int, cp: Dictionary, state: Dictionary) -> bool:
 	var pass_id := str(state.get("pass", ""))
 	if pass_id == "":
 		return stage in ["INTERROGATION", "RELEASED"]
+	if stage == "GARRISON":
+		var data := PassRules.load_data()
+		return PassRules.is_valid(PassRules.find(data, pass_id), data)
 	return pass_id in ["pass_a", "pass_b", "pass_c", "pass_d"]
 
 
@@ -887,6 +964,9 @@ static func _clean_story(story: Dictionary, dropped: Array) -> Dictionary:
 	elif story.has("suspicion"):
 		dropped.append("run.story.suspicion")
 	out["scouted"] = _string_list(story.get("scouted", []), "run.story.scouted", dropped)
+	for field in ["saw_return", "saw_crossroads", "revealed"]:
+		if _is_bool(story.get(field)):
+			out[field] = story[field]
 	return out
 
 
@@ -934,8 +1014,11 @@ static func _act_of(scene_path: String) -> int:
 ## starts them on their rounds again.
 func save_run(scene_path: String, schema: int, checkpoint: Dictionary, story_state: Dictionary, echo: Dictionary) -> void:
 	_other_runs.erase(scene_path)
+	_entrances.erase(scene_path)
+	at_entrance = false
 	run = {
 		"scene": scene_path,
+		"memories": memories.duplicate(),
 		"schema": schema,
 		"checkpoint": checkpoint.duplicate(true),
 		"story": story_state.duplicate(true),
@@ -949,6 +1032,9 @@ func clear_run() -> void:
 	if run.is_empty():
 		return
 	run = {}
+	at_entrance = last_act > 0
+	if at_entrance:
+		_entrances[ACTS[last_act].scene] = memories.duplicate()
 	save()
 
 
@@ -964,8 +1050,11 @@ func _store_current_run() -> void:
 func start_fresh(i: int) -> void:
 	if not is_open(i):
 		return
+	memories.clear()
+	at_entrance = false
 	_store_current_run()
 	_other_runs.erase(ACTS[i].scene)
+	_entrances.erase(ACTS[i].scene)
 
 
 func _checkpoint_for(i: int) -> Dictionary:
@@ -986,7 +1075,7 @@ func has_resumable_run() -> bool:
 ## «Продолжить: Акт II. Дорога, поле» when a checkpoint names a place.
 func continue_title() -> String:
 	var i := clampi(last_act, 0, maxi(reached - 1, 0))
-	return "Продолжить: " + checkpoint_title(i)
+	return "Продолжить: " + (str(ACTS[i].title) if at_entrance else checkpoint_title(i))
 
 
 func checkpoint_title(i: int) -> String:
@@ -1016,6 +1105,8 @@ func checkpoint_title(i: int) -> String:
 func prepare_resume() -> String:
 	if not has_resumable_run():
 		return ""
+	memories = _clean_memories(run.get("memories"), last_act)
+	at_entrance = false
 	var scene_path := str(run.get("scene", ""))
 	var cp: Dictionary = (run.get("checkpoint", {}) as Dictionary).duplicate(true)
 	cp["scene"] = scene_path

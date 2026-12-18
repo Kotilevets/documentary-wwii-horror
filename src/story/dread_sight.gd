@@ -20,7 +20,8 @@ var looking := false
 
 func _physics_process(delta: float) -> void:
 	var p := Stealth.player as Player
-	looking = p != null and not p.is_hidden and _looks_at(p)
+	looking = p != null and not p.is_hidden and not p.is_input_locked() and not p.archive_ui.is_open \
+			and _looks_at(p) and not TraumaEcho.showing_in(get_tree())
 	if not looking:
 		return
 	PanicSystem.apply_continuous(panic_rate, delta)

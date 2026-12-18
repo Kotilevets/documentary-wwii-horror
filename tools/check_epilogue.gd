@@ -52,6 +52,28 @@ static func check(level: LevelBase, verify: Callable) -> void:
 	verify.call(endings.size() == 8, "eight distinct outcomes for the three finds, including none")
 	verify.call(coherent, "the scout's return, archive route and empty-archive notice remain independent")
 	verify.call(order_independent, "duplicate, unknown and reference ids and discovery order cannot change the ending")
+	var reports := {}
+	var targets := ["Trucks", "Drums", "GunNest"]
+	var truthful := true
+	for mask in 8:
+		var seen := []
+		for i in targets.size():
+			if (mask & (1 << i)) != 0:
+				seen.append(targets[i])
+		var memory := [GameState.RETURN_SEEN, GameState.CROSSROADS_SEEN, DOCUMENTS[0]]
+		var lines := Epilogue.testimony(source, memory, seen, DOCUMENTS)
+		reports[lines.front()] = true
+		truthful = truthful and lines.slice(1, 3) == [source.cellar, source.crossroads] \
+				and lines.slice(3) == Epilogue.story_lines(source, 0, 1, [DOCUMENTS[0]]).slice(1)
+		seen.reverse()
+		if not seen.is_empty():
+			seen.append(seen[0])
+		seen.append("unknown")
+		truthful = truthful and Epilogue.testimony(source, memory, seen, DOCUMENTS) == lines
+	verify.call(reports.size() == 8 and truthful, "eight reports use only sights and documents from this run")
+	var replay := Epilogue.testimony(source, [], [], DOCUMENTS)
+	verify.call(replay.size() == 3 and replay.back() == source.past_archive
+			and replay[1] == source.lines[1], "the album alone cannot supply a memory on replay")
 	verify.call(source == before, "the author's lines, variants and dedication were not mutated")
 	var old := {"lines": ["one", "two"], "dedication": "three"}
 	verify.call(Epilogue.story_lines(old, 3, 1, [DOCUMENTS[0]]) == old.lines, "legacy epilogue data stays playable")

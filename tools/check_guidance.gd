@@ -20,6 +20,13 @@ static func check(level: LevelBase, verify: Callable) -> void:
 static func _village(level: LevelBase, guide: Node, verify: Callable) -> void:
 	var boy := level.player
 	var hatch := level.get_node("IzbaA/CellarHatch") as HideSpot
+	var lid := boy.camera.global_position.direction_to(hatch.global_position)
+	verify.call((-boy.camera.global_basis.z).angle_to(lid) < deg_to_rad(GameState.FOV_MIN * 0.5),
+			"the hatch opens in view even with the narrowest field of view")
+	verify.call(guide._can_offer_pickup(), "the table is available during the quiet evening")
+	level.again = true
+	verify.call(not guide._can_offer_pickup(), "a retry prioritizes the hatch over the table")
+	level.again = false
 	boy.global_position = hatch.global_position + Vector3.BACK
 	guide._village(null)
 	verify.call(guide._reticle and guide._detail.contains("точку") and guide._detail.contains("A"),
@@ -27,12 +34,27 @@ static func _village(level: LevelBase, guide: Node, verify: Callable) -> void:
 	var door := level.get_node("IzbaDoor") as IzbaDoor
 	var was_open := door.is_open
 	door.is_open = false
+	guide._village(door.latch)
+	verify.call(guide._heading.contains("Не открывайте") and guide._pin == "Люк",
+			"aiming at the latch before the search points back to the hatch")
 	guide._escape(door.latch)
 	verify.call(guide._target == door.latch.global_position and guide._detail.contains("Открыть"),
 			"a shut door after the search points at its moving latch")
 	door.is_open = true
 	guide._escape(null)
 	verify.call(guide._pin == "Выход", "an open door no longer prompts the latch")
+	boy.global_position = hatch.global_position + Vector3.FORWARD
+	guide._escape(null)
+	verify.call(guide._target.x < door.global_position.x and guide._target.z > door.global_position.z + door.leaf_length,
+			"from behind the leaf, step away from the wall before turning")
+	boy.global_position = hatch.global_position
+	guide._escape(null)
+	verify.call(guide._target.x > door.global_position.x and guide._target.z > door.global_position.z + door.leaf_length,
+			"from the hatch the route clears the tip of the leaf")
+	boy.global_position = guide._target
+	guide._escape(null)
+	verify.call(guide._target.z < door.global_position.z and guide._target.x > door.global_position.x,
+			"the marker turns through the doorway once aligned")
 	door.is_open = was_open
 	boy.global_position = (level.get_node("Spawns/Doorway") as Node3D).global_position
 	guide._escape(null)
@@ -41,6 +63,58 @@ static func _village(level: LevelBase, guide: Node, verify: Callable) -> void:
 	guide._escape(null)
 	verify.call(guide._target == (level.get_node("Barn/Gate") as Node3D).global_position,
 			"the barn is left through its gate, not its back wall")
+	_search(level, guide, verify, hatch)
+
+
+static func _search(level: LevelBase, guide: Node, verify: Callable, hatch: HideSpot) -> void:
+	var story := level.get_node("Invasion") as InvasionSequence
+	var boy := level.player
+	var start := story.soldier.global_position
+	var dog_start := story.dog.global_position
+	var beat := story.beat
+	var toggle := GameState.flag("crouch_toggle")
+	var latched := boy._crouch_latched
+	var phase := PanicSystem.beat_phase
+	boy.global_position = hatch.global_position
+	boy.is_hidden = true
+	guide._process(0.0)
+	verify.call(guide._detail.contains("Start"), "a player already in hiding can find practice on the pad")
+	story.beat = InvasionSequence.Beat.LINGER
+	story.soldier.global_position = story.leave_point.global_position
+	guide._process(0.0)
+	verify.call(not guide._rhythm and guide._heading.contains("не выходите") and guide._detail.contains("RT"),
+			"the soldier behind the corner allows a breath, not an exit")
+	story.dog.global_position = story.dog_wait.global_position
+	guide._process(0.0)
+	verify.call(guide._rhythm and not guide._warning.is_empty(), "a closer dog still makes holding necessary")
+	story.beat = InvasionSequence.Beat.RETURN
+	PanicSystem.beat_phase = 0.7
+	guide._breath_result("exhale", 0.45)
+	PanicSystem.beat_phase = 0.3
+	guide._process(0.0)
+	verify.call(guide._warning.contains("Повторный") and guide._detail.contains("Рано"),
+			"the return and early release stay visible after the next beat")
+	guide._breath_result("exhale", 0.45)
+	guide._process(0.0)
+	verify.call(guide._detail.contains("Поздно") and guide._detail.contains("RT"),
+			"a late release still tells the player what to hold")
+	story.soldier.global_position = start
+	story.dog.global_position = dog_start
+	story.beat = InvasionSequence.Beat.ESCAPE
+	GameState.settings["crouch_toggle"] = true
+	boy._crouch_latched = false
+	guide._process(0.0)
+	verify.call(guide._detail.contains("Нажмите LB") and guide._detail.contains("затем нажмите A")
+			and guide._warning.is_empty(), "crouch before lifting the lid")
+	boy._crouch_latched = true
+	guide._process(0.0)
+	verify.call(not guide._detail.contains("LB") and guide._detail.contains("выйти"),
+			"the guide never toggles a crouched player back up")
+	boy._crouch_latched = latched
+	GameState.settings["crouch_toggle"] = toggle
+	boy.is_hidden = false
+	PanicSystem.beat_phase = phase
+	story.beat = beat
 
 
 static func _road(level: LevelBase, guide: Node, verify: Callable) -> void:

@@ -155,6 +155,18 @@ func _room() -> void:
 	# Inside window casings, the table cupboard and a hanging towel.
 	_window(Vector3(-1.5, 1.5, -2.3), 0.0, false)
 	_window(Vector3(-2.8, 1.5, 0), PI * 0.5, false)
+	_window_cloth(Vector3(-1.5, 1.5, -2.3), Basis.IDENTITY)
+	_window_cloth(Vector3(-2.8, 1.5, 0), Basis(Vector3.UP, PI * 0.5))
+	_toy_horse(Vector3(-2.639, 1.203, 0.14), Basis(Vector3.UP, PI * 0.42))
+	# The floorboards stop at the edge of five courses. Close the exposed
+	# strips of soil around the lid, with the cellar sight line above them.
+	for side in [-1, 1]:
+		_board(Vector3(-0.6 + side * 0.465, 0.01, -0.6), Vector3(0.03, 0.021, 0.9), EDGE)
+	_board(Vector3(-0.6, 0.01, -1.1), Vector3(0.96, 0.021, 0.1), TIMBER)
+	_board(Vector3(-0.6, 0.01, -0.075), Vector3(0.96, 0.021, 0.15), TIMBER)
+	# Worn door sill and skirting on either side of the door swing.
+	_board(Vector3(-1.0, 0.066, -2.278), Vector3(3.6, 0.121, 0.044), TIMBER)
+	_board(Vector3(-2.778, 0.066, 0.0), Vector3(0.044, 0.121, 4.6), TIMBER)
 	_board(Vector3(-1.4, 0.71, 0.84), Vector3(1.26, 0.077, 0.07), EDGE)
 	for i in 6:
 		_board(Vector3(-1.895 + 0.198 * i, 0.354, 0.837),
@@ -183,6 +195,55 @@ func _room() -> void:
 	_board(Vector3(1.5, 2.155, -2.266), Vector3(1.56, 0.16, 0.105), TIMBER)
 	for x in [0.83, 2.17]:
 		_board(Vector3(x, 1.035, -2.271), Vector3(0.116, 2.07, 0.085), EDGE)
+
+
+## Two narrow curtains tied to the sides. Keep the 80 cm opening clear.
+func _window_cloth(at: Vector3, turn: Basis) -> void:
+	_board(at + turn * Vector3(0, -0.333, 0.073), Vector3(1.19, 0.066, 0.326), EDGE, turn)
+	_board(at + turn * Vector3(0, 0.455, 0.109), Vector3(1.46, 0.029, 0.033), TIMBER, turn)
+	for side in [-1.0, 1.0]:
+		var sign_x := float(side)
+		var bottom := -0.43 if sign_x < 0 else -0.48
+		var rows := [0.46, 0.34, -0.044, -0.085, bottom + 0.058, bottom + 0.037, bottom]
+		var spans := [0.335, 0.31, 0.126, 0.126, 0.252, 0.26, 0.27]
+		var previous := PackedVector3Array()
+		for row in rows.size():
+			var edge := PackedVector3Array()
+			for j in 11:
+				var u := float(j) / 10.0
+				var pleat := sin(2.56 * j + row * 0.18)
+				var x := 0.413 + float(spans[row]) * u + (0.082 if row in [2, 3] else 0.0)
+				var y := float(rows[row]) + (u * 0.035 + 0.008 * pleat if row >= 4 else 0.0)
+				var p := at + turn * Vector3(sign_x * x, y, 0.141 + pleat * 0.026)
+				edge.append(p)
+				if row and j:
+					var tone := TIMBER if row in [3, 5] else LINEN * (0.87 + pleat * 0.23)
+					var a := previous[j - 1]
+					var b := previous[j]
+					if sign_x > 0:
+						_quad(a, b, p, edge[j - 1], tone)
+					else:
+						_quad(b, a, edge[j - 1], p, tone)
+			previous = edge
+
+
+## Carved pull toy. A child's possession, deliberately outside the pickup tint.
+func _toy_horse(at: Vector3, turn: Basis) -> void:
+	var wood := 0.235
+	_board(at + turn.y * 0.041, Vector3(0.298, 0.022, 0.094), TIMBER, turn)
+	for side in [-1, 1]:
+		var x := 0.084 * float(side)
+		_board(at + turn * Vector3(x, 0.094, 0), Vector3(0.04, 0.105, 0.038), wood, turn * Basis(Vector3.BACK, x))
+		for z in [-0.052, 0.052]:
+			var hub := at + turn * Vector3(x, 0.031, z)
+			for i in 10:
+				var rot := turn * Basis(Vector3.BACK, i * TAU / 10.0)
+				_board(hub + rot.x * 0.021, Vector3(0.017, 0.016, 0.014), EDGE, rot)
+	_board(at + turn.y * 0.157, Vector3(0.236, 0.08, 0.065), wood, turn)
+	_board(at + turn * Vector3(0.081, 0.223, 0), Vector3(0.063, 0.135, 0.055), wood, turn * Basis(Vector3.BACK, -0.26))
+	_board(at + turn * Vector3(0.129, 0.27, 0), Vector3(0.111, 0.051, 0.05), wood, turn * Basis(Vector3.BACK, -0.41))
+	_board(at + turn * Vector3(0.079, 0.297, 0), Vector3(0.02, 0.04, 0.041), EDGE, turn * Basis(Vector3.BACK, 0.38))
+	_board(at + turn * Vector3(-0.134, 0.139, 0), Vector3(0.028, 0.108, 0.035), IRON, turn * Basis(Vector3.BACK, -0.48))
 
 
 func _floorboard(left: float, right: float, z: float, tone: float) -> void:

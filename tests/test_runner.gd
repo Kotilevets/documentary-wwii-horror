@@ -1371,10 +1371,20 @@ func _test_archive() -> void:
 				and fragment.contains(record.place) and fragment.contains(record.archive_id)
 				and fragment.contains(record.text.ru) and not fragment.contains("Перевод"),
 				"original fragment, location and archival reference are visible for " + str(record.id))
+		check(fragment.contains(record.scene_note.ru) and fragment.contains(record.source_title.ru)
+				and fragment.find(record.scene_note.ru) < fragment.find(record.source_title.ru)
+				and fragment.find(record.source_title.ru) < fragment.find(record.text.ru),
+				"the fictional find and the historical source have separate captions for " + str(record.id))
 		for source in record.sources:
 			check(register.contains(source.url), "archive register lists " + str(source.kind) + " for " + str(record.id))
-	var shown := ArchiveUI.render_document(ArchiveDB.get_document("act2_arbeitsamt_summons"))
-	check(shown.contains("Игровой реквизит"), "a catalogue entry alone does not authenticate the prop")
+	var page := ArchiveUI.render_document(order)
+	check(page.contains("позже событий игры") and page.contains("23.11.1942") and not order.title.ru.contains("№ 18"),
+			"the later urban order is identified as a comparison on the first page")
+	var summon := ArchiveDB.get_document("act2_arbeitsamt_summons")
+	var shown := ArchiveUI.render_document(summon)
+	check(shown.contains("Игровой реквизит") and shown.contains(summon.scene_note.ru)
+			and ArchiveUI._date_key(summon.id).is_empty() and not shown.contains("ещё не внесён"),
+			"the prop is explicitly fictional and never inherits a reference date")
 	var incomplete := order.duplicate(true)
 	incomplete["text_status"] = "verified"
 	incomplete["archive_id"] = ""
@@ -1383,9 +1393,16 @@ func _test_archive() -> void:
 	incomplete.sources.pop_back()
 	check(not ArchiveUI._verified(incomplete), "a fragment needs the transcript link")
 	incomplete = order.duplicate(true)
+	incomplete.sources[0].kind = "image"
+	check(not ArchiveUI._verified(incomplete), "an image caption cannot stand in for the catalogue")
+	incomplete = order.duplicate(true)
+	incomplete.sources[1].url = incomplete.sources[0].url
+	check(not ArchiveUI._verified(incomplete), "a catalogue link cannot stand in for the transcription")
+	incomplete = order.duplicate(true)
 	incomplete.text.ru = ""
 	check(not ArchiveUI._verified(incomplete), "an empty transcription cannot be shown as a fragment")
-	check(shown.contains("ещё не внесён"), "pending text is shown honestly, not invented")
+	check(not ArchiveUI.render_document(incomplete).contains("Фрагмент документа"),
+			"a missing transcription never receives a historical excerpt caption")
 	var note := ArchiveUI.render_archive_note(order)
 	check(note.contains("1941") and note.contains("ЧГК"), "archive note includes related references")
 	# A reference no document lists is never shown to the player.
@@ -1397,6 +1414,9 @@ func _test_archive() -> void:
 			listed = listed or ArchiveDB.get_document(other).get("related", []).has(id)
 		check(listed, "the reference %s is shown in some document's archive note" % id)
 	var village := ArchiveUI.render_archive_note(ArchiveDB.get_document("act2_arbeitsamt_summons"))
+	check(village.contains("Дата записи показаний") and village.contains("16.10.1945")
+			and village.contains("Дата составления акта") and village.contains("09.10.1942"),
+			"record dates describe the testimony and commission report rather than the events")
 	check(village.contains("Огненные деревни") and village.contains("khatyn.by"),
 			"the summons from the burned village shows the burned villages reference")
 	check(village.contains("• А. Адамович") and not village.contains("[url=]"),
@@ -6666,33 +6686,21 @@ func _test_gunfire() -> void:
 
 	PanicSystem.level = 0.0
 	var near_at := player.global_position + Vector3(55, 0, 0)
-	# The dip lasts 0.06 s down and 0.4 s back. Game time is slowed twenty
-	# times, and the view is watched until the dip shows, not for a set time:
-	# a hitch of a frame under the load of the whole suite, even of seconds,
-	# cannot carry it past its bottom unseen. (Watched for 600 ms at x0.25,
-	# it saw no frame of the dip at all in 3 runs of 6 on 19.11.2026, with a
-	# game running on the same machine: dip 0.0.)
-	Engine.time_scale = 0.05
+	# Sample the actual tween at the bottom of its 60 ms dip. A slow host
+	# can otherwise miss it between rendered frames or hit the wall timeout.
 	var near := gunfire.fire(false, near_at)
 	check(absf(PanicSystem.level - near) < 0.02 and absf(near - gunfire.near_spike) < 0.02,
 			"a shot close by jolts the panic by near_spike", [near, PanicSystem.level])
 	check(sounds.has("gunshot_far"), "a single shot is heard", sounds)
-	# The dip is a tween (idle frames); physics frames can come in a burst.
-	var dip := 0.0
-	var seen := 0
-	var longest := 0
-	var tf := Time.get_ticks_msec()
-	var last := tf
-	while dip >= -0.03 and Time.get_ticks_msec() - tf < 4000:
+	var flinch := player._flinch_tween
+	if flinch != null and flinch.is_valid():
+		flinch.pause()
+		flinch.custom_step(0.06)
 		await get_tree().process_frame
-		var now := Time.get_ticks_msec()
-		longest = maxi(longest, now - last)
-		last = now
-		seen += 1
-		dip = minf(dip, player.camera.v_offset)
-	Engine.time_scale = 1.0
-	check(dip < -0.03, "the boy flinches",
-			{"dip": dip, "frames": seen, "longest_ms": longest, "flinched_is_him": Stealth.player == player})
+		await get_tree().process_frame
+		flinch.play()
+	check(flinch != null and player.camera.v_offset < -0.03, "the boy flinches",
+			{"dip": player.camera.v_offset, "flinched_is_him": Stealth.player == player})
 	await get_tree().create_timer(0.8).timeout
 	check(absf(player.camera.v_offset) < 0.005, "and his view comes back", player.camera.v_offset)
 	PanicSystem.level = 0.0
@@ -6742,8 +6750,10 @@ func _test_gunfire() -> void:
 			"no shots in the prologue: the last quiet evening")
 	seq.beat_changed.emit(InvasionSequence.Beat.SEARCH)
 	check(not gunfire.active, "nor while the izba is searched")
+	var saved_before := GameState.run.duplicate(true)
 	seq.beat_changed.emit(InvasionSequence.Beat.ESCAPE)
 	check(gunfire.active, "they start when the squad has gone")
+	check(GameState.run == saved_before, "a late patrol signal cannot save an escape during capture")
 	level.queue_free()
 	await frames(2)
 

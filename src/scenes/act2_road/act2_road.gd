@@ -20,3 +20,14 @@ func _start_story(full: bool) -> void:
 	t.tween_interval(2.5)
 	t.tween_callback(func() -> void: caption.text = "")
 	t.tween_property(fade, "modulate:a", 0.0, 2.5)
+
+
+func _story_state() -> Dictionary:
+	var sight := get_node_or_null("Layout/Gallows/Sight") as DreadSight
+	return {"saw_crossroads": sight != null and sight.seen}
+
+
+func _apply_story_state(state: Dictionary) -> void:
+	var sight := get_node_or_null("Layout/Gallows/Sight") as DreadSight
+	if sight != null:
+		sight.seen = state.get("saw_crossroads", false) == true

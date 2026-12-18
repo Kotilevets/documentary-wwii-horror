@@ -7,6 +7,12 @@ const MOTION := preload("res://src/rendering/dream_motion.gd")
 const ASH := preload("res://src/rendering/shaders/chthonic.gdshader")
 const LINEN := preload("res://src/rendering/shaders/chthonic_wrap.gdshader")
 
+# The village and road floors exceed even the higher threshold. In the
+# garrison the boy sees a man until panic reaches 60%, then a monster until
+# it falls back to 30%. Small fluctuations cannot flicker between the two.
+const MONSTER_ON := 0.30
+const MONSTER_OFF := 0.15
+
 # Shared materials outlive each MeshInstance, including in the dummy renderer.
 static var _surfaces: Array[ShaderMaterial] = []
 
@@ -15,6 +21,7 @@ var body: MeshInstance3D
 var player: AnimationPlayer
 var _phase := 0.0
 var _shown := false
+var _feared := false
 
 
 func _ready() -> void:
@@ -25,6 +32,9 @@ func _ready() -> void:
 		return
 	visible = false
 	Perception.suppression_changed.connect(_sync_visibility)
+	Perception.act_changed.connect(_on_act_changed)
+	# All patrols switch together, even when their movement is frozen.
+	PanicSystem.panic_changed.connect(_sync_visibility.unbind(1))
 	_phase = host.gait.cycle_fraction()
 	_physics_process(0.0)
 
@@ -87,9 +97,25 @@ func _exit_tree() -> void:
 	_show_form(false)
 
 
+func _on_act_changed() -> void:
+	_feared = false
+	_sync_visibility()
+
+
 func _sync_visibility() -> void:
-	if is_inside_tree():
-		_show_form(host.grotesque > 0.001 and Perception.illusion_factor > 0.001 and not Perception.is_suppressed())
+	if not is_inside_tree():
+		return
+	# Inspection temporarily hides the creature, even on pause. Keep the
+	# hysteresis state while the shader fades to zero under the document.
+	if Perception.is_suppressed():
+		_show_form(false)
+		return
+	var strength := Perception.target_distortion() * host.grotesque
+	if strength >= MONSTER_ON:
+		_feared = true
+	elif strength <= MONSTER_OFF:
+		_feared = false
+	_show_form(_feared)
 
 
 func _physics_process(delta: float) -> void:

@@ -185,6 +185,38 @@ func _profile_checks() -> void:
 	check(GameState.has_checkpoint(0) and GameState.has_checkpoint(1) and not GameState.has_checkpoint(2)
 			and not GameState.has_resumable_run() and GameState.archive_bookmark == doc,
 			"a fresh start only replaces the selected act and keeps the reader's place")
+	GameState.start_fresh(0)
+	GameState.act_started(house)
+	GameState.save_run(house, 1, {"index": -1, "marker": ""}, {"beat": "ESCAPE", "saw_return": true}, {})
+	GameState.carry_forward(0, [order], {"saw_return": true})
+	GameState.act_reached(road)
+	GameState.load_progress()
+	check(GameState.at_entrance and GameState.has_checkpoint(1) and GameState.memories.has(order)
+			and GameState.memories.has(GameState.RETURN_SEEN) and not GameState.memories.has(doc)
+			and not GameState.continue_title().contains("поле"),
+			"Continue from the dream keeps the village account apart from an older field save")
+	GameState.start_fresh(2)
+	GameState.act_started(post)
+	GameState.load_progress()
+	check(GameState.has_entrance(1) and GameState.memories.is_empty() and not GameState.at_entrance,
+			"a detour cannot erase the start of the road or borrow its memories")
+	GameState.resume_entrance(1)
+	GameState.act_started(road)
+	GameState.save_run(road, 1, {"index": 1, "marker": "Field"}, {}, {})
+	GameState.carry_forward(1, [doc], {"saw_crossroads": true})
+	GameState.act_reached(post)
+	GameState.save_run(post, 1, {"index": -1, "marker": "Garrison"},
+			{"stage": "GARRISON", "pass": "pass_c", "scouted": ["Trucks"]}, {})
+	GameState.load_progress()
+	check(GameState.memories.size() == 4 and GameState.memories.has(GameState.CROSSROADS_SEEN)
+			and GameState.memories.has(doc) and GameState._checkpoint_for(0).story.saw_return
+			and GameState._checkpoint_for(1).memories.size() == 2 and not GameState.has_entrance(1)
+			and not GameState.has_entrance(2), "each completed act carries only its own prior memories")
+	var broken := GameState.run.duplicate(true)
+	broken.story["pass"] = "pass_d"
+	check(GameState.sanitize({"run": broken}, []).run.is_empty(), "a rejected pass cannot restore a garrison checkpoint")
+	check(GameState._clean_memories([order, order, "bad", 1, doc, GameState.CROSSROADS_SEEN], 1) == [order],
+			"road saves reject duplicates, bad ids and memories of later events")
 	GameState.reset()
 	GameState.save()
 
@@ -234,7 +266,11 @@ func _run() -> void:
 			GameState.settings["act1_hints"] = true
 		if i == 0:
 			_practice_check(level)
+			Inventory.documents.append("act1_kommandantur_order")
+			GameState._on_document_collected("act1_kommandantur_order")
+			level.set("saw_return", true)
 		if i == 1:
+			check(GameState.memories.has(GameState.RETURN_SEEN), "the village memory survives the dream")
 			# Pause, restart the act: the same act again, unpaused.
 			PauseMenu.open()
 			check(get_tree().paused and PauseMenu.is_open, "Esc-pause opens in the act")
@@ -292,6 +328,8 @@ func _run() -> void:
 				level = get_tree().current_scene as LevelBase
 				var back := level.player.global_position.distance_to(field_at)
 				check(back < 1.5 and level.checkpoint_index == 1, "the boy is back at the field", back)
+				check(GameState.memories.has(GameState.RETURN_SEEN) and GameState.memories.size() == 2,
+						"pause restart and disk resume retain the preceding act")
 				check(level._ground_last.distance_to(field_at) < 1.5 and (level._ground_prev == Vector3.INF
 						or level._ground_prev.distance_to(field_at) < 1.5), "fall recovery follows the restored checkpoint")
 				var bad := GameState.run.duplicate(true)
@@ -333,6 +371,8 @@ func _run() -> void:
 				level = get_tree().current_scene as LevelBase
 				check(not level.resumed and level.checkpoint_index == -1 and GameState.run.is_empty(),
 						"choosing an act clears the checkpoint")
+				check(GameState.memories.is_empty() and GameState.archive.has("act1_kommandantur_order"),
+						"choosing an act keeps only the permanent album")
 		# The act's ending leads to the next scene by itself.
 		if i == 1:
 			# Paused on the end card, the next scene waits for the game to go on
@@ -340,7 +380,10 @@ func _run() -> void:
 			level.save_checkpoint(1)
 			var card := [false]
 			level.slice_finished.connect(func() -> void: card[0] = true)
+			var sight := level.get_node("Layout/Gallows/Sight") as DreadSight
+			sight.seen = true
 			level._on_reached_forest()
+			sight.seen = false  # only the state at the instant of finishing counts
 			var t0 := Time.get_ticks_msec()
 			while not card[0] and Time.get_ticks_msec() - t0 < 20000:
 				await get_tree().process_frame
@@ -357,6 +400,8 @@ func _run() -> void:
 					"the end card of Act II reads like the others", level.caption.text)
 			PauseMenu.close()
 		else:
+			if i == 2:
+				level.get("scouted").append("Trucks")
 			level._on_reached_forest()
 		if i == 0:
 			check(await wait_scene(DREAM), "after the village comes the night (the dream)", current_path())
@@ -381,6 +426,9 @@ func _run() -> void:
 	check(await wait_scene(EPILOGUE), "after Act III comes the epilogue", current_path())
 	check(GameState.finished and GameState.reached == GameState.ACTS.size(), "the game is marked finished")
 	var ep := get_tree().current_scene
+	check(ep.lines.has(ep.data.crossroads) and not ep.lines.has(ep.data.cellar)
+			and ep.lines.front() == ep.data.reports.Trucks and ep.lines.back() == ep.data.past_archive,
+			"the live ending remembers only this road, this report and the old album notice")
 	ep.show_summary()
 	var last_save := FileAccess.get_file_as_string(GameState.save_path)
 	ep._reread.pressed.emit()

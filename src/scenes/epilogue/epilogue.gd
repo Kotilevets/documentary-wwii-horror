@@ -37,12 +37,13 @@ func _ready() -> void:
 	GameState.game_finished()
 	var d = JSON.parse_string(FileAccess.get_file_as_string(data_path))
 	data = d if typeof(d) == TYPE_DICTIONARY else {}
-	# The archive persists across acts and restarts. The satchel does not.
+	# The museum persists. A new playthrough must not make him testify to
+	# something he never saw, even when the album is complete.
 	var available := GameState.collectible_documents()
 	_available = available.size()
 	_finds = known_finds(GameState.archive, available)
-	lines = story_lines(data, GameState.last_observations, _finds.size(), _finds)
-	GameState.last_observations = -1
+	lines = testimony(data, GameState.memories, GameState.last_scouted, _finds)
+	GameState.last_scouted.clear()
 	_build()
 	_story = create_tween()
 	_pages = shown_lines()
@@ -63,6 +64,26 @@ static func known_finds(archive: Array, available: Array) -> Array[String]:
 		if id is String and available.has(id) and not result.has(id):
 			result.append(id)
 	return result
+
+
+static func testimony(source: Dictionary, memories: Array, scouted: Array, album: Array) -> Array:
+	var finds := known_finds(memories, album)
+	var seen := known_finds(scouted, ["Trucks", "Drums", "GunNest"])
+	var text := story_lines(source, seen.size(), finds.size(), finds)
+	if text.is_empty():
+		return text
+	seen.sort()
+	var reports: Dictionary = source.get("reports", {})
+	var key := "+".join(seen)
+	if reports.has(key):
+		text[0] = reports[key]
+	if finds.is_empty() and not album.is_empty() and source.has("past_archive"):
+		text[-1] = source.past_archive
+	if memories.has(GameState.CROSSROADS_SEEN) and source.has("crossroads"):
+		text.insert(1, source.crossroads)
+	if memories.has(GameState.RETURN_SEEN) and source.has("cellar"):
+		text.insert(1, source.cellar)
+	return text
 
 
 static func story_lines(source: Dictionary, observations: int, documents: int, finds: Array = []) -> Array:
@@ -196,7 +217,8 @@ func _back_to_summary() -> void:
 func _set_line(text: String, index: int) -> void:
 	# Attribution belongs to the fictional story only. Never label the
 	# author's dedication or archive help as a character's memory.
-	_fiction_note.visible = index < lines.size() and (index < 2 or not _finds.is_empty())
+	_fiction_note.visible = index < lines.size() and text != data.get("empty_archive", "") \
+			and text != data.get("past_archive", "")
 	_line.text = text
 	_line.modulate.a = 0.0
 

@@ -29,6 +29,7 @@ var continue_button: Button
 var archive_button: Button
 var act_buttons: Array[Button] = []
 var checkpoint_buttons: Array[Button] = []
+var entrance_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -79,13 +80,18 @@ func _unhandled_input(event: InputEvent) -> void:
 func _request_start(i: int, source: Button) -> void:
 	if not GameState.is_open(i) or _confirm.visible:
 		return
-	if not GameState.has_checkpoint(i) and (source != _new_game or not GameState.has_resumable_run()):
+	if not GameState.has_checkpoint(i) and not GameState.has_entrance(i) \
+			and (source != _new_game or not GameState.has_resumable_run()):
 		start_act(i)
 		return
 	_pending_act = i
 	_origin = source
 	_question.text = "Начать новую игру?" if source == _new_game else "Начать акт заново?"
-	if GameState.has_checkpoint(i):
+	if GameState.has_entrance(i):
+		_saved_place.text = "Начало акта с воспоминаниями будет заменено."
+		if GameState.has_checkpoint(i):
+			_saved_place.text += "\nТочка «%s» будет удалена." % GameState.checkpoint_title(i)
+	elif GameState.has_checkpoint(i):
 		_saved_place.text = "Точка «%s» будет удалена." % GameState.checkpoint_title(i)
 	else:
 		_saved_place.text = "Точка «%s» останется в меню «Акты»." % GameState.checkpoint_title(GameState.last_act)
@@ -111,8 +117,8 @@ func _accept_start() -> void:
 	start_act(act)
 
 
-func start_act(i: int) -> void:
-	if not GameState.is_open(i):
+func start_act(i: int, continue_at_entrance := false) -> void:
+	if not GameState.is_open(i) or (continue_at_entrance and not GameState.has_entrance(i)):
 		return
 	# The scene enters the tree on the next frame. Keep the save on load failure.
 	var tree := get_tree()
@@ -121,7 +127,10 @@ func start_act(i: int) -> void:
 		push_error("Could not open act %d: %s" % [i + 1, error_string(err)])
 		_show(_main)
 		return
-	GameState.start_fresh(i)
+	if continue_at_entrance:
+		GameState.resume_entrance(i)
+	else:
+		GameState.start_fresh(i)
 	LevelBase._checkpoint = {}
 	LevelBase._resume_after_intro = false
 	LevelBase._retry_opening = false
@@ -129,7 +138,9 @@ func start_act(i: int) -> void:
 
 
 func _continue_game() -> void:
-	if GameState.has_checkpoint(GameState.last_act):
+	if GameState.at_entrance:
+		start_act(GameState.last_act, true)
+	elif GameState.has_checkpoint(GameState.last_act):
 		_resume_act(GameState.last_act)
 	else:
 		start_act(clampi(GameState.last_act, 0, GameState.reached - 1))
@@ -215,10 +226,16 @@ func _build() -> void:
 		b.pressed.connect(_request_start.bind(i, b))
 		_acts.add_child(b)
 		act_buttons.append(b)
-	var saved := MenuStyle.label("С контрольной точки", 26, MenuStyle.BRIGHT)
+	var saved := MenuStyle.label("Продолжить", 26, MenuStyle.BRIGHT)
 	saved.visible = false
 	_acts.add_child(saved)
 	for i in GameState.ACTS.size():
+		if GameState.has_entrance(i):
+			var start := MenuStyle.button(str(GameState.ACTS[i].title) + " · с начала, сохранив воспоминания", 30)
+			start.pressed.connect(start_act.bind(i, true))
+			entrance_buttons[i] = start
+			_acts.add_child(start)
+			saved.visible = true
 		var resume := MenuStyle.button(GameState.checkpoint_title(i), 30)
 		resume.visible = GameState.has_checkpoint(i)
 		if resume.visible:
@@ -295,6 +312,8 @@ func _show(panel: Control) -> void:
 		_settings.focus()
 	elif panel == _music_panel:
 		_music_panel.enter()
+	elif panel == _acts and GameState.at_entrance and entrance_buttons.has(GameState.last_act):
+		entrance_buttons[GameState.last_act].grab_focus()
 	elif panel == _acts and GameState.has_checkpoint(GameState.last_act):
 		checkpoint_buttons[GameState.last_act].grab_focus()
 	else:
