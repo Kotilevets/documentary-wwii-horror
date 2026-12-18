@@ -1,0 +1,166 @@
+extends Control
+## A pause screen, not an item. Every opening takes a snapshot from this
+## level. No reference to a player, enemy or captured scene is kept here.
+
+signal closed
+
+const PAPER := Color("eeede6")
+const MUTED := Color("b6b6af")
+const QUIET := Color("989a96")
+const INK := Color("151616")
+const RULE := Color("484b49")
+const TARGETS := ["Trucks", "Drums", "GunNest"]
+var _back: Button
+var _content: Control
+var _known: Array[String] = []
+var _in_office := false
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_CENTER)
+	offset_left = -768.0
+	offset_top = -438.0
+	offset_right = 768.0
+	offset_bottom = 438.0
+	_content = Control.new()
+	add_child(_content)
+	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_content.mouse_filter = MOUSE_FILTER_IGNORE
+	_back = MenuStyle.button("Назад к паузе", 30)
+	_back.position = Vector2(70, 782)
+	add_child(_back)
+	_back.pressed.connect(closed.emit)
+	hide()
+
+
+static func entry(level: LevelBase) -> String:
+	if level == null or level._ending or GameState.act_index(level.scene_file_path) != 2:
+		return ""
+	var it := level.get_node_or_null("Interrogation") as Interrogation
+	if it == null:
+		return ""
+	if it.running:
+		return "Вспомнить разговор"
+	match level.call("guide_stage"):
+		"INTERROGATION":
+			return ""  # the boy is being led away
+		"RELEASED":
+			return "Что я запомнил"
+		_:
+			return "Вспомнить задание"
+
+
+func begin(level: LevelBase) -> void:
+	clear()
+	var it := level.get_node("Interrogation") as Interrogation
+	_in_office = it.running
+	if _in_office:
+		_conversation(it.recall())
+	else:
+		_known.assign(level.get("scouted"))
+		_briefing(level.get("briefing"), level.call("guide_stage") == "RELEASED")
+	show()
+	_back.grab_focus()
+	queue_redraw()
+
+
+func clear() -> void:
+	hide()
+	_known.clear()
+	for child in _content.get_children():
+		_content.remove_child(child)
+		child.queue_free()
+
+
+func _text(words: String, x: float, y: float, width: float, px: int, color: Color = PAPER) -> Label:
+	var line := MenuStyle.label(words, px, color)
+	line.mouse_filter = MOUSE_FILTER_IGNORE
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.position = Vector2(x, y)
+	line.size = Vector2(width, 0)
+	line.add_theme_constant_override("line_spacing", 3)
+	_content.add_child(line)
+	return line
+
+
+func _heading(title: String, context: String) -> void:
+	_text(title, 72, 43, 990, 49)
+	var tag := _text(context, 1084, 70, 380, 22, MUTED)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+func _briefing(data: Dictionary, released: bool) -> void:
+	_heading("Слова командира", "АКТ III    /    ЗА ВОРОТАМИ" if released else "АКТ III    /    ЗАДАНИЕ")
+	_text("В ЗЕМЛЯНКЕ", 72, 167, 750, 22, MUTED)
+	var lines: Array = data.get("briefing", [])
+	for i in mini(3, lines.size()):
+		_text(str(lines[i]), 72, 238 + 164 * i, 766, 31)
+	_text("ЧТО Я ЗАПОМНИЛ", 980, 167, 476, 22, MUTED)
+	var names: Dictionary = data.get("scout_names", {})
+	var observations: Dictionary = data.get("observations", {})
+	for i in TARGETS.size():
+		var seen := _known.has(TARGETS[i])
+		var label := str(names.get(TARGETS[i], ""))
+		_text(label.left(1).to_upper() + label.substr(1), 1110, 248 + 164 * i, 362, 27, PAPER if seen else MUTED)
+		var status := "Не разглядел" if released else "Пока не разглядел"
+		if seen:
+			status = str(observations.get(TARGETS[i], "Запомнил"))
+		_text(status, 1110, 294 + 164 * i, 360, 24, MUTED if seen else QUIET)
+
+
+func _conversation(rows: Array[Dictionary]) -> void:
+	_heading("В кабинете", "АКТ III    /    РАЗГОВОР")
+	_text("ПЕРЕВОДЧИК", 132, 162, 654, 22, MUTED)
+	_text("МОЙ ОТВЕТ", 882, 162, 580, 22, MUTED)
+	if rows.is_empty():
+		_text("Он велел мне сесть.", 132, 244, 704, 30)
+	for i in rows.size():
+		var top := 222 + 87 * i
+		var words := str(rows[i].reply)
+		_text("%02d" % (i + 1), 72, top + 3, 54, 22, QUIET)
+		_text(str(rows[i].question), 132, top, 671, 27, MUTED)
+		_text("Ещё не ответил." if words.is_empty() else words,
+				882, top, 582, 28, QUIET if words.is_empty() else PAPER)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), INK)
+	draw_line(Vector2(72, 139), Vector2(1464, 139), RULE, 2.0)
+	draw_line(Vector2(72, 756), Vector2(1464, 756), RULE, 2.0)
+	if _in_office:
+		draw_line(Vector2(835, 167), Vector2(835, 716), RULE, 1.0)
+		return
+	draw_line(Vector2(910, 167), Vector2(910, 706), RULE, 1.0)
+	for i in TARGETS.size():
+		var pos := Vector2(980, 286 + 164 * i)
+		draw_set_transform(pos)
+		_silhouette(i, PAPER if _known.has(TARGETS[i]) else Color("737674"))
+		draw_set_transform(Vector2.ZERO)
+
+
+## Only the three kinds of objects named by the commander.
+func _silhouette(index: int, paint: Color) -> void:
+	match index:
+		0:
+			draw_rect(Rect2(3, -18, 58, 31), paint)
+			draw_rect(Rect2(65, -12, 21, 25), paint)
+			draw_rect(Rect2(69, -8, 13, 9), INK)
+			draw_rect(Rect2(5, 6, 94, 10), paint)
+			for x in [20, 42, 80]:
+				draw_circle(Vector2(x, 16), 10, INK)
+				draw_circle(Vector2(x, 16), 8, paint)
+				draw_circle(Vector2(x, 16), 3, INK)
+		1:
+			for x in [10, 52]:
+				var y := -28 if x == 10 else -18
+				draw_rect(Rect2(x, y, 35, 51), paint)
+				for dy in [5, 18, 33, 45]:
+					draw_line(Vector2(x, y + dy), Vector2(x + 35, y + dy), INK, 3.0)
+		2:
+			for i in 3:
+				draw_rect(Rect2(7 + 31 * i, 12, 28, 12), paint)
+			draw_rect(Rect2(13, -2, 34, 11), paint)
+			draw_rect(Rect2(62, -2, 28, 11), paint)
+			draw_rect(Rect2(30, -19, 39, 13), paint)
+			draw_rect(Rect2(66, -17, 35, 5), paint)
+			draw_line(Vector2(48, -11), Vector2(55, 10), paint, 5.0)

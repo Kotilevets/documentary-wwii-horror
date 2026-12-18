@@ -11,6 +11,7 @@ signal fixed(target: GazeTarget)
 @export var radius: float = 0.3
 @export var dwell: float = 1.5
 @export var max_distance: float = 12.0
+@export var surface_group: StringName = &""
 ## Only while active (the interrogation switches its details on).
 @export var active: bool = true
 ## Played once when the gaze has held (bank id, "" - nothing).
@@ -39,7 +40,7 @@ func _physics_process(delta: float) -> void:
 		held = 0.0
 		return
 	# The cellar on the screen (TraumaEcho): nothing here is being looked at.
-	if Gaze.looks_at(p.camera, global_position, radius, max_distance) \
+	if Gaze.looks_at(p.camera, global_position, radius, max_distance, surface_group) \
 			and not TraumaEcho.showing_in(get_tree()):
 		looking = true
 		held += delta

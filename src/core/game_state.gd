@@ -39,7 +39,8 @@ const DEFAULT_SETTINGS := {"mouse_sensitivity": 1.0, "volume": 0.8,
 		"act1_hints": true, "scenery": true, "graphics_quality": 1, "music_volume": 0.65, "fullscreen": false, "keys": {},
 		"brightness": 1.0, "brightness_checked": false, "sound_delay_ms": 0,
 		"fov": 75.0, "world_volume": 1.0, "invert_y": false, "crouch_toggle": false, "vibration": true,
-		"reduce_motion": false, "heart_double": false, "strong_items": false, "sound_captions": false}
+		"reduce_motion": false, "heart_double": false, "strong_items": false, "sound_captions": false,
+		"untimed_interview": false}
 ## Range of the brightness (the gamma lift in film_common.gdshaderinc).
 const BRIGHTNESS_MIN := 0.7
 const BRIGHTNESS_MAX := 1.6

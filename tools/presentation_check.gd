@@ -83,7 +83,9 @@ func _run() -> void:
 			await _satchel(level)
 			await _road_memory(level)
 		elif i == 2:
+			preload("res://tools/check_scout_art.gd").check(level, _check)
 			await _paper(level)
+			await _garrison(level)
 			await _interview(level)
 		var watchers: Array[WeakRef] = []
 		for part in ["Undertone", "Tension", "FieldScenery", "ActGuide/Hints", "ActGuide/Sounds", "Environment"]:
@@ -106,12 +108,69 @@ func _run() -> void:
 	get_tree().quit(1 if failures else 0)
 
 
+func _recall(stem: String) -> void:
+	PauseMenu.open()
+	await _frames(3)
+	var screen := PauseMenu._root.get_global_rect()
+	var panel := PauseMenu._recall
+	_check(PauseMenu._recall_button.is_visible_in_tree() and screen.encloses(PauseMenu._list.get_global_rect()),
+			"recall is available from the pause screen " + stem)
+	PauseMenu._recall_button.pressed.emit()
+	await _frames(4)
+	var safe := screen.encloses(panel.get_global_rect()) and panel._back.has_focus()
+	var labels := panel._content.get_children()
+	for a in labels:
+		safe = safe and panel.get_global_rect().encloses(a.get_global_rect())
+		for b in labels:
+			if a != b and a.get_global_rect().intersects(b.get_global_rect()):
+				safe = false
+				print("OVERLAP ", a.text, " / ", b.text)
+	_check(safe and get_tree().paused, "all recall labels and return control fit " + stem)
+	if stem == "Briefing":
+		var data: Dictionary = get_tree().get_first_node_in_group("levels").get("briefing")
+		var words := labels.map(func(item: Label) -> String: return item.text)
+		_check(words.has(data.observations.Trucks) and not words.has(data.observations.Drums)
+				and not words.has(data.observations.GunNest), "the report includes only what the boy saw")
+	_still(stem)
+	_key(KEY_ESCAPE, true)
+	_key(KEY_ESCAPE, false)
+	await _frames(3)
+	_check(get_tree().paused and not panel.visible and PauseMenu._recall_button.has_focus(),
+			"Esc returns to the same entry in pause " + stem)
+	PauseMenu.close()
+
+
+func _garrison(level: LevelBase) -> void:
+	var boy := level.player
+	for node in level.get_tree().get_nodes_in_group("enemies"):
+		if level.is_ancestor_of(node):
+			node.set_physics_process(false)
+	level.call("_debug_arg", "garrison", "")
+	for view in [
+			["Trucks", Vector3(8.9, 0.04, -73.4)],
+			["Drums", Vector3(9.6, 0.04, -70.8)],
+			["GunNest", Vector3(-0.3, 0.04, -90.35)]]:
+		var target := level.get_node("Scout/" + str(view[0])) as GazeTarget
+		boy.global_position = view[1]
+		boy.velocity = Vector3.ZERO
+		boy.look_towards(target.global_position)
+		await _frames(13)
+		_check(target.looking and not target.done and not Stealth.in_restricted(),
+				"street view to " + str(view[0]) + " is live and outside the yard")
+		_still(str(view[0]))
+		if view[0] == "Trucks":
+			await _frames(54)
+			_check(target.done and (level.get("scouted") as Array).has("Trucks"),
+					"the visible cab counts after the full dwell")
+	await _recall("Briefing")
+	_check(level.get("scouted") == ["Trucks"], "recall never advances a partial glance")
+
+
 func _interview(level: LevelBase) -> void:
 	var it := level.get_node("Interrogation") as Interrogation
 	var boy := level.player
 	var original := GameState.memories.duplicate()
 	GameState.memories.assign([GameState.RETURN_SEEN])
-	level.call("_on_pass_chosen", "pass_c")
 	it.opening_pause = 1.0
 	it.pause_between = 0.6
 	level.call("_begin_interrogation", 0.15, true)
@@ -154,6 +213,10 @@ func _interview(level: LevelBase) -> void:
 	_check(it.is_revealed and it.shell.is_shattered and is_zero_approx(rail.position.z)
 			and rail.get_node("Sheet").position.y > 0.0, "the shell falls and the carriage feeds the next line")
 	_still("Reveal")
+	remaining = it.time_left
+	await _recall("Dialogue")
+	_check(it.accepting_answers() and it.time_left >= remaining - 0.06 and it.recall().size() == 6,
+			"the sixth question continues at the same instant")
 	GameState.set_setting("reduce_motion", true)
 	level.get_node("Layout").type_line()
 	await _frames(9)
@@ -267,8 +330,12 @@ func _menu_archive() -> void:
 	menu._settings.show_comfort()
 	await _frames(3)
 	var comfort: ComfortPanel = menu._settings._comfort
-	_check(bounds.encloses(comfort._back.get_global_rect()) and comfort.switches.sound_captions.is_visible_in_tree(),
-			"the comfort menu fits with the independent sound option")
+	_check(bounds.encloses(comfort._back.get_global_rect()) and comfort.switches.sound_captions.is_visible_in_tree()
+			and comfort.switches.untimed_interview.is_visible_in_tree(), "all comfort settings fit")
+	comfort.switches.untimed_interview.pressed.emit()
+	await _frames(3)
+	_still("Comfort")
+	comfort.switches.untimed_interview.pressed.emit()
 	comfort.switches.sound_captions.pressed.emit()
 	_check(GameState.flag("sound_captions"), "the menu enables sound descriptions")
 	comfort.switches.sound_captions.pressed.emit()

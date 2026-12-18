@@ -6101,13 +6101,18 @@ func _test_brightness() -> void:
 	GameState.apply_settings()
 
 
-## «Удобство» (docs/ARCHITECTURE.md): eight settings; by default the game as it was.
+## «Удобство» (docs/ARCHITECTURE.md): default behaviour and saved options.
 func _test_comfort() -> void:
 	GameState.reset()
 	check(GameState.flag("act1_hints") and GameState.flag("scenery"), "first start includes guidance and scenery")
 	var cleaned := GameState.sanitize({"settings": {"act1_hints": false, "scenery": false, "music_volume": 3.0}}, [])
 	check(not cleaned.settings.act1_hints and not cleaned.settings.scenery and cleaned.settings.music_volume == 1.0,
 			"opt-outs survive and music volume is clamped")
+	for malformed in [1, "true", null]:
+		var dropped: Array = []
+		cleaned = GameState.sanitize({"settings": {"untimed_interview": malformed, "sound_captions": true}}, dropped)
+		check(not cleaned.settings.untimed_interview and "settings.untimed_interview" in dropped
+				and cleaned.settings.sound_captions, "an invalid interview setting keeps the timer and other options", malformed)
 	GameState.apply_settings()
 	var fresh := PLAYER_SCENE.instantiate() as Player
 	var default_fov := fresh.base_fov
@@ -6115,7 +6120,8 @@ func _test_comfort() -> void:
 	check(is_equal_approx(GameState.fov(), default_fov) and is_equal_approx(GameState.world_volume(), 1.0)
 			and not GameState.flag("invert_y") and not GameState.flag("crouch_toggle") and GameState.flag("vibration")
 			and not GameState.flag("reduce_motion") and not GameState.flag("heart_double")
-			and not GameState.flag("strong_items") and GameState.motion_scale() == 1.0,
+			and not GameState.flag("strong_items") and not GameState.flag("untimed_interview")
+			and GameState.motion_scale() == 1.0,
 			"by default «Удобство» leaves the game as it was (the field of view is Player.base_fov)", default_fov)
 	var declared := true
 	for g in ["g_beat_dim", "g_beat_wide", "g_strong_items"]:
@@ -6140,7 +6146,9 @@ func _test_comfort() -> void:
 
 	# Kept between games; a file from before them reads as the game was.
 	GameState.reset()
-	for key in ["invert_y", "crouch_toggle", "reduce_motion", "heart_double", "strong_items"]:
+	var enabled_switches := ["invert_y", "crouch_toggle", "reduce_motion", "heart_double", "strong_items",
+			"sound_captions", "untimed_interview"]
+	for key in enabled_switches:
 		GameState.settings[key] = true
 	GameState.settings["vibration"] = false
 	GameState.settings["fov"] = 88.0
@@ -6150,13 +6158,14 @@ func _test_comfort() -> void:
 	GameState.load_progress()
 	var kept := not GameState.flag("vibration") and is_equal_approx(GameState.fov(), 88.0) \
 			and is_equal_approx(GameState.world_volume(), 0.35)
-	for key in ["invert_y", "crouch_toggle", "reduce_motion", "heart_double", "strong_items"]:
+	for key in enabled_switches:
 		kept = kept and GameState.flag(key)
 	check(kept, "every «Удобство» setting is kept between games")
 	_write_file(GameState.save_path, JSON.stringify({"version": 1, "reached": 1, "settings": {"volume": 0.3}}))
 	GameState.reset()
 	GameState.load_progress()
 	check(is_equal_approx(GameState.fov(), default_fov) and not GameState.flag("heart_double")
+			and not GameState.flag("untimed_interview")
 			and GameState.flag("vibration") and is_equal_approx(GameState.world_volume(), 1.0),
 			"a file from before «Удобство» reads with all of it as the game was")
 	GameState.reset()
@@ -6428,21 +6437,32 @@ func _test_comfort() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var sp := SettingsPanel.new()
+	sp.position = Vector2(160, 380)
 	layer.add_child(sp)
 	var other := SettingsPanel.new()
 	layer.add_child(other)
 	await frames(2)
 	sp.focus()
 	await frames(1)
-	var list_bottom := 380.0 + sp.get_combined_minimum_size().y
+	var list_bottom := sp.position.y + sp.get_combined_minimum_size().y
 	sp._comfort_button.pressed.emit()
 	await frames(2)
 	var panel := sp._comfort
 	check(sp.is_showing_comfort() and not sp._back.visible and panel.fov.has_focus() and panel.fov.step == 1.0,
 			"«Удобство» opens on its own screen, the field of view in hand")
-	var comfort_bottom := 380.0 + sp.get_combined_minimum_size().y
+	var comfort_bottom := sp.position.y + sp.get_combined_minimum_size().y
 	check(list_bottom <= 1080.0 and comfort_bottom <= 1080.0,
 			"the settings list and the «Удобство» screen fit under the menu's title at 1080", [list_bottom, comfort_bottom])
+	var interview := panel.switches["untimed_interview"] as Button
+	var screen := Rect2(0, 0, 1920, 1080)
+	var all_visible := true
+	for row in panel.get_children():
+		var control := row as Control
+		all_visible = all_visible and control.is_visible_in_tree() and screen.encloses(control.get_global_rect())
+	check(all_visible and interview.text.ends_with("Допрос без таймера: нет"),
+			"the comfort rows and Back fit with timed answers selected by default")
+	interview.pressed.emit()
+	check(GameState.flag("untimed_interview") and interview.text.ends_with(": да"), "the timer can be turned off")
 	panel.fov.value = 82.0
 	panel.world.value = 0.6
 	(panel.switches["heart_double"] as Button).pressed.emit()
@@ -6455,12 +6475,16 @@ func _test_comfort() -> void:
 			"«Присесть: нажатием» says how")
 	other.show_comfort()
 	check(is_equal_approx(other._comfort.fov.value, 82.0) and is_equal_approx(other._comfort.world.value, 0.6)
-			and (other._comfort.switches["heart_double"] as Button).text.ends_with(": да"),
+			and (other._comfort.switches["heart_double"] as Button).text.ends_with(": да")
+			and (other._comfort.switches["untimed_interview"] as Button).text.ends_with(": да"),
 			"the other menu's settings show the change when opened")
+	(other._comfort.switches["untimed_interview"] as Button).pressed.emit()
+	check(not GameState.flag("untimed_interview"), "the other menu can restore the timer")
 	check(sp.back() and not sp.is_showing_comfort() and sp._back.visible and sp._comfort_button.has_focus(),
 			"Esc / B goes back to the settings list, onto «Удобство»")
 	check(not sp.back(), "from the list there is nothing to go back from")
 	sp.show_comfort()
+	check(interview.text.ends_with(": нет"), "reopening the first panel reflects the restored timer")
 	panel._back.pressed.emit()
 	check(not sp.is_showing_comfort() and sp._back.visible, "«Назад» on the screen goes back to the list too")
 	layer.queue_free()

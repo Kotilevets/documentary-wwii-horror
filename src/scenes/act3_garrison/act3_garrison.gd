@@ -231,6 +231,7 @@ func _detain(suspicion: float, delay: float = 1.0) -> void:
 func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 	SceneMusic.fade_out(self)
 	stage = Stage.INTERROGATION
+	retry_note = ""
 	interview_note = ""
 	_saved = {"suspicion": suspicion, "pass": chosen_pass}
 	if with_fade:
@@ -247,6 +248,7 @@ func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 
 func _on_released() -> void:
 	stage = Stage.RELEASED
+	retry_note = ""
 	interview_note = GameState.interview_id(interrogation.testimony_id())
 	_saved = {}
 	remember_place("Released")
@@ -266,10 +268,35 @@ func _on_failed() -> void:
 		return
 	_ending = true
 	_resume_after_intro = true
+	retry_note = ""
+	# Only report the final answer. A flawed pass can cross the threshold
+	# even on a consistent answer. Never blame an earlier mistake for that.
+	var reason := ""
+	if interrogation.suspicion >= 1.0 and not interrogation.outcomes.is_empty():
+		reason = interrogation.outcomes.back()
 	var t := create_tween()
 	t.tween_property(fade, "modulate:a", 1.0, 2.0)
 	t.tween_interval(1.5)
-	t.tween_callback(get_tree().reload_current_scene)
+	t.tween_callback(_retry_after_failure.bind(reason))
+
+
+## Only the new scene on this automatic retry receives the outcome.
+## It never enters the static checkpoint, the story or the epilogue.
+func accept_retry(origin: String, reason: String) -> void:
+	if origin != scene_file_path or not resumed or _ending or stage != Stage.INTERROGATION \
+			or not interrogation.running or not GameState.flag("act1_hints"):
+		return
+	match reason:
+		"timeout":
+			retry_note = "Время вышло. В разделе «Удобство» можно включить «Допрос без таймера»."
+		"silence":
+			retry_note = "Молчание («…») усилило подозрение. Чтобы выиграть время, задержите взгляд на новой детали кабинета."
+		"contradiction":
+			retry_note = "В ответе было противоречие. Чтобы сверить свои слова в этот раз, выберите «Вспомнить разговор»."
+		"suspicious":
+			retry_note = "Ответ насторожил следователя. Отвечайте по существу и держитесь легенды из землянки."
+		_:
+			retry_note = ""
 
 
 func guide_stage() -> String:

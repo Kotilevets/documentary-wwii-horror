@@ -61,6 +61,9 @@ var selected := 0
 var is_revealed := false
 ## Outcomes in order, for tests and the end card.
 var outcomes: Array[String] = []
+## The boy can only recall what was actually said on this attempt. Keep the
+## exact words even if a later correction replaces a fact in claims.
+var _spoken: Array[Dictionary] = []
 
 var _questions: Array = []
 var _followed_up := false
@@ -82,6 +85,7 @@ func _ready() -> void:
 	data = load_data()
 	_build_ui()
 	_ui.visible = false
+	GameState.settings_changed.connect(_refresh_controls)
 	for d in details():
 		d.active = false
 		d.fixed.connect(_on_detail_fixed)
@@ -134,6 +138,7 @@ func start(initial_suspicion: float, flaws: Array[String]) -> void:
 	is_revealed = false
 	claims = {}
 	outcomes = []
+	_spoken.clear()
 	q_index = -1
 	# The full nightmare comes back in the office (the garrison draws them at
 	# the act's 0.5).
@@ -163,7 +168,7 @@ func _process(delta: float) -> void:
 	if _thought_left > 0.0:
 		_thought_left = maxf(0.0, _thought_left - delta)
 		_thought.modulate.a = minf(1.0, _thought_left * 2.5)
-	if _waiting:
+	if _waiting or GameState.flag("untimed_interview"):
 		return
 	var rest := minf(_breath, delta)
 	_breath -= rest
@@ -182,6 +187,23 @@ func accepting_answers() -> bool:
 	return running and not _waiting
 
 
+## Never pass the candidate answers, hidden facts, or suspicion to pause UI.
+func recall() -> Array[Dictionary]:
+	var dialogue := _spoken.duplicate(true)
+	if accepting_answers():
+		dialogue.append({"question": str(questions()[q_index].text), "reply": ""})
+	return dialogue
+
+
+func _remember(question: Dictionary, option: Dictionary, outcome: String) -> void:
+	var words := str(option.get("text", ""))
+	if outcome == "silence":
+		words = "Я промолчал."
+	elif outcome == "timeout":
+		words = "Я не успел ответить."
+	_spoken.append({"question": str(question.text), "reply": words})
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not accepting_answers():
 		return
@@ -198,6 +220,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		for i in 3:
 			if event.is_action_pressed("answer_%d" % (i + 1)) and i < n:
 				answer(i)
+				get_viewport().set_input_as_handled()
 				break
 		return
 	get_viewport().set_input_as_handled()
@@ -208,11 +231,12 @@ func answer(i: int) -> void:
 	if not running or _waiting:
 		return
 	var q: Dictionary = questions()[q_index]
-	if i < -1 or i >= q.answers.size():
+	if i < -1 or i >= q.answers.size() or (i == -1 and GameState.flag("untimed_interview")):
 		return
 	_waiting = true
 	var outcome := evaluate(q, i)
 	var option: Dictionary = q.answers[i] if i >= 0 else {}
+	_remember(q, option, outcome)
 	claims.merge(option.get("claims", {}), true)
 	var add: float = SUSPICION[outcome]
 	if q.get("about_pass", false) and not pass_valid:
@@ -427,6 +451,13 @@ func _build_ui() -> void:
 	_line.add_theme_color_override("font_color", Color(0.92, 0.92, 0.9))
 	_line.add_theme_color_override("font_outline_color", Color.BLACK)
 	_line.add_theme_constant_override("outline_size", 6)
+	var shade := StyleBoxFlat.new()
+	shade.bg_color = Color("101414db")
+	shade.content_margin_left = 10
+	shade.content_margin_right = 10
+	shade.content_margin_top = 3
+	shade.content_margin_bottom = 3
+	_line.add_theme_stylebox_override("normal", shade)
 	box.add_child(_line)
 	var track := Control.new()
 	track.custom_minimum_size = Vector2(_bar_full, 14)
@@ -442,6 +473,7 @@ func _build_ui() -> void:
 
 
 func _show_line(text: String) -> void:
+	_line.visible = not text.is_empty()
 	_line.text = ("— " + text) if text != "" else ""
 
 
@@ -461,7 +493,13 @@ func _set_answers(texts: Array[String]) -> void:
 		paper.border_width_left = 5
 		l.add_theme_stylebox_override("normal", paper)
 		_answers.add_child(l)
-	_bar.visible = not texts.is_empty()
+	_refresh_controls()
+
+
+## In particular, changing the setting in pause must not rebuild a question,
+## move the selection, spend a breath or grant a fresh clock.
+func _refresh_controls() -> void:
+	_bar.visible = _answers.get_child_count() > 0 and not GameState.flag("untimed_interview")
 	_highlight()
 
 

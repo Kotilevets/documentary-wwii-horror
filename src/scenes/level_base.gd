@@ -544,7 +544,7 @@ func _retry_after_failure(reason: String) -> void:
 	# bind only strings to the long-lived menu and consume the very next scene.
 	var tree := get_tree()
 	var path := scene_file_path
-	var offer := GameState.flag("act1_hints") and GameState.act_index(path) in [0, 1]
+	var offer := GameState.flag("act1_hints") and not reason.is_empty()
 	if tree.reload_current_scene() == OK and offer:
 		tree.scene_changed.connect(PauseMenu.retry_loaded.bind(path, reason), CONNECT_ONE_SHOT)
 

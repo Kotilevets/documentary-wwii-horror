@@ -20,6 +20,7 @@ const SWITCHES := [
 	["heart_double", "Показывать удары сердца"],
 	["sound_captions", "Подписи к звукам"],
 	["strong_items", "Сильнее выделять предметы"],
+	["untimed_interview", "Допрос без таймера"],
 ]
 
 var fov: HSlider
@@ -32,7 +33,9 @@ var _back: Button
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 7)
+	# Both menus start the panel at y = 380. Keep full-size text and the
+	# Back button within the remaining 700 pixels.
+	add_theme_constant_override("separation", 3)
 	add_child(MenuStyle.label("Удобство", 40, MenuStyle.BRIGHT))
 	_fov_label = MenuStyle.label(fov_text(), 24)
 	add_child(_fov_label)

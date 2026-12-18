@@ -7,6 +7,9 @@ extends CanvasLayer
 ## (docs/ARCHITECTURE.md, «Пауза»).
 
 const Practice := preload("res://src/ui/breath_practice.gd")
+const Recall := preload("res://src/ui/act_recall.gd")
+var _recall: Recall
+var _recall_button: Button
 var _practice: Practice
 var _practice_button: Button
 var _status: Label
@@ -92,7 +95,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	if is_open:
-		if _practice.visible:
+		if _recall.visible:
+			_back_from_recall()
+		elif _practice.visible:
 			_back_from_practice()
 		elif _confirm.visible:
 			_cancel_leave()
@@ -121,6 +126,7 @@ func open() -> void:
 func close() -> void:
 	if not is_open:
 		return
+	_recall.clear()
 	is_open = false
 	_root.visible = false
 	get_tree().paused = false
@@ -153,6 +159,7 @@ func _finish_transition(err: Error, restart: bool) -> void:
 
 
 func _leave() -> void:
+	_recall.clear()
 	# Leaving on the black after a capture or a mine: that reload, which
 	# would have gone back to the checkpoint (or started the opening again
 	# from its turn), is not coming.
@@ -177,6 +184,7 @@ func _build() -> void:
 	_root.add_child(_list)
 	_list.add_child(MenuStyle.label("Пауза", 40, MenuStyle.BRIGHT))
 	_add_button(_list, "Продолжить", close)
+	_recall_button = _add_button(_list, "Вспомнить задание", _open_recall)
 	_practice_button = _add_button(_list, "Тренировка дыхания", _open_practice)
 	_add_button(_list, "Настройки", _show_settings)
 	_restart = _add_button(_list, "Начать акт заново", _ask_restart)
@@ -192,6 +200,9 @@ func _build() -> void:
 	_practice = Practice.new()
 	_root.add_child(_practice)
 	_practice.closed.connect(_back_from_practice)
+	_recall = Recall.new()
+	_root.add_child(_recall)
+	_recall.closed.connect(_back_from_recall)
 	_confirm = VBoxContainer.new()
 	# A second click at the previous button must never accept the prompt.
 	_confirm.position = Vector2(160, 260)
@@ -264,6 +275,21 @@ func _confirm_leave() -> void:
 		to_main_menu()
 
 
+func _open_recall() -> void:
+	if not is_open or not _list.visible or not _recall_button.visible:
+		return
+	var level := get_tree().get_first_node_in_group("levels") as LevelBase
+	if not Recall.entry(level).is_empty():
+		_list.hide()
+		_recall.begin(level)
+
+
+func _back_from_recall() -> void:
+	_show_list()
+	if _recall_button.visible:
+		_recall_button.grab_focus()
+
+
 func _open_practice() -> void:
 	if is_open and _list.visible and _practice_button.visible:
 		_list.hide()
@@ -278,8 +304,12 @@ func _back_from_practice() -> void:
 func _show_list() -> void:
 	_pending = null
 	_practice.hide()
+	_recall.clear()
 	var level := get_tree().get_first_node_in_group("levels")
 	var in_act := level != null and level.has_node("ActGuide/Hints")
+	var recall_text := Recall.entry(level as LevelBase)
+	_recall_button.visible = not recall_text.is_empty()
+	MenuStyle.set_text(_recall_button, recall_text)
 	_practice_button.visible = in_act
 	_status.visible = in_act
 	_status.text = "Контрольной точки пока нет."

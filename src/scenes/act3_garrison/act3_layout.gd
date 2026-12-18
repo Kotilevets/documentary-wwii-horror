@@ -263,8 +263,8 @@ func _yard() -> void:
 		var t := Node3D.new()
 		t.position = Vector3(x, 0, -67)
 		y.add_child(t)
-		_box(Vector3(2.0, 1.1, 2.0), Vector3(0, 1.25, -2.0), "truck", true, 0.0, t)
-		_box(Vector3(2.1, 0.5, 3.6), Vector3(0, 0.95, 0.8), "truck", true, 0.0, t)
+		_box(Vector3(2.0, 1.1, 2.0), Vector3(0, 1.25, -2.0), "truck", true, 0.0, t).add_to_group(&"scout_trucks")
+		_box(Vector3(2.1, 0.5, 3.6), Vector3(0, 0.95, 0.8), "truck", true, 0.0, t).add_to_group(&"scout_trucks")
 		_box(Vector3(2.1, 1.3, 3.6), Vector3(0, 1.85, 0.8), "canvas", false, 0.0, t)
 		for wz in [-2.0, 0.0, 1.8]:
 			for wx in [-1.0, 1.0]:
@@ -272,7 +272,8 @@ func _yard() -> void:
 				w.rotation.z = PI * 0.5
 				w.position = Vector3(wx, 0.42, wz)
 	for i in 8:
-		_cyl(0.3, 0.9, Vector3(20.5 + (i % 4) * 0.65, 0, -77.5 - floorf(i / 4.0) * 0.65), "metal", y)
+		var drum := _cyl(0.3, 0.9, Vector3(20.5 + (i % 4) * 0.65, 0, -77.5 - floorf(i / 4.0) * 0.65), "metal", y)
+		drum.add_to_group(&"scout_drums")
 	_sound_wall(_box(Vector3(4, 2.6, 3), Vector3(15, 1.3, -78.5), "plank", true, 0.0, y))  # depot shed
 
 

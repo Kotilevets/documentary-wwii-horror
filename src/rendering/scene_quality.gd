@@ -19,6 +19,10 @@ func _ready() -> void:
 	elif act == 2:
 		_bounce(Vector3(-0.74, 1.82, 6.45), Color(1, 0.88, 0.73), 0.17, 3.8)
 		_bounce(Vector3(80.65, 1.9, -60.3), Color(0.89, 0.90, 0.9), 0.15, 2.6)
+		# Open sky over the depot gate. Keep the unlit sides of the cabs
+		# and the metal hoops legible against one another at street level.
+		_bounce(Vector3(12.9, 3.45, -70.6), Color.WHITE, 0.84, 7.5)
+		_bounce(Vector3(19.2, 2.6, -75.9), Color.WHITE, 0.56, 4.65)
 	GameState.settings_changed.connect(_refresh)
 	_refresh()
 

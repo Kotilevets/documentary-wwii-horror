@@ -156,6 +156,7 @@ func _run() -> void:
 	_check(not level.interrogation.is_revealed and is_equal_approx(Perception.illusion_factor, 0.5),
 			"an invalid reveal flag cannot uncover the investigator")
 	level.free()
+	await _retry_checks()
 	# One-shots belong to the current scene. Wait for deferred additions
 	# from the last physics tick before releasing their playback.
 	await get_tree().physics_frame
@@ -165,3 +166,87 @@ func _run() -> void:
 	await get_tree().create_timer(0.8, true, false, true).timeout
 	print(passes, " passed, ", failures, " failed")
 	get_tree().quit(1 if failures else 0)
+
+
+## Stay under the root across real automatic reloads, like flow_runner.
+## Replacing the level by hand would skip SceneTree.scene_changed entirely.
+func _retry_checks() -> void:
+	var tree := get_tree()
+	get_parent().remove_child(self)
+	tree.root.add_child(self)
+	GameState.start_fresh(2)
+	if tree.change_scene_to_packed(ACT) != OK:
+		_check(false, "load an office for the automatic retry")
+		return
+	await tree.scene_changed
+	var level := tree.current_scene as Node3D
+	level._on_pass_chosen("pass_a")
+	level._begin_interrogation(0.45, true)
+	var saved := GameState.run.duplicate(true)
+	var speed := Engine.time_scale
+	Engine.time_scale = 6.0
+	for route in [
+			[[1, 2], "contradiction", ""],
+			[[1, 2], "contradiction", "Вспомнить разговор"],
+			[[1, 1, -1], "timeout", "Время вышло"],
+			[[1, 1, 0], "silence", "Молчание"],
+			[[1, 1, 1], "suspicious", "насторожил"]]:
+		var enabled: bool = route[2] != ""
+		GameState.settings["act1_hints"] = enabled
+		var it := level.get_node("Interrogation") as Interrogation
+		for pick in route[0]:
+			if not it.accepting_answers():
+				it._next_question()
+			if pick == -1:
+				it._process(it.time_left + 0.1)
+			else:
+				it.answer(pick)
+		_check(it.suspicion >= 1.0 and it.outcomes.back() == route[1], "final answer is " + route[1])
+		var previous := level.get_instance_id()
+		it._fail()
+		_check(level.retry_note.is_empty(), "a failure clears any earlier note during the cut")
+		var start := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - start < 12000:
+			await tree.process_frame
+			level = tree.current_scene as Node3D
+			if level != null and level.get_instance_id() != previous and level.is_node_ready():
+				break
+		if level == null or level.get_instance_id() == previous:
+			_check(false, "retry reaches another instance of the office")
+			break
+		PauseMenu.open()
+		var label := PauseMenu._retry
+		_check(level.resumed and level.interrogation.running and level.chosen_pass == "pass_a"
+				and is_equal_approx(level.interrogation.suspicion, 0.45) and GameState.run == saved,
+				"the retry restores the original suspicion and leaves the checkpoint intact")
+		if enabled:
+			_check(label.is_visible_in_tree() and label.text.contains(route[2])
+					and label.get_combined_minimum_size().x <= 1600.0, "pause explains " + route[1])
+			GameState.settings["act1_hints"] = false
+			PauseMenu._show_list()
+			_check(not label.visible and label.text.is_empty(), "disabled hints hide the office note")
+			GameState.settings["act1_hints"] = true
+		else:
+			_check(level.retry_note.is_empty() and not label.visible, "disabled hints cannot queue a retry note")
+		PauseMenu.close()
+	Engine.time_scale = speed
+	GameState.settings["act1_hints"] = true
+	if level != null and level.interrogation.running:
+		var office := level.get_node("Interrogation") as Interrogation
+		for pick in [0, 1, 2, 0, 1]:
+			if not office.accepting_answers():
+				office._next_question()
+			office.answer(pick)
+		office._next_question()
+		_check(level.stage == level.Stage.RELEASED and level.retry_note.is_empty(),
+				"a successful interview clears the note before leaving the office")
+	tree.unload_current_scene()
+	await tree.process_frame
+	tree.current_scene = self
+	level = _resume_disk()
+	_check(level.retry_note.is_empty(), "Continue has no previous retry note")
+	level.free()
+	GameState.start_fresh(2)
+	level = _enter()
+	_check(level.stage == level.Stage.DUGOUT and level.retry_note.is_empty(), "a new game starts without an office note")
+	level.free()

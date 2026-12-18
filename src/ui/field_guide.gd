@@ -394,10 +394,10 @@ func _garrison(aimed: Interactable) -> void:
 	if office.running:
 		if office.accepting_answers():
 			var keys := "Крестовина, затем A" if _pad else "1, 2, 3 или стрелки и %s" % _key("interact")
-			_say("Выберите ответ", keys)
+			_say("Выберите ответ", keys + ("   ·   Без таймера" if GameState.flag("untimed_interview") else ""))
 		else:
 			_reticle = true
-			_say("Осмотритесь", "Пока нет вопроса, задержите взгляд на вещах в кабинете.")
+			_say("Осмотритесь", "Задержите взгляд на вещи в кабинете, чтобы успокоиться.")
 		return
 	if boy.is_seated:
 		return

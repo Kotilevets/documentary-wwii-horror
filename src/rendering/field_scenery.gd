@@ -177,6 +177,7 @@ func _plant() -> void:
 			_band(Rect2(3, -156, 21, 24), 107, 1.05)
 			_fall(Rect2(-2.5, -36, 5, 23), 0.14, 4.7, 2.8, 9.0, 0.029, 0.2, 74)
 		2:
+			preload("res://src/rendering/garrison_details.gd").new().dress(self)
 			# Forest path, then low stubble by the houses and taller sedge
 			# beyond the final gate. Keep the centre of the road bare.
 			for x in [-6.0, 2.0]:
