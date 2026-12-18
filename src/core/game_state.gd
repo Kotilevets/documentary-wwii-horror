@@ -16,7 +16,8 @@ const SAVE_PATH := "user://progress.json"
 ## The format of progress.json (its "version"; migrate()). 0 - the files before
 ## 27.11.2026, without the key. 2 - a mid-act checkpoint (`run`) and the
 ## checks that a bad value cannot change the type of a field (sanitize()).
-const FORMAT_VERSION := 2
+## 3 keeps independent act checkpoints and the reader's bookmark.
+const FORMAT_VERSION := 3
 ## Where the playtest builder puts its stamp: override.cfg next to the pack
 ## (tools/make_playtest_build.py) - the build date, the commit, the pack's size and SHA-256.
 const BUILD_SETTING := "application/config/playtest_build"
@@ -67,10 +68,17 @@ var last_act := 0
 var finished := false
 ## Document ids found in any playthrough, in order of finding.
 var archive: Array[String] = []
+var archive_bookmark := ""
+var archive_by_date := false
+var archive_tab := 0
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 ## The mid-act checkpoint on disk (scene, schema, checkpoint, story, echo).
 ## Empty: «Продолжить» starts the act from its beginning.
 var run: Dictionary = {}
+## At most one checkpoint per scene. The active one lives only in run.
+## Keeping the rest separate prevents a fresh act from inheriting another
+## act's story, inventory or echoes.
+var _other_runs: Dictionary = {}
 ## From Act III to the epilogue only. Never infer this from older saves.
 var last_observations := -1
 ## Which file the last load_progress() read: "" (none - a new game), the file
@@ -231,7 +239,7 @@ func act_reached(scene_path: String) -> void:
 	if i < 0:
 		return
 	if run.get("scene", "") != scene_path:
-		run = {}
+		_store_current_run()
 	last_act = i
 	reached = maxi(reached, i + 1)
 	save()
@@ -240,7 +248,7 @@ func act_reached(scene_path: String) -> void:
 func game_finished() -> void:
 	finished = true
 	reached = ACTS.size()
-	run = {}
+	_store_current_run()
 	save()
 
 
@@ -267,6 +275,21 @@ func collectible_documents() -> Array[String]:
 func set_setting(key: String, value: Variant) -> void:
 	settings[key] = value
 	apply_settings()
+	save()
+
+
+static func _can_bookmark(id: String, found: Array) -> bool:
+	return found.has(id) and ArchiveDB.has_document(id) and ArchiveDB.get_document(id).get("type") != "reference"
+
+
+func save_archive_view(id: String, by_date: bool, tab: int) -> void:
+	var bookmark := id if _can_bookmark(id, archive) else ""
+	var page := tab if bookmark != "" and tab in [0, 1, 2] else 0
+	if bookmark == archive_bookmark and by_date == archive_by_date and page == archive_tab:
+		return
+	archive_bookmark = bookmark
+	archive_by_date = by_date
+	archive_tab = page
 	save()
 
 
@@ -415,6 +438,8 @@ func save() -> void:
 	var text := JSON.stringify({
 		"version": FORMAT_VERSION, "reached": reached, "last_act": last_act, "finished": finished,
 		"archive": archive, "settings": settings, "run": run, "story": _story_of(run),
+		"other_runs": _other_runs,
+		"album": {"bookmark": archive_bookmark, "by_date": archive_by_date, "tab": archive_tab},
 	}, "  ")
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -456,7 +481,7 @@ static func read_progress(path: String) -> Variant:
 ## An older file brought to FORMAT_VERSION, one step after another. 0 -> 1 (27.11.2026):
 ## the same keys, only "version" is new. 1 -> 2 (11.12.2026): a mid-act `run`
 ## and a top-level `story` (the same dict as `run.story`). A run already in an
-## older file is kept.
+## older file is kept. 2 -> 3 preserves the active checkpoint in place.
 static func migrate(d: Dictionary, version: int) -> Dictionary:
 	var out := d.duplicate(true)
 	if version < 2:
@@ -465,6 +490,9 @@ static func migrate(d: Dictionary, version: int) -> Dictionary:
 		var story = out.get("story")
 		if typeof(story) != TYPE_DICTIONARY:
 			out["story"] = _story_of(out.get("run", {}))
+	if version < 3:
+		out["other_runs"] = {}
+		out["album"] = {}
 	out["version"] = FORMAT_VERSION
 	return out
 
@@ -520,8 +548,12 @@ func load_progress() -> void:
 	last_act = int(clean["last_act"])
 	finished = bool(clean["finished"])
 	archive.assign(clean["archive"])
+	archive_bookmark = clean.album.bookmark
+	archive_by_date = clean.album.by_date
+	archive_tab = clean.album.tab
 	settings = clean["settings"]
 	run = clean["run"]
+	_other_runs = clean["other_runs"]
 
 
 ## Forget everything (tests; not offered in the menu).
@@ -531,8 +563,12 @@ func reset() -> void:
 	last_act = 0
 	finished = false
 	archive.clear()
+	archive_bookmark = ""
+	archive_by_date = false
+	archive_tab = 0
 	settings = DEFAULT_SETTINGS.duplicate(true)
 	run = {}
+	_other_runs.clear()
 	Controls.apply_keys({})
 
 
@@ -572,6 +608,43 @@ static func sanitize(d: Dictionary, dropped: Array) -> Dictionary:
 	out["archive"] = _clean_archive(d.get("archive"), dropped)
 	out["settings"] = _clean_settings(d.get("settings"), dropped)
 	out["run"] = _clean_run(d.get("run"), dropped)
+	out["other_runs"] = _clean_other_runs(d.get("other_runs"), out.run, dropped)
+	out["album"] = _clean_album(d.get("album"), out.archive)
+	return out
+
+
+static func _clean_album(raw: Variant, found: Array) -> Dictionary:
+	var clean := {"bookmark": "", "by_date": false, "tab": 0}
+	if typeof(raw) != TYPE_DICTIONARY:
+		return clean
+	if _is_bool(raw.get("by_date")):
+		clean.by_date = raw.by_date
+	var id: Variant = raw.get("bookmark")
+	if typeof(id) == TYPE_STRING and _can_bookmark(id, found):
+		clean.bookmark = id
+		if _is_num(raw.get("tab")) and float(raw.tab) in [0.0, 1.0, 2.0]:
+			clean.tab = int(raw.tab)
+	return clean
+
+
+static func _clean_other_runs(raw: Variant, active: Dictionary, dropped: Array) -> Dictionary:
+	var out := {}
+	if raw == null:
+		return out
+	if typeof(raw) != TYPE_DICTIONARY:
+		dropped.append("other_runs")
+		return out
+	# Never take a scene path from a slot key. Ignore an invalid slot on its
+	# own, preserving the active checkpoint and all other valid scenes.
+	for act in ACTS:
+		var path := str(act.scene)
+		if not raw.has(path) or active.get("scene", "") == path:
+			continue
+		var slot := _clean_run(raw[path], dropped)
+		if slot.get("scene", "") == path:
+			out[path] = slot
+		else:
+			dropped.append("other_runs." + path.get_file())
 	return out
 
 
@@ -860,6 +933,7 @@ static func _act_of(scene_path: String) -> int:
 ## Remember a mid-act checkpoint. Enemies are not part of it: a reload
 ## starts them on their rounds again.
 func save_run(scene_path: String, schema: int, checkpoint: Dictionary, story_state: Dictionary, echo: Dictionary) -> void:
+	_other_runs.erase(scene_path)
 	run = {
 		"scene": scene_path,
 		"schema": schema,
@@ -878,6 +952,33 @@ func clear_run() -> void:
 	save()
 
 
+func _store_current_run() -> void:
+	var scene := str(run.get("scene", ""))
+	if _act_of(scene) >= 0:
+		_other_runs[scene] = run
+	run = {}
+
+
+## Called only after SceneTree accepted a fresh start. act_started() saves
+## the switch when the level enters the tree.
+func start_fresh(i: int) -> void:
+	if not is_open(i):
+		return
+	_store_current_run()
+	_other_runs.erase(ACTS[i].scene)
+
+
+func _checkpoint_for(i: int) -> Dictionary:
+	if not is_open(i):
+		return {}
+	var path := str(ACTS[i].scene)
+	return run if run.get("scene", "") == path else _other_runs.get(path, {})
+
+
+func has_checkpoint(i: int) -> bool:
+	return not _checkpoint_for(i).is_empty()
+
+
 func has_resumable_run() -> bool:
 	return not run.is_empty() and _act_of(str(run.get("scene", ""))) == last_act
 
@@ -885,30 +986,33 @@ func has_resumable_run() -> bool:
 ## «Продолжить: Акт II. Дорога, поле» when a checkpoint names a place.
 func continue_title() -> String:
 	var i := clampi(last_act, 0, maxi(reached - 1, 0))
-	if has_resumable_run():
-		i = _act_of(str(run.get("scene", "")))
+	return "Продолжить: " + checkpoint_title(i)
+
+
+func checkpoint_title(i: int) -> String:
+	if not is_open(i):
+		return ""
+	var saved := _checkpoint_for(i)
 	var title := str(ACTS[i].title)
-	if not has_resumable_run():
-		return "Продолжить: " + title
-	var cp: Dictionary = run.get("checkpoint", {}) if typeof(run.get("checkpoint")) == TYPE_DICTIONARY else {}
+	if saved.is_empty():
+		return title
+	var cp: Dictionary = saved.get("checkpoint", {})
 	var place := str(PLACE_RU.get(str(cp.get("marker", "")), ""))
 	if place == "блокпост":
 		place = "допрос"
 	if place == "":
-		var story_d: Dictionary = run.get("story", {}) if typeof(run.get("story")) == TYPE_DICTIONARY else {}
+		var story_d: Dictionary = saved.get("story", {})
 		place = str({
 			"DUGOUT": "землянка", "ROAD": "дорога", "CHECKPOINT": "блокпост",
 			"GARRISON": "гарнизон", "INTERROGATION": "допрос", "RELEASED": "лес",
 		}.get(str(story_d.get("stage", "")), ""))
 		if place == "" and str(story_d.get("beat", "")) == "ESCAPE":
 			place = "после обыска"
-	if place == "":
-		return "Продолжить: " + title
-	return "Продолжить: %s, %s" % [title, place]
+	return title if place == "" else "%s, %s" % [title, place]
 
 
 ## Put the checkpoint into the statics a level reads, and return its scene.
-## Does not change the scene: tests look at the statics, resume_run() loads it.
+## Does not change the scene. Called after resume_checkpoint() accepted the switch.
 func prepare_resume() -> String:
 	if not has_resumable_run():
 		return ""
@@ -925,13 +1029,22 @@ func prepare_resume() -> String:
 	return scene_path
 
 
-func resume_run() -> void:
-	var scene_path := prepare_resume()
-	if scene_path == "":
-		var i := clampi(last_act, 0, maxi(reached - 1, 0))
-		get_tree().change_scene_to_file(ACTS[i].scene)
-		return
-	get_tree().change_scene_to_file(scene_path)
+func resume_checkpoint(i: int) -> Error:
+	var selected := _checkpoint_for(i)
+	if selected.is_empty():
+		return ERR_DOES_NOT_EXIST
+	# SceneTree loads the next scene before detaching the menu, and calls
+	# _ready on the next frame. On failure keep both the profile and statics.
+	var err := get_tree().change_scene_to_file(ACTS[i].scene)
+	if err != OK:
+		return err
+	_store_current_run()
+	run = selected
+	_other_runs.erase(ACTS[i].scene)
+	last_act = i
+	reached = maxi(reached, i + 1)
+	prepare_resume()
+	return OK
 
 
 func _on_document_collected(id: String) -> void:

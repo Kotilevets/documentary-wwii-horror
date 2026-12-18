@@ -268,8 +268,9 @@ func volume_of(id: String) -> float:
 ## Plays a sound at a world position. Returns the player or null if silent.
 ## `parent`: the node the player lives under (default - the current scene);
 ## a looping sound stops when its player or that node is freed.
+## A phantom can borrow a body sample, but is heard out in the world.
 func play_at(id: String, position: Vector3, volume_scale: float = 1.0,
-		parent: Node = null) -> AudioStreamPlayer3D:
+		parent: Node = null, world_source: bool = false) -> AudioStreamPlayer3D:
 	var stream := stream_for(id)
 	if stream == null:
 		return null
@@ -281,7 +282,7 @@ func play_at(id: String, position: Vector3, volume_scale: float = 1.0,
 	p.max_distance = float(entry.get("max_distance", 40.0))
 	# Preserve the actors' voices. Variations come from actual takes.
 	p.pitch_scale = 1.0 if id in VOICE_IDS else _rng.randf_range(0.93, 1.07)
-	p.bus = bus_of(id)
+	p.bus = WORLD_BUS if world_source else bus_of(id)
 	if parent == null:
 		parent = get_tree().current_scene if get_tree().current_scene != null else get_tree().root
 	parent.add_child(p)

@@ -62,6 +62,14 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tone: float) -> void:
 	_surface.add_vertex(d)
 
 
+func _triangle(a: Vector3, b: Vector3, c: Vector3, tone: float) -> void:
+	_surface.set_normal((c - a).cross(b - a).normalized())
+	_surface.set_color(Color(tone, tone, tone))
+	_surface.add_vertex(a)
+	_surface.add_vertex(b)
+	_surface.add_vertex(c)
+
+
 func _face(p: Vector3, u: Vector3, v: Vector3, tone: float) -> void:
 	_quad(p - u - v, p - u + v, p + u + v, p + u - v, tone)
 
@@ -84,6 +92,12 @@ func _vessel(at: Vector3, scale_factor: float, tone: float) -> void:
 			Vector2(0.116, 0.15), Vector2(0.081, 0.21), Vector2(0.088, 0.22),
 			Vector2(0.086, 0.23), Vector2(0.071, 0.23), Vector2(0.054, 0.04)])
 	var shades := PackedFloat32Array([0.85, 1.0, 0.92, 0.65, 1.28, 1.08, 0.28])
+	_turn_profile(at, profile, shades, scale_factor, tone)
+	_board(at + Vector3.UP * 0.037 * scale_factor, Vector3(0.109, 0.01, 0.109) * scale_factor, CHAR)
+
+
+func _turn_profile(at: Vector3, profile: PackedVector2Array, shades: PackedFloat32Array,
+		scale_factor: float, tone: float) -> void:
 	for i in 14:
 		var a := Vector3.RIGHT.rotated(Vector3.DOWN, TAU * i / 14.0)
 		var b := Vector3.RIGHT.rotated(Vector3.DOWN, TAU * (i + 1) / 14.0)
@@ -93,7 +107,22 @@ func _vessel(at: Vector3, scale_factor: float, tone: float) -> void:
 			var p := at + Vector3.UP * r.y
 			var q := at + Vector3.UP * s.y
 			_quad(p + a * r.x, p + b * r.x, q + b * s.x, q + a * s.x, tone * shades[j])
-	_board(at + Vector3.UP * 0.037 * scale_factor, Vector3(0.109, 0.01, 0.109) * scale_factor, CHAR)
+
+
+## Open wire guards around the existing point light. No glass pass or
+## additional light. The tank hangs above the two pickups on the table.
+func _lamp(at: Vector3) -> void:
+	_turn_profile(at, PackedVector2Array([Vector2(0.003, -0.162), Vector2(0.081, -0.162),
+			Vector2(0.091, -0.149), Vector2(0.083, -0.111), Vector2(0.044, -0.087),
+			Vector2(0.039, -0.061), Vector2(0.015, -0.061), Vector2(0.006, -0.025)]),
+			PackedFloat32Array([0.45, 1.2, 0.62, 1.0, 0.55, 1.18, 3.5]), 1.0, 0.105)
+	_turn_profile(at, PackedVector2Array([Vector2(0.043, 0.074), Vector2(0.137, 0.093),
+			Vector2(0.136, 0.108), Vector2(0.053, 0.16), Vector2(0.04, 0.208),
+			Vector2(0.006, 0.208)]), PackedFloat32Array([1.7, 0.72, 0.51, 0.28, 0.7]), 1.0, 0.15)
+	for i in 4:
+		var turn := Basis(Vector3.UP, PI * (0.25 + 0.5 * i))
+		_board(at + turn * Vector3(0.081, -0.018, 0), Vector3(0.009, 0.239, 0.009), IRON, turn)
+	_board(at + Vector3.UP * 0.772, Vector3(0.012, 1.14, 0.012), IRON)
 
 
 ## A folded length of homespun. The two woven bands follow the folds.
@@ -111,6 +140,9 @@ func _linen(at: Vector3, width: float, length: float, tilt := 0.0) -> void:
 
 
 func _room() -> void:
+	for z in [-1.6, -0.2, 1.2]:
+		_board(Vector3(0, 2.615, z), Vector3(5.6, 0.17, 0.157), TIMBER)
+	_lamp(Vector3(-1.4, 1.2, 1.2))
 	# Leave the hatch and the view from below clear.
 	for i in 20:
 		var z := -2.185 + 0.23 * i
@@ -181,7 +213,7 @@ func _window(at: Vector3, yaw: float, closed: bool) -> void:
 			_board(centre + turn * Vector3(0, y, 0.028), Vector3(0.388, 0.058, 0.036), IRON, turn)
 
 
-func _gable(half_width: float, half_depth: float, base: float, rise: float) -> void:
+func _gable(half_width: float, half_depth: float, base: float, rise: float, inset := 0.0) -> void:
 	var pitch := atan2(rise, half_width)
 	var length := Vector2(half_width, rise).length()
 	_board(Vector3(0, base + rise, 0), Vector3(0.16, 0.13, half_depth * 2.0 + 0.34), EDGE)
@@ -191,7 +223,20 @@ func _gable(half_width: float, half_depth: float, base: float, rise: float) -> v
 		for z in [-half_depth, half_depth]:
 			_board(Vector3(s * half_width * 0.5, base + rise * 0.5, z),
 					Vector3(length + 0.31, 0.15, 0.12), EDGE, Basis(Vector3.BACK, -s * pitch))
-		_board(Vector3(0, base + rise * 0.5, s * half_depth), Vector3(0.114, rise, 0.1), TIMBER)
+		# A slatted loft vent recessed behind the bargeboards. On the
+		# barn the planked gable end sits further back under the eaves.
+		var turn := Basis(Vector3.UP, PI if s < 0.0 else 0.0)
+		var mid := Vector3(0, base + rise * 0.43, s * (half_depth - inset))
+		_board(mid, Vector3(0.616, 0.422, 0.043), CHAR, turn)
+		for i in 4:
+			_board(mid + turn * Vector3(0, 0.147 - 0.097 * i, 0.059),
+					Vector3(0.573, 0.089, 0.024), TIMBER, turn * Basis(Vector3.RIGHT, -0.72))
+		for edge in [-1.0, 1.0]:
+			var e := float(edge)
+			_board(mid + turn * Vector3(e * 0.323, 0, 0.041), Vector3(0.076, 0.47, 0.109), EDGE, turn)
+			_board(mid + turn * Vector3(0, e * 0.232, 0.057), Vector3(0.785, 0.064, 0.144), EDGE, turn)
+			_board(mid + turn * Vector3(e * half_width * 0.525, -rise * 0.157, 0.027),
+					Vector3(half_width * 0.52, 0.101, 0.09), TIMBER, turn * Basis(Vector3.BACK, -e * pitch))
 
 
 func _chimney(at: Vector3, top: float) -> void:
@@ -239,7 +284,7 @@ func _neighbour() -> void:
 
 
 func _barn() -> void:
-	_gable(3.31, 2.81, 3.49, 1.28)
+	_gable(3.31, 2.81, 3.49, 1.28, 0.31)
 	var pitch := atan2(1.28, 3.31)
 	var length := Vector2(3.31, 1.28).length()
 	for side in [-1.0, 1.0]:
@@ -253,7 +298,26 @@ func _barn() -> void:
 			var h := 1.27 * (1.0 - absf(x) / 3.31)
 			_board(Vector3(x, 3.5 + h * 0.5, 2.47 * s), Vector3(0.278, h, 0.056), TIMBER)
 		_board(Vector3(-3.02, 1.25, 1.498 * s), Vector3(0.16, 2.5, 0.17), EDGE)
+		# Folded-back remnants of the gate. The missing planks on the
+		# outer edges expose the ends of the braces.
+		for i in 5:
+			var wear := 0.045 * float((i * 3) % 4) + (0.32 if i == 4 and s > 0 else 0.0)
+			_board(Vector3(-3.041, 1.24 + wear * 0.5, s * (1.667 + 0.18 * i)),
+					Vector3(0.072, 2.364 - wear, 0.172), TIMBER + float(i % 3) * 0.018)
+		_board(Vector3(-3.096, 1.24, s * 2.04), Vector3(0.062, 1.78, 0.115),
+				EDGE, Basis(Vector3.RIGHT, 0.473 * s))
+		for y in [0.418, 2.062]:
+			_board(Vector3(-3.104, y, 2.02 * s), Vector3(0.079, 0.119, 1.08), EDGE)
+			_board(Vector3(-3.146, y, 1.786 * s), Vector3(0.024, 0.068, 0.637), IRON)
 	_board(Vector3(-3.032, 2.554, 0), Vector3(0.19, 0.19, 3.31), TIMBER)
+	# Edge cleats and strap hinges on the supply chest. The lid stays
+	# flush under the bandage instead of burying the pickup.
+	for x in [-1.35, -0.65]:
+		_board(Vector3(x, 0.4, 1.184), Vector3(0.085, 0.79, 0.049), EDGE)
+		_board(Vector3(x, 0.789, 1.6), Vector3(0.059, 0.04, 0.8), IRON)
+	for y in [0.09, 0.71]:
+		_board(Vector3(-1, y, 1.184), Vector3(0.801, 0.072, 0.064), TIMBER)
+		_board(Vector3(-1.416, y, 1.6), Vector3(0.045, 0.072, 0.819), TIMBER)
 
 
 func _hearths() -> void:
@@ -271,6 +335,32 @@ func _hearths() -> void:
 			# An empty pot left on the ledge, beside the flue.
 			if i == 2:
 				_vessel(Vector3(8.06 * float(side), 1.1, p.z - 0.795), 0.71, 0.047)
+			if side < 0 and i == 1:
+				_oven_arch(Vector3(-7.55, 0.8, p.z - 0.5))
+
+
+## The one surviving oven mouth faces east. The dark brick shoulders
+## start outside the cutout, leaving the bread visible through the arch.
+func _oven_arch(at: Vector3) -> void:
+	_board(at + Vector3(0.038, -0.386, 0), Vector3(0.13, 0.063, 0.854), 0.134)
+	for side in [-1.0, 1.0]:
+		for i in 3:
+			_board(at + Vector3(0.023, -0.06 - i * 0.12, float(side) * 0.326),
+					Vector3(0.089, 0.114, 0.137), 0.073 + 0.017 * i)
+	# Individual wedge bricks with visible soffits.
+	for i in 9:
+		var a := PI * (i + 0.018) / 9.0
+		var b := PI * (i + 0.982) / 9.0
+		var left := Vector3(0, sin(a) * 0.71, cos(a))
+		var right := Vector3(0, sin(b) * 0.71, cos(b))
+		var front := at + Vector3.RIGHT * 0.069
+		var inside := front + left * 0.259
+		var next := front + right * 0.259
+		_quad(inside, front + left * 0.397, front + right * 0.397, next, 0.083 + 0.015 * (i % 3))
+		_quad(inside, next, at + right * 0.259, at + left * 0.259, CHAR)
+		_quad(front + left * 0.397, at + left * 0.397, at + right * 0.397, front + right * 0.397, EDGE)
+		var soot := at + Vector3.RIGHT * 0.008
+		_triangle(soot, soot + left * 0.26, soot + right * 0.26, CHAR)
 
 
 func _shelter() -> void:
@@ -298,3 +388,43 @@ func _street() -> void:
 		for shift in [-1.46, 1.46]:
 			_window(Vector3(x + sign_x * 2.5, 1.51, z + shift), sign_x * PI * 0.5, true)
 		_board(Vector3(x + sign_x * 2.69, 3.022, z), Vector3(0.237, 0.137, 6.53), TIMBER)
+	_command_post(Vector3(-9.5, 0, -25))
+
+
+## The plastered block by the intersection gets a hipped roof, low
+## plinth, belt course and two storeys of narrow blacked-out windows.
+## This is the exterior on the street, separate from the interview set.
+func _command_post(at: Vector3) -> void:
+	_board(at + Vector3.UP * 0.182, Vector3(7.103, 0.365, 8.103), 0.075)
+	_board(at + Vector3.UP * 2.51, Vector3(7.124, 0.118, 8.124), 0.195)
+	_board(at + Vector3.UP * 4.885, Vector3(7.237, 0.153, 8.237), 0.24)
+	_board(at + Vector3.UP * 5.004, Vector3(7.56, 0.098, 8.56), TIMBER)
+	var peak := at + Vector3.UP * 6.36
+	_board(peak, Vector3(0.106, 0.078, 2.09), TIMBER)
+	for side in [-1.0, 1.0]:
+		var s := float(side)
+		var eave := at + Vector3(s * 3.78, 5.053, 0)
+		var ridge := peak + Vector3.BACK * s
+		var span := Vector3.BACK * (4.28 * s)
+		_quad(eave - span, eave + span, ridge, peak - Vector3.BACK * s, 0.057)
+		_triangle(eave + span, eave + span - Vector3.RIGHT * (s * 7.56), ridge, 0.071)
+		for i in 2:
+			var turn := Basis(Vector3.UP, (PI if s < 0.0 else 0.0) + i * PI * 0.5)
+			var wall := at + turn.z * (4.0 if i == 0 else 3.5)
+			for j in 3:
+				var centre := wall + turn.x * ((j - 1) * (2.18 if i == 0 else 2.54))
+				for k in 2:
+					_office_window(centre + Vector3.UP * (1.39 + 2.294 * k), turn,
+							k == 0 and ((s > 0 and j == 0) or (s < 0 and i == 1)))
+
+
+func _office_window(at: Vector3, turn: Basis, boarded: bool) -> void:
+	_face(at + turn.z * 0.012, turn.x * 0.479, turn.y * 0.683, CHAR)
+	_board(at + turn * Vector3(0, -0.699, 0.064), Vector3(1.151, 0.089, 0.175), 0.209, turn)
+	_board(at + turn * Vector3(0, 0.703, 0.038), Vector3(1.064, 0.109, 0.102), 0.204, turn)
+	_face(at + turn.z * 0.026, turn.x * 0.026, turn.y * 0.676, 0.119)
+	_face(at + turn * Vector3(0, 0.206, 0.028), turn.x * 0.48, turn.y * 0.023, 0.109)
+	if boarded:
+		for i in 3:
+			_board(at + turn * Vector3(0, -0.43 + 0.265 * i, 0.067), Vector3(1.115, 0.18, 0.055),
+					TIMBER + i * 0.016, turn * Basis(Vector3.BACK, 0.074 * (1 - i)))

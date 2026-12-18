@@ -20,6 +20,10 @@ var _story: Tween
 var _fiction_note: Label
 var _reader: ArchiveUI
 var _to_archive: Button
+var _reread: Button
+var _advance: Button
+var _page := -1
+var _pages: Array = []
 var _finds: Array[String] = []
 var _available := 0
 
@@ -41,9 +45,9 @@ func _ready() -> void:
 	GameState.last_observations = -1
 	_build()
 	_story = create_tween()
-	var pages := shown_lines()
-	for i in pages.size():
-		_story.tween_callback(_set_line.bind(str(pages[i]), i))
+	_pages = shown_lines()
+	for i in _pages.size():
+		_story.tween_callback(_set_line.bind(str(_pages[i]), i))
 		_story.tween_property(_line, "modulate:a", 1.0, 1.2)
 		_story.tween_interval(line_time)
 		_story.tween_property(_line, "modulate:a", 0.0, 1.2)
@@ -97,6 +101,15 @@ func shown_lines() -> Array:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _page >= 0:
+		if event.is_action_pressed("ui_cancel"):
+			_finish_reading()
+		elif event.is_action_pressed("interact"):
+			_next_page()
+		else:
+			return
+		get_viewport().set_input_as_handled()
+		return
 	if not _ended and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
 		show_summary()
 		get_viewport().set_input_as_handled()
@@ -118,6 +131,15 @@ func show_summary() -> void:
 	for id in _finds:
 		var doc := ArchiveDB.get_document(id)
 		_summary.add_child(MenuStyle.label("• " + ArchiveUI._loc(doc.get("title", {}), id), 24))
+	if not _pages.is_empty():
+		_reread = MenuStyle.button("Перечитать эпилог", 30)
+		_reread.pressed.connect(_next_page)
+		_summary.add_child(_reread)
+		_advance = MenuStyle.button("", 27)
+		_advance.position = Vector2(700, 740)
+		_advance.pressed.connect(_next_page)
+		_advance.hide()
+		add_child(_advance)
 	if not _finds.is_empty():
 		_to_archive = MenuStyle.button("Перелистать архив", 30)
 		_to_archive.pressed.connect(_open_archive)
@@ -127,6 +149,31 @@ func show_summary() -> void:
 	_summary.add_child(_to_menu)
 	_summary.visible = true
 	_to_menu.grab_focus()
+
+
+## Read at the player's pace after the timed sequence (including a skip).
+## Use the same pages, without calling game_finished or recomputing the ending.
+func _next_page() -> void:
+	if _page + 1 >= _pages.size():
+		_finish_reading()
+		return
+	_page += 1
+	_summary.hide()
+	_set_line(str(_pages[_page]), _page)
+	_line.modulate.a = 1.0
+	_line.show()
+	var action := "К итогам" if _page + 1 == _pages.size() else "Дальше"
+	MenuStyle.set_text(_advance, "%d / %d     %s" % [_page + 1, _pages.size(), action])
+	_advance.show()
+	_advance.grab_focus()
+
+
+func _finish_reading() -> void:
+	_page = -1
+	_line.hide()
+	_advance.hide()
+	_summary.show()
+	_reread.grab_focus()
 
 
 func _open_archive() -> void:

@@ -11,6 +11,8 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = albedo;
+	// Baked relief from figure_mesh. Untinted primitives (including the
+	// detachable shell) have equal channels and keep their original albedo.
+	ALBEDO = albedo * (1.0 + COLOR.r - COLOR.g);
 	ROUGHNESS = roughness_value;
 }

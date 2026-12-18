@@ -17,6 +17,13 @@ static func check(level: LevelBase, verify: Callable) -> void:
 	var pixels := level.caption.get_theme_font_size("font_size")
 	verify.call(font.get_string_size(bridge, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x <= 800.0,
 			"act %d bridge fits a single line" % (act + 1))
+	if act == 1:
+		var before_replay := GameState.archive.duplicate()
+		GameState.archive.assign(["act2_arbeitsamt_summons"])
+		var replay := level._end_card_text()
+		verify.call(replay.contains("В этот раз найдено 0 из 1") and replay.ends_with("1 из 1"),
+				"an empty satchel on replay cannot erase a previous discovery on the end card")
+		GameState.archive.assign(before_replay)
 	if act != 0:
 		return
 	var before := source.duplicate(true)

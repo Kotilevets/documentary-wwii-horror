@@ -28,6 +28,7 @@ var _save_notice: Label
 var continue_button: Button
 var archive_button: Button
 var act_buttons: Array[Button] = []
+var checkpoint_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -73,17 +74,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Only menu actions that replace a saved checkpoint need confirmation.
+## A fresh start only replaces the chosen act. When leaving another act
+## through New Game, make it clear where its checkpoint will still be.
 func _request_start(i: int, source: Button) -> void:
 	if not GameState.is_open(i) or _confirm.visible:
 		return
-	if not GameState.has_resumable_run():
+	if not GameState.has_checkpoint(i) and (source != _new_game or not GameState.has_resumable_run()):
 		start_act(i)
 		return
 	_pending_act = i
 	_origin = source
 	_question.text = "Начать новую игру?" if source == _new_game else "Начать акт заново?"
-	_saved_place.text = "Будет потеряна точка «%s»." % GameState.continue_title().trim_prefix("Продолжить: ")
+	if GameState.has_checkpoint(i):
+		_saved_place.text = "Точка «%s» будет удалена." % GameState.checkpoint_title(i)
+	else:
+		_saved_place.text = "Точка «%s» останется в меню «Акты»." % GameState.checkpoint_title(GameState.last_act)
 	MenuStyle.set_text(_accept, "Начать заново  ·  " + str(GameState.ACTS[i].title))
 	_show(_confirm)
 
@@ -116,7 +121,7 @@ func start_act(i: int) -> void:
 		push_error("Could not open act %d: %s" % [i + 1, error_string(err)])
 		_show(_main)
 		return
-	GameState.clear_run()
+	GameState.start_fresh(i)
 	LevelBase._checkpoint = {}
 	LevelBase._resume_after_intro = false
 	LevelBase._retry_opening = false
@@ -124,10 +129,16 @@ func start_act(i: int) -> void:
 
 
 func _continue_game() -> void:
-	if GameState.has_resumable_run():
-		GameState.resume_run()
+	if GameState.has_checkpoint(GameState.last_act):
+		_resume_act(GameState.last_act)
 	else:
 		start_act(clampi(GameState.last_act, 0, GameState.reached - 1))
+
+
+func _resume_act(i: int) -> void:
+	if GameState.resume_checkpoint(i) != OK:
+		_save_notice.text = "Не удалось открыть контрольную точку. Сохранение осталось на месте."
+		_save_notice.show()
 
 
 func _build() -> void:
@@ -174,7 +185,7 @@ func _build() -> void:
 	_main = _column()
 	continue_button = MenuStyle.button(GameState.continue_title())
 	continue_button.pressed.connect(_continue_game)
-	continue_button.visible = GameState.reached > 1 or GameState.last_act > 0 or GameState.has_resumable_run()
+	continue_button.visible = GameState.reached > 1 or GameState.last_act > 0 or GameState.has_checkpoint(GameState.last_act)
 	_main.add_child(continue_button)
 	_new_game = MenuStyle.button("Новая игра")
 	_new_game.pressed.connect(_request_start.bind(0, _new_game))
@@ -197,13 +208,24 @@ func _build() -> void:
 	_main.add_child(quit)
 
 	_acts = _column()
-	_acts.add_child(MenuStyle.label("Можно начать с любого акта", 26, MenuStyle.BRIGHT))
+	_acts.add_child(MenuStyle.label("С начала акта", 26, MenuStyle.BRIGHT))
 	for i in GameState.ACTS.size():
 		var b := MenuStyle.button(str(GameState.ACTS[i].title))
 		b.disabled = not GameState.is_open(i)
 		b.pressed.connect(_request_start.bind(i, b))
 		_acts.add_child(b)
 		act_buttons.append(b)
+	var saved := MenuStyle.label("С контрольной точки", 26, MenuStyle.BRIGHT)
+	saved.visible = false
+	_acts.add_child(saved)
+	for i in GameState.ACTS.size():
+		var resume := MenuStyle.button(GameState.checkpoint_title(i), 30)
+		resume.visible = GameState.has_checkpoint(i)
+		if resume.visible:
+			saved.visible = true
+		resume.pressed.connect(_resume_act.bind(i))
+		_acts.add_child(resume)
+		checkpoint_buttons.append(resume)
 	var back := MenuStyle.button("Назад", 30)
 	back.pressed.connect(func() -> void: _show(_main))
 	_acts.add_child(back)
@@ -216,7 +238,7 @@ func _build() -> void:
 	_confirm.add_child(_question)
 	_saved_place = MenuStyle.label("", 26)
 	_confirm.add_child(_saved_place)
-	_confirm.add_child(MenuStyle.label("Документы в архиве останутся.", 24))
+	_confirm.add_child(MenuStyle.label("Точки других актов и документы в архиве сохранятся.", 24))
 	_cancel = MenuStyle.button("Отмена", 32)
 	_cancel.pressed.connect(_cancel_start)
 	_confirm.add_child(_cancel)
@@ -273,5 +295,7 @@ func _show(panel: Control) -> void:
 		_settings.focus()
 	elif panel == _music_panel:
 		_music_panel.enter()
+	elif panel == _acts and GameState.has_checkpoint(GameState.last_act):
+		checkpoint_buttons[GameState.last_act].grab_focus()
 	else:
 		MenuStyle.focus_first(panel)

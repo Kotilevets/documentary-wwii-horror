@@ -24,6 +24,10 @@ static func check(level: LevelBase, verify: Callable) -> void:
 				and chunk.mesh.get_aabb().has_volume() and chunk.visibility_range_end > 0.0
 				and chunk.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
 				label + " bounded mesh " + str(part))
+		if chunk != null and chunk.mesh != null:
+			var faces := chunk.mesh.get_faces()
+			verify.call(not faces.is_empty() and faces.size() <= 4096 * 3, label + " triangle budget " + str(part))
+			_openings(str(part), faces, verify)
 	verify.call(field.find_children("*", "CollisionObject3D", true, false).is_empty()
 			and field.find_children("*", "NavigationRegion3D", true, false).is_empty(),
 			label + " has no new collision or navigation")
@@ -47,6 +51,42 @@ static func check(level: LevelBase, verify: Callable) -> void:
 	GameState.settings["reduce_motion"] = quiet
 	field.call("_apply_settings")
 	verify.call(field.get_child_count() == count and field.visible == details, label + " toggles without duplication")
+
+
+## Check rendered triangles in each batch's local coordinates. Physics
+## rays would miss this artwork even if a plank covered a whole opening.
+static func _openings(part: String, faces: PackedVector3Array, verify: Callable) -> void:
+	match part:
+		"InsideIzba":
+			verify.call(_hit(faces, Vector3(-1.33, 1.48, 1.22), Vector3(-1.33, 1.25, 1.22))
+					and not _hit(faces, Vector3(-1.7, 1.46, 0.25), Vector3(-1.7, 0.8, 1.2))
+					and not _hit(faces, Vector3(-1.1, 1.46, 0.25), Vector3(-1.1, 0.77, 1.15)),
+					"lamp hangs above the table and both pickups stay in view")
+		"IzbaWoodwork":
+			verify.call(_hit(faces, Vector3(0.13, 3.58, -3.2), Vector3(0.13, 3.58, -2.6))
+					and not _hit(faces, Vector3(-1.5, 1.5, -3), Vector3(-1.5, 1.5, -2))
+					and not _hit(faces, Vector3(1.5, 1.4, -3), Vector3(1.5, 1.4, -2)),
+					"loft vent leaves the front window and doorway clear")
+		"BarnTimber":
+			verify.call(_hit(faces, Vector3(-4, 1.4, 2.03), Vector3(-2, 1.4, 2.03))
+					and not _hit(faces, Vector3(-4, 1.4, 0), Vector3(-2, 1.4, 0)),
+					"open barn gates lie against the walls")
+		"Hearths":
+			verify.call(_hit(faces, Vector3(-7.1, 1.04, 4.4), Vector3(-7.56, 1.04, 4.4))
+					and not _hit(faces, Vector3(-7.1, 0.58, 4.4), Vector3(-7.78, 0.49, 4.4)),
+					"oven arch frames the bread without closing the opening")
+		"VillageStreet":
+			verify.call(_hit(faces, Vector3(-8.1, 7, -25), Vector3(-8.1, 5.2, -25))
+					and _hit(faces, Vector3(-5, 3.7, -25), Vector3(-6, 3.7, -25))
+					and not _hit(faces, Vector3(0, 1.4, 24), Vector3(0, 1.4, -34)),
+					"two-storey command post has a roof and upper windows off the road")
+
+
+static func _hit(faces: PackedVector3Array, a: Vector3, b: Vector3) -> bool:
+	for i in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(a, b, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false
 
 
 static func _crown_state(root: Node3D, moving: bool) -> bool:

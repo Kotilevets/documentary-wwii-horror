@@ -56,6 +56,9 @@ func _run() -> void:
 		preload("res://tools/check_score.gd").check(level, _check)
 		preload("res://tools/check_gesture.gd").check(level, _check)
 		preload("res://tools/check_field_art.gd").check(level, _check)
+		preload("res://tools/check_people.gd").check(level, _check)
+		preload("res://tools/check_ambience.gd").check(level, _check)
+		preload("res://tools/check_guidance.gd").check(level, _check)
 		preload("res://tools/check_epilogue.gd").check(level, _check)
 		await _quality(level, i)
 		if i == 0:
@@ -135,12 +138,24 @@ func _menu_archive() -> void:
 	GameState.reset()
 	GameState.last_act = 2
 	GameState.reached = 3
-	GameState.run = {"scene": GameState.ACTS[2].scene, "checkpoint": {"marker": "Checkpoint"}}
-	GameState.archive.assign(["act1_registration_notice", "act1_kommandantur_order", "act2_arbeitsamt_summons"])
+	GameState.save_run(GameState.ACTS[0].scene, 1, {"index": -1, "marker": ""}, {"beat": "ESCAPE"}, {})
+	GameState.act_reached(GameState.ACTS[1].scene)
+	GameState.save_run(GameState.ACTS[1].scene, 1, {"index": 1, "marker": "Field"}, {}, {})
+	GameState.act_reached(GameState.ACTS[2].scene)
+	GameState.save_run(GameState.ACTS[2].scene, 1, {"index": -1, "marker": "Checkpoint"}, {"stage": "INTERROGATION"}, {})
+	GameState.archive.assign(["act1_kommandantur_order", "act1_registration_notice", "act2_arbeitsamt_summons"])
 	var menu := preload("res://src/ui/main_menu.tscn").instantiate()
 	add_child(menu)
 	menu._show(menu._acts)
 	await _frames(2)
+	var acts_panel := menu._acts as VBoxContainer
+	_check(menu.get_global_rect().encloses(acts_panel.get_global_rect()) and menu.checkpoint_buttons[2].has_focus(),
+			"all starts and three checkpoints fit with the active checkpoint focused")
+	for i in 3:
+		var entry := menu.checkpoint_buttons[i] as Button
+		_check(entry.is_visible_in_tree() and entry.text.contains(["после обыска", "поле", "допрос"][i])
+				and not entry.get_global_rect().intersects(menu.act_buttons[i].get_global_rect()),
+				"act %d has a separate, named resume button" % (i + 1))
 	var act := menu.act_buttons[2] as Button
 	var before := act.get_global_rect()
 	act.pressed.emit()

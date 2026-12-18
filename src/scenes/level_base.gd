@@ -87,7 +87,7 @@ const GROUND_SAMPLE := 0.5
 var _ground_last := Vector3.INF
 var _ground_prev := Vector3.INF
 var _ground_clock := 0.0
-var _documents_total := 0
+var _document_ids: Array[String] = []
 ## Index in `checkpoints` of the last one reached (-1: none).
 var checkpoint_index := -1
 ## Pickups taken in this run (paths from the level).
@@ -127,9 +127,10 @@ func _ready() -> void:
 		add_child(wind)
 	add_to_group("levels")
 	GameState.act_started(scene_file_path)
-	_documents_total = _count_documents()
 	for n in find_children("*", "Pickup", true, false):
 		var pickup := n as Pickup
+		if pickup.item != null and pickup.item.document_id != "" and not _document_ids.has(pickup.item.document_id):
+			_document_ids.append(pickup.item.document_id)
 		var gone: Node = pickup.remove_on_pickup if pickup.remove_on_pickup != null else pickup
 		_pickup_nodes[str(get_path_to(gone))] = gone
 		pickup.interacted.connect(_on_pickup_taken.bind(get_path_to(gone)))
@@ -604,16 +605,11 @@ func _pursued() -> bool:
 
 ## Documents found / documents in the level (the end card).
 func documents_found() -> Vector2i:
-	return Vector2i(Inventory.documents.size(), _documents_total)
-
-
-func _count_documents() -> int:
-	var total := 0
-	for n in find_children("*", "Pickup", true, false):
-		var item := (n as Pickup).item
-		if item != null and item.document_id != "":
-			total += 1
-	return total
+	var current := 0
+	for id in _document_ids:
+		if Inventory.documents.has(id):
+			current += 1
+	return Vector2i(current, _document_ids.size())
 
 
 ## Text of the end card; levels add their own lines. No documents on the
@@ -631,7 +627,14 @@ func _end_card_text() -> String:
 				text += "\n" + bridge
 	var d := documents_found()
 	if d.y > 0:
-		text += "\nДокументов в архиве свидетеля: %d из %d" % [d.x, d.y]
+		# A replay can start with an empty satchel but a complete archive.
+		var collected := 0
+		for id in _document_ids:
+			if GameState.archive.has(id):
+				collected += 1
+		if collected != d.x:
+			text += "\nВ этот раз найдено %d из %d" % [d.x, d.y]
+		text += "\nДокументов в архиве свидетеля: %d из %d" % [collected, d.y]
 	return text
 
 
@@ -640,7 +643,7 @@ func _on_reached_forest() -> void:
 		return
 	_ending = true
 	# Keep Continue available if the player leaves during the end card.
-	# The next act, dream or epilogue retires the checkpoint on arrival.
+	# The next act, dream or epilogue files the checkpoint under its act.
 	var t := create_tween()
 	t.tween_interval(2.0)
 	t.tween_property(fade, "modulate:a", 1.0, 2.5)

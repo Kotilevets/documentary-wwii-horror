@@ -126,9 +126,73 @@ func _practice_check(level: LevelBase) -> void:
 	GameState.settings["act1_hints"] = true
 
 
+func _profile_checks() -> void:
+	var house := str(GameState.ACTS[0].scene)
+	var road := str(GameState.ACTS[1].scene)
+	var post := str(GameState.ACTS[2].scene)
+	var order := "act1_kommandantur_order"
+	var doc := "act2_arbeitsamt_summons"
+	var old := {"version": 2, "reached": 2, "last_act": 1, "archive": [order, doc],
+			"run": {"scene": road, "schema": 1, "checkpoint": {"index": 1, "marker": "Field",
+					"hunger": 0.6, "bleeding": true, "bled_for": 7.0, "documents": [doc]}}}
+	var f := FileAccess.open(GameState.save_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(old))
+	f.close()
+	GameState.load_progress()
+	check(GameState.has_resumable_run() and GameState.continue_title().contains("поле")
+			and not GameState.has_checkpoint(0) and not GameState.has_checkpoint(2)
+			and GameState.archive_bookmark.is_empty() and not GameState.archive_by_date,
+			"an existing v2 save retains its exact checkpoint and starts with an unmarked album")
+	GameState.save_archive_view(doc, true, 1)
+	GameState.act_reached(post)
+	GameState.save_run(post, 1, {"index": -1, "marker": "Garrison"},
+			{"stage": "GARRISON", "pass": "pass_c", "scouted": ["Trucks"]}, {"keys": ["probe"]})
+	GameState.act_reached(house)
+	GameState.save_run(house, 1, {"index": -1, "marker": ""}, {"beat": "ESCAPE"}, {})
+	GameState.load_progress()
+	check(GameState.archive == [order, doc] and GameState.archive_bookmark == doc
+			and GameState.archive_by_date and GameState.archive_tab == 1, "bookmark, source tab and order survive a restart")
+	check(GameState.has_resumable_run() and GameState.last_act == 0
+			and GameState.checkpoint_title(0).contains("после обыска")
+			and GameState.checkpoint_title(1).contains("поле")
+			and GameState.checkpoint_title(2).contains("гарнизон"), "three independent act checkpoints survive a restart")
+	var restored := GameState._checkpoint_for(1)
+	var scout := GameState._checkpoint_for(2)
+	check(restored.checkpoint.bleeding and restored.checkpoint.documents == [doc]
+			and is_equal_approx(restored.checkpoint.hunger, 0.6) and is_equal_approx(restored.checkpoint.bled_for, 7.0)
+			and scout.story.scouted == ["Trucks"] and scout.echo["keys"] == ["probe"]
+			and not scout.checkpoint.bleeding, "wounds, documents, scouting and echoes stay in their own act")
+	var damaged: Dictionary = GameState.read_progress(GameState.save_path)
+	damaged.other_runs[road].checkpoint.marker = "Released"
+	damaged.other_runs[house] = scout
+	damaged.other_runs["../invalid"] = scout
+	damaged.album = {"bookmark": "ref_chgk", "by_date": 17, "tab": 2}
+	damaged.archive.append("ref_chgk")
+	var clean := GameState.sanitize(damaged, [])
+	check(clean.run.scene == house and clean.other_runs.keys() == [post] and clean.album.bookmark == ""
+			and not clean.album.by_date and clean.album.tab == 0, "one bad slot or reference cannot corrupt the rest")
+	damaged.other_runs[road] = scout
+	damaged.album = {"bookmark": order, "by_date": true, "tab": -1}
+	clean = GameState.sanitize(damaged, [])
+	check(not clean.other_runs.has(road) and clean.album.bookmark == order and clean.album.tab == 0,
+			"reject a mismatched scene and never select a negative tab")
+	var unchanged := FileAccess.get_file_as_string(GameState.save_path)
+	check(GameState.resume_checkpoint(-1) == ERR_DOES_NOT_EXIST and GameState.has_resumable_run()
+			and FileAccess.get_file_as_string(GameState.save_path) == unchanged, "invalid resume cannot drop the active slot")
+	GameState.start_fresh(2)
+	GameState.act_started(post)
+	GameState.load_progress()
+	check(GameState.has_checkpoint(0) and GameState.has_checkpoint(1) and not GameState.has_checkpoint(2)
+			and not GameState.has_resumable_run() and GameState.archive_bookmark == doc,
+			"a fresh start only replaces the selected act and keeps the reader's place")
+	GameState.reset()
+	GameState.save()
+
+
 func _run() -> void:
 	GameState.save_path = "user://test_flow.json"
 	GameState.reset()
+	_profile_checks()
 	Engine.time_scale = 6.0
 	get_tree().change_scene_to_file(MENU)
 	check(await wait_scene(MENU), "the main menu opens")
@@ -155,7 +219,8 @@ func _run() -> void:
 				[GameState.reached, GameState.last_act])
 		check(not get_tree().paused, "the act starts unpaused")
 		if i == 2:
-			check(GameState.run.is_empty(), "Act III retires the road checkpoint after arriving")
+			check(GameState.run.is_empty() and GameState.has_checkpoint(1),
+					"Act III starts fresh while the road checkpoint remains available")
 		var guide := level.get_node_or_null("ActGuide/Hints") as Control
 		check(guide != null and guide.mouse_filter == Control.MOUSE_FILTER_IGNORE, "guide never captures the mouse")
 		check(level.has_node("FieldScenery") and level.player.camera.has_node("ReachGesture"), "visual detail attached")
@@ -317,6 +382,15 @@ func _run() -> void:
 	check(GameState.finished and GameState.reached == GameState.ACTS.size(), "the game is marked finished")
 	var ep := get_tree().current_scene
 	ep.show_summary()
+	var last_save := FileAccess.get_file_as_string(GameState.save_path)
+	ep._reread.pressed.emit()
+	for page in ep._pages.size():
+		check(ep._advance.has_focus() and ep._line.text == ep._pages[page] and ep._line.visible
+				and not ep._summary.visible, "the ending can be read one page at a time (%d)" % page)
+		ep._advance.pressed.emit()
+	check(ep._summary.visible and ep._reread.has_focus() and not ep._line.visible
+			and last_save == FileAccess.get_file_as_string(GameState.save_path),
+			"closing the last page returns to the summary without a new save")
 	ep._to_menu.pressed.emit()
 	check(await wait_scene(MENU), "the epilogue returns to the menu")
 	menu = get_tree().current_scene
@@ -326,6 +400,21 @@ func _run() -> void:
 	for b in menu.act_buttons:
 		open = open and not b.disabled
 	check(open, "every act can be chosen after the game")
+
+	# Come back from the final act without replacing its progress or replaying the road.
+	menu._show(menu._acts)
+	var field_button := menu.checkpoint_buttons[1] as Button
+	check(field_button.is_visible_in_tree() and field_button.text.contains("поле"),
+			"the Acts menu still offers the checkpoint from the road")
+	field_button.pressed.emit()
+	check(await wait_scene(GameState.ACTS[1].scene), "an earlier checkpoint opens across acts")
+	var returned := get_tree().current_scene as LevelBase
+	check(returned.resumed and returned.checkpoint_index == 1 and GameState.last_act == 1
+			and GameState.has_resumable_run() and GameState.finished, "returning to the field preserves the ending")
+	PauseMenu.open()
+	PauseMenu.to_main_menu()
+	check(await wait_scene(MENU), "back to the menu from a different act's checkpoint")
+	menu = get_tree().current_scene
 
 	# From an act back to the menu through the pause.
 	menu.start_act(1)

@@ -202,14 +202,42 @@ func _village(aimed: Interactable) -> void:
 			_say("Спрячьтесь в подполе", "%s  ·  Открыть люк и спрятаться" % _key("interact"))
 		elif aimed is HideSpot:
 			_say("Рядом укрытие", "%s  ·  Спрятаться" % _key("interact"))
+		elif pos.distance_squared_to(hatch.global_position) < 1.4 * 1.4:
+			_say("Люк у ваших ног", "Посмотрите вниз. Наведите точку на крышку и нажмите %s." % _key("interact"))
+			_mark(hatch.global_position + Vector3.UP * 0.12, "Люк")
 		else:
 			var move := _key("move_forward") if _pad else "%s %s %s %s" % [
 					_key("move_forward"), _key("move_left"), _key("move_back"), _key("move_right")]
 			_say("Спрячьтесь в подполе", "Подойдите к люку (%s) и посмотрите вниз." % move)
 			_mark(hatch.global_position + Vector3.UP * 0.12, "Люк у стола")
-	elif Rect2(-3.0, 3.45, 6.0, 5.1).has_point(Vector2(pos.x, pos.z)):
-		_say("Выберитесь из избы", "%s  ·  Присядьте и идите к открытой двери." % _key("crouch"))
-		_mark((level.get_node("IzbaA/Door") as Node3D).global_position, "Выход")
+	else:
+		_escape(aimed)
+
+
+func _escape(aimed: Interactable) -> void:
+	var pos := boy.global_position
+	var ground := Vector2(pos.x, pos.z)
+	if Rect2(-3.0, 3.45, 6.0, 5.1).has_point(ground):
+		var door := level.get_node("IzbaDoor") as IzbaDoor
+		if not door.is_open:
+			_reticle = true
+			var hint := "Наведите точку на щеколду."
+			if aimed == door.latch:
+				hint = "%s  ·  Открыть дверь" % _key("interact")
+			_say("Дверь закрыта", hint)
+			_mark(door.latch.global_position, "Щеколда")
+		else:
+			_say("Выберитесь из избы", "%s  ·  Присядьте и идите к открытой двери." % _key("crouch"))
+			_mark((level.get_node("IzbaA/Door") as Node3D).global_position, "Выход")
+	elif aimed is HideSpot:
+		_reticle = true
+		_say("Рядом укрытие", "%s  ·  Спрятаться" % _key("interact"))
+	elif Rect2(9.0, -6.5, 6.0, 5.0).has_point(ground):
+		_say("Выйдите из сарая", "В сене можно спрятаться. Когда стихнут шаги, идите к воротам.")
+		_mark((level.get_node("Barn/Gate") as Node3D).global_position, "Ворота")
+	elif pos.z > 0.0 and pos.z < 3.45 and pos.x > -3.0 and pos.x < 4.0:
+		_say("К сгоревшей избе", "Оставьте дорогу справа. Двигайтесь пригнувшись, когда путь свободен.")
+		_mark((level.get_node("Spawns/Ruin") as Node3D).global_position + Vector3.UP, "К пепелищу")
 	else:
 		_say("Доберитесь до леса", "Держитесь левее дороги. На опушке остановитесь.")
 		_mark(Vector3(clampf(pos.x, -22.0, 0.0), 1.2, -35.0), "Лес")
@@ -219,37 +247,72 @@ func _road(aimed: Interactable) -> void:
 	var pos := boy.global_position
 	if aimed is WireGap:
 		_reticle = true
-		_say("Лаз под оградой", "%s  ·  Проползти на другую сторону" % _key("interact"))
+		var direction := "Вернуться в поле" if (aimed as WireGap).side_of(pos) < 0.0 else "Проползти под проволокой"
+		_say("Лаз под оградой", "%s  ·  %s. Можно поранить руку." % [_key("interact"), direction])
 	elif pos.z > -13.0:
 		_say("Пройдите через сгоревшую деревню", "За последними печами начинается поле.")
 		_mark(Vector3(0, 1, -24), "Деревня")
-	elif pos.z > -44.0:
-		_say("Выйдите к полю", "Справа от дороги, за последним домом.")
-		_mark(Vector3(7.3, 1, -45), "Поле")
+	elif pos.z > -62.0 and pos.x < 5.5 and pos.z < -39.0:
+		# The hedge runs from z -40 to -82. Approach its end from the road.
+		_say("Вернитесь к краю изгороди", "Пройдите вдоль изгороди обратно к печам и обогните её.")
+		_mark(Vector3(3.8, 1, -37.5), "Поворот")
+	elif pos.z > -44.5:
+		_field_approach(pos)
+	elif pos.x >= 8.0 and pos.x < 12.0 and pos.z > -46.0:
+		# There is room between the fallen beam and the first live wire.
+		# Point along that strip before showing the distant gap.
+		_say("Впереди растяжки", "%s  ·  Присядьте и пройдите вдоль края поля к изгороди." % _key("crouch"))
+		_mark((level.get_node("Spawns/Field") as Node3D).global_position + Vector3.UP, "К изгороди")
+	elif pos.x < 5.5 and pos.z <= -62.0 and pos.z > -84.0:
+		_say("Проход в ограде", "Ограда прерывается у дороги. Прежде чем идти, осмотритесь.")
+		_mark(Vector3(0, 1, -85), "Дорога")
 	elif pos.z > -84.0:
-		# Optional supplies. Never turn the player back or point to a collected item.
-		if pos.z >= -51.0 and not Inventory.has_item("bandage"):
+		# The first live wire starts at x 8.5. Only offer the bandage
+		# from the lane, never through the hedge or across the wire.
+		if pos.x < 8.0 and pos.z >= -51.0 and not Inventory.has_item("bandage"):
 			var supply := level.get_node_or_null("Layout/Pickup_bandage") as Pickup
 			if supply != null and not supply.is_queued_for_deletion() and supply.is_visible_in_tree() and pos.distance_squared_to(supply.global_position) <= 36.0:
-				_say("Рядом бинт", "Можно взять его или идти дальше к ограде.")
+				_say("Рядом бинт", "Можно взять его или идти дальше. Впереди растяжки.")
 				_mark(supply.global_position, "Бинт")
 				_reticle = pos.distance_squared_to(supply.global_position) < 7.84
 				return
-		_say("Найдите лаз в ограде", "Ищите голубой отблеск у земли. Смотрите под ноги.")
-		_reticle = pos.z < -79.0
-		_mark(Vector3(13.0, 0.25, -84.0), "Лаз")
+		var gap := level.get_node("Layout/FieldWire/WireGap") as WireGap
+		_reticle = pos.distance_squared_to(gap.global_position) < 16.0
+		if _reticle:
+			_say("Найдите лаз в ограде", "Посмотрите вниз на голубую подпорку под проволокой.")
+		elif boy.is_crouching:
+			_say("Обходите растяжки", "Ищите тонкие нити между колышками. Метка показывает цель вдали.")
+		else:
+			var key := _key("crouch")
+			var action := "Нажмите" if GameState.flag("crouch_toggle") else "Удерживайте"
+			_say("В поле растяжки", "%s %s. Нити видны только вблизи, если присесть." % [action, key])
+		_mark(gap.global_position + Vector3.UP * 0.25, "Лаз")
 	elif pos.z > -118.0:
 		if boy.wound != null and boy.wound.bleeding:
 			if Inventory.has_item("bandage"):
 				_say("Рука ранена", "%s  ·  Откройте сумку и выберите бинт." % _key("inventory"))
 			else:
-				_say("Бинта в сумке нет", "Можно идти дальше. За стогами снова будет видна дорога.")
+				_say("Бинта в сумке нет", "Идите от стога к стогу, когда луч прожектора уйдёт.")
 		else:
-			_say("Дойдите до перекрёстка", "За стогами снова будет видна дорога.")
+			_say("Дойдите до перекрёстка", "Переждите за стогом. В луче прожектора приседание не спасёт.")
 		_mark(Vector3(7, 1, -123), "Перекрёсток")
 	else:
 		_say("За перекрёстком — лес", "Пройдите за первые деревья и остановитесь.")
 		_mark(level.forest_zone.global_position, "Опушка")
+
+
+func _field_approach(pos: Vector3) -> void:
+	# Cross between the last two rows, then go around the final stove
+	# and its fallen beam. A straight line to Spawns/Field crosses both.
+	if pos.x < 5.5 and pos.z > -36.5:
+		_say("Идите вдоль дороги", "Перед последней печью справа будет поворот к полю.")
+		_mark(Vector3(3.6, 1, -37.5), "Поворот")
+	elif pos.x < 9.9 and pos.z > -40.0:
+		_say("Сверните к полю", "Пройдите между двумя последними печами.")
+		_mark(Vector3(10.5, 1, -37.5), "Между печами")
+	else:
+		_say("Выйдите к полю", "Обогните последнюю печь. За ней начинаются растяжки.")
+		_mark(Vector3(10.5, 1, -45.0), "Поле")
 
 
 func _garrison(aimed: Interactable) -> void:
@@ -263,6 +326,7 @@ func _garrison(aimed: Interactable) -> void:
 			var keys := "Крестовина, затем A" if _pad else "1, 2, 3 или стрелки и %s" % _key("interact")
 			_say("Выберите ответ", keys)
 		else:
+			_reticle = true
 			_say("Осмотритесь", "Пока нет вопроса, задержите взгляд на вещах в кабинете.")
 		return
 	if boy.is_seated:
@@ -270,36 +334,64 @@ func _garrison(aimed: Interactable) -> void:
 	var stage_name := str(level.call("guide_stage"))
 	match stage_name:
 		"DUGOUT", "ROAD":
-			if str(level.get("chosen_pass")).is_empty():
+			var has_pass := not str(level.get("chosen_pass")).is_empty()
+			var doorway := Vector3(0, 1, 3.8)
+			if not has_pass and boy.global_position.z < doorway.z:
+				_say("Вернитесь за пропуском", "В землянке на столе лежит свёрток.")
+				_mark(doorway, "Вход")
+			elif not has_pass:
 				_reticle = true
 				var help := "Посмотрите на свёрток на столе."
 				if aimed == bundle:
 					help = "%s  ·  Развернуть свёрток" % _key("interact")
 				_say("Выберите пропуск", help)
 				_mark(bundle.global_position, "Пропуска")
+			elif boy.global_position.z > doorway.z:
+				_say("Выйдите из землянки", "Пропуск в сумке. За дверью начинается тропа к посту.")
+				_mark(doorway, "Выход")
 			else:
 				_say("Идите к шлагбауму", "Пропуск уже в сумке. На посту его проверят.")
 				_mark((level.get_node("CheckpointZone") as Node3D).global_position, "Пост")
 		"CHECKPOINT":
 			_say("Дождитесь проверки", "Пропуск проверяют. Нажимать ничего не нужно.")
 		"GARRISON":
-			var count := (level.get("scouted") as Array).size()
-			var title := "Осмотрите гарнизон   ·   %d из 3" % count
-			var help := "Задержите взгляд на приметных деталях или идите к выходу."
-			_reticle = true
-			for node in level.get_node("Scout").get_children():
-				var detail := node as GazeTarget
-				if detail != null and detail.looking and not detail.done:
-					help = "Продолжайте смотреть   ·   %d %%" % int(100 * detail.held / detail.dwell)
-					break
-			if count >= 3:
-				title = "Вы запомнили все три детали"
-				help = "Вернитесь на дорогу и пройдите через дальние ворота."
-			_say(title, help)
-			_mark((level.get_node("ExitZone") as Node3D).global_position, "Выход")
+			_scouting(Stealth.in_restricted())
 		"RELEASED":
 			_say("Идите к лесу", "Перейдите опушку и переведите дух.")
 			_mark(level.forest_zone.global_position, "Лес")
+
+
+func _scouting(in_yard: bool) -> void:
+	# Recall the briefing without
+	# pointing at invisible targets or giving away patrol positions.
+	if in_yard:
+		_say("Во дворе пропуск не действует", "Вернитесь на улицу через проход в ограде.")
+		_mark(Vector3(10, 1, -72), "На улицу")
+		return
+	var found := level.get("scouted") as Array
+	var names: Dictionary = (level.get("briefing") as Dictionary).get("scout_names", {})
+	var left := PackedStringArray()
+	var title := "Осмотрите гарнизон   ·   %d из 3" % found.size()
+	_reticle = true
+	for node in level.get_node("Scout").get_children():
+		var detail := node as GazeTarget
+		if detail == null or found.has(str(detail.name)):
+			continue
+		var subject := str(names.get(str(detail.name), "деталь"))
+		if detail.looking and not detail.done:
+			_say(title, "Продолжайте смотреть   ·   %s   ·   %d %%" % [
+					subject, int(100 * detail.held / detail.dwell)])
+			return
+		left.append(subject)
+	var gate := (level.get_node("ExitZone") as Node3D).global_position
+	if left.is_empty():
+		_say("Вы запомнили все три детали", "Вернитесь на дорогу и пройдите через дальние ворота.")
+		_mark(gate, "Выход")
+	elif boy.global_position.z < gate.z + 7.0:
+		_say("У ворот разведка закончится", "Можно уйти или продолжить осмотр   ·   " + ", ".join(left))
+		_mark(gate, "Уйти")
+	else:
+		_say(title, "Задержите взгляд на цели   ·   " + ", ".join(left))
 
 
 func _draw() -> void:

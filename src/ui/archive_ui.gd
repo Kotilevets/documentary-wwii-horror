@@ -15,10 +15,6 @@ const INK_FAINT := Color(0.35, 0.35, 0.35)
 
 const MARK := Color("345650")
 
-# A single ribbon travels with the player through scenes. It is not a
-# settings key or save entry. A profile that lacks this leaf cannot see it.
-static var _bookmark := ""
-
 var _spread: Control
 var _total: Label
 var _by_act: Label
@@ -29,7 +25,6 @@ var _ribbon: ColorRect
 var _preview: RichTextLabel
 var _read: Button
 var _close_button: Button
-var _by_date := false
 var _available: Array[String] = []
 
 var is_open := false
@@ -90,14 +85,18 @@ func open_document(document_id: String) -> void:
 		push_error("ArchiveUI: unknown document %s" % document_id)
 		return
 	_collect()
+	# Only a reader changing tabs should update the bookmark. Hiding a scan
+	# or restoring a leaf can also emit tab_changed.
+	_tabs.hide()
 	current_document = document_id
 	_show_leaf(document_id)
 	_doc_text.text = render_document(doc)
 	_note_text.text = render_archive_note(doc)
-	_tabs.current_tab = 0
 	var path := "res://assets/textures/archive/%s.png" % document_id
 	_scan.texture = load(path) as Texture2D if not doc.get("excerpt", false) and _verified(doc) and ResourceLoader.exists(path, "Texture2D") else null
 	_tabs.set_tab_hidden(_scan.get_index(), _scan.texture == null)
+	var tab := GameState.archive_tab if document_id == _bookmark() else 0
+	_tabs.current_tab = tab if _can_read_tab(tab) else 0
 	_tabs.visible = true
 	if not is_open:
 		_show()
@@ -112,17 +111,13 @@ func _collect() -> void:
 		var doc := ArchiveDB.get_document(id)
 		if not doc.is_empty() and doc.get("type") != "reference" and not ids.has(id):
 			ids.append(id)
-	if _by_date:
+	if GameState.archive_by_date:
 		ids.sort_custom(_older)
-	if not ids.has(_bookmark):
-		_bookmark = ""
 	if _available.is_empty():
 		_available = GameState.collectible_documents()
 	_update_progress(ids)
-	if ids.size() < 2:
-		_by_date = false
 	_order.disabled = ids.size() < 2
-	_order.text = "Вернуть порядок находок" if _by_date else "Расположить по дате"
+	_order.text = "Вернуть порядок находок" if GameState.archive_by_date else "Расположить по дате"
 	if _journal_ids == ids:
 		return
 	_journal_ids = ids
@@ -176,8 +171,11 @@ func _selected_id() -> String:
 
 
 func _order_changed() -> void:
+	if _journal_ids.size() < 2:
+		return
 	var id := _selected_id()
-	_by_date = not _by_date
+	var mark := _bookmark()
+	GameState.save_archive_view(mark, not GameState.archive_by_date, GameState.archive_tab)
 	_collect()
 	if not current_document.is_empty():
 		_show_leaf(current_document)
@@ -185,21 +183,42 @@ func _order_changed() -> void:
 		_preview_leaf(_journal_ids.find(id))
 
 
+func _bookmark() -> String:
+	var id := GameState.archive_bookmark
+	return id if _journal_ids.has(id) and GameState.archive.has(id) else ""
+
+
 func _toggle_bookmark() -> void:
-	if not _journal_ids.has(current_document):
+	if not _journal_ids.has(current_document) or not GameState.archive.has(current_document):
 		return
-	_bookmark = "" if _bookmark == current_document else current_document
+	if _bookmark() == current_document:
+		GameState.save_archive_view("", GameState.archive_by_date, 0)
+	else:
+		GameState.save_archive_view(current_document, GameState.archive_by_date, _tabs.current_tab)
 	_update_ribbon()
 
 
+func _can_read_tab(tab: int) -> bool:
+	return tab >= 0 and tab < _tabs.get_tab_count() and not _tabs.is_tab_hidden(tab)
+
+
+func _tab_changed(tab: int) -> void:
+	if not is_open or not _tabs.visible or current_document.is_empty() or current_document != _bookmark():
+		return
+	if tab != GameState.archive_tab and _can_read_tab(tab):
+		GameState.save_archive_view(current_document, GameState.archive_by_date, tab)
+
+
 func _jump_to_bookmark() -> void:
-	if not _bookmark.is_empty() and GameState.archive.has(_bookmark):
-		open_document(_bookmark)
+	var mark := _bookmark()
+	if not mark.is_empty():
+		open_document(mark)
 
 
 func _update_ribbon() -> void:
-	var at := _journal_ids.find(_bookmark)
-	var marked := at >= 0 and _bookmark == current_document
+	var mark := _bookmark()
+	var at := _journal_ids.find(mark)
+	var marked := at >= 0 and mark == current_document
 	_ribbon.visible = marked
 	_pin.visible = _journal_ids.has(current_document)
 	_pin.text = "Убрать закладку" if marked else "Заложить лист"
@@ -240,6 +259,9 @@ func open_journal() -> void:
 func _show_index() -> void:
 	var id := current_document if not current_document.is_empty() else _selected_id()
 	_collect()
+	var mark := _bookmark()
+	if not is_open and not mark.is_empty():
+		id = mark
 	_preview_leaf(_journal_ids.find(id))
 	if not is_open:
 		_show()
@@ -523,6 +545,7 @@ func _build() -> void:
 	_scan.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tabs.add_child(_scan)
 	_tabs.set_tab_hidden(_scan.get_index(), true)
+	_tabs.tab_changed.connect(_tab_changed)
 
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 14)
@@ -578,7 +601,7 @@ func _build_index() -> void:
 			_preview_leaf(i))
 	left.add_child(_journal)
 	_rule(left)
-	_label(left, "Закладка сохраняется до закрытия игры.", 19, INK_FAINT)
+	_label(left, "Закладка запоминает лист и открытую вкладку.", 19, INK_FAINT)
 	var row := HBoxContainer.new()
 	left.add_child(row)
 	_jump = _button(row, "К закладке", _jump_to_bookmark)
