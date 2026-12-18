@@ -1,0 +1,311 @@
+class_name HandRig
+extends RefCounted
+## A palm and five continuous, skinned digits. The wrist points along -Z,
+## the backs of the fingers face +Y. Profiles and rest offsets are in mm.
+## Only the bones move. The two arms share meshes and bind poses.
+
+const BASE := [Vector3(-24, 0, -68), Vector3(-8, 1, -72), Vector3(8, 0, -69),
+		Vector3(23, -2, -62), Vector3(-19, -4, -26)]
+const LENGTH := [Vector3(34, 22, 17), Vector3(37, 24, 18), Vector3(35, 22, 17),
+		Vector3(28, 17, 15), Vector3(32, 24, 20)]
+const WIDTH := [8.4, 8.6, 8.0, 7.0, 10.1]
+const DIGITS := ["Index", "Middle", "Ring", "Little", "Thumb"]
+
+var wrist: Skeleton3D
+var sleeve: MeshInstance3D
+var skin: MeshInstance3D
+
+
+## Static vignette. Place the returned node at the centre of the base of
+## the cup. No Player, signals, processing, animation or world interactions.
+static func beside_cup(radius := 0.045) -> Node3D:
+	var root := Node3D.new()
+	root.name = "RestingHand"
+	var hand := HandRig.new()
+	hand.mount(root)
+	# The palm lies against the side of the enamel. Turn the thumb up
+	# near the lip and close the four fingers around the far side.
+	hand.wrist.position = Vector3(radius + 0.032, 0.042, 0.050)
+	hand.wrist.rotation_degrees = Vector3(0.0, 16.0, -88.0)
+	hand.pose(Vector4(0.36, 0.41, 0.38, 0.28), 0.0, 0.04)
+	# The thumb opposes the other fingers on the near wall. Aim each
+	# segment in cup space, preserving its actual bone length.
+	var parent := hand.wrist.basis
+	var last: Vector3 = hand.wrist.transform * (BASE[4] * 0.001)
+	var arcs := [Vector3(0.043, 0.071, 0.046), Vector3(0.022, 0.076, 0.055),
+			Vector3(0.002, 0.070, 0.053)]
+	for i in 3:
+		var direction := last.direction_to(arcs[i])
+		var aim := Basis.looking_at(direction, Vector3.UP)
+		hand.wrist.set_bone_pose_rotation(13 + i, (parent.inverse() * aim).get_rotation_quaternion())
+		parent = aim
+		last += direction * LENGTH[4][i] * 0.001
+	hand.aim_sleeve(hand.wrist.position + Vector3(0.15, 0.028, 0.34))
+	root.rotation.y = deg_to_rad(20.0)
+	# Here the table, hand and light share one world. Only first-person
+	# meshes must not cast a shadow across the scene in front of the camera.
+	hand.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	hand.sleeve.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return root
+
+
+func mount(root: Node3D, other: HandRig = null) -> void:
+	wrist = Skeleton3D.new()
+	wrist.name = "Wrist"
+	root.add_child(wrist)
+	var binds := Skin.new() if other == null else other.skin.skin
+	wrist.add_bone("Palm")
+	if other == null:
+		binds.add_bind(0, Transform3D.IDENTITY)
+	for digit in 5:
+		var origin := Vector3.ZERO
+		for i in 3:
+			var id := wrist.get_bone_count()
+			wrist.add_bone("%s%d" % [DIGITS[digit], i])
+			var offset: Vector3 = BASE[digit] if i == 0 else Vector3.FORWARD * LENGTH[digit][i - 1]
+			offset *= 0.001
+			origin += offset
+			wrist.set_bone_parent(id, 0 if i == 0 else id - 1)
+			wrist.set_bone_rest(id, Transform3D(Basis.IDENTITY, offset))
+			wrist.reset_bone_pose(id)
+			if other == null:
+				binds.add_bind(id, Transform3D(Basis.IDENTITY, -origin))
+	skin = _part(wrist, _hand_mesh() if other == null else other.skin.mesh)
+	skin.name = "Hand"
+	skin.skeleton = ^".."
+	skin.skin = binds
+	skin.custom_aabb = AABB(Vector3(-0.13, -0.13, -0.18), Vector3(0.23, 0.20, 0.25))
+	sleeve = _part(root, _sleeve_mesh() if other == null else other.sleeve.mesh)
+	sleeve.name = "Sleeve"
+
+
+func aim_sleeve(elbow: Vector3) -> void:
+	sleeve.position = wrist.position
+	sleeve.basis = Basis.looking_at(wrist.position - elbow, Vector3.UP)
+
+
+func bandage() -> MeshInstance3D:
+	var rings := [
+		Vector3(-58, 34, 30), Vector3(-58, 45, 43), Vector3(-55, 45, 43),
+		Vector3(-48, 40, 37), Vector3(-48, 42, 39), Vector3(-44, 41, 38),
+		Vector3(-35, 38, 35), Vector3(-35, 40, 37), Vector3(-31, 39, 36),
+		Vector3(-23, 37, 34), Vector3(-23, 39, 36), Vector3(-18, 38, 35),
+		Vector3(-13, 36, 34), Vector3(-13, 30, 26)
+	]
+	var surface := _surface(0.94)
+	for i in rings.size():
+		var r: Vector3 = rings[i]
+		for j in 28:
+			var theta := TAU * j / 28.0
+			var z := -r.x + sin(theta + float(i) * 0.4) * 2.4
+			_vertex(surface, Vector3(r.y * cos(theta), r.z * sin(theta), z), 0.55 if i % 3 == 0 else 0.76)
+	_strip(surface, 0, rings.size(), 28)
+	surface.generate_normals()
+	return _part(sleeve, surface.commit())
+
+
+## MCP, PIP and DIP joints curl in sequence. The little finger rotates
+## into the palm. The thumb opposes the other fingers across the palm.
+func pose(curl: Vector4, thumb: float, spread: float) -> void:
+	for digit in 4:
+		var f := clampf(curl[digit], 0.0, 1.0)
+		var joint := 1 + 3 * digit
+		var fan := (1.5 - digit) * (5.0 * spread * (1.0 - f) - 1.7 * f)
+		_rotate(joint, -2.0 - 57.0 * f, fan, -digit * 4.0 * f)
+		_rotate(joint + 1, -4.0 - 82.0 * smoothstep(0.02, 1.0, f), 0.0, 0.0)
+		_rotate(joint + 2, -3.0 - 48.0 * smoothstep(0.11, 1.0, f), 0.0, 0.0)
+	_rotate(13, -7.0 - 38.0 * thumb, 54.0 - 27.0 * thumb, 53.0 + 19.0 * thumb)
+	_rotate(14, -17.0 - 34.0 * thumb, -12.0 - 17.0 * thumb, 0.0)
+	_rotate(15, -7.0 - 28.0 * thumb, 0.0, 0.0)
+
+
+func _rotate(id: int, x: float, y: float, z: float) -> void:
+	wrist.set_bone_pose_rotation(id, Quaternion.from_euler(Vector3(x, y, z) * (PI / 180.0)))
+
+
+static func _part(parent: Node3D, mesh: Mesh) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	parent.add_child(part)
+	return part
+
+
+static func _surface(roughness: float) -> SurfaceTool:
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = roughness
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(material)
+	return surface
+
+
+## Stitch adjacent rings.
+static func _strip(surface: SurfaceTool, start: int, count: int, sides: int) -> void:
+	for i in count - 1:
+		for j in sides:
+			var a := start + i * sides + j
+			var b := start + i * sides + (j + 1) % sides
+			surface.add_index(a)
+			surface.add_index(b)
+			surface.add_index(a + sides)
+			surface.add_index(b)
+			surface.add_index(b + sides)
+			surface.add_index(a + sides)
+
+
+static func _weights(surface: SurfaceTool, a: int, b: int, t: float) -> void:
+	surface.set_bones(PackedInt32Array([a, b, 0, 0]))
+	surface.set_weights(PackedFloat32Array([1.0 - t, t, 0.0, 0.0]))
+
+
+static func _vertex(surface: SurfaceTool, point: Vector3, value: float) -> void:
+	surface.set_color(Color(value, value, value))
+	surface.add_vertex(point * 0.001)
+
+
+func _hand_mesh() -> ArrayMesh:
+	var surface := _surface(0.74)
+	var rings := [
+		Vector3(-48, 24, 20), Vector3(-19, 24, 19), Vector3(-6, 23, 16),
+		Vector3(3, 25, 16), Vector3(10, 25, 15), Vector3(18, 27, 16),
+		Vector3(26, 30, 17), Vector3(33, 32, 17), Vector3(42, 34, 16),
+		Vector3(51, 35, 15), Vector3(57, 34, 14), Vector3(62, 33, 14),
+		Vector3(66, 32, 13), Vector3(69, 31, 12), Vector3(73, 29, 10),
+		Vector3(76, 24, 7), Vector3(78, 13, 4), Vector3(79, 0.1, 0.1)
+	]
+	_weights(surface, 0, 0, 0.0)
+	for r: Vector3 in rings:
+		for j in 56:
+			var angle := TAU * j / 56.0
+			var x := r.y * cos(angle)
+			var y := r.z * signf(sin(angle)) * pow(absf(sin(angle)), 0.64)
+			var z := -r.x
+			# The heel of the thumb is fuller than the outer edge.
+			var pad := exp(-pow((r.x - 31.0) / 18.0, 2.0)) * clampf(-x / 20.0, 0.0, 1.0)
+			x -= pad * 5.0
+			y -= pad * 4.4
+			var value := 0.49
+			if y > 0.0:
+				var tendon := 0.0
+				for digit in 4:
+					var axis: float = BASE[digit].x * lerpf(0.52, 1.0, clampf(r.x / 65.0, 0.0, 1.0))
+					tendon += exp(-pow((x - axis) / 3.2, 2.0))
+				var knuckles := exp(-pow((r.x - 66.0) / 7.0, 2.0))
+				y += (1.2 + 1.6 * knuckles) * tendon * smoothstep(-8.0, 26.0, r.x)
+				value = 0.57 + 0.055 * tendon - 0.06 * knuckles
+			elif r.x == 10.0 or r.x == 51.0:
+				value = 0.4
+			z += 8.0 * pow(absf(x / 34.0), 2.0) * smoothstep(44.0, 74.0, r.x)
+			_vertex(surface, Vector3(x, y, z), value)
+	_strip(surface, 0, rings.size(), 56)
+	var first := rings.size() * 56
+	for digit in 5:
+		first = _finger(surface, first, digit)
+	surface.generate_normals()
+	return surface.commit()
+
+
+## One continuous tube per finger, blended across each hinge rather than
+## separate solid phalanges. Ring spacing is tight at the creases and nail.
+func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
+	var base: Vector3 = BASE[digit]
+	var lengths: Vector3 = LENGTH[digit]
+	var width: float = WIDTH[digit]
+	var id := 1 + 3 * digit
+	var mid := lengths.x
+	var distal := mid + lengths.y
+	var tip := lengths.z
+	var rings := [
+		Vector2(-10, 0.05), Vector2(-7, 0.9), Vector2(-3, 1.07), Vector2(1, 1.09),
+		Vector2(5, 1.02), Vector2(11, 0.94), Vector2(mid - 8, 0.88),
+		Vector2(mid - 4, 0.92), Vector2(mid - 1, 0.99), Vector2(mid, 0.96),
+		Vector2(mid + 1, 0.98), Vector2(mid + 4, 0.94), Vector2(mid + 8, 0.83),
+		Vector2(distal - 5, 0.79), Vector2(distal - 2, 0.83), Vector2(distal, 0.81),
+		Vector2(distal + 2, 0.85), Vector2(distal + tip * 0.22, 0.84),
+		Vector2(distal + tip * 0.35, 0.855), Vector2(distal + tip * 0.59, 0.84),
+		Vector2(distal + tip * 0.76, 0.76), Vector2(distal + tip * 0.88, 0.61),
+		Vector2(distal + tip * 0.96, 0.41), Vector2(distal + tip, 0.06)
+	]
+	for r: Vector2 in rings:
+		var d := r.x
+		if d < mid * 0.5:
+			_weights(surface, 0, id, smoothstep(-8, 8, d))
+		elif d < (mid + distal) * 0.5:
+			_weights(surface, id, id + 1, smoothstep(mid - 6, mid + 6, d))
+		else:
+			_weights(surface, id + 1, id + 2, smoothstep(distal - 5, distal + 5, d))
+		for j in 24:
+			var angle := TAU * j / 24.0
+			var x := cos(angle) * width * r.y
+			var y := sin(angle) * width * r.y
+			var value := 0.56 + 0.04 * sin(angle)
+			if d == mid or d == distal:
+				value *= 0.71
+			if d >= distal + 2:
+				var u := (d - distal) / tip
+				y -= 1.65 * u
+				# Nail bed follows the arch of the finger. A narrow, dirty
+				# crescent under the free edge and a lighter half moon.
+				var rim := 0.625 * sqrt(maxf(0.0, 1.0 - pow((u - 0.55) / 0.375, 4.0)))
+				if y > 0.0 and absf(x) < width * rim:
+					y = width * (0.84 - 0.25 * u * u) - x * x / (2.1 * width)
+					value = 0.78 if u < 0.3 else (0.70 if u < 0.8 else 0.43)
+				elif u > 0.67:
+					value *= 0.87
+			_vertex(surface, base + Vector3(x, y, -d), value)
+	_strip(surface, first, rings.size(), 24)
+	return first + rings.size() * 24
+
+
+func _sleeve_mesh() -> ArrayMesh:
+	var surface := _surface(0.96)
+	# Gathers flatten against a double-turned cuff, with two rows of
+	# running stitches. Offset crests keep the folds from reading as rings.
+	var rings := [
+		Vector3(-535, 68, 61), Vector3(-320, 61, 58), Vector3(-209, 54, 51),
+		Vector3(-180, 51, 50), Vector3(-166, 56, 55), Vector3(-148, 48, 45),
+		Vector3(-127, 54, 51), Vector3(-113, 48, 45), Vector3(-104, 51, 49),
+		Vector3(-87, 43, 41), Vector3(-77, 47, 45), Vector3(-62, 39, 38),
+		Vector3(-56, 43, 41), Vector3(-48, 32, 30), Vector3(-46, 35, 32),
+		Vector3(-43, 35, 32), Vector3(-41, 33, 30), Vector3(-40, 34, 31),
+		Vector3(-39, 33, 30), Vector3(-23, 31, 28), Vector3(-20, 32, 29),
+		Vector3(-19, 33, 30), Vector3(-18, 32, 29), Vector3(-15, 32, 29),
+		Vector3(-14, 34, 31), Vector3(-10, 33, 30), Vector3(-10, 25, 22),
+		Vector3(-22, 24, 21)
+	]
+	for i in rings.size():
+		var r: Vector3 = rings[i]
+		for j in 64:
+			var angle := TAU * j / 64.0
+			var fold := sin(angle * 3.0 + i * 0.58)
+			var pleat := sin(angle * 7.0 + i * 0.31) + 0.7 * sin(angle * 11.0 - i * 0.4)
+			var shift := 2.3 * pleat + 2.8 * fold if i < 13 else 0.0
+			var z := -r.x + (6.0 * fold + 2.0 * pleat if i < 13 else 1.2 * sin(angle))
+			var value := 0.23 + 0.032 * pleat + 0.055 * fold if i < 13 else 0.215
+			if i in [13, 23, 26]:
+				value = 0.105
+			if i in [17, 21] and j % 3 != 0:
+				value = 0.51
+			if j == 11:
+				shift += 1.5
+				value = 0.39
+			_vertex(surface, Vector3((r.y + shift) * cos(angle), (r.z + shift) * sin(angle), z), value)
+	_strip(surface, 0, rings.size(), 64)
+	# Dark four-hole cuff button with a raised rim.
+	var button := [Vector2(7.5, 27), Vector2(7.5, 31.5), Vector2(7.0, 32.5),
+			Vector2(6.0, 32.5), Vector2(5.5, 31.4), Vector2(3.2, 31.4),
+			Vector2(1.7, 31.4), Vector2(0.01, 31.4)]
+	for i in button.size():
+		var r: Vector2 = button[i]
+		for j in 24:
+			var angle := TAU * j / 24.0
+			var shade := 0.42 if i in [2, 3] else 0.145
+			if i in [5, 6] and j % 6 == 0:
+				shade = 0.025
+			_vertex(surface, Vector3(cos(angle) * r.x, r.y, 30.0 + sin(angle) * r.x), shade)
+	_strip(surface, rings.size() * 64, button.size(), 24)
+	surface.generate_normals()
+	return surface.commit()

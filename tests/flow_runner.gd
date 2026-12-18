@@ -510,6 +510,12 @@ func _run() -> void:
 	check(ep.lines.has(ep.data.crossroads) and ep.lines.has(ep.data.window_toy) and not ep.lines.has(ep.data.cellar)
 			and ep.lines.front() == ep.data.reports.Trucks and ep.lines.back() == ep.data.past_archive,
 			"the live ending remembers only this road, this report and the old album notice")
+	check(ep._table != null and ep._table.current() == "Trucks" and ep._table.remaining.size() == 1
+			and not ep._table.place("Drums") and ep._table.place("Trucks"),
+			"the table sees only the real report even after the completed run is cleared")
+	ep._table.take_cup()
+	ep._table.finish()
+	check(ep._table == null and ep._story.is_running(), "the cup leads to the written memories")
 	ep.show_summary()
 	var last_save := FileAccess.get_file_as_string(GameState.save_path)
 	ep._reread.pressed.emit()
@@ -557,6 +563,13 @@ func _run() -> void:
 	check(reader != null and not menu._main.visible and reader._pages == completed_pages,
 			"reopening after a restart uses the completed account and its original album")
 	if reader != null:
+		reader._table_button.pressed.emit()
+		check(reader._table != null and reader._table.current() == "Trucks" and not reader._advance.visible,
+				"the saved report is available from the reader after resuming another act")
+		reader._table.finish()
+		check(reader._page == 0 and reader._advance.has_focus() and reader._table == null
+				and before_read == FileAccess.get_file_as_string(GameState.save_path),
+				"returning from the table restores the page, focus and original file")
 		for i in completed_pages.size():
 			check(reader._line.text == completed_pages[i] and reader._advance.has_focus(),
 					"the saved ending keeps page %d and the controller focus" % i)

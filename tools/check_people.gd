@@ -39,3 +39,38 @@ static func check(level: LevelBase, verify: Callable) -> void:
 	verify.call(chips.size() == 12 and chips[0].mesh == chips[1].mesh
 			and chips[0].mesh.get_aabb().size.x < chips[3].mesh.get_aabb().size.x,
 			"twelve independent mask chips share a profile per row and taper at the chin")
+	_face(actor, level.get_node("YardGuard/Visual"), verify)
+	var left := actor.get_node("ArmL") as MeshInstance3D
+	var right := actor.get_node("ArmR") as MeshInstance3D
+	var band := actor.get_node("Armband") as MeshInstance3D
+	var folded_l := left.transform * left.mesh.get_aabb()
+	var folded_r := right.transform * right.mesh.get_aabb()
+	verify.call(folded_l.end.x > 0.03 and folded_r.position.x < -0.03
+			and folded_l.position.z < -0.26 and folded_r.position.z < -0.24
+			and band.position.is_equal_approx(left.transform * (Vector3.UP * 0.16)),
+			"the investigator folds his hands in front of the belt and keeps the band on his sleeve")
+	var pose := actor.get_node_or_null("InterviewPose")
+	verify.call(pose != null and not pose.is_processing() and not shell.is_shattered,
+			"no independent head motion under the plaster")
+
+
+static func _face(actor: Node3D, guard: Node3D, verify: Callable) -> void:
+	var head := actor.get_node("Head") as MeshInstance3D
+	var other := guard.get_node("Head") as MeshInstance3D
+	var data := head.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var tones: PackedColorArray = data[Mesh.ARRAY_COLOR]
+	var eyes := Vector2i.ZERO
+	var lips := false
+	for i in points.size():
+		var p := points[i]
+		if p.z > -0.075 or tones[i].g < 0.82:
+			continue
+		if absf(absf(p.x) - 0.042) < 0.009 and absf(p.y - 0.027) < 0.005:
+			eyes[int(p.x > 0.0)] += 1
+		if absf(p.x) < 0.022 and absf(p.y + 0.042) < 0.003:
+			lips = true
+	verify.call(head.mesh == other.mesh and head.mesh.get_surface_count() == 1
+			and eyes.x > 0 and eyes.y > 0 and lips, "shared face has a gaze and closed lips under the wire rims")
+	var tip := head.mesh.get_aabb().position.z
+	verify.call(tip > -0.13 and tip < -0.12, "modelled nose clears the flat police mask")

@@ -213,6 +213,14 @@ func _interview(level: LevelBase) -> void:
 	_check(it.is_revealed and it.shell.is_shattered and is_zero_approx(rail.position.z)
 			and rail.get_node("Sheet").position.y > 0.0, "the shell falls and the carriage feeds the next line")
 	_still("Reveal")
+	if _taking_stills():
+		var fov := boy.base_fov
+		boy.base_fov = 31.0
+		boy.camera.fov = boy.base_fov
+		await _frames(3)
+		_still("Face")
+		boy.base_fov = fov
+		boy.camera.fov = fov
 	remaining = it.time_left
 	await _recall("Dialogue")
 	_check(it.accepting_answers() and it.time_left >= remaining - 0.06 and it.recall().size() == 6,
@@ -719,6 +727,7 @@ func _road_memory(level: LevelBase) -> void:
 	await _frames(2)
 	_check(not home.is_visible_in_tree() and mem.present_only.visible and not Perception.in_safe_zone(),
 			"the house is gone and the smoke returns at the ruin")
+	preload("res://tools/check_kettle.gd").check(level, _check)
 	if _taking_stills():
 		# Last views before unloading. Don't save a checkpoint by jumping to the camp.
 		level.set_physics_process(false)
@@ -726,10 +735,21 @@ func _road_memory(level: LevelBase) -> void:
 		boy.look_towards(Vector3(7.85, 1.22, -25.39))
 		await _frames(3)
 		_still("Stove")
+		await _frames(42)
+		_check(level.get_node("KettleMemory").get("_remaining") > 0.0, "steam rises from the cold stove")
+		_still("Steam")
 		boy.global_position = Vector3(-4.05, 0, -110.9)
 		boy.look_towards(Vector3(-5.72, 0.61, -111.33))
 		await _frames(3)
 		_still("Dishes")
+		var gap := level.get_node("Layout/FieldWire/WireGap") as WireGap
+		boy.global_position = gap.side_point(1.0)
+		gap.interact(boy)
+		await _frames(25)
+		_check(boy.crawling and boy.camera.get_node("ReachGesture").visible, "hands in the actual crossing")
+		_still("Crawl")
+		await _frames(14)
+		_still("Wire")
 	GameState.set_setting("act1_hints", true)
 
 

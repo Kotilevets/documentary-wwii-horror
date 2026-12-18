@@ -1,0 +1,301 @@
+extends Control
+## A short, repeatable scene. The caller owns the account and its save.
+signal closed
+
+const Table := preload("res://src/scenes/epilogue/report_table.gd")
+const FRAME := Vector2(1920, 1080)
+const INK := Color(0.13, 0.11, 0.09)
+const PAPER := Color(0.99, 0.94, 0.82)
+const SOFT := Color(0.77, 0.73, 0.65)
+const HIT := 112.0
+var observations: Array = []
+var copy: Dictionary = {}
+var remaining: Array[String] = []
+var placed: Array[String] = []
+var drinking := false
+var _stage := Control.new()
+var _table := Table.new()
+var _piece: Node3D
+var _marks := Control.new()
+var _lead: Label
+var _subject: Label
+var _voice: Label
+var _help: Label
+var _cup: Button
+var _skip: Button
+var _fade := ColorRect.new()
+var _selected := ""
+var _dragging := false
+var _still := false
+var _done := false
+var _seconds := 0.0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for id in observations:
+		if id is String and Table.SITES.has(id) and not remaining.has(id):
+			remaining.append(id)
+	_still = GameState.flag("reduce_motion")
+	_build()
+	_next()
+	set_process(false)
+
+
+func _build() -> void:
+	_fade.color = Color.BLACK
+	var matte := ColorRect.new()
+	matte.color = Color.BLACK
+	matte.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(matte)
+	matte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_stage)
+	_stage.size = FRAME
+	_stage.mouse_filter = MOUSE_FILTER_IGNORE
+	resized.connect(_fit)
+	_fit()
+	var screen := SubViewportContainer.new()
+	screen.mouse_filter = MOUSE_FILTER_IGNORE
+	_stage.add_child(screen)
+	var view := SubViewport.new()
+	view.size = Vector2i(FRAME)
+	view.gui_disable_input = true
+	view.own_world_3d = true
+	if GameState.graphics_quality() > 0:
+		view.msaa_3d = Viewport.MSAA_2X
+	screen.add_child(view)
+	view.add_child(_table)
+	_table.build(screen)
+	_stage.add_child(_marks)
+	_marks.size = FRAME
+	_marks.mouse_filter = MOUSE_FILTER_IGNORE
+	_marks.draw.connect(_draw_sites)
+	_label(copy.context, 22, 87, SOFT)
+	_label(copy.heading, 55, 121)
+	_lead = _label(copy.lead, 29, 258)
+	_subject = _label("", 37, 430)
+	_voice = _label("", 30, 509)
+	_help = _label("", 25, 767, SOFT)
+	_cup = _button(copy.cup, 34, 716, take_cup)
+	_skip = _button(copy.skip, 25, 961, finish)
+	_cup.add_theme_color_override("font_color", PAPER)
+	add_child(_fade)
+	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = MOUSE_FILTER_IGNORE
+	_fade.modulate.a = 0.0
+
+
+func _fit() -> void:
+	_stage.scale = Vector2.ONE * minf(size.x / FRAME.x, size.y / FRAME.y)
+	_stage.position = (size - FRAME * _stage.scale) * 0.5
+
+
+func _label(words: String, points: int, y: int, tone := PAPER) -> Label:
+	var label := MenuStyle.label(words, points, tone)
+	label.position = Vector2(72, y)
+	label.size.x = 410
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = MOUSE_FILTER_IGNORE
+	_stage.add_child(label)
+	return label
+
+
+func _button(words: String, points: int, y: int, action: Callable) -> Button:
+	var button := MenuStyle.button(words, points)
+	button.position = Vector2(65, y)
+	button.custom_minimum_size = Vector2(385, 60)
+	button.add_theme_color_override("font_color", SOFT)
+	button.pressed.connect(action)
+	_stage.add_child(button)
+	return button
+
+
+func current() -> String:
+	return remaining[0] if not remaining.is_empty() else ""
+
+
+func _next() -> void:
+	_dragging = false
+	_selected = ""
+	_marks.queue_redraw()
+	_cup.visible = remaining.is_empty()
+	_help.visible = GameState.flag("act1_hints")
+	var key := Controls.key_name(Controls.key_of("interact"))
+	var pad := not Input.get_connected_joypads().is_empty()
+	if remaining.is_empty():
+		_voice.text = copy.empty if placed.is_empty() else copy.done
+		_subject.hide()
+		_help.hide()
+		_cup.grab_focus()
+		return
+	_piece = _table.piece(current())
+	_piece.position = Table.START
+	var subject: Dictionary = copy.pieces[current()]
+	_subject.text = subject.name
+	_voice.text = subject.voice
+	_help.text = copy.mouse + "\n\n" + (copy.pad if pad else copy.keys % key)
+	if not _still:
+		_piece.position.y += 0.035
+		create_tween().tween_property(_piece, "position:y", Table.START.y, 0.16).set_trans(Tween.TRANS_SINE)
+
+
+func _sites() -> Array:
+	return Table.SITES.keys().filter(func(id: String) -> bool: return not placed.has(id))
+
+
+func _project(p: Vector3) -> Vector2:
+	return _table.camera.unproject_position(p)
+
+
+func _draw_sites() -> void:
+	if remaining.is_empty() or drinking:
+		return
+	for id in _sites():
+		var p := _project(Table.SITES[id])
+		var selected: bool = _selected == id
+		_marks.draw_circle(p, 55, Color(0.1, 0.08, 0.06, 0.21 if selected else 0.08))
+		_marks.draw_arc(p, 55, 0, TAU, 64, INK, 4 if selected else 2, true)
+		if selected:
+			_marks.draw_arc(p, 49, 0, TAU, 64, PAPER, 4, true)
+		_marks.draw_circle(p, 6 if selected else 3, INK, true, -1.0, true)
+		var box := Rect2(p + Vector2(-93, 65), Vector2(186, 44))
+		_marks.draw_rect(box, PAPER if selected else Color(0.12, 0.10, 0.07, 0.88))
+		_marks.draw_string(ThemeDB.fallback_font, box.position + Vector2(0, 31),
+				copy.pieces[id].site, HORIZONTAL_ALIGNMENT_CENTER, 186, 25, INK if selected else PAPER)
+	if not _dragging:
+		var rest := _project(Table.START)
+		_marks.draw_arc(rest, 108, 0, TAU, 80, Color(0.17, 0.13, 0.09, 0.6), 2, true)
+
+
+func place(site: String) -> bool:
+	if _done or remaining.is_empty() or placed.has(site):
+		return false
+	_dragging = false
+	if site != current():
+		_piece.position = Table.START
+		_voice.text = copy.pieces[current()].recall
+		_marks.queue_redraw()
+		return false
+	var part := _piece
+	var start := part.position
+	var dest: Vector3 = Table.SITES[site]
+	if _still:
+		part.position = dest
+	else:
+		var fly := func(t: float) -> void:
+			part.position = start.lerp(dest, t) + Vector3.UP * sin(t * PI) * 0.042
+		create_tween().tween_method(fly, 0.0, 1.0, 0.32).set_trans(Tween.TRANS_SINE)
+	placed.append(remaining.pop_front())
+	_piece = null
+	_next()
+	return true
+
+
+func _hit(at: Vector2) -> String:
+	for id in _sites():
+		if at.distance_to(_project(Table.SITES[id])) <= HIT:
+			return id
+	return ""
+
+
+func _gui_input(event: InputEvent) -> void:
+	if _done or drinking or not event is InputEventMouse:
+		return
+	var point := ((event as InputEventMouse).position - _stage.position) / _stage.scale
+	var down: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+	if remaining.is_empty():
+		if down and point.distance_to(_project(Table.CUP)) < HIT:
+			take_cup()
+		return
+	var hit := _hit(point)
+	if event is InputEventMouseMotion:
+		if _selected != hit:
+			_selected = hit
+			_marks.queue_redraw()
+		if _dragging:
+			var cam := _table.camera
+			var p = Plane(Vector3.UP, 0.04).intersects_ray(cam.project_ray_origin(point), cam.project_ray_normal(point))
+			if p is Vector3:
+				_piece.position = p
+	elif down:
+		if point.distance_to(_project(Table.START)) < HIT:
+			_dragging = true
+			_marks.queue_redraw()
+		elif hit != "":
+			place(hit)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and _dragging:
+		if hit != "":
+			place(hit)
+		else:
+			_dragging = false
+			_piece.position = Table.START
+			_marks.queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if _done or not is_visible_in_tree() or event is InputEventMouse:
+		return
+	var back := event.is_action_pressed("ui_left") or event.is_action_pressed("ui_up")
+	var forward := event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down")
+	if event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton
+			and event.pressed and event.button_index == JOY_BUTTON_B):
+		get_viewport().set_input_as_handled()
+		finish()
+		return
+	if back or forward:
+		if remaining.is_empty():
+			return
+		if _skip.has_focus():
+			_skip.release_focus()
+		var sites := _sites()
+		var index := sites.find(_selected)
+		if index < 0:
+			index = -1 if forward else 0
+		_selected = sites[posmod(index + (1 if forward else -1), sites.size())]
+		_marks.queue_redraw()
+	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+		if drinking or (_skip.has_focus() and event.is_action_pressed("ui_accept")):
+			finish()
+		elif remaining.is_empty():
+			take_cup()
+		elif _selected != "":
+			place(_selected)
+		else:
+			_selected = _sites()[0]
+			_voice.text = copy.prompt
+			_marks.queue_redraw()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func take_cup() -> void:
+	if drinking or _done or not remaining.is_empty():
+		return
+	drinking = true
+	_lead.hide()
+	_cup.hide()
+	_help.hide()
+	_voice.text = copy.quiet
+	_voice.modulate.a = 0.0
+	MenuStyle.set_text(_skip, copy.next)
+	_skip.grab_focus()
+	_table.reach(0.0, _still)
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	_seconds += delta
+	_table.reach(_seconds, _still)
+	_voice.modulate.a = smoothstep(1.3, 2.0, _seconds)
+	_fade.modulate.a = smoothstep(5.3, 6.4, _seconds)
+	if _seconds >= 6.4:
+		finish()
+
+
+func finish() -> void:
+	if _done:
+		return
+	_done = true
+	set_process(false)
+	closed.emit()

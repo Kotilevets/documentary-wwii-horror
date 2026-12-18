@@ -1,10 +1,11 @@
 extends Control
-## After Act III: a few lines on black (assets/data/epilogue.json, a draft
+## After Act III: a tabletop scene and a few lines on black (epilogue.json, a draft
 ## - the author writes the epilogue and the dedication), then the Witness
 ## Archive count and what was found, then back to the main menu. The
 ## dedication ("dedication", empty until the author writes it) follows the lines.
 
 const DATA_PATH := "res://assets/data/epilogue.json"
+const Report := preload("res://src/scenes/epilogue/report.gd")
 
 signal reading_closed
 
@@ -31,6 +32,9 @@ var _page := -1
 var _pages: Array = []
 var _finds: Array[String] = []
 var _available := 0
+var _observations: Array = []
+var _table: Report
+var _table_button: Button
 
 
 func _ready() -> void:
@@ -39,6 +43,7 @@ func _ready() -> void:
 	data = d if typeof(d) == TYPE_DICTIONARY else {}
 	_build()
 	if not replay_facts.is_empty():
+		_observations = replay_facts.scouted.duplicate()
 		lines = testimony(data, replay_facts.memories, replay_facts.scouted, replay_facts.album,
 				replay_facts.get("interview"))
 		_pages = shown_lines()
@@ -54,18 +59,64 @@ func _ready() -> void:
 	var available := GameState.collectible_documents()
 	_available = available.size()
 	_finds = known_finds(GameState.archive, available)
+	_observations = GameState.last_scouted.duplicate()
 	lines = testimony(data, GameState.memories, GameState.last_scouted, _finds, GameState.last_interview)
 	GameState.game_finished(_finds)
-	_story = create_tween()
 	_pages = shown_lines()
-	for i in _pages.size():
+	if OS.get_cmdline_user_args().has("--summary"):
+		show_summary.call_deferred()
+	elif data.has("table"):
+		_open_table()
+	else:
+		_play_story()
+
+
+func _open_table() -> void:
+	if _table != null:
+		return
+	if _page >= 0:
+		_advance.hide()
+		_table_button.hide()
+		_line.hide()
+	_table = Report.new()
+	_table.copy = data.table
+	_table.observations = _observations
+	_table.closed.connect(_table_closed)
+	add_child(_table)
+
+
+func _table_closed() -> void:
+	var told := _table.drinking
+	_remove_table()
+	if _page >= 0:
+		_advance.show()
+		_table_button.show()
+		_line.show()
+		_advance.grab_focus()
+	else:
+		# Skipping the scene retains the written account. If he has already
+		# given his report, go directly to the next memory.
+		_play_story(1 if told and _pages.size() > 1 else 0)
+
+
+func _remove_table() -> void:
+	if _table != null:
+		_table.hide()
+		_table.queue_free()
+		_table = null
+
+
+func _play_story(start := 0) -> void:
+	if _pages.is_empty():
+		show_summary()
+		return
+	_story = create_tween()
+	for i in range(start, _pages.size()):
 		_story.tween_callback(_set_line.bind(str(_pages[i]), i))
 		_story.tween_property(_line, "modulate:a", 1.0, 1.2)
 		_story.tween_interval(line_time)
 		_story.tween_property(_line, "modulate:a", 0.0, 1.2)
 	_story.finished.connect(show_summary)
-	if OS.get_cmdline_user_args().has("--summary"):
-		show_summary.call_deferred()
 
 
 ## Ignore unrelated ids in old saves. Preserve collection order for the index.
@@ -142,11 +193,16 @@ func shown_lines() -> Array:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _table != null:
+		return
 	if _page >= 0:
 		if event.is_action_pressed("ui_cancel"):
 			_finish_reading()
 		elif event.is_action_pressed("interact"):
-			_next_page()
+			if _table_button != null and _table_button.has_focus():
+				_open_table()
+			else:
+				_next_page()
 		else:
 			return
 		get_viewport().set_input_as_handled()
@@ -164,6 +220,7 @@ func show_summary() -> void:
 	if _ended:
 		return
 	_ended = true
+	_remove_table()
 	if _story != null and _story.is_running():
 		_story.kill()
 	_line.visible = false
@@ -194,6 +251,12 @@ func _build_advance() -> void:
 	_advance.pressed.connect(_next_page)
 	_advance.hide()
 	add_child(_advance)
+	if data.has("table"):
+		_table_button = MenuStyle.button(data.table["return"], 27)
+		_table_button.position = Vector2(700, 815)
+		_table_button.pressed.connect(_open_table)
+		_table_button.hide()
+		add_child(_table_button)
 
 
 ## Read at the player's pace after the timed sequence (including a skip).
@@ -211,6 +274,8 @@ func _next_page() -> void:
 	var action := finish if _page + 1 == _pages.size() else "Дальше"
 	MenuStyle.set_text(_advance, "%d / %d     %s" % [_page + 1, _pages.size(), action])
 	_advance.show()
+	if _table_button != null:
+		_table_button.visible = _page == 0
 	_advance.grab_focus()
 
 
@@ -218,6 +283,8 @@ func _finish_reading() -> void:
 	_page = -1
 	_line.hide()
 	_advance.hide()
+	if _table_button != null:
+		_table_button.hide()
 	if not replay_facts.is_empty():
 		reading_closed.emit()
 		return

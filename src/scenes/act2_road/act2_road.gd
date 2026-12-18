@@ -16,6 +16,9 @@ var _toy_time := 0.0
 
 
 func _start_story(full: bool) -> void:
+	var kettle := preload("res://src/story/kettle_memory.gd").new()
+	kettle.name = "KettleMemory"
+	add_child(kettle)
 	if not full:
 		return
 	# Out of black, with the act's title.

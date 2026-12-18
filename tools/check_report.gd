@@ -1,0 +1,138 @@
+extends Node
+## Exercise the report itself without finishing a game or writing a profile.
+## godot --headless --path . res://tools/check_report.tscn
+
+const REPORT := preload("res://src/scenes/epilogue/report.gd")
+const SITES := ["Trucks", "Drums", "GunNest"]
+var passed := 0
+var failed := 0
+
+
+func _ready() -> void:
+	GameState.save_path = "user://report-check.json"
+	GameState.reset()
+	GameState.apply_settings()
+	_run.call_deferred()
+
+
+func _check(ok: bool, what: String) -> void:
+	if ok:
+		passed += 1
+	else:
+		failed += 1
+	print("PASS " if ok else "FAIL ", what)
+
+
+func _run() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/epilogue.json"))
+	var words: Dictionary = data.table
+	# None of these other sightings may leak into the report being played.
+	GameState.last_scouted.assign(SITES)
+	var seen := GameState.last_scouted.duplicate()
+	for mask in 8:
+		var observations := []
+		for i in SITES.size():
+			if (mask & (1 << i)) != 0:
+				observations.append(SITES[i])
+		GameState.settings["reduce_motion"] = mask % 2 == 0
+		_exercise(words, observations, observations.duplicate(), "route %d" % mask)
+		await get_tree().process_frame
+	_exercise(words, ["GunNest", "other", "Trucks", "GunNest", ""], ["GunNest", "Trucks"], "repeated or unknown")
+	await get_tree().process_frame
+	_exercise(words, ["unknown"], [], "no known sights")
+	await get_tree().process_frame
+	# Skipping before the first placement must not fabricate a completed map.
+	var table := REPORT.new()
+	table.copy = words
+	table.observations = ["Drums"]
+	var closed := [0]
+	table.closed.connect(func() -> void: closed[0] += 1)
+	add_child(table)
+	table.finish()
+	table.finish()
+	_check(closed[0] == 1 and not table.drinking and table.placed.is_empty(), "skip closes once without playing")
+	table.queue_free()
+	await get_tree().process_frame
+	_check(GameState.last_scouted == seen and GameState.last_epilogue.is_empty() and not GameState.finished,
+			"the table does not commit or change the player's ending")
+	await get_tree().create_timer(0.35).timeout
+	print(passed, " passed, ", failed, " failed")
+	get_tree().quit(1 if failed else 0)
+
+
+func _exercise(words: Dictionary, observations: Array, expected: Array, context: String) -> void:
+	var original := observations.duplicate()
+	var copy_before := words.duplicate(true)
+	var table := REPORT.new()
+	table.observations = observations
+	table.copy = words
+	var closed := [0]
+	table.closed.connect(func() -> void: closed[0] += 1)
+	add_child(table)
+	var initial := table.remaining.duplicate()
+	var exact := initial.size() == expected.size()
+	for site in expected:
+		exact = exact and initial.count(site) == 1
+	_check(exact and table.placed.is_empty() and not table.drinking, context + ": only the observed sites")
+	# Never wait for animations between placements. A second press on a
+	# previous site cannot spend or replace the next piece.
+	for i in initial.size():
+		var current := table.current()
+		var pending := table.remaining.duplicate()
+		var placed := table.placed.duplicate()
+		var detail: Dictionary = words.pieces[current]
+		_check(table._subject.visible and table._subject.text == detail.name and table._voice.text == detail.voice
+				and not table._cup.visible and table._piece != null and table._piece.name == current,
+				context + ": the spoken detail belongs to " + current)
+		table.take_cup()
+		var rejected := not table.drinking and not table.place("unknown")
+		for site in SITES:
+			if site != current:
+				rejected = not table.place(site) and rejected
+		_check(rejected and closed[0] == 0 and table.remaining == pending and table.placed == placed
+				and current == initial[i] and table.current() == current,
+				context + ": no early cup or wrong placement for " + current)
+		_check(table._voice.text == detail.recall and table._subject.text == detail.name,
+				context + ": a misplaced piece recalls only " + current)
+		var accepted := table.place(current)
+		_check(accepted and table.placed == initial.slice(0, i + 1) and table.remaining == initial.slice(i + 1)
+				and not table.place(current), context + ": one placement advances one piece " + current)
+	_check(table.current().is_empty() and table.remaining.is_empty() and table.placed == initial
+			and not table.place("") and not table.place("Trucks") and closed[0] == 0,
+			context + ": no more pieces and no automatic exit")
+	var accurate := true
+	for site in SITES:
+		if table._table.has_node(NodePath(site)) != expected.has(site):
+			accurate = false
+	_check(accurate and table._piece == null and not table._subject.visible and table._cup.visible
+			and table._voice.text == (words.empty if expected.is_empty() else words.done),
+			context + ": the final map and line match the account, even with no observations")
+	table.take_cup()
+	_check(table.drinking and closed[0] == 0 and not table._cup.visible and table._voice.text == words.quiet,
+			context + ": the cup starts the ending")
+	_cup_sequence(table, closed, context)
+	table.finish()
+	table.finish()
+	_check(closed[0] == 1, context + ": the story can start only once")
+	_check(observations == original and words == copy_before, context + ": observations and copy are intact")
+	table.queue_free()
+
+
+func _cup_sequence(table: REPORT, closed: Array, context: String) -> void:
+	var props := table._table
+	var camera := props.camera.transform
+	var hand := props.hand.transform
+	var cup := props.cup.transform
+	table._process(2.2)
+	var stationary := camera.is_equal_approx(props.camera.transform) and hand.is_equal_approx(props.hand.transform) \
+			and cup.is_equal_approx(props.cup.transform) and is_zero_approx(props.water.rotation.z)
+	var rippling := props.ripples.any(func(ring: Node3D) -> bool: return ring.visible)
+	var still := GameState.flag("reduce_motion")
+	_check(stationary == still and rippling != still and props.hand.visible and table._voice.modulate.a > 0.99,
+			context + ": reduced motion removes the camera move and tremor but keeps the closing line")
+	# A second press cannot restart the clock or finish the scene early.
+	table.take_cup()
+	table._process(3.0)
+	_check(table.is_processing() and closed[0] == 0, context + ": enough time to read before the fade")
+	table._process(1.3)
+	_check(not table.is_processing() and closed[0] == 1, context + ": the cup closes the scene automatically")
