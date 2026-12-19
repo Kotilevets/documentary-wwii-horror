@@ -65,10 +65,23 @@ func setup(level: LevelBase, road: ShaderMaterial, eaves: Node3D,
 			st.set_uv2(Vector2(i, 0))
 			st.add_vertex(Vector3.ZERO)
 	var mesh := st.commit()
+	# Two strips round the boot. The same draw also carries the airborne
+	# drops, so the sheet and spray share a pose, seed and paused clock.
+	const SEGMENTS := 56
+	const ROWS := 5
+	for side in [1, 2]:
+		for j in ROWS:
+			for i in SEGMENTS:
+				for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE,
+						Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+					st.set_uv((Vector2(i, j) + corner) / Vector2(SEGMENTS, ROWS))
+					st.set_uv2(Vector2(0, side))
+					st.add_vertex(Vector3.ZERO)
+	var boot_mesh := st.commit()
 	for i in WAVES.size():
 		var jet := MeshInstance3D.new()
 		jet.name = "Spray%d" % i
-		jet.mesh = mesh
+		jet.mesh = mesh if i < PLAYER_WAVES else boot_mesh
 		jet.custom_aabb = AABB(Vector3(-1, -0.02, -1), Vector3(2, 0.6, 2))
 		jet.hide()
 		_attach(jet, spray)

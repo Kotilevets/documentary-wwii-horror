@@ -23,6 +23,8 @@ func _start_story(full: bool) -> void:
 	preload("res://src/rendering/forest_crowns.gd").attach($Forest)
 	preload("res://src/rendering/yard.gd").village(self)
 	preload("res://src/rendering/window_shade.gd").attach(self)
+	preload("res://src/rendering/patrol_brush.gd").attach(self)
+	preload("res://src/audio/patrol_boards.gd").attach(self)
 	preload("res://src/props/looking_glass.gd").hang(self)
 	# The village uses materials set directly in the scene, unlike the road.
 	for node in find_children("*", "CSGPrimitive3D", true, false):

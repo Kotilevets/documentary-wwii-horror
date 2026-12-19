@@ -3,6 +3,11 @@ extends Node3D
 ## receives these projections. There are no lights or changes to Stealth.
 const WALL := [Vector3(-0.2, 1.23, 8.3), Vector3(2.8, 1.23, 5.08)]
 const POSE := [&"pane_north", &"pane_west"]
+const PROFILE := [&"profile_north", &"profile_west"]
+const SHOULDERS := [&"shoulders_north", &"shoulders_west"]
+const SLEEVE := [&"sleeve_north", &"sleeve_west"]
+const ELBOW := Vector3(0, 0.012, 0.023)
+const GLOVE := Vector3(0, -0.335, -0.133)
 var _room: CSGBox3D
 var _windows: Array[Vector3] = []
 var _base: MeshInstance3D
@@ -96,7 +101,34 @@ func _cast(i: int, people: Array[Node], delta: float) -> void:
 		var sample := hole + across * clampf(x / 1.5, -0.26, 0.26) + axis * 0.25
 		if gain <= best or not man._can_look_at(sample):
 			continue
-		var facing := absf(man.global_basis.z.dot(axis))
-		_base.set_instance_shader_parameter(POSE[i], Vector4(x, offset.y, scale_on_wall, facing))
+		var cap := man.kind in [Enemy.Kind.POLIZEI, Enemy.Kind.OFFICER]
+		_base.set_instance_shader_parameter(POSE[i], Vector4(x, offset.y, scale_on_wall, float(cap)))
+		_base.set_instance_shader_parameter(PROFILE[i],
+				Vector2(-skull.global_basis.z.dot(across), skull.global_basis.y.dot(across)))
+		_sleeves(i, man, source, axis, across)
 		best = gain
-	_strength[i] = move_toward(_strength[i], best, delta * 5.0)
+	# Never retain a silhouette when the guard disappears behind an obstacle.
+	_strength[i] = minf(best, _strength[i] + delta * 5.0)
+
+
+## Each shoulder and the glove are at a different distance from the pane.
+## Project each separately, including the forearm bend from enemy_body.
+func _sleeves(i: int, man: Enemy, source: Vector3, axis: Vector3, across: Vector3) -> void:
+	var left := man.visual.get_node("ArmL") as Node3D
+	var right := man.visual.get_node("ArmR") as MeshInstance3D
+	var wall: Vector3 = WALL[i]
+	var a := _project(left.to_global(Vector3(0.014, 0.259, 0)), source, wall, axis, across)
+	var b := _project(right.to_global(Vector3(-0.014, 0.259, 0)), source, wall, axis, across)
+	_base.set_instance_shader_parameter(SHOULDERS[i], Vector4(a.x, a.y, b.x, b.y))
+	var joint: Variant = right.get_instance_shader_parameter(&"joint")
+	var bend: float = joint.x if joint is Vector4 else 0.0
+	var palm := ELBOW + (GLOVE - ELBOW).rotated(Vector3.RIGHT, bend)
+	var elbow := _project(right.to_global(ELBOW), source, wall, axis, across)
+	var hand := _project(right.to_global(palm), source, wall, axis, across)
+	_base.set_instance_shader_parameter(SLEEVE[i], Vector4(elbow.x, elbow.y, hand.x, hand.y))
+
+
+static func _project(point: Vector3, source: Vector3, wall: Vector3, axis: Vector3, across: Vector3) -> Vector2:
+	var ray := point - source
+	var offset := source + ray * ((wall - source).dot(axis) / ray.dot(axis)) - wall
+	return Vector2(offset.dot(across), offset.y)

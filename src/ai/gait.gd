@@ -12,6 +12,9 @@ extends Node
 
 signal stepped(at: Vector3, on_boards: bool)
 
+## An authored floor may replace the generic creak with a particular loose board.
+var board_response: Callable
+
 enum Body { HUMAN, DOG }
 const PatrolStride := preload("res://src/ai/patrol_stride.gd")
 var _patrol: PatrolStride
@@ -110,6 +113,15 @@ func _limb(node_name: String, sign_: float, scale_: float, pivot_of := "") -> vo
 ## One distance-driven cycle covers a left and a right footfall.
 func cycle_fraction() -> float:
 	return fposmod(_phase, 2.0) * 0.5
+
+
+## World centre of the loaded boot, shared by the mud and the floorboards.
+func boot_contact(at: Vector3) -> Vector3:
+	var phase := cycle_fraction()
+	var run := clampf(inverse_lerp(walk_speed, run_speed, speed), 0.0, 1.0)
+	var stride := lerpf(HUMAN.stride[0], HUMAN.stride[1], run)
+	var ankle := PatrolStride.foot(fposmod(phase, 0.5), stride, run)
+	return at + _host.global_basis * Vector3(0.10 if phase >= 0.5 else -0.10, 0.0, ankle.y - 0.055)
 
 
 ## Desired visual bearing relative to the body, in radians. A positive yaw
@@ -258,7 +270,11 @@ func _footfall(at: Vector3, run_k: float) -> void:
 			Sfx.play_at("step_paw", at, loud)
 		else:
 			Sfx.play_at("step_boot_board" if boards else "step_boot", at, loud)
-			if boards and _rng.randf() < CREAK_CHANCE:
-				Sfx.play_at("floor_creak", at, 0.8)
+			if boards:
+				var creak := _rng.randf() < CREAK_CHANCE
+				if board_response.is_valid():
+					board_response.call(at, loud)
+				elif creak:
+					Sfx.play_at("floor_creak", at, 0.8)
 	if boards and body == Body.HUMAN and p is Player:
 		(p as Player).boards_overhead(at, loud)

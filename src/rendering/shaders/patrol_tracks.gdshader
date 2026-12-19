@@ -7,12 +7,14 @@ uniform vec2 elapsed = vec2(0.0);
 uniform sampler2D wash : repeat_enable, filter_linear_mipmap;
 varying vec2 mark_cm;
 varying flat vec3 state;
+varying flat vec3 load_info; // retained water, force, accumulated rain
 
 void vertex() {
 	vec2 age = max(elapsed - INSTANCE_CUSTOM.xy, vec2(0.0));
 	float wear = age.x / 90.0 + age.y / 24.0;
 	float kind = abs(INSTANCE_CUSTOM.w);
 	state = vec3(wear, INSTANCE_CUSTOM.z, kind);
+	load_info = vec3(COLOR.rg, age.y);
 	// The same plane for every print. Limit overdraw on the smaller tracks.
 	if (kind > 1.5) {
 		VERTEX.xz *= vec2(0.62, 0.34);
@@ -114,8 +116,21 @@ void fragment() {
 	float deep = smoothstep(0.04, 2.67 * scale, edge);
 	float survive = 0.08 + 0.38 * deep + 0.26 * clay.g + 0.31 * clod.g + 0.19 * grit.b;
 	float relief = 1.0 - smoothstep(0.10, 0.96, wear);
+	// A wet boot sheds water into the heel and stud holes. Rain slowly
+	// fills dry hollows too. The lip crumbles before the water disappears.
+	float film = 0.0;
+	if (!dog) {
+		float heel = smoothstep(6.7, 9.0, p.y);
+		float depth = 0.32 * deep + 0.50 * pit + 0.20 * heel
+				+ 0.43 * (clay.r - 0.5) + 0.07 * load_info.g - 0.24 * ridge;
+		float fill = max(load_info.r, 0.78 * smoothstep(0.1, 4.2, load_info.b));
+		film = smoothstep(0.87, 1.07 + aa * 0.18, depth + 0.68 * fill) * pressure
+				* smoothstep(0.0, 0.36, fill) * relief;
+		rim *= 0.45 + load_info.g;
+	}
 	float height = relief * ((0.0016 * rim - 0.0039 * pressure) * (dog ? 0.62 : 1.0)
 			- 0.0028 * pit + 0.001 * ridge + 0.00076 * (grit.b - 0.5));
+	height = mix(height, -0.0018 + 0.00006 * clod.g, film);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 across = cross(dy, NORMAL);
@@ -129,8 +144,10 @@ void fragment() {
 	float mud = 0.154 + 0.086 * clod.r + 0.036 * (grit.b - 0.5);
 	float compact = 0.061 + 0.052 * clay.b + 0.038 * grit.r;
 	float dark = mix(mud, compact, pressure) * (1.0 - 0.68 * pit);
-	ALBEDO = vec3(mix(mud, dark + 0.088 * rim + 0.114 * ridge, relief));
-	ROUGHNESS = 0.79 - 0.27 * pressure * relief + 0.06 * (grit.g - 0.5);
-	SPECULAR = 0.24;
+	float earth = mix(mud, dark + 0.088 * rim + 0.114 * ridge, relief);
+	float sky = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	ALBEDO = vec3(mix(earth, 0.037 + 0.27 * sky + 0.036 * clay.g, film));
+	ROUGHNESS = mix(0.79 - 0.27 * pressure * relief + 0.06 * (grit.g - 0.5), 0.14, film);
+	SPECULAR = 0.24 + 0.34 * film;
 	AO = 1.0 - 0.15 * pressure * relief;
 }

@@ -2,8 +2,9 @@ extends Node3D
 ## Footfalls are driven by distance travelled in Gait. This second buffer
 ## never displaces a player's stamp, even if the whole squad passes over it.
 const Cloth := preload("res://src/rendering/patrol_cloth.gd")
-const Stride := preload("res://src/ai/patrol_stride.gd")
 const CAPACITY := 256
+## Water held in each sole, left and right, indexed like the coats.
+var _soles: Array[Vector2] = []
 var batch := MultiMesh.new()
 var _ink := ShaderMaterial.new()
 var _actors: Array[Enemy] = []
@@ -23,6 +24,7 @@ func setup(level: LevelBase) -> void:
 	_ink.set_shader_parameter(&"wash", preload("res://src/rendering/road_wear.gd").noise_tile())
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_custom_data = true
+	batch.use_colors = true
 	batch.mesh = _steps.batch.mesh
 	batch.instance_count = CAPACITY
 	batch.visible_instance_count = 0
@@ -42,7 +44,8 @@ func setup(level: LevelBase) -> void:
 		_actors.append(actor)
 		_coats.append(cloth)
 		_damp.append(0.0)
-		actor.gait.stepped.connect(_step.bind(actor))
+		_soles.append(Vector2.ZERO)
+		actor.gait.stepped.connect(_step.bind(actor, _actors.size() - 1))
 
 
 func configure(enabled: bool) -> void:
@@ -53,6 +56,7 @@ func configure(enabled: bool) -> void:
 		_cursor = 0
 		batch.visible_instance_count = 0
 		_damp.fill(0.0)
+		_soles.fill(Vector2.ZERO)
 
 
 func advance(dt: float, intensity: float, elapsed: Vector2) -> void:
@@ -60,7 +64,9 @@ func advance(dt: float, intensity: float, elapsed: Vector2) -> void:
 	for i in _actors.size():
 		var actor := _actors[i]
 		if not is_instance_valid(actor) or not actor.is_visible_in_tree():
+			_soles[i] = Vector2.ZERO
 			continue
+		_soles[i] = (_soles[i] - Vector2.ONE * (dt * 0.14)).max(Vector2.ZERO)
 		var rain := 0.0 if _steps._cover.call(actor.global_position) else intensity
 		var fur := actor.gait.body == Gait.Body.DOG
 		var rate := rain / (8.0 if fur else 15.0) - (1.0 - rain) / (33.0 if fur else 52.0)
@@ -68,12 +74,16 @@ func advance(dt: float, intensity: float, elapsed: Vector2) -> void:
 		_coats[i].set_wetness(_damp[i])
 
 
-func _step(at: Vector3, boards: bool, actor: Enemy) -> void:
-	if not _enabled or boards or absf(at.y) > 0.16 or not actor.is_visible_in_tree() or _steps._cover.call(at):
+func _step(at: Vector3, boards: bool, actor: Enemy, index: int) -> void:
+	if not _enabled or not actor.is_visible_in_tree():
 		return
 	var gait := actor.gait
 	var phase := gait.cycle_fraction()
 	var side := 1.0 if phase >= 0.5 else -1.0
+	var shoe := 1 if side > 0.0 else 0
+	if boards or absf(at.y) > 0.16 or _steps._cover.call(at):
+		_soles[index][shoe] = 0.0
+		return
 	var run := clampf(inverse_lerp(gait.walk_speed, gait.run_speed, gait.speed), 0.0, 1.0)
 	var dog := gait.body == Gait.Body.DOG
 	var loud := lerpf(0.60, 1.0, run)
@@ -92,16 +102,16 @@ func _step(at: Vector3, boards: bool, actor: Enemy) -> void:
 			foot = rear
 		loud *= 0.43
 	else:
-		var stride := lerpf(Gait.HUMAN.stride[0], Gait.HUMAN.stride[1], run)
-		var ankle := Stride.foot(fposmod(phase, 0.5), stride, run)
-		foot = at + actor.global_basis * Vector3(0.10 * side, 0.0, ankle.y - 0.055)
-		splash = _plant(foot, actor.global_basis, side, loud)
+		foot = gait.boot_contact(at)
+		var carried := _soles[index][shoe]
+		splash = _plant(foot, actor.global_basis, side, loud, carried)
+		_soles[index][shoe] = 1.0 if splash else carried * 0.32
 	if _steps._player.global_position.distance_squared_to(foot) <= 64.0:
 		Sfx.play_at("step_puddle" if splash else "step_mud", foot,
 				loud * (0.82 if splash else 0.57 * _steps._wet), self, true)
 
 
-func _plant(at: Vector3, facing: Basis, leg: float, strength: float) -> bool:
+func _plant(at: Vector3, facing: Basis, leg: float, strength: float, carried := 0.0) -> bool:
 	var ground: Vector2 = _steps.soil.sample(Vector2(at.x, at.z), _steps._wet)
 	at.y = ground.x + 0.0035
 	var yaw := -0.055 * signf(leg) + _rng.randf_range(-0.032, 0.032)
@@ -111,6 +121,7 @@ func _plant(at: Vector3, facing: Basis, leg: float, strength: float) -> bool:
 		return true
 	var time: Vector2 = _steps.elapsed
 	batch.set_instance_transform(_cursor, pose)
+	batch.set_instance_color(_cursor, Color(carried, strength, 0.0))
 	batch.set_instance_custom_data(_cursor, Color(time.x, time.y, _rng.randf(), leg))
 	batch.visible_instance_count = mini(batch.visible_instance_count + 1, CAPACITY)
 	_cursor = (_cursor + 1) % CAPACITY
