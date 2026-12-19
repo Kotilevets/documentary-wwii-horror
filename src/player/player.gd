@@ -92,6 +92,7 @@ var dust := 0.0
 var dust_falls := 0
 var _dust_time := 0.0
 var near_patrol := preload("res://src/player/near_patrol.gd").new()
+@onready var unease := preload("res://src/player/unease.gd").new()
 
 ## Leaning out (docs/ARCHITECTURE.md, "Выглянуть"): holding `lean` with a
 ## step left, right or forward tilts the head out round a jamb or a corner
@@ -136,6 +137,8 @@ func _ready() -> void:
 	hide_overlay.visible = false
 	_view_mask = camera.cull_mask
 	near_patrol.bind(self)
+	unease.name = "Unease"
+	add_child(unease)
 	Perception.suppression_changed.connect(near_patrol.reset)
 	# The film passes must stay on screen while only the satchel is shown.
 	for pass_node in camera.get_node("PostProcess").get_children():

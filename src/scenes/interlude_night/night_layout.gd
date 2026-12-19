@@ -251,6 +251,7 @@ func _room() -> void:
 	clock.position = Vector3(-1.4, 1.75, 2.26)
 	clock.rotation.y = PI
 	r.add_child(clock)
+	preload("res://src/props/looking_glass.gd").hang(r, true)
 
 
 func _passage() -> void:

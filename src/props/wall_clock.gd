@@ -12,7 +12,12 @@ extends Node3D
 ##     beats at slow_rate, when the shell falls it is an ordinary clock again;
 ##   - `stretch` (0..1) is set by a scene directly (the dream after Act I
 ##     slows the clock with every return to the room).
+##   - set_unease() lets the hands fall and the painted marks run. Only
+##     the dial changes. The pendulum and the loop keep their old beat.
 ## Built facing +Z; hang it on a wall and turn it to the room.
+
+const HOUR_ANGLE := -0.35
+const MINUTE_ANGLE := PI + 1.1
 
 @export var stretch_with_illusion := false
 ## Rate of the clock at full illusion (1 = normal).
@@ -25,12 +30,18 @@ extends Node3D
 var rate := 1.0
 var player: AudioStreamPlayer3D
 var pendulum: Node3D
+var unease := 0.0
+var _face := ShaderMaterial.new()
+var _pin: Node3D
+var _hour: Node3D
+var _minute: Node3D
 var _phase := 0.0
 var _base_db := 0.0
 
 
 func _ready() -> void:
 	_build()
+	add_to_group("uneasy_clocks")
 	player = Sfx.play_at("wall_clock", global_position, 1.0, self)
 	if player != null:
 		player.pitch_scale = 1.0
@@ -53,12 +64,24 @@ func target_rate() -> float:
 	return lerpf(1.0, slow_rate, clampf(k, 0.0, 1.0))
 
 
+## One reversible pose, including when a document interrupts the scene.
+## The shorter hand falls to the left, the longer one touches the bottom rim.
+func set_unease(amount: float) -> void:
+	var k := clampf(amount, 0.0, 1.0)
+	if k == unease:
+		return
+	unease = k
+	_face.set_shader_parameter(&"unease", k)
+	_pin.position.y = 0.02 - 0.014 * k
+	_hour.rotation.z = lerpf(HOUR_ANGLE, PI - 0.48, k)
+	_minute.rotation.z = lerpf(MINUTE_ANGLE, PI + 0.13, k)
+
+
 func _build() -> void:
 	var wood := Surfaces.material("wood")
 	if wood == null:
 		wood = _flat(Color(0.36, 0.3, 0.24))
-	var face_mat := ShaderMaterial.new()
-	face_mat.shader = preload("res://src/rendering/shaders/clock_face.gdshader")
+	_face.shader = preload("res://src/rendering/shaders/clock_face.gdshader")
 	var dark := _flat(Color(0.08, 0.08, 0.08))
 	_mesh(_box(Vector3(0.3, 0.36, 0.08)), Vector3.ZERO, wood)
 	# Little gable on top of the case.
@@ -69,15 +92,19 @@ func _build() -> void:
 	face.top_radius = 0.11
 	face.bottom_radius = 0.11
 	face.height = 0.01
-	_mesh(face, Vector3(0, 0.02, 0.045), face_mat).rotation.x = PI * 0.5
+	_mesh(face, Vector3(0, 0.02, 0.045), _face).rotation.x = PI * 0.5
 	# Both hands pivot at the centre, with a short counterweight.
-	_hand(0.063, 0.010, -0.35, 0.054, dark)
-	_hand(0.091, 0.006, 1.1 + PI, 0.059, dark)
+	_pin = Node3D.new()
+	_pin.name = "Spindle"
+	_pin.position.y = 0.02
+	add_child(_pin)
+	_hour = _hand(0.063, 0.010, HOUR_ANGLE, 0.054, dark)
+	_minute = _hand(0.091, 0.006, MINUTE_ANGLE, 0.059, dark)
 	var hub := CylinderMesh.new()
 	hub.top_radius = 0.010
 	hub.bottom_radius = 0.010
 	hub.height = 0.010
-	_mesh(hub, Vector3(0, 0.02, 0.061), dark).rotation.x = PI * 0.5
+	_mesh(hub, Vector3(0, 0, 0.061), dark, _pin).rotation.x = PI * 0.5
 	pendulum = Node3D.new()
 	pendulum.name = "Pendulum"
 	pendulum.position = Vector3(0, -0.18, 0.03)
@@ -94,10 +121,14 @@ func _build() -> void:
 		_mesh(_box(Vector3(0.035, 0.11, 0.035)), Vector3(x, -0.68, 0.0), dark)
 
 
-func _hand(reach: float, width: float, angle: float, depth: float, ink: Material) -> void:
+func _hand(reach: float, width: float, angle: float, depth: float, ink: Material) -> Node3D:
 	var tail := 0.012
-	var center := Vector3(0, 0.02, depth) + Vector3.UP.rotated(Vector3.BACK, angle) * (reach - tail) * 0.5
-	_mesh(_box(Vector3(width, reach + tail, 0.003)), center, ink).rotation.z = angle
+	var pivot := Node3D.new()
+	pivot.rotation.z = angle
+	_pin.add_child(pivot)
+	var center := Vector3(0.0, (reach - tail) * 0.5, depth)
+	_mesh(_box(Vector3(width, reach + tail, 0.003)), center, ink, pivot)
+	return pivot
 
 
 func _box(size: Vector3) -> BoxMesh:

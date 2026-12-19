@@ -48,6 +48,10 @@ const SIGHT_MASK := 1 | 16
 ## Fear drew it, and it stays drawn so: never more ordinary than this, even
 ## when the panic eases while he keeps it at the edge of the view.
 const MIN_DRAWN := 0.5
+## At the edge of the view a bent head lifts, then the shoulder follows.
+## Only one movement per appearance, stopped by looking straight at it.
+const TURN_PANIC := 0.62
+const TURN_TIME := 1.55
 
 @export var disguise: Disguise = Disguise.COAT_ON_POST
 @export var threshold: float = 0.5
@@ -76,13 +80,18 @@ const MIN_DRAWN := 0.5
 var shown := false
 ## The ordinary thing (null for Disguise.NONE).
 var thing: GeometryInstance3D
+var _coat: MeshInstance3D
 ## What panic makes of it.
 var figure: Node3D
+var turn_progress := 0.0
 
 var _cool := 0.0
 var _check := 0.0
 var _rng := RandomNumberGenerator.new()
 var _parts: Array[GeometryInstance3D] = []
+var _rest: Dictionary[Node3D, Transform3D] = {}
+var _poised := false
+var _bearing := 0.0
 ## Frames (`-- --show-phantoms`): every figure stands from the start and is
 ## not seen through - to look at it, not to play.
 var _always := false
@@ -100,6 +109,7 @@ func _ready() -> void:
 	add_child(figure)
 	figure.visible = false
 	_always = OS.get_cmdline_user_args().has("--show-phantoms")
+	GameState.settings_changed.connect(_motion_setting)
 
 
 func _process(delta: float) -> void:
@@ -127,6 +137,8 @@ func _process(delta: float) -> void:
 			_hide_figure(true)
 		elif (not _holds() or enemy_side(cam)) and not in_view(cam):
 			_hide_figure(false)
+		else:
+			_turn_in_view(p, delta)
 		return
 	if _cool > 0.0 or not _holds() or PanicSystem.level < threshold:
 		return
@@ -274,11 +286,84 @@ func _show_figure(p: Player) -> void:
 	for gi in _parts:
 		gi.set_instance_shader_parameter("feet_origin", global_position)
 	_keep_drawn()
+	if not _always and not GameState.flag("reduce_motion") and Perception.illusion_factor > 0.01:
+		# The initial pose is taken out of view, before the swap.
+		_poised = true
+		_pose()
 	figure.visible = true
 	if thing != null:
 		# Gone from the view, but its shadow stays where it was.
 		thing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if _coat != null:
+			_coat.cast_shadow = thing.cast_shadow
 	appeared.emit()
+
+
+func _motion_setting() -> void:
+	if GameState.flag("reduce_motion"):
+		_rest_pose()
+
+
+func _rest_pose() -> void:
+	if _poised:
+		for part in _rest:
+			part.transform = _rest[part]
+	_poised = false
+	turn_progress = 0.0
+	_bearing = 0.0
+
+
+func _turn_in_view(p: Player, delta: float) -> void:
+	if not _poised:
+		return
+	if GameState.flag("reduce_motion") or Perception.illusion_factor <= 0.01:
+		_rest_pose()
+		return
+	var cam := p.camera
+	if turn_progress >= 1.0 or PanicSystem.level < TURN_PANIC or not cam.current \
+			or p.is_input_locked() or p.is_hidden or p.is_seated or p.startle_turn() != Vector2.ZERO:
+		return
+	var face := global_position + Vector3.UP * drawn_height(1.62, drawn_distortion())
+	if not cam.is_position_in_frustum(face) or not _clear_sight(cam, face):
+		return
+	# Take the bearing only once. The empty coat cannot track footsteps.
+	if turn_progress == 0.0:
+		var eye := figure.to_local(cam.global_position)
+		_bearing = clampf(atan2(-eye.x, -eye.z), -0.55, 0.55)
+	turn_progress = minf(turn_progress + delta / TURN_TIME, 1.0)
+	_pose()
+
+
+static func _pivot(at: Vector3, angles: Vector3) -> Transform3D:
+	var b := Basis.from_euler(angles)
+	return Transform3D(b, at - b * at)
+
+
+func _pose() -> void:
+	var side := -1.0 if disguise == Disguise.STUMP else 1.0
+	var lift := smoothstep(0.06, 0.48, turn_progress)
+	var look := smoothstep(0.19, 0.78, turn_progress)
+	var lean := smoothstep(0.40, 1.0, turn_progress)
+	var roll := side * lerpf(-0.027, 0.132, lean)
+	var yaw := side * 0.21 * (1.0 - lean)
+	var coat := _pivot(Vector3.UP * 0.87, Vector3(-0.075 * lean, yaw, roll))
+	var neck := _pivot(Vector3(0, 1.49, 0.01), Vector3(
+			lerpf(-0.36, -0.04, lift), lerpf(side * 0.86, _bearing, look) - yaw * look,
+			side * (0.32 * lean - 0.08 * lift)))
+	# The hem still covers the tops of the fixed legs. The lower sleeve
+	# hangs under its own weight as the coat tips. Keep the brim on the skull.
+	for part in _rest:
+		var rest := _rest[part]
+		match part.name:
+			&"Head", &"Helmet":
+				part.transform = coat * neck * rest
+			&"Coat":
+				part.transform = coat * rest
+			&"ArmL", &"ArmR":
+				var low := rest.origin.x * side < 0.0
+				var shoulder := rest.origin + Vector3.UP * 0.273
+				var swing := Vector3((0.08 if low else 0.23) * lean, 0, -roll if low else 0.0)
+				part.transform = coat * _pivot(shoulder, swing) * rest
 
 
 ## The shader draws it at g_distortion * grotesque: lift grotesque so that
@@ -292,8 +377,11 @@ func _keep_drawn() -> void:
 func _hide_figure(looked: bool) -> void:
 	shown = false
 	figure.visible = false
+	_rest_pose()
 	if thing != null:
 		thing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if _coat != null:
+			_coat.cast_shadow = thing.cast_shadow
 	_cool = cooldown if looked else 6.0
 	if is_inside_tree():
 		var quiet := level_quiet if looked else 6.0
@@ -323,6 +411,7 @@ func _build_figure() -> Node3D:
 		# A shadow would show up in the view before the figure does.
 		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_parts.append(gi)
+		_rest[gi] = gi.transform
 	for gi in strip:
 		gi.get_parent().remove_child(gi)
 		gi.free()
@@ -360,6 +449,14 @@ func _build_thing() -> GeometryInstance3D:
 			# A coat hung on the crossbar by its shoulders, hanging full.
 			_part(root, Vector3(0.52, 0.95, 0.3), Vector3(0, 0.98, 0.02), "canvas")
 			_part(root, Vector3(0.36, 0.3, 0.26), Vector3(0, 0.38, 0.02), "canvas")
+			# The original boxes remain the solid post. Only the fitted
+			# sleeves, cloth and wooden stake are visible to the camera.
+			root.layers = 0
+			_coat = preload("res://src/props/hanging_coat.gd").new().make()
+			# The posts are on opposite verges. Face the lapels inwards.
+			if global_basis.z.x * global_position.x > 0.0:
+				_coat.rotation.y = PI
+			root.add_child(_coat)
 		Disguise.STUMP:
 			var stump := CSGCylinder3D.new()
 			stump.radius = 0.24
