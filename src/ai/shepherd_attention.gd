@@ -123,6 +123,12 @@ func advance(dog: Dog, dt: float) -> void:
 		# Staggered brief ear flicks at rest.
 		pinna.x -= 0.56 * pow(maxf(0.0, cos(2.07 * _time - 1.9)), 24.0)
 		pinna.y -= 0.47 * pow(maxf(0.0, cos(1.47 * _time + 0.7)), 26.0)
+	if dog.team.returning > 0.0 and dog.state == Enemy.State.PATROL and is_instance_valid(dog.handler):
+		var focus := smoothstep(0.0, 0.62, dog.team.returning - 1.27)
+		aim = lerpf(aim, _bearing(dog, dog.handler.global_position), focus)
+		lift = lerpf(lift, 0.23, focus)
+		pinna = pinna.lerp(Vector2(0.86, 0.61), focus)
+		height = lerpf(height, 0.24, focus)
 	if listen > 0.0:
 		var turn := _bearing(dog, _sound)
 		var focus := listen * (0.32 if _muffled else 1.0)

@@ -19,6 +19,10 @@ var _head: Array[Node3D] = []
 var _fittings: Array[Transform3D] = []
 var _pivot := Vector3.ZERO
 var _carry := Transform3D.IDENTITY
+var _right_rest: Transform3D
+var _right_base: Transform3D
+var _right_elbow := 0.0
+var _hand := Vector4.ZERO
 
 
 func bind(visual: Node3D) -> void:
@@ -34,6 +38,9 @@ func bind(visual: Node3D) -> void:
 		_shoulders.append(_band)
 	for sleeve in _shoulders:
 		_shoulder_y.append(sleeve.position.y)
+	_right_rest = _arms[1].transform
+	_right_base = _right_rest
+	_arms[1].extra_cull_margin = maxf(_arms[1].extra_cull_margin, 0.55)
 	_breath = fposmod(visual.global_position.x * 2.3 + visual.global_position.z, TAU)
 	for key in ["Coat", "Gorget"]:
 		var piece := visual.get_node_or_null(NodePath(key)) as Node3D
@@ -68,6 +75,29 @@ func breathe(delta: float) -> void:
 	_carry = Transform3D(Basis.IDENTITY, Vector3.UP * (0.6 * rise))
 	for i in _shoulders.size():
 		_shoulders[i].position.y = _shoulder_y[i] + rise
+	_right_base = _right_rest
+	_right_base.origin.y += rise
+	if _hand.w > 0.0:
+		signal_hand(_hand)
+
+
+## Keep the shoulder seated in the jacket. Use the unmodified stride
+## every time, including if a command arrives after this frame's gait.
+func signal_hand(pose_data: Vector4) -> void:
+	_hand = pose_data
+	var arm := _right_base
+	var weight := pose_data.w
+	if weight > 0.0:
+		var pivot := Vector3(-0.014, 0.259, 0)
+		var anchor := arm * pivot
+		# The raised stop signal opens away from the face.
+		var outward := 0.72 * smoothstep(1.0, 1.43, pose_data.y)
+		var aim := Basis(Vector3.UP, -outward) * Basis(Vector3.RIGHT, pose_data.x) * Basis(Vector3.BACK, pose_data.z)
+		arm.basis = arm.basis.slerp(aim, weight)
+		arm.origin = anchor - arm.basis * pivot
+	_arms[1].transform = arm
+	var elbow := lerpf(_right_elbow, pose_data.y, weight)
+	_arms[1].set_instance_shader_parameter(&"joint", Vector4(elbow, 0, 0, 0))
 
 
 ## Return ankle height, forward/back position, pitch and load (1 on ground).
@@ -102,6 +132,8 @@ static func foot(phase: float, stride: float, run: float) -> Vector4:
 
 func pose(phase: float, stride: float, run: float, swing: float, weight: float, bob: float) -> void:
 	if weight <= 0.0:
+		_right_base = _right_rest
+		_right_elbow = 0.0
 		for i in 2:
 			_legs[i].transform = _rest[i]
 			_legs[i].set_instance_shader_parameter(&"joint", Vector4.ZERO)
@@ -111,6 +143,8 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 		for i in _chest.size():
 			_chest[i].transform = _centres[i]
 		_carry = Transform3D.IDENTITY
+		if _hand.w > 0.0:
+			signal_hand(_hand)
 		return
 	var quiet := GameState.flag("reduce_motion")
 	var wave := cos(TAU * phase)
@@ -142,6 +176,8 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 		hem[i + 2] = centre.x
 		ankles[i] = lerpf(centre.y, at.z, clampf((centre.x - 0.45) / maxf(0.04, centre.x - at.y), 0, 1))
 		var elbow := (0.18 + 0.61 * run + 0.098 * sin(offset * TAU + 0.55)) * weight
+		if i == 1:
+			_right_elbow = elbow
 		_arms[i].set_instance_shader_parameter(&"joint", Vector4(elbow, 0, 0, 0))
 	_coat.set_instance_shader_parameter(&"joint", hem)
 	_coat.set_instance_shader_parameter(&"ankles", ankles)
@@ -158,6 +194,9 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 		_arms[i].position += shift
 		if i == 0 and _band:
 			_band.position += shift
+	_right_base = _arms[1].transform
+	if _hand.w > 0.0:
+		signal_hand(_hand)
 	var chest := Transform3D(shoulders, pivot - shoulders * pivot)
 	for i in _chest.size():
 		_chest[i].transform = chest * _centres[i]

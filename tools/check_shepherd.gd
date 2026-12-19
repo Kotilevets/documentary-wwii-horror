@@ -48,6 +48,7 @@ func _run() -> void:
 		await get_tree().physics_frame
 	field._process(4.0)
 	Sfx.played.connect(_cue)
+	_after_setup()
 	if not Engine.get_write_movie_path().is_empty():
 		if OS.get_cmdline_user_args().has("--roll"):
 			await _film()
@@ -64,8 +65,14 @@ func _run() -> void:
 	await get_tree().create_timer(0.86, true, false, true).timeout
 	_check(not is_instance_valid(dog), "shepherd leaves with the level")
 	await _camp_check()
-	print("SHEPHERD failures ", failures)
+	# Let the audio thread release the road's looping wind before quit.
+	await get_tree().create_timer(0.42, true, false, true).timeout
+	print(name.to_upper(), " failures ", failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func _after_setup() -> void:
+	pass
 
 
 func _cue(id: String, _source: AudioStreamPlayer3D) -> void:
@@ -335,6 +342,10 @@ func _checks() -> void:
 	_check(head.transform.is_equal_approx(rest) and pose._listen == 0.0, "passive actor releases the pose")
 
 
+func _camp_pair(_other: Dog) -> void:
+	pass
+
+
 func _camp_check() -> void:
 	var road := _level(1, Vector3(6, 1, -25), Vector3(7, 0.6, -26), 43.0)
 	var other := road.get_node("CampDog") as Dog
@@ -356,6 +367,7 @@ func _camp_check() -> void:
 	scenery._apply_settings()
 	other.expression.reset()
 	_check(chest.mesh is ArrayMesh and head.transform.is_equal_approx(rest), "restored camp rig and coat")
+	_camp_pair(other)
 	road.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame

@@ -144,6 +144,8 @@ func pose(man: Enemy) -> void:
 		_at(man, _sound + Vector3.UP * 0.68, 0.38 if _muffled else 1.0)
 	elif man.studying.is_finite():
 		_at(man, man.studying)
+	elif man.dog_team and man.dog_team.paused():
+		_at(man, man.dog_team.glance())
 	elif man.state == Enemy.State.SEARCH and _span > 0.0:
 		man.gait.look_towards(angle_difference(man.rotation.y, aim(man, 0.21)), -0.13)
 	elif man._watch_left > 0.0:

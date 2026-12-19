@@ -88,6 +88,10 @@ func _prepare(model: Node3D, motions: AnimationLibrary) -> bool:
 	neck.name = "PatrolNeck"
 	neck.gait = host.gait
 	sk.add_child(neck)
+	var hand := PatrolHand.new()
+	hand.name = "PatrolHand"
+	hand.gait = host.gait
+	sk.add_child(hand)
 	player = AnimationPlayer.new()
 	player.name = "AnimationPlayer"
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -164,4 +168,41 @@ func _physics_process(delta: float) -> void:
 	body.set_instance_shader_parameter("feet_origin", host.global_position)
 	body.set_instance_shader_parameter("grotesque", host.grotesque)
 	body.set_instance_shader_parameter("stretch_cap", host.stretch_cap)
+
+
+## The imported figure faces +Z. Its anatomical right is -X, and each
+## arm bone runs along local +Y. Turn the bones after the walking clip,
+## retaining its shoulder translation, wrist roll and finger positions.
+class PatrolHand extends SkeletonModifier3D:
+	var gait: Gait
+	var _arm := -1
+	var _forearm := -1
+
+
+	func _ready() -> void:
+		var sk := get_skeleton()
+		_arm = sk.find_bone("RightArm")
+		_forearm = sk.find_bone("RightForeArm")
+
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		if _arm < 0 or _forearm < 0 or not is_visible_in_tree() or not is_instance_valid(gait):
+			return
+		var cue := gait.hand_pose
+		if cue.w <= 0.0:
+			return
+		var sk := get_skeleton()
+		var outward := 0.72 * smoothstep(1.0, 1.43, cue.y)
+		var frame := Basis(Vector3.UP, -outward) * Basis(Vector3.RIGHT, -cue.x) * Basis(Vector3.FORWARD, cue.z)
+		_aim(sk, _arm, frame * Vector3.DOWN, cue.w)
+		# The uniform sleeve already has a natural bend sewn into it.
+		var lower := Basis(Vector3.RIGHT, -cue.y - 0.398)
+		_aim(sk, _forearm, frame * lower * Vector3.DOWN, cue.w)
+
+
+	func _aim(sk: Skeleton3D, index: int, target: Vector3, weight: float) -> void:
+		var bone := sk.get_bone_global_pose(index)
+		var swing := Quaternion(bone.basis.y.normalized(), target)
+		bone.basis = Basis(Quaternion.IDENTITY.slerp(swing, weight)) * bone.basis
+		sk.set_bone_global_pose(index, bone)
 

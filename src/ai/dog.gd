@@ -74,6 +74,7 @@ const CAST_SECONDS := 2.8
 const SWEEP := 0.53
 var cast_left := 0.0
 var expression := preload("res://src/ai/shepherd_attention.gd").new()
+var team := preload("res://src/ai/shepherd_team.gd").new()
 @onready var _road := get_parent().get_node_or_null("Road") as CSGBox3D
 
 
@@ -146,6 +147,15 @@ func _update_visual_params() -> void:
 	super()
 
 
+func _exit_tree() -> void:
+	team.detach()
+
+
+func stand_down() -> void:
+	team.clear()
+	super()
+
+
 func _apply_kind() -> void:
 	pass  # the dog has its own model
 
@@ -191,6 +201,7 @@ func _physics_process(delta: float) -> void:
 	if not _caught and not passive and (state == State.ALERT or (state != State.PATROL and suspicion >= 0.7)):
 		bark()
 	_advance_cast(delta)
+	team.advance(self, delta)
 	expression.advance(self, delta)
 
 
@@ -312,14 +323,18 @@ func bark() -> void:
 			continue
 		if (e as Enemy).global_position.distance_to(global_position) < alarm_radius:
 			(e as Enemy).alert_to(last_known, 0.7, _scent_spot, "dog")
+			if e == handler:
+				team.heard_bark()
 	var p := Stealth.player as Player
 	if p != null and p.global_position.distance_to(global_position) < 20.0:
 		PanicSystem.spike(0.06)
 
 
 func _patrol(delta: float) -> void:
-	if handler == null:
+	if not is_instance_valid(handler):
 		super(delta)
+		return
+	if team.follow(delta):
 		return
 	var heel := handler.global_position + handler.global_transform.basis.x * 1.0
 	if global_position.distance_to(heel) > heel_distance:

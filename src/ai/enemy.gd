@@ -106,6 +106,8 @@ var _search_yaw := 0.0
 var _attention: Attention
 ## An optional ground observation supplied by the village, never a target.
 var read_ground: Callable
+## Local to the handler, assigned only by his dog on a shared round.
+var dog_team: RefCounted
 var studying := Vector3.INF
 var _chase_sighting := Vector3.INF
 var _call_cooldown := 0.0
@@ -361,6 +363,8 @@ func _on_gave_up() -> void:
 ## Back to calm patrol: after a staged scene (Act III: the boy has been
 ## released, the one who caught him forgets about him).
 func stand_down() -> void:
+	if dog_team:
+		dog_team.clear()
 	if _attention:
 		_attention.clear()
 		gait.look_towards(0.0, 0.0)
@@ -465,6 +469,9 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 					_aim_torch(studying, delta)
 					_apply_gravity_only(delta)
 					return
+			if dog_team and dog_team.paused():
+				_apply_gravity_only(delta)
+				return
 			if not _script_route.is_empty():
 				if _move_towards(_script_route[0], walk_speed, delta):
 					_script_route.pop_front()
@@ -479,7 +486,10 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 			if is_listening():
 				_listen(delta)
 				return
-			if _move_towards(last_known, walk_speed, delta):
+			var beside := dog_team != null and bool(dog_team.beside_trail())
+			if beside:
+				_apply_gravity_only(delta)
+			if beside or _move_towards(last_known, walk_speed, delta):
 				if _go_to_obvious_spot():
 					return
 				if _check_target_spot():

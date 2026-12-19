@@ -17,6 +17,9 @@ const PatrolStride := preload("res://src/ai/patrol_stride.gd")
 var _patrol: PatrolStride
 var _look_goal := Vector2.ZERO
 var _look := Vector2.ZERO
+## Shoulder pitch, elbow flexion, lateral opening and blend. Both forms
+## use these local angles. The handler decides when to ease in and out.
+var hand_pose := Vector4.ZERO
 
 ## Footfalls farther than this from the boy are not played (saves players;
 ## they would be inaudible anyway).
@@ -65,6 +68,7 @@ func setup(host: Node3D, visual: Node3D, kind: Body, walk: float, run: float) ->
 	_patrol = null
 	_look_goal = Vector2.ZERO
 	_look = Vector2.ZERO
+	hand_pose = Vector4.ZERO
 	if kind == Body.HUMAN:
 		if visual.has_node("Coat") and not visual.has_node("Shell") and visual.has_node("LegL") \
 				and visual.has_node("LegR") and visual.has_node("ArmL") and visual.has_node("ArmR"):
@@ -120,6 +124,23 @@ func look_towards(yaw: float, pitch: float) -> void:
 ## Both the ordinary uniform and the alternate rig use the same timed turn.
 func look_angles() -> Vector2:
 	return _look
+
+
+func signal_hand(cue: StringName, strength: float, draw_in := 1.0) -> void:
+	if _patrol == null:
+		return
+	var next := Vector4.ZERO
+	var weight := clampf(strength, 0.0, 1.0)
+	if weight > 0.0:
+		match cue:
+			&"wait": next = Vector4(0.56, 1.43, 0.57, weight)
+			&"seek": next = Vector4(1.16, -0.16, 0.23, weight)
+			&"heel":
+				# Reach out, then draw the glove back alongside the knee.
+				next = Vector4(0.51, 0.08, 0.72, weight).lerp(Vector4(-0.56, 0.84, 0.23, weight), draw_in)
+	if next != hand_pose:
+		hand_pose = next
+		_patrol.signal_hand(next)
 
 
 func _turn_head(delta: float, reset := false) -> void:
