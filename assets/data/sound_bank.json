@@ -399,6 +399,42 @@
     "max_distance": 7.0,
     "source_hint": "Дребезг крышки чайника на кипящей воде, короткий; Freesound (CC0), ASSETS_AND_REFS № 32"
   },
+  "garrison_thump": {
+    "files": [
+      "res://assets/audio/sfx/garrison_thump_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": 15.0,
+    "max_distance": 125.0,
+    "source_hint": "Глухой разрыв за гарнизоном. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "pane_rattle": {
+    "files": [
+      "res://assets/audio/sfx/pane_rattle_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -16.0,
+    "max_distance": 15.0,
+    "source_hint": "Дрожание оконной рамы. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "tin_clink": {
+    "files": [
+      "res://assets/audio/sfx/tin_clink_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -18.0,
+    "max_distance": 8.0,
+    "source_hint": "Кружка и ложка на доске. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "plaster_fall": {
+    "files": [
+      "res://assets/audio/sfx/plaster_fall_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -12.0,
+    "max_distance": 11.0,
+    "source_hint": "Осыпание штукатурки на землю. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
   "gunshot_far": {
     "files": [],
     "placeholder": "shot",

@@ -51,6 +51,9 @@ var pass_data: Dictionary = {}
 
 
 func _start_story(full: bool) -> void:
+	var street := preload("res://src/rendering/garrison_street.gd").new()
+	street.name = "GarrisonStreet"
+	add_child(street)
 	briefing = _load(BRIEFING_PATH)
 	pass_data = PassRules.load_data()
 	Stealth.cover = true

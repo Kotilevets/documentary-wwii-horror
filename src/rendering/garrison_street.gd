@@ -1,0 +1,133 @@
+extends Node3D
+## One short exchange beyond the north end of the street, then a shell
+## outside the playable area. Never a shot at the player. No gameplay
+## noise, threat, flinch, light or changes to the three observation targets.
+const StreetDust := preload("res://src/rendering/impact_dust.gd")
+const Sash := preload("res://src/rendering/garrison_panes.gd")
+const Plaster := preload("res://src/rendering/facade_plaster.gd")
+const Cup := preload("res://src/rendering/tin_cup.gd")
+const NORTH := Vector3(3.0, 3.5, -158.0)
+const SHELL := Vector3(30.0, 2.8, -94.0)
+const WINDOW := Vector3(-5.84, 1.37, -95.0)
+const PLINTH := Vector3(-5.42, 0.1, -91.87)
+const FIRST := 0.63
+const VOLLEY := 2.38
+const BLAST := 5.13
+# First hardware contacts follow the impulse. The cup takes longer
+# than the window catch to rock back onto its base.
+const GLASS := BLAST + 0.051
+const TIN := BLAST + 0.093
+const FALL := BLAST + 0.84
+const END := BLAST + 2.82
+
+var dust := StreetDust.new()
+var panes := Sash.new()
+var plaster := Plaster.new()
+var cup := Cup.new()
+var running := false
+var finished := false
+var _level: LevelBase
+var _elapsed := 0.0
+var _round := 0
+var _next_round := VOLLEY
+var _spacing := 0.075
+var _moving := true
+
+
+func _ready() -> void:
+	_level = get_parent() as LevelBase
+	dust.name = "Verge"
+	panes.name = "Windows"
+	plaster.name = "Plaster"
+	cup.name = "Tin"
+	for detail: Node in [dust, panes, plaster, cup]:
+		add_child(detail)
+	GameState.settings_changed.connect(_refresh)
+	_refresh()
+
+
+func _refresh() -> void:
+	visible = GameState.flag("scenery")
+	_moving = visible and not GameState.flag("reduce_motion")
+	if not _moving:
+		for detail in [dust, panes, plaster, cup]:
+			detail.reset()
+
+
+func _process(dt: float) -> void:
+	# Leave the clock alone while looking through a document. Once
+	# detained, cancel any remaining cues, even on an early arrest.
+	if finished:
+		return
+	if _level.guide_stage() != "GARRISON" or GunfireAmbience.muted:
+		if running:
+			_finish()
+		return
+	if Perception.is_suppressed() or Perception.in_safe_zone() or not _level.echo_allowed():
+		return
+	if not running:
+		var at := _level.player.global_position
+		if at.z > -83.5 or at.z < -101.0 or absf(at.x) > 8.0:
+			return
+		running = true
+	advance(dt)
+
+
+func _finish() -> void:
+	finished = true
+	running = false
+	set_process(false)
+	# If the scene moves indoors mid-impact, settle the exterior too.
+	if _moving:
+		_animate(3.0)
+
+
+func _animate(dt: float) -> void:
+	dust.advance(dt)
+	panes.advance(dt)
+	plaster.advance(dt)
+	cup.advance(dt)
+
+
+func advance(dt: float) -> void:
+	var before := _elapsed
+	_elapsed += dt
+	if _moving:
+		_animate(dt)
+	if before < FIRST and _elapsed >= FIRST:
+		Sfx.play_at("gunshot_far", NORTH, 0.78, self)
+		if _moving:
+			dust.hit()
+	if before < VOLLEY and _elapsed >= VOLLEY:
+		# The original bank's burst has seven reports 75 ms apart.
+		var sound := Sfx.play_at("gunfire_burst_far", NORTH, 0.68, self)
+		if sound != null:
+			_spacing = 0.075 / sound.pitch_scale
+	while _round < 7 and _elapsed >= _next_round:
+		if _moving:
+			dust.hit()
+		_round += 1
+		_next_round = VOLLEY + _round * _spacing
+	if before < BLAST and _elapsed >= BLAST:
+		_strike()
+	if before < GLASS and _elapsed >= GLASS:
+		Sfx.play_at("pane_rattle", WINDOW, _strength(WINDOW), self)
+	if before < TIN and _elapsed >= TIN:
+		Sfx.play_at("tin_clink", cup.global_position, _strength(cup.global_position), self)
+	if before < FALL and _elapsed >= FALL:
+		Sfx.play_at("plaster_fall", PLINTH, _strength(PLINTH), self)
+	if _elapsed >= END:
+		_finish()
+
+
+func _strength(at: Vector3) -> float:
+	return 1.0 - smoothstep(25.0, 57.0, at.distance_to(SHELL))
+
+
+func _strike() -> void:
+	Sfx.play_at("garrison_thump", SHELL, 1.0, self)
+	if not _moving:
+		return
+	panes.strike(_strength(WINDOW))
+	plaster.strike(_strength(PLINTH))
+	cup.strike(_strength(cup.global_position))

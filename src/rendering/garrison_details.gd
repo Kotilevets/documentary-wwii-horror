@@ -96,19 +96,9 @@ func _nest() -> void:
 	for i in 9:
 		var turn := Basis(Vector3.UP, lerpf(PI * 0.8, -PI * 0.8, i / 8.0))
 		for j in 3:
-			var at := turn * Vector3(0, 0.136 + j * 0.263, -1.3)
-			var tone := 0.226 + 0.047 * ((3 * i + 2 * j) % 5)
-			_board(at, Vector3(0.79, 0.248, 0.483), tone * 0.64, turn)
-			for k in 5:
-				var a := (k - 2.5) * 0.15
-				var b := a + 0.15
-				var rise := 0.031 + 0.015 * sin(i + j * 2.1)
-				var p := at + turn * Vector3(a, 0, -0.246 - rise * sin(PI * k / 5.0))
-				var q := at + turn * Vector3(b, 0, -0.246 - rise * sin(PI * (k + 1) / 5.0))
-				var up := Vector3.UP * 0.092
-				_quad(q - up, q + up, p + up, p - up, tone)
-				var lip := turn * Vector3(0, 0.039, 0.091)
-				_quad(q + up, q + up + lip, p + up + lip, p + up, tone * 1.08)
+			var at := turn * Vector3(0, 0.1335 + j * 0.267, -1.3)
+			var tone := 0.122 + 0.019 * ((3 * i + 2 * j) % 5)
+			_sack(at, turn, tone, 2.63 * i + 4.81 * j)
 	# Fixed prop, with a splayed rest and a projecting muzzle visible
 	# from the street. The gunner keeps the existing pose.
 	for side in [-1, 1]:
@@ -121,3 +111,52 @@ func _nest() -> void:
 			Vector2(0.048, 1.195), Vector2(0.076, 1.279), Vector2(0.05, 1.279),
 			Vector2(0.001, 1.183)]), PackedFloat32Array([0.59, 0.93, 0.42, 0.27, 0.64, 1.0, 0.04]),
 			1.0, 0.198, Basis(Vector3.RIGHT, -PI * 0.5))
+
+
+## Five horizontal sections. Keep even the pinched corners outside the
+## original boxes. The broad crowns support the board at the right flank.
+func _sack(at: Vector3, turn: Basis, tone: float, phase: float) -> void:
+	var rim := [Vector2(-0.38, -0.246), Vector2(-0.15, -0.248), Vector2(0.15, -0.248),
+			Vector2(0.38, -0.246), Vector2(0.427, -0.21), Vector2(0.427, 0.21),
+			Vector2(0.38, 0.246), Vector2(0.15, 0.248), Vector2(-0.15, 0.248),
+			Vector2(-0.38, 0.246), Vector2(-0.427, 0.21), Vector2(-0.427, -0.21)]
+	var heights := [-0.137, -0.091, 0.009, 0.087, 0.137]
+	var fullness := [0.0, 0.71, 1.0, 0.79, 0.0]
+	var light := [0.36, 0.79, 1.0, 0.94, 0.68]
+	var strip := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tones := PackedFloat32Array()
+	var n := rim.size()
+	for j in heights.size():
+		var swell: float = fullness[j]
+		for i in n:
+			var p: Vector2 = rim[i]
+			var crease := sin(phase + 2.1 * i + 0.57 * j)
+			var x := p.x + swell * (0.017 * sin(phase) + 0.016 * p.x)
+			var side := 1.0 - 4.8 * p.x * p.x
+			var z := p.y + signf(p.y) * swell * (0.037 * side + 0.009 * crease)
+			var y: float = heights[j] + (0.0014 + 0.011 * swell) * crease
+			strip.append(at + turn * Vector3(x, y, z))
+			var along: Vector2 = (rim[(i + 1) % n] - p).normalized() + (p - rim[posmod(i - 1, n)]).normalized()
+			var up: float = [-2.4, -0.68, 0.0, 0.72, 2.9][j]
+			normals.append(turn * Vector3(along.y, up + 0.13 * crease, -along.x).normalized())
+			tones.append(tone * light[j] * (1.0 + 0.09 * crease))
+	for j in 4:
+		for i in n:
+			var a := j * n + i
+			var b := j * n + (i + 1) % n
+			for k: int in [a, b, b + n, a, b + n, a + n]:
+				_surface.set_normal(normals[k])
+				_surface.set_color(Color(tones[k], tones[k], tones[k]))
+				_surface.add_vertex(strip[k])
+	# All lower faces are buried inside the next course or the soil.
+	var centre := at + Vector3.UP * (0.139 + 0.001 * sin(phase))
+	for i in n:
+		_triangle(centre, strip[4 * n + i], strip[4 * n + (i + 1) % n], tone * (0.87 + 0.05 * sin(i + phase)))
+	# Folded seam under the belly of the front face.
+	for i in 3:
+		var p := strip[n + i]
+		var q := strip[n + i + 1]
+		var lip := turn * Vector3(0, 0.009, -0.012)
+		_quad(p, q, q + lip, p + lip, tone * 0.52)
+		_quad(p + lip, q + lip, q + Vector3.UP * 0.015, p + Vector3.UP * 0.015, tone * 1.19)
