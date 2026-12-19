@@ -431,14 +431,60 @@
     "max_distance": 30.0,
     "source_hint": "Sonniss GDC bundle / Freesound: сапоги по деревянному полу (изба, кабинет), ASSETS_AND_REFS № 32–33"
   },
+  "curtain_soft": {
+    "files": [
+      "res://assets/audio/sfx/curtain_soft_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -26.0,
+    "max_distance": 9.0,
+    "source_hint": "Трение складок занавески на сквозняке. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "curtain_gust": {
+    "files": [
+      "res://assets/audio/sfx/curtain_gust_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -22.0,
+    "max_distance": 12.0,
+    "source_hint": "Порыв ветра при выбивании двери. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "cup_clink": {
+    "files": [
+      "res://assets/audio/sfx/cup_clink_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -11.0,
+    "max_distance": 12.0,
+    "source_hint": "Ложечка у края эмалированной кружки с чаем. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "lantern_bail": {
+    "files": [
+      "res://assets/audio/sfx/lantern_bail_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -17.0,
+    "max_distance": 9.0,
+    "source_hint": "Дужка подвесного фонаря. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "lime_fall": {
+    "files": [
+      "res://assets/audio/sfx/lime_fall_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -11.0,
+    "max_distance": 12.0,
+    "source_hint": "Осколки побелки на досках у печи. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
   "floor_creak": {
     "files": [
-      "res://assets/audio/sfx/floor_creak_01.ogg"
+      "res://assets/audio/sfx/floor_creak_01.ogg",
+      "res://assets/audio/sfx/floor_creak_02.ogg"
     ],
     "placeholder": "floorcreak",
     "volume_db": -4.0,
     "max_distance": 20.0,
-    "source_hint": "Sonniss GDC bundle / Freesound: скрип половиц под весом, ASSETS_AND_REFS № 32–33"
+    "source_hint": "Скрип половицы. Дубль 01 — ElevenLabs SFX v3, дубль 02 — синтез для проекта, см. ASSETS_AND_REFS."
   },
   "step_paw": {
     "files": [

@@ -3,6 +3,7 @@ extends RefCounted
 ## kick chips the lime. A checkpoint starts with the fragments at rest.
 const Studies := preload("res://src/rendering/study_props.gd")
 const Plaster := preload("res://src/rendering/plaster_fall.gd")
+const Foley := preload("res://src/audio/izba_foley.gd")
 const SETTLED := 5.0
 const BAIL := Vector3(-1.4, 1.409, 7.2)
 const CUP := Vector3(-1.86, 0.75, 7.345)
@@ -13,6 +14,7 @@ var gust := 0.0
 var shock := 0.0
 var angle := 0.0
 var _moving := false
+var _sound: Foley
 var _door: IzbaDoor
 var _lamp: MeshInstance3D
 var _rest: Transform3D
@@ -41,10 +43,14 @@ func furnish(field: Node3D) -> void:
 	_rest = _lamp.transform
 	_plaster = Plaster.attach(field)
 	_make_cup(field)
+	_sound = Foley.new()
+	_sound.hang(field, _surface, BAIL, _plaster)
 
 
 func set_moving(enabled: bool) -> void:
 	_moving = enabled
+	if _sound:
+		_sound.set_moving(enabled)
 	if not enabled:
 		_kick_time = -1.0
 		if age >= 0.0:
@@ -54,6 +60,8 @@ func set_moving(enabled: bool) -> void:
 
 
 func _impact() -> void:
+	if _moving:
+		_sound.strike(age < 0.0)
 	if age < 0.0:
 		age = 0.0 if _moving else SETTLED
 	_kick_time = _time if _moving else -1.0
@@ -77,6 +85,8 @@ func _show() -> void:
 	var t := _time - _kick_time if _kick_time >= 0.0 else SETTLED
 	shock = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.16, 1.12, t))
 	_linen.set_draft(_time if _moving else 0.0, gust, shock)
+	if _moving:
+		_sound.wind(gust)
 	# Damped free response of a 21 cm pendulum. The bail stays on
 	# the hook and the existing gameplay light stays inside the globe.
 	var sway := 0.045 * sin(phase + 0.72) * gust * smoothstep(0.0, 0.6, _time)

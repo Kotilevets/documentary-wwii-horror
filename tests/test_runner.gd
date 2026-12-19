@@ -25,8 +25,13 @@ func _ready() -> void:
 	Sfx._bank = installed.duplicate(true)
 	await _run()
 	Sfx._bank = installed
-	# A filtered run can end right after the dream. Drain the final wind and
-	# heartbeat playback after the level exits, before stopping the mixer.
+	# The runner is the current scene. One-shots parented to it (e.g. a
+	# flare in the last physics tick) may outlive the level under test.
+	for child in get_children():
+		if child is AudioStreamPlayer3D:
+			child.stop()
+			child.queue_free()
+	# Let the mixer release the playbacks before shutdown.
 	await get_tree().create_timer(0.25, true, false, true).timeout
 	_guard.finish(passes, failures)
 
