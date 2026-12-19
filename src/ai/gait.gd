@@ -45,6 +45,7 @@ var speed := 0.0
 var _host: Node3D
 var _visual: Node3D
 var _visual_rest := Vector3.ZERO
+var footing := 0.0
 var _limbs: Array[Dictionary] = []
 var _last := Vector3.ZERO
 var _has_last := false
@@ -133,6 +134,15 @@ func _turn_head(delta: float, reset := false) -> void:
 		if _look.distance_squared_to(_look_goal) < 0.0000001:
 			_look = _look_goal
 	_patrol.face(_look)
+
+
+## Move the neutral height without accumulating the stride's vertical bob.
+func set_footing(offset: float) -> void:
+	if footing == offset:
+		return
+	_visual.position.y += offset - footing
+	_visual_rest.y += offset - footing
+	footing = offset
 
 
 func _params() -> Dictionary:

@@ -17,6 +17,8 @@ class Cutter:
 	var _n := PackedVector3Array()
 	var _c := PackedColorArray()
 	var _idx := PackedInt32Array()
+	# All parts share a shader. Vertex alpha selects the local hinge.
+	var _link := 1.0
 
 	func make(part: StringName) -> ArrayMesh:
 		match part:
@@ -33,6 +35,7 @@ class Cutter:
 			&"EarL", &"EarR":
 				_ear(-1.0 if part == &"EarL" else 1.0)
 			&"Tail":
+				_link = 0.75
 				_loft([[-232, -17, 18, 19, 0.79], [-194, -12, 45, 54, 0.72],
 						[-136, -44, 49, 60, 0.86], [-82, -96, 46, 74, 0.90],
 						[-33, -162, 46, 82, 0.76], [13, -227, 41, 79, 0.69],
@@ -55,6 +58,7 @@ class Cutter:
 
 	func _trunk() -> void:
 		# Sternum to rump. The dark saddle narrows at the withers.
+		_link = 0.0
 		_loft([[-452, 8, 24, 45, 1.45], [-419, 0, 81, 103, 1.61],
 				[-371, -2, 122, 150, 1.69], [-307, -2, 142, 175, 1.52],
 				[-225, -6, 148, 181, 1.64], [-119, -9, 139, 162, 1.72],
@@ -64,10 +68,12 @@ class Cutter:
 				[421, -43, 46, 64, 0.92], [429, -31, 12, 25, 0.81]],
 				false, Vector3.ZERO, 0.0, 22, true)
 		# Ruff and leaning neck in the same draw surface as the trunk.
+		_link = 0.25
 		_loft([[-84, -312, 93, 93, 1.22], [-19, -334, 139, 124, 1.60],
 				[46, -341, 144, 140, 1.81], [91, -347, 131, 147, 1.67],
 				[155, -379, 114, 125, 1.48], [206, -424, 92, 96, 1.22],
 				[257, -452, 76, 80, 1.08], [281, -471, 37, 46, 1.12]], true)
+		_link = 0.0
 		for side in [-1, 1]:
 			_loft([[-148, -290, 25, 44, 1.08], [-102, -304, 52, 74, 1.22],
 					[-26, -305, 58, 95, 1.38], [53, -292, 47, 86, 1.42],
@@ -119,10 +125,18 @@ class Cutter:
 				[-35, -3, 40, 31, 0.69], [5, -1, 47, 36, 0.65],
 				[41, 5, 51, 43, 0.76], [94, 9, 63, 49, 0.77],
 				[132, 10, 49, 39, 0.94]])
-		_blob(Vector3(0, 6, -85), Vector3(29, 20, 19), 0.32, 0.61)
+		_blob(Vector3(0, 6, -85), Vector3(30, 21, 19), 0.26, 0.61)
+		for side in [-1, 1]:
+			_blob(Vector3(side * 14, 7, -100), Vector3(7, 4, 3), 0.045, 0.0)
+		# Two small canines sit behind the overlapping lips when closed.
+		for side in [-1, 1]:
+			_loft([[-43, -30, 0.7, 1.0, 1.82], [-33, -32, 2.4, 3.8, 2.0],
+					[-22, -35, 3.2, 4.9, 1.61]], true, Vector3(side * 20, 0, 0), 0.61, 8)
+		_link = 0.5
 		_loft([[-62, -30, 16, 8, 0.49], [-39, -35, 29, 11, 0.85],
 				[-4, -41, 39, 14, 1.07], [53, -42, 50, 20, 1.29],
 				[111, -31, 52, 24, 1.27]])
+		_blob(Vector3(0, -26, 4), Vector3(21, 8, 53), 1.53, 0.61)
 
 
 	func _ear(side: float) -> void:
@@ -165,7 +179,7 @@ class Cutter:
 					tone *= 1.0 - 0.66 * smoothstep(edge - 0.51, edge + 0.03, sin(phase))
 				_v.append((point + centre) * 0.001)
 				_n.append(Vector3.ZERO)
-				_c.append(Color(maxf(0.0, tone - 1.0), maxf(0.0, 1.0 - tone), tag))
+				_c.append(Color(maxf(0.0, tone - 1.0), maxf(0.0, 1.0 - tone), tag, _link))
 		var last := first + sides * (rows.size() - 1)
 		for j in rows.size() - 1:
 			var start := first + j * sides

@@ -14,6 +14,7 @@ instance uniform vec2 ankles = vec2(0.0);
 instance uniform float patrol_wetness = 0.0;
 instance uniform bool shepherd_hide = false;
 instance uniform vec2 paw_pose = vec2(0.0, -1.0);
+instance uniform vec4 canine_pose = vec4(0.0);
 varying vec3 rest_position;
 varying vec3 rest_normal;
 
@@ -26,6 +27,43 @@ vec2 pitch(vec2 yz, float a) {
 void vertex() {
 	rest_position = VERTEX;
 	rest_normal = NORMAL;
+	if (shepherd_hide && COLOR.a < 0.875) {
+		// In the fitted meshes, alpha distinguishes four rigid or bending
+		// sections. The head and ear pivots are in ShepherdPose.
+		vec4 pose = canine_pose;
+		if (COLOR.a < 0.375) {
+			vec3 shift = vec3(0.0, -0.074 * pose.z - 0.021 * pose.w, -0.042 * pose.z + 0.012 * pose.w);
+			if (COLOR.a < 0.125) {
+				float shoulder = 1.0 - smoothstep(-0.34, 0.15, VERTEX.z);
+				VERTEX += shift * shoulder;
+				VERTEX.x *= 1.0 + 0.055 * pose.w * shoulder;
+			} else {
+				// Neck root at (0,0.56,-0.32) in the visual, relative to Torso.
+				vec3 pivot = vec3(0.0, 0.01, -0.32);
+				float reach = smoothstep(-0.045, 0.19, VERTEX.y);
+				VERTEX -= pivot;
+				VERTEX.yz = pitch(VERTEX.yz, pose.y);
+				VERTEX.z -= 0.076 * pose.z * reach;
+				VERTEX.xz = pitch(VERTEX.xz, -pose.x);
+				VERTEX += pivot + shift;
+				NORMAL.yz = pitch(NORMAL.yz, pose.y);
+				NORMAL.xz = pitch(NORMAL.xz, -pose.x);
+			}
+		} else if (COLOR.a < 0.625) {
+			vec2 hinge = vec2(-0.027, 0.099);
+			VERTEX.yz = hinge + pitch(VERTEX.yz - hinge, pose.x);
+			NORMAL.yz = pitch(NORMAL.yz, pose.x);
+		} else {
+			vec3 pivot = vec3(0.0, -0.014, -0.198);
+			float bend = smoothstep(-0.185, 0.14, VERTEX.z);
+			VERTEX -= pivot;
+			VERTEX.yz = pitch(VERTEX.yz, pose.y * bend);
+			VERTEX.xz = pitch(VERTEX.xz, -pose.x * bend);
+			VERTEX += pivot;
+			NORMAL.yz = pitch(NORMAL.yz, pose.y * bend);
+			NORMAL.xz = pitch(NORMAL.xz, -pose.x * bend);
+		}
+	}
 	if (shepherd_hide && paw_pose.y >= 0.0) {
 		// Gait swings the leg about its shoulder. Keep its toe offset in
 		// the walking direction, level the pad and reach the ground by
@@ -179,7 +217,8 @@ void fragment() {
 			float soaked = wet * (0.57 + 0.29 * top + 0.23 * patchy);
 			if (COLOR.b > 0.5) {
 				// Wet nose, eyes and the tiny catchlight in each iris.
-				finish = COLOR.b > 0.7 ? 0.16 : 0.35;
+				finish = COLOR.b > 0.7 ? 0.22 : 0.53;
+				SPECULAR = COLOR.b > 0.7 ? 0.38 : 0.24;
 				if (COLOR.b > 0.95) { base = vec3(0.54); }
 			} else {
 				base *= 1.18 + 0.61 * tuft + 0.36 * nap * detail + 0.24 * (run - 0.5);

@@ -8,6 +8,8 @@ extends CharacterBody3D
 
 signal player_caught(enemy: Enemy)
 signal state_changed(state: State)
+## Reaches listeners only after the hearing radius and occlusion tests.
+signal sound_located(point: Vector3, muffled: bool)
 ## The scripted route given by script_goto() has been walked to the end.
 signal scripted_finished
 
@@ -792,12 +794,14 @@ func _on_noise(noise_pos: Vector3, loudness: float, source: Node) -> void:
 	var radius := loudness * Stealth.HEARING_RANGE * hearing
 	if radius <= 0.0 or dist > radius:
 		return
+	sound_located.emit(noise_pos, walled)
 	suspicion = minf(suspicion + (1.0 - dist / radius) * loudness * 0.9, 1.0)
 	# A footfall cannot erase a fresh sighting. Muffled sounds still add
 	# suspicion, but never redirect a human already following clear evidence.
 	var clear_action := source is Player and Stealth.noise_is_action and state != State.ALERT and not walled
 	var confirmed := false
-	var keep_goal := false
+	# A dog can cock an ear without abandoning a definite scent.
+	var keep_goal := walled and _cause == "trail"
 	if _attention:
 		var repeatable := state == State.SEARCH and source is Player and not Stealth.noise_is_action \
 				and not is_inspecting() and not searches_hiding_spots and not has_script_route() \
@@ -1051,8 +1055,9 @@ func drawn_point(p: Vector3) -> Vector3:
 
 
 func _update_visual_params() -> void:
+	var feet := global_position + Vector3.UP * gait.footing
 	for gi in _visuals:
-		gi.set_instance_shader_parameter("feet_origin", global_position)
+		gi.set_instance_shader_parameter("feet_origin", feet)
 		gi.set_instance_shader_parameter("grotesque", grotesque)
 		gi.set_instance_shader_parameter("stretch_cap", stretch_cap)
 

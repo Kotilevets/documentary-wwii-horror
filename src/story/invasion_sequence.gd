@@ -141,6 +141,7 @@ func _process(delta: float) -> void:
 			_sniff_in -= delta
 			if _sniff_in <= 0.0:
 				_sniff_in = sniff_every
+				dog.expression.sniff()
 				Sfx.play_at("dog_sniff", dog.global_position + Vector3.UP * 0.45)
 			_swing(delta, LINGER_SWING, SWING_RATE)
 			_timer -= delta
@@ -192,6 +193,7 @@ func _invade() -> void:
 	soldier.torch_on = true
 	for e in _others:
 		_set_present(e, true)
+	dog.expression.voice()
 	Sfx.play_at("dog_bark", squad_start.global_position)
 	Sfx.play_at("engine_far", squad_start.global_position)
 	soldier.script_goto(_points(approach_route))

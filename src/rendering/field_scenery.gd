@@ -117,6 +117,7 @@ var _bark_active := false
 var _windfall: Windfall
 var _draft: RefCounted
 var _weather: Weather
+var _camp_coat: RefCounted
 
 
 func attach(level: LevelBase) -> void:
@@ -129,12 +130,17 @@ func attach(level: LevelBase) -> void:
 	if _act == 0:
 		_draft = preload("res://src/rendering/house_draft.gd").new()
 		_draft.listen(level)
+	elif _act == 1 and level.has_node("CampDog"):
+		_camp_coat = preload("res://src/rendering/patrol_cloth.gd").new()
+		_camp_coat.bind(level.get_node("CampDog"))
 	GameState.settings_changed.connect(_apply_settings)
 	_apply_settings()
 
 
 func _apply_settings() -> void:
 	visible = GameState.flag("scenery")
+	if _camp_coat:
+		_camp_coat.set_enabled(visible)
 	if visible and _grass == null:
 		_plant()
 	if visible != _bark_active:

@@ -68,13 +68,82 @@ var _first_bark_in := -1.0
 ## Seconds to the next sniff on the trail.
 var _sniff_in := 0.0
 
+## Sweep close to the last genuine step while the ordinary search runs.
+## No extra time on the route and no access to the boy's current position.
+const CAST_SECONDS := 2.8
+const SWEEP := 0.53
+var cast_left := 0.0
+var expression := preload("res://src/ai/shepherd_attention.gd").new()
+@onready var _road := get_parent().get_node_or_null("Road") as CSGBox3D
+
+
+func casting() -> bool:
+	return cast_left > 0.0 and state == State.SEARCH and _cause == "trail" and trail_seq < 0 \
+			and not passive and not hold_position and not has_script_route() and not _caught \
+			and _first_bark_in < 0.0 and _bark_cooldown <= bark_interval - SNIFF_AFTER_BARK
+
+
+func cast_yaw() -> float:
+	var t := 1.0 - cast_left / CAST_SECONDS
+	return SWEEP * sin(TAU * (1.55 * t - 0.03))
+
+
+## A nose swung out in front can pick up the first new step just to one
+## side. The probe is independent of mesh, quality and reduced motion.
+func _cast_near() -> Dictionary:
+	if not casting() or trail_pickup_radius <= 0.0:
+		return {}
+	var reach := minf(0.7, trail_pickup_radius * 0.45)
+	var at := global_position + Vector3.UP * 0.11
+	var probe := at - global_basis.z.rotated(Vector3.UP, cast_yaw()) * reach
+	var point := Stealth.freshest_scent_near(probe, trail_pickup_radius * 0.78)
+	if point.is_empty() or int(point.seq) <= _trail_end_seq or point.get("blood", false) or point.get("into", false):
+		return {}
+	var end: Vector3 = point.pos
+	if end.distance_to(_trail_pos) > MAX_TRAIL_GAP:
+		return {}
+	var ray := PhysicsRayQueryParameters3D.create(at, end + Vector3.UP * 0.11, 1 | IzbaDoor.DOOR_LAYER)
+	ray.exclude = [get_rid()]
+	return point if get_world_3d().direct_space_state.intersect_ray(ray).is_empty() else {}
+
+
+func _heard(point: Vector3, muffled: bool) -> void:
+	expression.hear(point, muffled)
+	if not muffled:
+		cast_left = 0.0
+
+
+func _advance_cast(delta: float) -> void:
+	if cast_left <= 0.0:
+		return
+	if _cause != "trail" or _caught or passive or hold_position or has_script_route() \
+			or state not in [State.SUSPICIOUS, State.SEARCH] or global_position.distance_to(_trail_pos) > 0.9:
+		cast_left = 0.0
+	elif casting():
+		cast_left = maxf(0.0, cast_left - delta)
+
 
 func _ready() -> void:
 	super()
+	expression.bind(visual)
+	sound_located.connect(_heard)
 	# A shut door stops a dog: it cannot open one (IzbaDoor opens for men
 	# only), so it waits at the leaf until a man opens or kicks it in
 	# (docs/ARCHITECTURE.md, "Дверь избы").
 	collision_mask |= IzbaDoor.DOOR_LAYER
+
+
+## The collision sphere in dog.tscn ends 5 cm above its origin. Keep
+## the pad and shader on the visible surface without moving that sphere.
+func _update_visual_params() -> void:
+	var p := global_position
+	var offset := 0.05 if is_on_floor() else 0.0
+	if _road != null and p.y >= -0.07 and p.y <= 0.02:
+		var local := _road.to_local(p)
+		if absf(local.x) < _road.size.x * 0.5 and absf(local.z) < _road.size.z * 0.5:
+			offset = _road.size.y * 0.5 - local.y
+	gait.set_footing(offset)
+	super()
 
 
 func _apply_kind() -> void:
@@ -114,13 +183,15 @@ func checks_hiding_spots() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_bark_cooldown -= delta
-	if not _caught:
+	if not _caught and not passive:
 		smell(delta)
 		_follow_trail(delta)
 		_trail_sounds(delta)
 	super(delta)
-	if not _caught and (state == State.ALERT or (state != State.PATROL and suspicion >= 0.7)):
+	if not _caught and not passive and (state == State.ALERT or (state != State.PATROL and suspicion >= 0.7)):
 		bark()
+	_advance_cast(delta)
+	expression.advance(self, delta)
 
 
 ## Scent of the player within smell_radius, reduced by the hiding spot.
@@ -134,6 +205,7 @@ func smell(delta: float) -> void:
 		radius *= 1.0 - spot.scent_blocking
 	if global_position.distance_to(p.global_position) < radius:
 		suspicion = minf(suspicion + 1.2 * delta, 1.0)
+		cast_left = 0.0
 		_cause = "scent"
 		last_known = p.global_position
 		_scent_spot = spot
@@ -148,9 +220,12 @@ func _follow_trail(delta: float) -> void:
 		var pt := Stealth.freshest_scent_near(global_position, trail_pickup_radius)
 		if pt.is_empty() or int(pt["seq"]) <= _trail_end_seq:
 			pt = Stealth.blood_near(global_position, blood_pickup_radius)
+		if (pt.is_empty() or int(pt["seq"]) <= _trail_end_seq) and casting():
+			pt = _cast_near()
 		if pt.is_empty() or int(pt["seq"]) <= _trail_end_seq:
 			return
 		# Start from the oldest live point nearby so the trail leads forward.
+		cast_left = 0.0
 		trail_seq = int(pt["seq"]) - 1
 		_trail_pos = pt["pos"]
 		# Nose first (docs/ARCHITECTURE.md, "Нюхает и скулит"): a sniff now,
@@ -168,6 +243,9 @@ func _follow_trail(delta: float) -> void:
 		# Into a hiding place (Stealth.scent_into) the trail never breaks.
 		if next.is_empty() or (not next.get("into", false)
 				and Vector2(at.x - _trail_pos.x, at.z - _trail_pos.z).length() > MAX_TRAIL_GAP):
+			if _cause == "trail" and global_position.distance_to(_trail_pos) <= 0.61 \
+					and not hold_position and not has_script_route():
+				cast_left = CAST_SECONDS
 			_trail_end_seq = trail_seq  # the trail ends, went cold or breaks off
 			trail_seq = -1
 			return
@@ -204,8 +282,9 @@ func _trail_sounds(delta: float) -> void:
 	if trail_seq >= 0:
 		_sniff_in -= delta
 		var clear := _trail_bark > SNIFF_LEN and (_first_bark_in < 0.0 or _first_bark_in >= WHINE_LEAD + SNIFF_LEN)
-		if _sniff_in <= 0.0 and clear:
+		if _sniff_in <= 0.0 and clear and _bark_cooldown <= bark_interval - SNIFF_AFTER_BARK:
 			_sniff_in = trail_sniff_every
+			expression.sniff()
 			Sfx.play_at("dog_sniff", global_position + Vector3.UP * NOSE, 1.0, self)
 	if _first_bark_in < 0.0:
 		return
@@ -225,6 +304,7 @@ func bark() -> void:
 		return
 	_bark_cooldown = bark_interval
 	barks += 1
+	expression.voice()
 	_sniff_in = maxf(_sniff_in, SNIFF_AFTER_BARK)  # no sniff into the bark
 	Sfx.play_at("dog_bark", global_position + Vector3.UP * 0.6)
 	for e in get_tree().get_nodes_in_group("enemies"):
