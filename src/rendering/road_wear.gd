@@ -5,6 +5,7 @@ extends RefCounted
 const ROAD := preload("res://src/rendering/shaders/road_wear.gdshader")
 const SIDE := 128
 static var _noise: ImageTexture
+static var _pixels: Image
 
 
 static func make(original: StandardMaterial3D, centre_x: float, half_width: float,
@@ -51,5 +52,21 @@ static func noise_tile() -> ImageTexture:
 		var tile := Image.create_from_data(SIDE, SIDE, false,
 				Image.FORMAT_RGBA8, samples.to_byte_array())
 		tile.generate_mipmaps()
+		_pixels = tile
 		_noise = ImageTexture.create_from_image(tile)
 	return _noise
+
+
+## Same repeat and linear filtering as the ground shaders. The CPU keeps
+## the original 128-pixel field so a step never stalls the renderer.
+static func sample_cell(q: Vector2) -> Color:
+	var at := q - Vector2(0.5, 0.5)
+	var ij := Vector2i(at.floor())
+	var f := at - Vector2(ij)
+	var x := posmod(ij.x, SIDE)
+	var y := posmod(ij.y, SIDE)
+	var xx := (x + 1) % SIDE
+	var yy := (y + 1) % SIDE
+	var a := _pixels.get_pixel(x, y).lerp(_pixels.get_pixel(xx, y), f.x)
+	var b := _pixels.get_pixel(x, yy).lerp(_pixels.get_pixel(xx, yy), f.x)
+	return a.lerp(b, f.y)

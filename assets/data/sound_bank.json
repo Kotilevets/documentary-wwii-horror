@@ -528,6 +528,25 @@
     "max_distance": 90.0,
     "source_hint": "Sonniss GDC bundle / Freesound: горящая сигнальная ракета — ровное шипение с потрескиванием, запись без начала и конца — зациклить; ASSETS_AND_REFS № 32–33"
   },
+  "step_puddle": {
+    "files": [
+      "res://assets/audio/sfx/puddle_01.ogg",
+      "res://assets/audio/sfx/puddle_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -14.0,
+    "max_distance": 8.0,
+    "source_hint": "Всплески в колее и у крыльца. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "step_mud": {
+    "files": [
+      "res://assets/audio/sfx/mud_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -19.0,
+    "max_distance": 8.0,
+    "source_hint": "Отрыв подошвы от мокрой земли. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
   "rain_yard": {
     "files": [
       "res://assets/audio/sfx/rain_yard_01.ogg"

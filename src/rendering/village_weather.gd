@@ -16,6 +16,7 @@ var wetness := 0.0
 var wind := Vector2.ZERO
 var eaves := Eaves.new()
 var bed := RainMix.new()
+var steps := preload("res://src/rendering/wet_steps.gd").new()
 var _drops := MultiMeshInstance3D.new()
 var _rain := ShaderMaterial.new()
 var _timber := ShaderMaterial.new()
@@ -44,6 +45,8 @@ func build(field: Node3D, road: ShaderMaterial) -> void:
 	eaves.build(level)
 	bed.name = "RainMix"
 	add_child(bed)
+	add_child(steps)
+	steps.setup(level, road, eaves, _film, sheltered)
 
 
 func _seed_rain() -> void:
@@ -79,6 +82,7 @@ func configure(enabled: bool, moving: bool, quality: int) -> void:
 	_drops.multimesh.visible_instance_count = COUNTS[quality]
 	_drops.visible = _moving
 	eaves.visible = enabled
+	steps.configure(enabled, _moving)
 	set_process(enabled and not _moving)
 	bed.set_active(enabled)
 	advance(_time)
@@ -123,6 +127,7 @@ func _process(delta: float) -> void:
 
 
 func _mix(dt: float) -> void:
+	steps.advance(dt, intensity, wetness, wind)
 	var eye := get_viewport().get_camera_3d()
 	if eye != null:
 		bed.mix_at(dt, intensity, sheltered(eye.global_position), wind.x)
@@ -131,3 +136,4 @@ func _mix(dt: float) -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(_film):
 		_film.set_instance_shader_parameter(&"hollow_air", Vector4.ZERO)
+		_film.set_instance_shader_parameter(&"lashes", Vector4.ZERO)

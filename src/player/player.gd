@@ -5,6 +5,9 @@ extends CharacterBody3D
 
 signal hidden_changed(is_hidden: bool)
 signal binding_started
+## Local weather listens only to actual unboarded steps.
+signal earth_step
+var sleeve_wetness := 0.0
 
 const STAND_EYE := 1.35
 const CROUCH_EYE := 0.65
@@ -564,6 +567,8 @@ func _footsteps(delta: float, running: bool) -> void:
 	Stealth.emit_noise(global_position, last_step_loudness, self)
 	Stealth.lay_scent(global_position)
 	Sfx.play_at("step_player_board" if boards else "step_player", global_position, last_step_loudness)
+	if not boards:
+		earth_step.emit()
 	var chance := board_creak_chance_crouched if is_crouching else board_creak_chance
 	if boards and step_rng.randf() < chance:
 		creaks += 1

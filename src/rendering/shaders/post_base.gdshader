@@ -8,6 +8,7 @@ stencil_mode read, compare_equal, 0;
 #include "res://src/rendering/shaders/unease.gdshaderinc"
 #include "res://src/rendering/shaders/tea_mist.gdshaderinc"
 #include "res://src/rendering/shaders/hollows.gdshaderinc"
+#include "res://src/rendering/shaders/lashes.gdshaderinc"
 
 // The side of the frame loses focus before the place he is looking at.
 // Sample only the current screen copy, without painting a silhouette. The
@@ -63,6 +64,9 @@ void fragment() {
 	}
 	if (unease > 0.06) {
 		value = double_image(value, SCREEN_UV);
+	}
+	if (lashes.y > 0.0) {
+		value = wet_lashes(value, SCREEN_UV, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y);
 	}
 	vec3 c = mono_grade(value);
 	ALBEDO = film_finish(c, SCREEN_UV, FRAGCOORD.xy, TIME);

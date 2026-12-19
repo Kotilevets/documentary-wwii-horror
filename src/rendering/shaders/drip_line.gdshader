@@ -5,6 +5,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 // The splash quads lie 4 mm above it. Discard outside the eroded lip.
 uniform sampler2D wash : repeat_enable, filter_linear_mipmap;
 uniform float water;
+#include "res://src/rendering/shaders/boot_rings.gdshaderinc"
 varying vec2 ground;
 
 void vertex() {
@@ -24,7 +25,12 @@ void fragment() {
 	float low = 1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0);
 	float sky = (0.18 + low * 0.42) * (0.24 + 0.76 * tint.r) + (clay.r - 0.5) * 0.046;
 	float grit = mix(0.083, 0.044, water) * (0.63 + fleck.b + 0.28 * clay.r);
-	ALBEDO = vec3(mix(grit, sky, pond * water));
+	if (pond > 0.0 && step_a.w + step_b.w + step_c.w > 0.0) {
+		vec3 hit = boot_rings(ground);
+		sky += hit.z * 0.18 + 0.31 * dot(hit.xy, (mat3(INV_VIEW_MATRIX) * VIEW).xz);
+		NORMAL = normalize(NORMAL + (mat3(VIEW_MATRIX) * vec3(hit.x, 0.0, hit.y)) * pond * 0.34);
+	}
+	ALBEDO = vec3(mix(grit, max(sky, 0.032), pond * water));
 	ROUGHNESS = mix(0.73, 0.26, pond * water);
 	NORMAL = normalize(NORMAL + (mat3(VIEW_MATRIX) * vec3(fleck.x - 0.5, 0.0, fleck.z - 0.5))
 			* mix(0.25, 0.012, pond));

@@ -17,6 +17,7 @@ uniform float cross_width = 0.0;
 uniform vec2 footpath = vec2(0.0);
 // Pausable field clock, falling rain, water retained after the shower.
 uniform vec3 shower = vec3(0.0);
+#include "res://src/rendering/shaders/boot_rings.gdshaderinc"
 
 varying vec3 world_p;
 varying vec3 world_n;
@@ -209,6 +210,11 @@ void fragment() {
 			vec2 eye = (mat3(INV_VIEW_MATRIX) * VIEW).xz;
 			waves = slope * 0.112;
 			silver += 0.22 * dot(eye, slope) + 0.074 * (a.z + b.z) * fade;
+		}
+		if (water > 0.0 && span < 0.044 && step_a.w + step_b.w + step_c.w > 0.0) {
+			vec3 hit = boot_rings(p) * (1.0 - smoothstep(0.012, 0.044, span));
+			waves += hit.xy * 0.34;
+			silver += hit.z * 0.18 + 0.31 * dot(hit.xy, (mat3(INV_VIEW_MATRIX) * VIEW).xz);
 		}
 		if (water > 0.0 && span < 0.21) {
 			vec3 dir = mat3(INV_VIEW_MATRIX) * VIEW;

@@ -10,10 +10,15 @@ const LENGTH := [Vector3(34, 22, 17), Vector3(37, 24, 18), Vector3(35, 22, 17),
 		Vector3(28, 17, 15), Vector3(32, 24, 20)]
 const WIDTH := [8.4, 8.6, 8.0, 7.0, 10.1]
 const DIGITS := ["Index", "Middle", "Ring", "Little", "Thumb"]
+const WET_SLEEVE := preload("res://src/rendering/shaders/wet_sleeve.gdshader")
+const Wear := preload("res://src/rendering/road_wear.gd")
 
 var wrist: Skeleton3D
 var sleeve: MeshInstance3D
 var skin: MeshInstance3D
+var _player: Player
+var _dry: Material
+var _wet: ShaderMaterial
 
 
 ## Static vignette. Place the returned node at the centre of the base of
@@ -77,6 +82,33 @@ func mount(root: Node3D, other: HandRig = null) -> void:
 	skin.custom_aabb = AABB(Vector3(-0.13, -0.13, -0.18), Vector3(0.23, 0.20, 0.25))
 	sleeve = _part(root, _sleeve_mesh() if other == null else other.sleeve.mesh)
 	sleeve.name = "Sleeve"
+	var ancestor: Node = root
+	while ancestor != null and not ancestor is Player:
+		ancestor = ancestor.get_parent()
+	_player = ancestor as Player
+
+
+## Override just this instance. Sleeves share a mesh and the shelter view
+## assigns its own darker wool after mount, before posing the hand.
+func set_wetness(amount: float) -> void:
+	if amount <= 0.0:
+		if _wet != null and sleeve.material_override == _wet:
+			sleeve.material_override = _dry
+		return
+	if _wet == null:
+		_wet = ShaderMaterial.new()
+		_wet.shader = WET_SLEEVE
+		_wet.set_shader_parameter(&"wash", Wear.noise_tile())
+	if sleeve.material_override != _wet:
+		_dry = sleeve.material_override
+		var wool := sleeve.get_active_material(0) as StandardMaterial3D
+		if wool == null:
+			return
+		_wet.set_shader_parameter(&"tint", wool.albedo_color)
+		_wet.set_shader_parameter(&"dry_roughness", wool.roughness)
+		_wet.set_shader_parameter(&"dry_specular", wool.metallic_specular)
+		sleeve.material_override = _wet
+	_wet.set_shader_parameter(&"wetness", minf(amount, 1.0))
 
 
 func aim_sleeve(elbow: Vector3) -> void:
@@ -107,6 +139,8 @@ func bandage() -> MeshInstance3D:
 ## MCP, PIP and DIP joints curl in sequence. The little finger rotates
 ## into the palm. The thumb opposes the other fingers across the palm.
 func pose(curl: Vector4, thumb: float, spread: float) -> void:
+	if is_instance_valid(_player):
+		set_wetness(_player.sleeve_wetness)
 	for digit in 4:
 		var f := clampf(curl[digit], 0.0, 1.0)
 		var joint := 1 + 3 * digit
@@ -168,8 +202,12 @@ static func _vertex(surface: SurfaceTool, point: Vector3, value: float) -> void:
 
 func _hand_mesh() -> ArrayMesh:
 	var surface := _surface(0.74)
+	# The palm pivots independently of the sleeve. Round off its hidden
+	# end inside a 26 mm sphere about the pivot so even a bent wrist fits
+	# within the 28 mm cuff. The lining closes the gap behind it.
 	var rings := [
-		Vector3(-48, 24, 20), Vector3(-19, 24, 19), Vector3(-6, 23, 16),
+		Vector3(-24, 0.1, 0.1), Vector3(-22, 11, 10), Vector3(-17, 18, 15),
+		Vector3(-12, 21, 16), Vector3(-6, 23, 16),
 		Vector3(3, 25, 16), Vector3(10, 25, 15), Vector3(18, 27, 16),
 		Vector3(26, 30, 17), Vector3(33, 32, 17), Vector3(42, 34, 16),
 		Vector3(51, 35, 15), Vector3(57, 34, 14), Vector3(62, 33, 14),
@@ -274,7 +312,7 @@ func _sleeve_mesh() -> ArrayMesh:
 		Vector3(-39, 33, 30), Vector3(-23, 31, 28), Vector3(-20, 32, 29),
 		Vector3(-19, 33, 30), Vector3(-18, 32, 29), Vector3(-15, 32, 29),
 		Vector3(-14, 34, 31), Vector3(-10, 33, 30), Vector3(-10, 25, 22),
-		Vector3(-22, 24, 21)
+		Vector3(-22, 24, 21), Vector3(-26, 0.1, 0.1)
 	]
 	for i in rings.size():
 		var r: Vector3 = rings[i]
@@ -292,6 +330,10 @@ func _sleeve_mesh() -> ArrayMesh:
 			if j == 11:
 				shift += 1.5
 				value = 0.39
+			if i >= 27:
+				shift = 0.0
+				value = 0.065
+				z = -r.x
 			_vertex(surface, Vector3((r.y + shift) * cos(angle), (r.z + shift) * sin(angle), z), value)
 	_strip(surface, 0, rings.size(), 64)
 	# Dark four-hole cuff button with a raised rim.
