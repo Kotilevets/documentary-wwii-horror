@@ -66,6 +66,17 @@ void fragment() {
 	ALBEDO = vec3(c * max(0.24, tooth));
 	METALLIC = id == 6.0 ? 0.63 : 0.04;
 	ROUGHNESS = clamp(rough + 0.08*(fine.b-0.5), 0.43, 1.0);
+	// Keep the sockets and eye lights intact. The same rain hits the
+	// patrol's two silhouettes and travels with the skinned surface.
+	if (patrol_wetness > 0.0 && id != 2.0 && id != 3.0) {
+		float wick = smoothstep(0.0, 0.93, patrol_wetness + (stain.b - 0.5) * 0.46);
+		float film = mix(patrol_wetness, wick, 0.6) * smoothstep(0.0, 0.24, patrol_wetness);
+		float hard = (id == 1.0 || id == 6.0) ? 1.0 : 0.0;
+		float sparkle = detail * smoothstep(0.76, 0.94, fine.g) * smoothstep(0.5, 0.86, grain.g);
+		ALBEDO *= 1.0 - film * (0.39 - 0.23 * hard);
+		ALBEDO += vec3(film * (0.17 * sparkle + rim * (0.011 + 0.032 * fibres.r)));
+		ROUGHNESS = max(0.17, ROUGHNESS - film * (0.27 + 0.12 * sparkle));
+	}
 	EMISSION = vec3(light + (0.0045 + 0.003*wet)*rim*step(0.02, c));
 }
 

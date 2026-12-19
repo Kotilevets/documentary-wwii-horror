@@ -4,8 +4,13 @@ extends RefCounted
 
 const ROAD := preload("res://src/rendering/shaders/road_wear.gdshader")
 const SIDE := 128
+const VILLAGE_SEED := 11.0
 static var _noise: ImageTexture
 static var _pixels: Image
+
+
+static func seed_uv(value: float) -> Vector2:
+	return Vector2(fposmod(value * 0.381966, 1.0), fposmod(value * 0.139621, 1.0))
 
 
 static func make(original: StandardMaterial3D, centre_x: float, half_width: float,
@@ -14,8 +19,7 @@ static func make(original: StandardMaterial3D, centre_x: float, half_width: floa
 	mat.shader = ROAD
 	mat.set_shader_parameter(&"road_x", centre_x)
 	mat.set_shader_parameter(&"half_width", maxf(half_width, 0.1))
-	mat.set_shader_parameter(&"seed_uv", Vector2(fposmod(seed_value * 0.381966, 1.0),
-			fposmod(seed_value * 0.139621, 1.0)))
+	mat.set_shader_parameter(&"seed_uv", seed_uv(seed_value))
 	mat.set_shader_parameter(&"field", noise_tile())
 	var color := original.albedo_color.srgb_to_linear()
 	mat.set_shader_parameter(&"brightness", color.get_luminance())

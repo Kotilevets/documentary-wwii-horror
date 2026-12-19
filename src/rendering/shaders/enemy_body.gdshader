@@ -11,6 +11,9 @@ uniform float roughness_value : hint_range(0.0, 1.0) = 0.85;
 instance uniform float fabric = 0.0;
 instance uniform vec4 joint = vec4(0.0);
 instance uniform vec2 ankles = vec2(0.0);
+instance uniform float patrol_wetness = 0.0;
+instance uniform bool shepherd_hide = false;
+instance uniform vec2 paw_pose = vec2(0.0, -1.0);
 varying vec3 rest_position;
 varying vec3 rest_normal;
 
@@ -23,6 +26,20 @@ vec2 pitch(vec2 yz, float a) {
 void vertex() {
 	rest_position = VERTEX;
 	rest_normal = NORMAL;
+	if (shepherd_hide && paw_pose.y >= 0.0) {
+		// Gait swings the leg about its shoulder. Keep its toe offset in
+		// the walking direction, level the pad and reach the ground by
+		// extending the lower leg. The opposite diagonal clears the soil.
+		vec2 pad = vec2(-0.21, -0.018);
+		float y = VERTEX.y;
+		float level_pad = 1.0 - smoothstep(-0.17, -0.085, y);
+		VERTEX.yz = pad + pitch(VERTEX.yz - pad, -paw_pose.x * level_pad);
+		NORMAL.yz = pitch(NORMAL.yz, -paw_pose.x * level_pad);
+		float centre = (MODEL_MATRIX * vec4(0.0, pad, 1.0)).y;
+		float extend = feet_origin.y + paw_pose.y - centre;
+		vec3 up = vec3(0.0, MODEL_MATRIX[1].y, MODEL_MATRIX[2].y);
+		VERTEX += up * extend * (1.0 - smoothstep(-0.145, 0.21, y));
+	}
 	if (fabric == 3.0) {
 		// 125 mm ankle, 500 mm knee. Foot and thigh follow different
 		// rotations, but each hinge has exactly one transformed centre.
@@ -70,6 +87,29 @@ float grain(vec3 p) {
 	return fract((p.x + p.y) * p.z);
 }
 
+// Bind the clumps and wicking pattern to the resting cloth. Both leg
+// hinges and the fear distortion can move underneath the same pattern.
+float fibres_at(vec2 point) {
+	vec2 cell = floor(point);
+	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(point));
+	float a = grain(vec3(cell, 7.0));
+	float b = grain(vec3(cell + vec2(1.0, 0.0), 7.0));
+	float c = grain(vec3(cell + vec2(0.0, 1.0), 7.0));
+	float d = grain(vec3(cell + vec2(1.0), 7.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float dew(vec2 p, float span) {
+	vec2 cell = floor(p);
+	float seed = grain(vec3(cell, 16.0));
+	vec2 local = (fract(p) - vec2(0.28 + 0.44 * seed, 0.38 + 0.25 * grain(vec3(cell, 4.0))));
+	float d = length(local * vec2(1.0, 0.74));
+	float radius = 0.062 + 0.056 * seed;
+	float aa = max(0.012, span * 32.0);
+	float speck = 1.0 - smoothstep(radius - aa, radius + aa, d);
+	return speck * smoothstep(0.69, 0.95, seed) * (1.0 - smoothstep(0.0015, 0.0045, span));
+}
+
 void fragment() {
 	vec3 base = albedo * (1.0 + COLOR.r - COLOR.g);
 	float finish = roughness_value;
@@ -114,6 +154,60 @@ void fragment() {
 			float gain = 1.27 + 0.073*weave + detail*(0.30 * nap + 0.39 * fleck);
 			base *= gain + fold;
 			finish = 0.92;
+		}
+	}
+	if (shepherd_hide || patrol_wetness > 0.0) {
+		// Darken rough wool where it soaks through. Smooth leather,
+		// buttons and the helmet shed water in small highlights.
+		float wet = patrol_wetness;
+		float top = smoothstep(-0.49, 0.86, rest_normal.y);
+		float edge = 1.0 - clamp(abs(dot(VIEW, NORMAL)), 0.0, 1.0);
+		float rim = edge * edge;
+		vec2 cloth = vec2(p.x + p.z * 0.63, p.y - p.z * 0.51);
+		vec2 back = vec2(p.z - p.x * 0.41, p.y + p.x * 0.62);
+		float patchy = fibres_at(cloth * vec2(15.0, 8.0));
+		float run = fibres_at(back * vec2(91.0, 18.0) + patchy);
+		vec2 droplets = vec2(p.x + p.z * 0.51, p.y - p.z * 0.93);
+		droplets += 0.013 * vec2(patchy, run);
+		float bead = dew(droplets * 66.0 + vec2(31.3, 17.65), span);
+		if (shepherd_hide) {
+			// A coarser guard coat over short down. The small clusters
+			// sweep back on the spine and down towards the haunches.
+			float along = p.x + 0.72*p.y + 0.21*p.z;
+			float locks = fibres_at(vec2(along * 238.0 + 1.7 * patchy, p.z * 42.0 + 0.75 * run));
+			float tuft = (locks - 0.5) * (1.0 - smoothstep(0.002, 0.012, span));
+			float soaked = wet * (0.57 + 0.29 * top + 0.23 * patchy);
+			if (COLOR.b > 0.5) {
+				// Wet nose, eyes and the tiny catchlight in each iris.
+				finish = COLOR.b > 0.7 ? 0.16 : 0.35;
+				if (COLOR.b > 0.95) { base = vec3(0.54); }
+			} else {
+				base *= 1.18 + 0.61 * tuft + 0.36 * nap * detail + 0.24 * (run - 0.5);
+				base *= 1.0 - soaked * (0.43 + 0.29 * tuft);
+				base += vec3(0.005 + 0.027 * rim + 0.046 * top * max(0.0, tuft) + 0.27 * bead) * soaked;
+				finish = 0.91 - soaked * (0.29 + 0.21 * tuft + 0.23 * bead);
+			}
+		} else {
+			bool hard = COLOR.b > 0.88 || fabric == 6.0;
+			bool hide = (fabric == 4.0 && p.y < -0.240) || (fabric == 3.0 && p.y < 0.11) ||
+					(fabric == 2.0 && p.y >= 0.043 && p.y <= 0.091);
+			float front = 0.76 - 0.34 * top + 0.40 * (patchy - 0.5) + 0.16 * (run - 0.5);
+			if (fabric == 2.0) { front -= 0.22 * smoothstep(0.28, 0.48, p.y); }
+			if (fabric == 4.0) { front -= 0.16 * smoothstep(0.16, 0.29, p.y); }
+			float soaked = mix(wet, smoothstep(max(0.0, front - 0.16), max(0.2, front + 0.16), wet), 0.69);
+			float film = hard || hide ? smoothstep(0.0, 0.54, wet) : soaked;
+			float gloss = hard ? 0.067 : (hide ? 0.044 : 0.022);
+			float drops = bead * (0.35 + 0.65 * top) * (hard || hide ? 0.38 : 0.19);
+			base *= 1.0 - film * (hard ? 0.13 : (hide ? 0.31 : 0.49));
+			base += vec3(film * (drops + gloss * rim * (0.61 + 0.78 * run)));
+			finish = mix(finish, (hard ? 0.19 : (hide ? 0.27 : 0.54)) + 0.1 * (run - 0.5), film);
+			finish -= bead * film * 0.12;
+			// Creased, waxed boot leather reflects a broad patch of sky.
+			// An unbroken mirror stripe hides the heel and its stitching.
+			if (fabric == 3.0 && hide) {
+				finish = mix(finish, 0.44 + 0.14 * (run - 0.5) - 0.09 * bead, film);
+				SPECULAR = 0.5 - 0.21 * film;
+			}
 		}
 	}
 	ALBEDO = base;

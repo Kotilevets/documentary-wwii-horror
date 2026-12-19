@@ -3,6 +3,7 @@ extends RefCounted
 ## wheel hollows as road_wear.gdshader, without a GPU readback or a second
 ## noise generator. Only sampled on a real footfall.
 const Wear := preload("res://src/rendering/road_wear.gd")
+const Eaves := preload("res://src/rendering/eaves.gd")
 var _seed: Vector2
 var _centre: Vector2
 var _extent: Vector2
@@ -11,16 +12,29 @@ var _lines: Array[Vector2] = []
 var _lengths: Array[float] = []
 
 
-func bind(road: CSGBox3D, material: ShaderMaterial, eaves: Node3D) -> void:
-	_seed = material.get_shader_parameter("seed_uv") * Wear.SIDE
+func bind(level: LevelBase) -> void:
+	var road := level.get_node("Road") as CSGBox3D
+	Wear.noise_tile()
+	_seed = Wear.seed_uv(Wear.VILLAGE_SEED) * Wear.SIDE
 	_centre = Vector2(road.global_position.x, road.global_position.z)
 	_extent = Vector2(road.size.x, road.size.z) * 0.5
 	_top = road.global_position.y + 0.5 * road.size.y
-	for roof in eaves.get_children():
-		for channel: MeshInstance3D in roof.get_children():
-			var at := channel.global_position
-			_lines.append(Vector2(at.x, at.z))
-			_lengths.append((channel.mesh as PlaneMesh).size.y)
+	Eaves.each_roof(level, _line)
+
+
+func _line(_label: StringName, centre: Vector3, reach: float, length: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		_lines.append(Vector2(centre.x + side * (reach + Eaves.LIP + Eaves.RUNOFF), centre.z))
+		_lengths.append(length + Eaves.APRON)
+
+
+static func rain_at(seconds: float) -> float:
+	var wave := sin(0.076 * seconds + 0.21) + 0.25 * sin(0.19 * seconds + 0.4)
+	return smoothstep(-1.0, 0.88, wave)
+
+
+static func water_at(seconds: float) -> float:
+	return 0.54 + 0.43 * smoothstep(-0.88, 0.9, sin(0.076 * seconds - 0.32))
 
 
 ## x is the rendered surface height, y the amount of open water underfoot.

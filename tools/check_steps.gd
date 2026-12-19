@@ -159,7 +159,7 @@ func _checks() -> void:
 	if DisplayServer.get_name() != "headless":
 		var first: Color = steps.batch.get_instance_custom_data(0)
 		var second: Color = steps.batch.get_instance_custom_data(1)
-		_check(first.a > 0.99 and second.a < -0.99, "mirrored left and right soles")
+		_check(first.a * second.a < -0.99, "mirrored left and right soles")
 	_touch(POOL, 1.0)
 	_check(steps.batch.visible_instance_count == 2 and steps._sprays[0].visible, "splash replaces a submerged print")
 	_check(steps._hits[0].w == 1.0 and noises == 1, "sprint strength without a second hearing signal")

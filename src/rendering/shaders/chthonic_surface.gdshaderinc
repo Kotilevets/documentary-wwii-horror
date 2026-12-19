@@ -5,6 +5,7 @@
 
 instance uniform float role = 0.0;
 instance uniform vec4 secondary = vec4(0.0);
+instance uniform float patrol_wetness = 0.0;
 uniform sampler2D bind_map : filter_nearest, repeat_disable;
 uniform sampler2D field : filter_linear_mipmap, repeat_enable;
 varying vec3 bind_point;

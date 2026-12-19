@@ -25,7 +25,7 @@ void fragment() {
 	float low = 1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0);
 	float sky = (0.18 + low * 0.42) * (0.24 + 0.76 * tint.r) + (clay.r - 0.5) * 0.046;
 	float grit = mix(0.083, 0.044, water) * (0.63 + fleck.b + 0.28 * clay.r);
-	if (pond > 0.0 && step_a.w + step_b.w + step_c.w > 0.0) {
+	if (pond > 0.0 && active_rings()) {
 		vec3 hit = boot_rings(ground);
 		sky += hit.z * 0.18 + 0.31 * dot(hit.xy, (mat3(INV_VIEW_MATRIX) * VIEW).xz);
 		NORMAL = normalize(NORMAL + (mat3(VIEW_MATRIX) * vec3(hit.x, 0.0, hit.y)) * pond * 0.34);

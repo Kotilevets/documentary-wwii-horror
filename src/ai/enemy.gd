@@ -102,6 +102,9 @@ var _search_time := 0.0
 ## Heading the search looks around (towards where the boy was lost).
 var _search_yaw := 0.0
 var _attention: Attention
+## An optional ground observation supplied by the village, never a target.
+var read_ground: Callable
+var studying := Vector3.INF
 var _chase_sighting := Vector3.INF
 var _call_cooldown := 0.0
 var _watch_left := 0.0
@@ -415,7 +418,8 @@ func _physics_process(delta: float) -> void:
 		suspicion = maxf(suspicion - 0.12 * delta, 0.0)
 	_feed_panic(p, sees, delta)
 	if not _inspect(noticed, delta):
-		_relax_torch(delta)
+		if not studying.is_finite():
+			_relax_torch(delta)
 		_update_state(p, sees, delta)
 	if _attention and not _caught:
 		_attention.pose(self)
@@ -451,6 +455,14 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 					_watch_direction(delta)
 					return
 				_watch_left = 0.0
+			if read_ground.is_valid():
+				studying = read_ground.call()
+				if studying.is_finite():
+					var to := studying - global_position
+					rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), minf(1.0, 5.0 * delta))
+					_aim_torch(studying, delta)
+					_apply_gravity_only(delta)
+					return
 			if not _script_route.is_empty():
 				if _move_towards(_script_route[0], walk_speed, delta):
 					_script_route.pop_front()
@@ -553,6 +565,7 @@ func _call_patrol(sighting: Vector3) -> void:
 	var to := sighting - other.global_position
 	other._watch_yaw = atan2(-to.x, -to.z) if Vector2(to.x, to.z).length() > 0.1 else other.rotation.y
 	other._watch_length = other._listen_rng.randf_range(WATCH_MIN, WATCH_MAX)
+	other.studying = Vector3.INF
 	other._watch_left = other._watch_length
 	other._attention.cover(other, rotation.y)
 	other._call_cooldown = CALL_COOLDOWN
@@ -864,6 +877,7 @@ func _face_captive(delta: float) -> void:
 
 
 func _set_state(s: State) -> void:
+	studying = Vector3.INF
 	if s != State.PATROL and state == State.PATROL:
 		noticed_how = _cause
 		var boy := Stealth.player

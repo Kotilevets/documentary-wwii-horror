@@ -1,8 +1,17 @@
-// The three most recent contacts fit one second even at a run.
+// Three player contacts and five separate contacts for nearby patrols.
 // World XZ, age in seconds and impact energy, shared by ruts and drip lines.
 uniform vec4 step_a = vec4(0.0);
 uniform vec4 step_b = vec4(0.0);
 uniform vec4 step_c = vec4(0.0);
+uniform vec4 step_d = vec4(0.0);
+uniform vec4 step_e = vec4(0.0);
+uniform vec4 step_f = vec4(0.0);
+uniform vec4 step_g = vec4(0.0);
+uniform vec4 step_h = vec4(0.0);
+
+bool active_rings() {
+	return step_a.w + step_b.w + step_c.w + step_d.w + step_e.w + step_f.w + step_g.w + step_h.w > 0.0;
+}
 
 vec3 bow_wave(vec2 p, vec4 hit) {
 	vec2 d = p - hit.xy;
@@ -19,5 +28,7 @@ vec3 bow_wave(vec2 p, vec4 hit) {
 }
 
 vec3 boot_rings(vec2 p) {
-	return bow_wave(p, step_a) + bow_wave(p, step_b) + bow_wave(p, step_c);
+	return bow_wave(p, step_a) + bow_wave(p, step_b) + bow_wave(p, step_c)
+			+ bow_wave(p, step_d) + bow_wave(p, step_e) + bow_wave(p, step_f)
+			+ bow_wave(p, step_g) + bow_wave(p, step_h);
 }

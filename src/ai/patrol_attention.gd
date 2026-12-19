@@ -41,6 +41,10 @@ func sight(point: Vector3) -> void:
 	_look_left = 0.0
 
 
+func occupied() -> bool:
+	return tracking() or _look_left > 0.0
+
+
 func tracking() -> bool:
 	return _sight_left > 0.0
 
@@ -138,6 +142,8 @@ func pose(man: Enemy) -> void:
 		_at(man, man.last_known + Vector3.UP * 0.74)
 	elif _look_left > 0.0 and man.state != Enemy.State.ALERT:
 		_at(man, _sound + Vector3.UP * 0.68, 0.38 if _muffled else 1.0)
+	elif man.studying.is_finite():
+		_at(man, man.studying)
 	elif man.state == Enemy.State.SEARCH and _span > 0.0:
 		man.gait.look_towards(angle_difference(man.rotation.y, aim(man, 0.21)), -0.13)
 	elif man._watch_left > 0.0:

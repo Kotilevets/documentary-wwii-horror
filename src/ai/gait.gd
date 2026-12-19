@@ -184,6 +184,13 @@ func _pose(p: Dictionary, run_k := 0.0) -> void:
 		if _patrol != null:
 			# As the forearms fold up, the elbows drive farther back.
 			angle -= minf(swing, run_k * 0.296 + 0.044)
+		if body == Body.DOG and l["node"] is MeshInstance3D:
+			# The leading diagonal plants at each whole phase. Only the
+			# returning pair lifts. The pad is levelled by the fur shader.
+			var swing_phase := maxf(0.0, -sin(_phase * PI) * float(l["sign"]))
+			var lift := lerpf(0.055, 0.102, run_k) * swing_phase * swing_phase
+			lift *= clampf(swing / DOG["swing"][0], 0.0, 1.0)
+			(l["node"] as MeshInstance3D).set_instance_shader_parameter(&"paw_pose", Vector2(angle, lift))
 		var pivot: Vector3 = l["pivot"]
 		(l["node"] as Node3D).transform = Transform3D(Basis(Vector3.RIGHT, angle), pivot) \
 				* Transform3D(Basis(), -pivot) * (l["rest"] as Transform3D)

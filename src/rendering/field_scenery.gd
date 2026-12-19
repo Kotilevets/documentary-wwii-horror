@@ -200,7 +200,7 @@ func _prepare_road() -> void:
 		return
 	var main := _lanes[0]
 	_track = RoadWear.make(main.material as StandardMaterial3D, main.position.x,
-			main.size.x * 0.5, 11.0 + _act * 7.0)
+			main.size.x * 0.5, RoadWear.VILLAGE_SEED + _act * 7.0)
 	if _trail != null:
 		# Two stacked surfaces share the same world-space map. The worn
 		# centre follows the footpath while the broad ruts return at the gate.

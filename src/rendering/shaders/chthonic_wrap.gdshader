@@ -28,6 +28,9 @@ void fragment() {
 	// This is the original red armband, the only stencil-marked surface.
 	ALBEDO = mix(vec3(0.83, 0.009, 0.014), vec3(0.94, 0.041, 0.039), worn) * fold * (1.0-0.19*wet);
 	ROUGHNESS = 0.92 - 0.38*wet + 0.03*worn;
+	float damp = patrol_wetness * (0.68 + 0.32 * wash.b);
+	ALBEDO *= 1.0 - 0.26 * damp;
+	ROUGHNESS -= 0.23 * damp;
 	EMISSION = vec3(0.068, 0.0007, 0.001) * fold;
 }
 

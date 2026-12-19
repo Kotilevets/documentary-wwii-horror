@@ -2,6 +2,7 @@ extends Node3D
 ## First village only. A light shower builds and recedes. The road retains
 ## water longer than the air. All motion uses FieldScenery's paused clock.
 const Eaves := preload("res://src/rendering/eaves.gd")
+const Ground := preload("res://src/rendering/step_surface.gd")
 const RainMix := preload("res://src/audio/rain_mix.gd")
 const Wear := preload("res://src/rendering/road_wear.gd")
 const RAIN := preload("res://src/rendering/shaders/rainfall.gdshader")
@@ -100,9 +101,8 @@ func advance(seconds: float) -> void:
 	var dt := maxf(0.0, seconds - _time)
 	_time = seconds
 	# Different periods keep gusts and rainfall from moving in lockstep.
-	var wave := sin(0.076 * seconds + 0.21) + 0.25 * sin(0.19 * seconds + 0.4)
-	intensity = smoothstep(-1.0, 0.88, wave) if _enabled else 0.0
-	wetness = 0.54 + 0.43 * smoothstep(-0.88, 0.9, sin(0.076 * seconds - 0.32)) if _enabled else 0.0
+	intensity = Ground.rain_at(seconds) if _enabled else 0.0
+	wetness = Ground.water_at(seconds) if _enabled else 0.0
 	var gust := 1.56 + 0.71 * sin(0.63 * seconds) + 0.28 * sin(1.65 * seconds)
 	wind = Vector2(gust, -0.36 * gust + 0.37 * sin(0.47 * seconds))
 	var fall := intensity if _moving else 0.0

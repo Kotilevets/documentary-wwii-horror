@@ -15,6 +15,7 @@ var _opening := 0.0
 
 
 func _start_story(full: bool) -> void:
+	preload("res://src/ai/village_trail.gd").new().attach(self)
 	# The kicked-in leaf hides the threshold from the cellar. Frame the
 	# soldier's second stop past the leaf, without tracking or forcing a turn.
 	if invasion.look_back_point != null:

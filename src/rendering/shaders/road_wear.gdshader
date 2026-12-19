@@ -211,7 +211,7 @@ void fragment() {
 			waves = slope * 0.112;
 			silver += 0.22 * dot(eye, slope) + 0.074 * (a.z + b.z) * fade;
 		}
-		if (water > 0.0 && span < 0.044 && step_a.w + step_b.w + step_c.w > 0.0) {
+		if (water > 0.0 && span < 0.044 && active_rings()) {
 			vec3 hit = boot_rings(p) * (1.0 - smoothstep(0.012, 0.044, span));
 			waves += hit.xy * 0.34;
 			silver += hit.z * 0.18 + 0.31 * dot(hit.xy, (mat3(INV_VIEW_MATRIX) * VIEW).xz);
