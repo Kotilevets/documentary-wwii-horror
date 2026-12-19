@@ -15,6 +15,8 @@ signal stepped(at: Vector3, on_boards: bool)
 enum Body { HUMAN, DOG }
 const PatrolStride := preload("res://src/ai/patrol_stride.gd")
 var _patrol: PatrolStride
+var _look_goal := Vector2.ZERO
+var _look := Vector2.ZERO
 
 ## Footfalls farther than this from the boy are not played (saves players;
 ## they would be inaudible anyway).
@@ -60,6 +62,8 @@ func setup(host: Node3D, visual: Node3D, kind: Body, walk: float, run: float) ->
 	_visual_rest = visual.position
 	_limbs.clear()
 	_patrol = null
+	_look_goal = Vector2.ZERO
+	_look = Vector2.ZERO
 	if kind == Body.HUMAN:
 		if visual.has_node("Coat") and not visual.has_node("Shell") and visual.has_node("LegL") \
 				and visual.has_node("LegR") and visual.has_node("ArmL") and visual.has_node("ArmR"):
@@ -103,6 +107,34 @@ func cycle_fraction() -> float:
 	return fposmod(_phase, 2.0) * 0.5
 
 
+## Desired visual bearing relative to the body, in radians. A positive yaw
+## turns left, a positive pitch raises the chin. Leave sight and aim to Enemy.
+func look_towards(yaw: float, pitch: float) -> void:
+	if _patrol == null:
+		return
+	_look_goal = Vector2(clampf(yaw, deg_to_rad(-55), deg_to_rad(55)),
+			clampf(pitch, deg_to_rad(-27), deg_to_rad(19)))
+
+
+## Both the ordinary uniform and the alternate rig use the same timed turn.
+func look_angles() -> Vector2:
+	return _look
+
+
+func _turn_head(delta: float, reset := false) -> void:
+	if reset or GameState.flag("reduce_motion") or (_host is Enemy and (_host as Enemy).passive):
+		_look_goal = Vector2.ZERO
+		_look = Vector2.ZERO
+	else:
+		# Limit travel after a sudden noise, then ease into the final pose.
+		var error := _look_goal - _look
+		var step := error * (1.0 - exp(-16.0 * delta))
+		_look += step.limit_length(4.0 * delta)
+		if _look.distance_squared_to(_look_goal) < 0.0000001:
+			_look = _look_goal
+	_patrol.face(_look)
+
+
 func _params() -> Dictionary:
 	return HUMAN if body == Body.HUMAN else DOG
 
@@ -114,10 +146,14 @@ func _physics_process(delta: float) -> void:
 	if not _has_last:
 		_last = pos
 		_has_last = true
+		if _patrol != null:
+			_turn_head(delta)
 		return
 	var d := Vector2(pos.x - _last.x, pos.z - _last.z).length()
 	_last = pos
 	if d > TELEPORT:
+		if _patrol != null:
+			_turn_head(delta, true)
 		return
 	speed = lerpf(speed, d / delta, clampf(delta * 10.0, 0.0, 1.0))
 	var p := _params()
@@ -130,8 +166,10 @@ func _physics_process(delta: float) -> void:
 	if walking and floori(_phase) != before:
 		_footfall(pos, run_k)
 	_pose(p, run_k)
-	if _patrol != null and _rested:
-		_patrol.breathe(delta)
+	if _patrol != null:
+		if _rested:
+			_patrol.breathe(delta)
+		_turn_head(delta)
 
 
 ## Legs apart at each footfall, passing each other between them; the body

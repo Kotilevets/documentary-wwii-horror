@@ -15,6 +15,7 @@ enum State { PATROL, SUSPICIOUS, SEARCH, ALERT }
 ## OFFICER: field cap, no helmet, no mask (Act III, the GFP investigator).
 enum Kind { SOLDIER, FELDGENDARM, POLIZEI, OFFICER }
 
+const Attention := preload("res://src/ai/patrol_attention.gd")
 const SUSPICIOUS_AT := 0.35
 ## Where the boy was lost: an obvious hiding place this close is looked into.
 const REDIRECT_RADIUS := 3.5
@@ -100,6 +101,7 @@ var _path_i := 0
 var _search_time := 0.0
 ## Heading the search looks around (towards where the boy was lost).
 var _search_yaw := 0.0
+var _attention: Attention
 var _chase_sighting := Vector3.INF
 var _call_cooldown := 0.0
 var _watch_left := 0.0
@@ -185,6 +187,7 @@ func _ready() -> void:
 	gait.name = "Gait"
 	add_child(gait)
 	if _gait_body() == Gait.Body.HUMAN:
+		_attention = Attention.new()
 		preload("res://src/rendering/figure_mesh.gd").fit(visual, kind)
 	gait.setup(self, visual, _gait_body(), walk_speed, chase_speed)
 	for n in visual.find_children("*", "GeometryInstance3D", true, false):
@@ -353,6 +356,9 @@ func _on_gave_up() -> void:
 ## Back to calm patrol: after a staged scene (Act III: the boy has been
 ## released, the one who caught him forgets about him).
 func stand_down() -> void:
+	if _attention:
+		_attention.clear()
+		gait.look_towards(0.0, 0.0)
 	_caught = false
 	_chase_sighting = Vector3.INF
 	_call_cooldown = 0.0
@@ -380,7 +386,11 @@ func _physics_process(delta: float) -> void:
 	if _caught:
 		_face_captive(delta)
 	if _caught or passive:
+		if _attention:
+			gait.look_towards(0.0, 0.0)
 		return
+	if _attention:
+		_attention.tick(delta)
 	_speak(delta)
 	var p := Stealth.player as Player
 	var sees := p != null and can_see(p)
@@ -399,13 +409,16 @@ func _physics_process(delta: float) -> void:
 		suspicion = minf(suspicion + rate * delta, 1.0)
 		_cause = "seen"
 		last_known = p.global_position
+		if _attention:
+			_attention.sight(p.head.global_position)
 	elif state == State.PATROL:
 		suspicion = maxf(suspicion - 0.12 * delta, 0.0)
 	_feed_panic(p, sees, delta)
-	if _inspect(noticed, delta):
-		return
-	_relax_torch(delta)
-	_update_state(p, sees, delta)
+	if not _inspect(noticed, delta):
+		_relax_torch(delta)
+		_update_state(p, sees, delta)
+	if _attention and not _caught:
+		_attention.pose(self)
 
 
 func _feed_panic(p: Player, sees: bool, delta: float) -> void:
@@ -461,6 +474,8 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 		State.SEARCH:
 			_search_time -= delta
 			var want := _search_yaw + 0.8 * sin(_search_time * 1.5)
+			if _attention and not has_script_route() and not searches_hiding_spots:
+				want = _attention.aim(self, 0.0)
 			rotation.y = lerp_angle(rotation.y, want, minf(1.0, 4.0 * delta))
 			_apply_gravity_only(delta)
 			if _search_time <= 0.0:
@@ -539,6 +554,7 @@ func _call_patrol(sighting: Vector3) -> void:
 	other._watch_yaw = atan2(-to.x, -to.z) if Vector2(to.x, to.z).length() > 0.1 else other.rotation.y
 	other._watch_length = other._listen_rng.randf_range(WATCH_MIN, WATCH_MAX)
 	other._watch_left = other._watch_length
+	other._attention.cover(other, rotation.y)
 	other._call_cooldown = CALL_COOLDOWN
 	_call_cooldown = CALL_COOLDOWN
 	# Only audible to the player. No Stealth noise, alarm or hiding-spot check.
@@ -546,11 +562,10 @@ func _call_patrol(sighting: Vector3) -> void:
 	Sfx.play_at("enemy_pivot", other.global_position + Vector3.UP * 0.1)
 
 
-## Stay on the same waypoint. Turn first, then scan across the bearing.
+## Stay on the same waypoint. Face the sighting first, then cover a flank.
 func _watch_direction(delta: float) -> void:
 	_watch_left = maxf(0.0, _watch_left - delta)
-	var sweep := maxf(0.0, _watch_length - _watch_left - 0.4) / (_watch_length - 0.4)
-	var want := _watch_yaw + 0.5 * sin(sweep * TAU)
+	var want := _attention.covering(self, 0.0)
 	rotation.y = lerp_angle(rotation.y, want, minf(1.0, HEEL_TURN * delta))
 	_apply_gravity_only(delta)
 
@@ -562,6 +577,8 @@ func _begin_search(time: float) -> void:
 	var to := last_known - global_position
 	to.y = 0.0
 	_search_yaw = atan2(-to.x, -to.z) if to.length() > 0.5 else rotation.y
+	if _attention and not has_script_route() and not searches_hiding_spots:
+		_attention.begin(self, _search_yaw, time)
 	_set_state(State.SEARCH)
 
 
@@ -763,14 +780,26 @@ func _on_noise(noise_pos: Vector3, loudness: float, source: Node) -> void:
 	if radius <= 0.0 or dist > radius:
 		return
 	suspicion = minf(suspicion + (1.0 - dist / radius) * loudness * 0.9, 1.0)
-	_cause = "heard" if source is Player else "noise"
-	last_known = noise_pos
+	# A footfall cannot erase a fresh sighting. Muffled sounds still add
+	# suspicion, but never redirect a human already following clear evidence.
+	var clear_action := source is Player and Stealth.noise_is_action and state != State.ALERT and not walled
+	var confirmed := false
+	var keep_goal := false
+	if _attention:
+		var repeatable := state == State.SEARCH and source is Player and not Stealth.noise_is_action \
+				and not is_inspecting() and not searches_hiding_spots and not has_script_route() \
+				and _target_spot == null and _rounding_spot == null
+		confirmed = _attention.hear(noise_pos, walled, repeatable, clear_action)
+		keep_goal = _attention.tracking() or (walled and state != State.PATROL)
+	if not keep_goal:
+		_cause = "heard" if source is Player else "noise"
+		last_known = noise_pos
 	# Going round to the spot the boy is heard from: its stand point stays the
 	# goal (the nearest navmesh point to the boy is behind the wall).
 	if _rounding_spot != null and source is Player and (source as Player).current_hide_spot == _rounding_spot:
 		last_known = _rounding_spot.stand_point()
 	# A door, a lid, hay heard plainly (no wall between): he comes to look.
-	if source is Player and Stealth.noise_is_action and state != State.ALERT and not walled:
+	if clear_action or confirmed:
 		suspicion = maxf(suspicion, SUSPICIOUS_AT)
 		if state == State.PATROL or state == State.SEARCH:
 			_set_state(State.SUSPICIOUS)
@@ -846,6 +875,8 @@ func _set_state(s: State) -> void:
 	# 1.0: ALERT and its run come next frame).
 	var went_to_look := s == State.SUSPICIOUS and state == State.PATROL and suspicion < 1.0
 	if s != state:
+		if _attention and s == State.PATROL:
+			_attention.clear()
 		_chase_sighting = Vector3.INF
 		_watch_left = 0.0
 		_listen_left = 0.0

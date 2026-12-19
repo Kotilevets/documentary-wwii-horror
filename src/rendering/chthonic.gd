@@ -84,6 +84,10 @@ func _prepare(model: Node3D, motions: AnimationLibrary) -> bool:
 		body.set_surface_override_material(i, _surfaces[i])
 	body.extra_cull_margin = 1.8
 	body.set_instance_shader_parameter("role", float(host.kind))
+	var neck := preload("res://src/ai/patrol_neck.gd").new()
+	neck.name = "PatrolNeck"
+	neck.gait = host.gait
+	sk.add_child(neck)
 	player = AnimationPlayer.new()
 	player.name = "AnimationPlayer"
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL

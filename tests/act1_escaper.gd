@@ -430,7 +430,11 @@ func escape_plan() -> Array[Dictionary]:
 	if goal == Vector3.INF:
 		events.append("no place in the forest")
 		return []
-	return make_plan([goal], float(level.get("forest_calm_needed")) + 1.0)
+	# Follow the north wall to the west before committing to the field.
+	# Stopping in the open on the handler's road leaves no reachable cover
+	# when he turns. All legs still pass the ordinary danger scan.
+	var verge := Vector3(-16.0, 0, IZBA.position.y - 2.0)
+	return make_plan([verge, goal], float(level.get("forest_calm_needed")) + 1.0)
 
 
 ## From where he is through `points` in turn, staying `hold` at the last.

@@ -27,6 +27,7 @@ case "${1:-all}" in
   all|smoke|source)
     run media res://tests/media_wiring.tscn
     run forms res://tests/chthonic_wiring.tscn
+    run patrol res://tools/check_search.tscn
     run release --verbose res://tools/check_release.tscn
     run flow res://tests/flow_runner.tscn
     if [[ "${1:-all}" != source ]]; then

@@ -15,6 +15,10 @@ var _legs: Array[MeshInstance3D] = []
 var _rest: Array[Transform3D] = []
 var _chest: Array[Node3D] = []
 var _centres: Array[Transform3D] = []
+var _head: Array[Node3D] = []
+var _fittings: Array[Transform3D] = []
+var _pivot := Vector3.ZERO
+var _carry := Transform3D.IDENTITY
 
 
 func bind(visual: Node3D) -> void:
@@ -31,11 +35,28 @@ func bind(visual: Node3D) -> void:
 	for sleeve in _shoulders:
 		_shoulder_y.append(sleeve.position.y)
 	_breath = fposmod(visual.global_position.x * 2.3 + visual.global_position.z, TAU)
-	for key in ["Coat", "Gorget", "Head", "Helmet", "Cap", "PlasterMask"]:
+	for key in ["Coat", "Gorget"]:
 		var piece := visual.get_node_or_null(NodePath(key)) as Node3D
 		if piece != null:
 			_chest.append(piece)
 			_centres.append(piece.transform)
+	for key in ["Head", "Helmet", "Cap", "PlasterMask"]:
+		var piece := visual.get_node_or_null(NodePath(key)) as Node3D
+		if piece != null:
+			_head.append(piece)
+			_fittings.append(piece.transform)
+			if key == "Head":
+				_pivot = piece.position
+
+
+## Rotate about the skull centre. All fittings, including the reversed
+## police mask, retain their rest offset from the face. Always compose from
+## the current stride or breathing pose so a held gaze cannot accumulate.
+func face(angles: Vector2) -> void:
+	var turn := Basis(Vector3.UP, angles.x) * Basis(Vector3.RIGHT, angles.y)
+	var frame := _carry * Transform3D(turn, _pivot - turn * _pivot)
+	for i in _head.size():
+		_head[i].transform = frame * _fittings[i]
 
 
 ## Quiet sentries breathe independently. Use rest positions to avoid drift.
@@ -43,7 +64,8 @@ func breathe(delta: float) -> void:
 	_breath = fposmod(_breath + delta * 1.54, TAU)
 	var rise := 0.0 if GameState.flag("reduce_motion") else 0.003 * sin(_breath)
 	for i in _chest.size():
-		_chest[i].position.y = _centres[i].origin.y + rise * (0.6 if i >= 2 else 1.0)
+		_chest[i].position.y = _centres[i].origin.y + rise
+	_carry = Transform3D(Basis.IDENTITY, Vector3.UP * (0.6 * rise))
 	for i in _shoulders.size():
 		_shoulders[i].position.y = _shoulder_y[i] + rise
 
@@ -88,6 +110,7 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 		_coat.set_instance_shader_parameter(&"ankles", Vector2.ZERO)
 		for i in _chest.size():
 			_chest[i].transform = _centres[i]
+		_carry = Transform3D.IDENTITY
 		return
 	var quiet := GameState.flag("reduce_motion")
 	var wave := cos(TAU * phase)
@@ -135,7 +158,8 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 		_arms[i].position += shift
 		if i == 0 and _band:
 			_band.position += shift
+	var chest := Transform3D(shoulders, pivot - shoulders * pivot)
 	for i in _chest.size():
-		var head := i >= 2
-		var turn := Basis(Vector3.UP, yaw * (0.19 if head else 1.0)) * Basis(Vector3.RIGHT, -lean)
-		_chest[i].transform = Transform3D(turn, pivot - turn * pivot) * _centres[i]
+		_chest[i].transform = chest * _centres[i]
+	var turn_head := Basis(Vector3.UP, yaw * 0.19) * Basis(Vector3.RIGHT, -lean)
+	_carry = Transform3D(turn_head, pivot - turn_head * pivot)
