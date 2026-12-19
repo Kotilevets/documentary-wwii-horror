@@ -13,6 +13,8 @@ extends Node
 signal stepped(at: Vector3, on_boards: bool)
 
 enum Body { HUMAN, DOG }
+const PatrolStride := preload("res://src/ai/patrol_stride.gd")
+var _patrol: PatrolStride
 
 ## Footfalls farther than this from the boy are not played (saves players;
 ## they would be inaudible anyway).
@@ -57,9 +59,15 @@ func setup(host: Node3D, visual: Node3D, kind: Body, walk: float, run: float) ->
 	run_speed = maxf(run, walk + 0.1)
 	_visual_rest = visual.position
 	_limbs.clear()
+	_patrol = null
 	if kind == Body.HUMAN:
-		_limb("LegL", 1.0, 1.0)
-		_limb("LegR", -1.0, 1.0)
+		if visual.has_node("Coat") and not visual.has_node("Shell") and visual.has_node("LegL") \
+				and visual.has_node("LegR") and visual.has_node("ArmL") and visual.has_node("ArmR"):
+			_patrol = PatrolStride.new()
+			_patrol.bind(visual)
+		else:
+			_limb("LegL", 1.0, 1.0)
+			_limb("LegR", -1.0, 1.0)
 		_limb("ArmL", -1.0, HUMAN["arm"])
 		_limb("ArmR", 1.0, HUMAN["arm"])
 		# The armband is sewn on the left sleeve: it swings with that arm.
@@ -121,24 +129,39 @@ func _physics_process(delta: float) -> void:
 	_phase += d / lerpf(p["stride"][0], p["stride"][1], run_k)
 	if walking and floori(_phase) != before:
 		_footfall(pos, run_k)
-	_pose(p)
+	_pose(p, run_k)
+	if _patrol != null and _rested:
+		_patrol.breathe(delta)
 
 
 ## Legs apart at each footfall, passing each other between them; the body
 ## lowest on the footfall.
-func _pose(p: Dictionary) -> void:
+func _pose(p: Dictionary, run_k := 0.0) -> void:
 	if swing == 0.0 and _rested:
 		return
 	_rested = swing == 0.0
 	var c := cos(_phase * PI)
 	for l in _limbs:
 		var angle: float = swing * float(l["sign"]) * float(l["scale"]) * c
+		if _patrol != null:
+			# As the forearms fold up, the elbows drive farther back.
+			angle -= minf(swing, run_k * 0.296 + 0.044)
 		var pivot: Vector3 = l["pivot"]
 		(l["node"] as Node3D).transform = Transform3D(Basis(Vector3.RIGHT, angle), pivot) \
 				* Transform3D(Basis(), -pivot) * (l["rest"] as Transform3D)
 	var swing_max: float = p["swing"][1]
 	var bob: float = lerpf(p["bob"][0], p["bob"][1], clampf(swing / swing_max, 0.0, 1.0))
-	_visual.position = _visual_rest + Vector3.UP * bob * (1.0 - absf(c)) * signf(swing)
+	if _patrol != null:
+		var target := lerpf(p["swing"][0], p["swing"][1], run_k)
+		var weight := clampf(swing / target, 0.0, 1.0)
+		bob *= (1.0 - c * c) * weight
+		if GameState.flag("reduce_motion"):
+			bob *= 0.35
+		_patrol.pose(cycle_fraction(), lerpf(p["stride"][0], p["stride"][1], run_k),
+				run_k, swing, weight, bob)
+	else:
+		bob *= (1.0 - absf(c)) * signf(swing)
+	_visual.position = _visual_rest + Vector3.UP * bob
 
 
 func _footfall(at: Vector3, run_k: float) -> void:

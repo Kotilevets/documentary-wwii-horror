@@ -111,19 +111,7 @@ func _plate(mesh: Mesh, pos: Vector3, rot: Vector3, mat: Material) -> void:
 	_spin.append(Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)))
 
 
-func _oval(span: Vector3) -> SphereMesh:
-	var shape := SphereMesh.new()
-	shape.radius = span.x * 0.5
-	shape.height = span.y
-	shape.radial_segments = 12
-	shape.rings = 6
-	return shape
-
-
-func _feature(span: Vector3, pos: Vector3, tilt: float, mat: Material) -> void:
-	var mi := _piece(_oval(span), pos, Vector3(0, 0, tilt), mat)
-	mi.scale.z = span.z / span.x
-	_face.append(mi)
+## Eyelids, brows and lips now belong to the continuous head surface.
 
 
 ## Bent wire from one hinge to the other, plus the two temple arms. Batch
@@ -164,21 +152,11 @@ func _spectacles() -> ArrayMesh:
 	return st.commit()
 
 
-## The ordinary face, there all along under the shell.
+## The wire frame is the only separate feature beneath the shell.
 func _build_face() -> void:
-	var dark := _material(0.08, 0.6)
-	var skin_shadow := _material(0.3, 0.8)
-	var metal := _material(0.55, 0.3)
-	for side in [-1.0, 1.0]:
-		var s := side as float
-		_feature(Vector3(0.029, 0.008, 0.009), Vector3(0.042 * s, 1.648, -0.102), -0.06 * s, dark)
-		_feature(Vector3(0.031, 0.008, 0.009), Vector3(0.042 * s, 1.635, -0.108), -0.13 * s, skin_shadow)
-		_feature(Vector3(0.043, 0.007, 0.011), Vector3(0.044 * s, 1.672, -0.105), -0.21 * s, dark)
-		_feature(Vector3(0.021, 0.051, 0.033), Vector3(0.101 * s, 1.626, -0.002), 0.13 * s, skin_shadow)
-	var glasses := _piece(_spectacles(), Vector3.ZERO, Vector3.ZERO, metal)
+	var glasses := _piece(_spectacles(), Vector3.ZERO, Vector3.ZERO, _material(0.55, 0.3))
 	glasses.name = "Spectacles"
 	_face.append(glasses)
-	_feature(Vector3(0.051, 0.004, 0.008), Vector3(0, 1.578, -0.109), -0.055, dark)
 
 
 ## Convex plaster chips with a raised face and broken bevel. Each keeps its

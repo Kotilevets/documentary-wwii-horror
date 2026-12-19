@@ -6,7 +6,10 @@ extends RefCounted
 const SECTIONS := {
 	"Coat": [
 		[-0.525, 0.237, 0.178, 0.025], [-0.503, 0.24, 0.182, 0.024],
-		[-0.460, 0.233, 0.176, 0.018], [-0.26, 0.214, 0.154, 0.005],
+		# Closely spaced hem and knee sections for the cloth deformation.
+		[-0.460, 0.233, 0.176, 0.018], [-0.393, 0.227, 0.169, 0.014],
+		[-0.326, 0.221, 0.162, 0.009], [-0.26, 0.214, 0.154, 0.005],
+		[-0.193, 0.205, 0.149, 0.003], [-0.126, 0.196, 0.144, 0.001],
 		[-0.06, 0.186, 0.139, 0.0], [0.02, 0.172, 0.138, -0.003],
 		[0.043, 0.181, 0.145, -0.003], [0.091, 0.18, 0.144, -0.003],
 		[0.103, 0.176, 0.136, -0.003], [0.27, 0.206, 0.162, -0.01],
@@ -60,11 +63,16 @@ const SECTIONS := {
 		[0.045, 0.025, 0.032, 0.0]],
 }
 
+const Portrait := preload("res://src/rendering/portrait.gd")
+const Uniform := preload("res://src/rendering/uniform.gd")
+const SURFACES := {"Head": 1.0, "Coat": 2.0, "Leg": 3.0, "Arm": 4.0, "Cap": 5.0, "Helmet": 6.0}
 static var _shared := {}
 
 
-static func fit(visual: Node3D) -> void:
+static func fit(visual: Node3D, role := 0) -> void:
 	var shell := visual.get_node_or_null("Shell") as InvestigatorShell
+	if shell != null:
+		role = 4
 	for part in ["Coat", "LegL", "LegR", "ArmL", "ArmR", "Head", "Cap", "Helmet"]:
 		var mi := visual.get_node_or_null(NodePath(part)) as MeshInstance3D
 		if mi == null or not mi.mesh is PrimitiveMesh:
@@ -85,11 +93,21 @@ static func fit(visual: Node3D) -> void:
 			var band := visual.get_node_or_null("Armband") as MeshInstance3D
 			if side < 0 and band != null:
 				band.transform = mi.transform.translated_local(Vector3.UP * 0.16)
-		var variant := key if folded == 0.0 else "Folded" + str(part)
+		mi.set_instance_shader_parameter(&"fabric", 7.0 if folded != 0.0 else SURFACES[key])
+		var variant := (str(part) if key == "Arm" else key) + str(role)
 		if not _shared.has(variant):
 			var steps := 36 if key in ["Helmet", "Coat"] else 20
-			_shared[variant] = _surface(key, SECTIONS[key], 72 if key == "Head" else steps, folded)
+			if key == "Head":
+				_shared[variant] = Portrait.make(SECTIONS.Head, role)
+			else:
+				var hand := signf(mi.position.x) if key == "Arm" else 0.0
+				_shared[variant] = _surface(key, SECTIONS[key], steps, folded, role, hand)
 		mi.mesh = _shared[variant]
+		if key == "Leg" or key == "Coat":
+			mi.extra_cull_margin = 0.58
+	var gorget := visual.get_node_or_null("Gorget") as MeshInstance3D
+	if gorget and gorget.mesh is BoxMesh:
+		gorget.mesh = Uniform.gorget()
 	if shell != null:
 		preload("res://src/rendering/interview_pose.gd").new().attach(visual, shell)
 
@@ -97,47 +115,6 @@ static func fit(visual: Node3D) -> void:
 # Two unsigned channels carry highlights and occlusion respectively.
 static func _tone(value: float) -> Color:
 	return Color(maxf(value, 0.0), maxf(-value, 0.0), 0.0)
-
-
-static func _falloff(offset: float, width: float) -> float:
-	var t := offset / width
-	return exp(-t * t)
-
-
-## Forward relief and tonal modelling share the same landmarks. The eyes
-## sit behind the wire rims at 1.648 m. The entire profile stays behind
-## the policeman's flat plaster face, 13 cm forward of the head origin.
-static func _face(x: float, y: float, front: float) -> Vector2:
-	var u := absf(x)
-	var hair := smoothstep(-0.049, 0.008, y) * (1.0 - smoothstep(0.08, 0.49, front))
-	var shade := -0.28 - 0.58 * hair
-	if front < 0.18 or y < -0.098:
-		return Vector2(0, shade - 0.27 * (1.0 - hair))
-	var eye := u - 0.042
-	var brow := _falloff(eye, 0.028) * _falloff(y - 0.051 + eye * 0.18, 0.007)
-	var socket := _falloff(eye, 0.027) * _falloff(y - 0.027, 0.016)
-	var lid := _falloff(eye, 0.018) * _falloff(y - 0.029 + eye * 0.09, 0.0047)
-	var pupil := _falloff(eye, 0.0065) * _falloff(y - 0.025, 0.006)
-	var bag := _falloff(eye, 0.023) * _falloff(y - 0.012 - 9.0 * eye * eye, 0.006)
-	var cheek := _falloff(u - 0.053, 0.033) * _falloff(y + 0.005, 0.024)
-	var z := 0.008 * socket + 0.002 * bag - 0.009 * cheek - 0.005 * brow
-	shade += 0.12 * cheek - 0.3 * socket - 0.31 * bag - 0.7 * brow - 0.31 * lid - 0.47 * pupil
-
-	var bridge := _falloff(x, 0.012) * _falloff(y - 0.013, 0.035)
-	var tip := _falloff(x, 0.015) * _falloff(y + 0.008, 0.01)
-	var wing := _falloff(u - 0.014, 0.008) * _falloff(y + 0.012, 0.008)
-	var nostril := _falloff(u - 0.011, 0.006) * _falloff(y + 0.016, 0.004)
-	z -= 0.012 * bridge + 0.012 * tip + 0.008 * wing
-	shade += 0.09 * bridge - 0.61 * nostril - 0.24 * _falloff(x, 0.02) * _falloff(y + 0.019, 0.005)
-
-	# Thin, closed lips and a shallow crease running down each cheek.
-	var line := y + 0.042 + x * 0.052 + 0.004 * smoothstep(0.018, 0.034, u)
-	var mouth := 1.0 - smoothstep(0.024, 0.036, u)
-	var fold := _falloff(u - 0.012 + y * 0.51, 0.005) * _falloff(y + 0.036, 0.024)
-	z += 0.0025 * fold - 0.002 * mouth * _falloff(line, 0.009)
-	shade -= 0.27 * fold + mouth * (0.66 * _falloff(line, 0.004) + 0.31 * _falloff(line + 0.016, 0.006))
-	shade -= 0.23 * (1.0 - smoothstep(-0.07, -0.024, y)) + 0.12 * _falloff(u - 0.07, 0.016)
-	return Vector2(z, clampf(shade, -1.0, 0.0))
 
 
 ## The investigator rests one hand over the other. Turn each cross
@@ -186,7 +163,7 @@ static func _fingers(vertices: PackedVector3Array, normals: PackedVector3Array,
 			palm + Vector3(side * 0.039, 0.034, -0.025), -0.29)
 
 
-static func _surface(key: String, sections: Array, steps: int, folded: float) -> ArrayMesh:
+static func _surface(key: String, sections: Array, steps: int, folded: float, role: int, hand: float) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -194,18 +171,11 @@ static func _surface(key: String, sections: Array, steps: int, folded: float) ->
 	for row in sections:
 		for i in steps:
 			var a := TAU * i / steps
-			if key == "Head":
-				# Concentrate samples around the eyes, lips and bridge.
-				a -= 0.56 * sin(a)
 			var y := float(row[0])
 			var x := sin(a) * float(row[1])
 			var z := float(row[3]) - cos(a) * float(row[2])
 			var relief := 0.0
-			if key == "Head":
-				var face := _face(x, y, cos(a))
-				z += face.x
-				relief = face.y
-			elif key == "Helmet":
+			if key == "Helmet":
 				# Raise only the brow, leaving a skirt over the nape and ears.
 				var lip := 1.0 - smoothstep(-0.02, 0.12, y)
 				relief = -0.42 if float(row[1]) < 0.11 and y < 0.0 else 0.12 * lip
@@ -258,12 +228,9 @@ static func _surface(key: String, sections: Array, steps: int, folded: float) ->
 		for i in 4:
 			_oval(vertices, normals, colors, index, Vector3(0.013, 0.011, 0.007),
 					Vector3(0.024, 0.13 + i * 0.053, -0.146 - i * 0.008), 0.82)
-	elif key == "Head":
-		for s in [-1, 1]:
-			_oval(vertices, normals, colors, index, Vector3(0.014, 0.031, 0.021),
-					Vector3(0.095 * s, 0.003, -0.005), -0.47)
 	elif folded != 0.0:
 		_fingers(vertices, normals, colors, index, folded)
+	Uniform.tailor(key, role, folded, vertices, normals, colors, index, hand)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

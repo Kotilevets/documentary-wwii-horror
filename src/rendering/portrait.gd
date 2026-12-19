@@ -1,0 +1,318 @@
+extends RefCounted
+## One indexed surface, including lids, irises, closed lips and pinnae.
+## Local measurements in millimetres. Forward is -Z. The caller retains
+## the original Head transform, material, animation, and per-role cache.
+
+
+static func make(profile: Array, variant: int) -> ArrayMesh:
+	return Carving.new().build(profile, clampi(variant, 0, 4))
+
+
+class Carving:
+	# B labels the wet cornea separately from skin and hair. R/G remain
+	# positive and negative relief for the ordinary enemy material.
+	const SKIN := 0.25
+	const HAIR := 0.5
+	const EYE := 0.75
+	# Soldier, gendarme, local policeman, officer, investigator.
+	const JAW := [1.01, 1.091, 1.052, 0.984, 1.005]
+	const BRIDGE := [0.94, 1.09, 1.025, 0.92, 1.04]
+	const FATIGUE := [0.23, 0.48, 0.71, 0.35, 1.0]
+	const BEARD := [0.27, 0.59, 0.75, 0.14, 0.43]
+	const LID := [1.01, 0.88, 0.92, 1.0, 0.82]
+	const BROW := [-0.06, 0.08, 0.025, 0.065, -0.073]
+	var _points := PackedVector3Array()
+	var _normals := PackedVector3Array()
+	var _tones := PackedColorArray()
+	var _uv := PackedVector2Array()
+	var _ids := PackedInt32Array()
+	var _profile: Array
+	var _role: int
+	var _jaw: float
+	var _bridge: float
+	var _tired: float
+	var _stubble: float
+
+
+	func build(profile: Array, role: int) -> ArrayMesh:
+		_profile = _contour(profile)
+		_role = role
+		_jaw = JAW[role]
+		_bridge = BRIDGE[role]
+		_tired = FATIGUE[role]
+		_stubble = BEARD[role]
+		_skull(104 if role == 4 else 76)
+		for side in [-1, 1]:
+			_eye(float(side), 24 if role == 4 else 18)
+			_brow(float(side))
+			_ear(float(side))
+		_lips()
+		var data := []
+		data.resize(Mesh.ARRAY_MAX)
+		data[Mesh.ARRAY_VERTEX] = _points
+		data[Mesh.ARRAY_NORMAL] = _normals
+		data[Mesh.ARRAY_COLOR] = _tones
+		data[Mesh.ARRAY_TEX_UV] = _uv
+		data[Mesh.ARRAY_INDEX] = _ids
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+		return mesh
+
+
+	func _point(p: Vector3, value: float, zone: float, uv := Vector2.ZERO) -> void:
+		_points.append(p * 0.001)
+		_normals.append(Vector3.FORWARD)
+		_tones.append(Color(clampf(value, 0.0, 1.0), clampf(-value, 0.0, 1.0), zone))
+		_uv.append(uv)
+
+
+	# Generate the smooth normals after all the relief has been carved.
+	func _grid(first: int, columns: int, rows: int, wrap := false) -> void:
+		for j in rows:
+			var start := first + j * columns
+			for i in columns:
+				var at := start + i
+				var left := at - 1 if i > 0 else (start + columns - 1 if wrap else at)
+				var right := at + 1 if i < columns - 1 else (start if wrap else at)
+				var above := at + columns if j < rows - 1 else at
+				var below := at - columns if j > 0 else at
+				var rise := _points[above] - _points[below]
+				var run := _points[right] - _points[left]
+				_normals[at] = rise.cross(run).normalized()
+				if j + 1 < rows and right != at:
+					_ids.append_array(PackedInt32Array([at, right, at + columns,
+							right, right + columns, at + columns]))
+
+
+	func _g(x: float, width: float) -> float:
+		var t := x / width
+		return exp(-t * t)
+
+
+	func _width(y: float) -> float:
+		return 1.0 + (_jaw - 1.0) * _g(y + 64.0, 31.0)
+
+
+	# The older coarse profile carved the mouth into an entire ring of
+	# vertices. The lip now has its own loops. Fair the cross sections here
+	# so that neither cheek carries the crease all the way around to the ear.
+	func _contour(profile: Array) -> Array:
+		var out := profile.duplicate(true)
+		for i in range(1, profile.size() - 1):
+			var y := 1000.0 * float(profile[i][0])
+			if y < -90.0 or y > 75.0:
+				continue
+			var before: Array = profile[i - 1]
+			var after: Array = profile[i + 1]
+			var t := inverse_lerp(float(before[0]), float(after[0]), float(profile[i][0]))
+			for j in range(1, 4):
+				var blend := lerpf(float(before[j]), float(after[j]), t)
+				out[i][j] = lerpf(float(profile[i][j]), blend, 0.53)
+		return out
+
+
+	# A swept temple, short sideburn in front of the ear and close-cut nape.
+	func _hairline(y: float, front: float) -> float:
+		var temple := 0.412 + 0.29 * smoothstep(13.0, 78.0, y)
+		var line := 1.0 - smoothstep(temple - 0.05, temple + 0.053, front)
+		var sideburn := _g(front - 0.342, 0.135)
+		var base := -32.0 + 51.0 * smoothstep(-0.2, 0.20, front) - 36.0 * sideburn
+		return line * smoothstep(base - 5.0, base + 7.0, y)
+
+
+	# Z displacement and signed relief of the continuous skin. Leave the
+	# actual eyeballs behind a rounded supraorbital ridge, above the cheeks.
+	func _face(x: float, y: float, front: float) -> Vector2:
+		var u := absf(x)
+		if front < 0.17 or y < -98.0:
+			return Vector2(0, -0.53)
+		var f := smoothstep(0.17, 0.63, front)
+		var eye := u - 42.0
+		var orbit := _g(eye, 23.0) * _g(y - 27.0, 14.0)
+		var brow := _g(eye, 26.0) * _g(y - 44.0 + eye * 0.085, 10.0)
+		var bag := _g(eye, 24.0) * _g(y - 11.9 - eye * eye * 0.011, 5.8)
+		var cheek := _g(u - 51.0, 32.0) * _g(y + 4.0, 27.0)
+		var hollow := _g(u - 59.0, 23.0) * _g(y + 34.0, 25.0)
+		var jowl := _g(u - 49.0, 21.0) * _g(y + 51.0, 24.0)
+		var z := 2.05 * orbit - 4.6 * brow - 8.6 * cheek + 2.1 * _tired * hollow
+		z += 1.62 * bag * _tired - 2.9 * _g(u - 39.0, 29.0) * _g(y - 18.0, 8.2)
+		z -= 4.2 * jowl
+		var shade := -0.175 + 0.093 * cheek - 0.51 * orbit - 0.13 * brow
+		shade -= 0.37 * _tired * bag + 0.11 * hollow + 0.077 * jowl
+		# Bridge, lobule and both nostril wings are part of the skull surface.
+		var bridge := _g(x + 0.72 * _tired, 11.3 * _bridge) * _g(y - 10.0, 33.0)
+		var tip := _g(x + 0.92, 12.2 * _bridge) * _g(y + 7.3, 10.0)
+		var wing := _g(u - 14.0 * _bridge, 6.4) * _g(y + 11.4, 6.2)
+		var nostril := _g(u - 11.1 * _bridge, 4.4) * _g(y + 15.8, 3.4)
+		z -= 12.6 * bridge + 10.7 * tip + 10.1 * wing - 2.8 * nostril
+		shade += 0.115 * bridge + 0.087 * tip - 0.86 * nostril
+		shade -= 0.39 * _g(u, 20.0) * _g(y + 19.0, 4.0)
+		# Nasolabial crease, upper lip, philtrum, and the plane of the chin.
+		var furrow := _g(u - 13.0 + y * 0.52, 6.8) * _g(y + 34.0, 22.0)
+		var muzzle := _g(u, 36.0) * _g(y + 38.0, 17.0)
+		var chin := _g(u, 25.0) * _g(y + 72.0, 10.0)
+		var groove := _g(x, 3.8) * _g(y + 29.0, 9.0)
+		z += (1.9 + 1.22 * _tired) * furrow + 1.45 * groove - 3.42 * muzzle - 3.6 * chin
+		shade -= 0.24 * furrow + 0.16 * groove + 0.26 * _g(u, 23.0) * _g(y + 58.0, 6.2)
+		var jaw := 1.0 - smoothstep(-60.0, -15.0 - 20.0 * _g(u - 28.0, 18.0), y)
+		var whiskers := 0.5 + 0.25 * sin(x * 13.7 + y * 3.21) + 0.25 * cos(x * 8.19 - y * 8.3)
+		shade -= jaw * (0.13 + _stubble * (0.19 + 0.26 * whiskers))
+		shade -= 0.24 * smoothstep(65.0, 92.0, u)
+		return Vector2(z * f, lerpf(-0.49, shade, f))
+
+
+	func _skull(steps: int) -> void:
+		for section in _profile:
+			var y := 1000.0 * float(section[0])
+			for i in steps:
+				var a := TAU * i / steps
+				a -= 0.55 * sin(a)
+				var x := 1000.0 * float(section[1]) * _width(y) * sin(a)
+				var front := cos(a)
+				var relief := _face(x, y, front)
+				var z := 1000.0 * (float(section[3]) - front * float(section[2]))
+				z = maxf(z + relief.x, -128.7)
+				var hair := _hairline(y, front)
+				var comb := sin(47.0 * a + y * 0.164 + 0.6 * sin(y * 0.21))
+				var length_mm := (3.3 + 0.62 * comb) * hair
+				x += sin(a) * length_mm
+				z -= front * length_mm
+				var tone := lerpf(relief.y, -0.945 + 0.041 * comb, hair)
+				_point(Vector3(x, y, z), tone, HAIR if hair > 0.52 else SKIN)
+		_grid(0, steps, _profile.size(), true)
+		for end in [0, _profile.size() - 1]:
+			var first := _points.size()
+			for i in steps:
+				var src := int(end) * steps + i
+				_points.append(_points[src])
+				_tones.append(_tones[src])
+				_uv.append(Vector2.ZERO)
+				_normals.append(Vector3.DOWN if end == 0 else Vector3.UP)
+			for i in range(1, steps - 1):
+				if end == 0:
+					_ids.append_array(PackedInt32Array([first, first + i + 1, first + i]))
+				else:
+					_ids.append_array(PackedInt32Array([first, first + i, first + i + 1]))
+
+
+	func _depth(x: float, y: float) -> float:
+		# Fit the borders of the eyelids, eyebrows and lips to the same section
+		# interpolation as the cheek. No floating spheres or separate materials.
+		for i in range(1, _profile.size()):
+			var hi: Array = _profile[i]
+			if y > 1000.0 * float(hi[0]):
+				continue
+			var lo: Array = _profile[i - 1]
+			var t := inverse_lerp(float(lo[0]), float(hi[0]), 0.001 * y)
+			var r := 1000.0 * lerpf(float(lo[1]), float(hi[1]), t) * _width(y)
+			var front := sqrt(maxf(0.0, 1.0 - (x * x) / (r * r)))
+			var z := lerpf(float(lo[3]), float(hi[3]), t) - front * lerpf(float(lo[2]), float(hi[2]), t)
+			return 1000.0 * z + _face(x, y, front).x
+		return 0.0
+
+
+	# Upper and lower lid loops surround a shallow, curved almond. The eyelid
+	# margins and exposed cornea share points, keeping the opening watertight.
+	func _eye(side: float, steps: int) -> void:
+		var first := _points.size()
+		var lid := float(LID[_role]) * (1.0 - 0.045 * side * _tired)
+		var gaze := Vector2(40.65 * side, 26.57 - _tired * 0.55)
+		var iris_shade := 0.53 + 0.047 * _role
+		for row in 23:
+			for i in steps + 1:
+				var u := 2.0 * i / steps - 1.0
+				var arch := maxf(0.048, 1.0 - u * u)
+				var x := 42.0 * side + 16.3 * u
+				var axis := 26.71 - 0.31 * _tired + (0.6 - _tired * 1.21) * u * side
+				# The upper lid cuts across the iris rather than tracing its rim.
+				var bottom := axis - 3.64 * arch * lid
+				var top := axis + (3.99 - 0.62 * _tired) * arch * lid * (1.0 - 0.148 * side * u)
+				var y := lerpf(bottom, top, clampf((row - 6.0) / 10.0, 0.0, 1.0))
+				var skin := _depth(x, y)
+				var z := -99.69 + 5.1 * u * side + 5.18 * u * u + 0.023 * (y - axis) * (y - axis)
+				z = lerpf(skin + 0.63, minf(z, skin - 1.28), smoothstep(0.032, 0.43, arch))
+				if row >= 6 and row <= 16:
+					var v := Vector2(x, y) - gaze
+					var r := v.length()
+					var shade := 0.17 - 0.29 * u * u - 0.37 * smoothstep(11.0, 16.0, row)
+					if r < 6.8:
+						shade = -iris_shade - 0.23 * smoothstep(4.5, 6.7, r)
+						shade = lerpf(-0.997, shade, smoothstep(2.9, 3.65, r))
+					_point(Vector3(x, y, z), shade, EYE, v * 0.001)
+				else:
+					var upper := row > 16
+					var step_i := row - 17 if upper else 5 - row
+					var offset := float([1.13, 3.07, 4.92, 6.67, 8.82, 12.62][step_i])
+					x += u * float([0.45, 1.27, 2.44, 3.55, 4.88, 6.07][step_i])
+					y += offset * (0.44 + 0.56 * arch) * (1.0 if upper else -0.83)
+					var socket := _depth(x, y)
+					var key := float([0.0, 0.25, 0.55, 0.78, 0.92, 1.0][step_i])
+					var ridge := float([-0.38, -1.19, -1.14, -0.62, -0.32, 1.22][step_i])
+					var tone := float([-0.71, -0.33, -0.25, -0.48, -0.62, -0.46][step_i])
+					if upper:
+						# Narrow folded edge below the brow casts a second dark arc.
+						ridge = float([-0.99, -1.97, -1.03, -0.16, -1.17, 1.49][step_i])
+						tone = float([-0.989, -0.39, -0.56, -0.88, -0.36, -0.26][step_i])
+					z = lerpf(z, socket, key) + ridge * (0.43 + 0.57 * arch)
+					z = lerpf(socket + 1.54, z, smoothstep(0.039, 0.26, arch))
+					_point(Vector3(x, y, z), tone, SKIN)
+		_grid(first, steps + 1, 23)
+
+
+	func _brow(side: float) -> void:
+		var first := _points.size()
+		for j in 5:
+			for i in 17:
+				var t := float(i if side > 0 else 16 - i) / 16.0
+				var x := side * (17.0 + 51.0 * t)
+				var arch := 1.0 - 3.83 * (t - 0.45) * (t - 0.45)
+				var h := 40.3 + 5.73 * arch + float(BROW[_role]) * (t - 0.45) * 51.0
+				h += _tired * 1.08 * side + 0.33 * cos(i * 3.62 + side)
+				var y := h + (j - 2) * (0.6 + 1.87 * (1.0 - t) + 0.64 * arch)
+				var taper := smoothstep(0.0, 0.093, t) * (1.0 - smoothstep(0.83, 1.0, t))
+				var z := _depth(x, y) + absf(j - 2) * 1.04 + 0.89 - 2.52 * taper
+				var tone := -0.96 + 0.26 * (j - 2) * (j - 2) * 0.51 + 0.07 * sin(i * 3.77)
+				_point(Vector3(x, y, z), tone, HAIR)
+		_grid(first, 17, 5)
+
+
+	func _lips() -> void:
+		var first := _points.size()
+		for row in 9:
+			for i in 31:
+				var t := i / 15.0 - 1.0
+				var x := (30.4 + _jaw * 2.3) * t
+				var edge := 1.0 - t * t
+				var y := -42.0 - 1.1 * t - (1.42 + 3.64 * _tired) * t * t
+				var bow := 1.0 - 0.21 * _g(x, 4.3) + 0.13 * _g(absf(x) - 7.0, 3.8)
+				var offset := float([-10.0, -6.5, -3.1, -0.96, 0.0, 0.92, 3.7, 5.5, 7.6][row])
+				y += offset * (0.11 + 0.89 * edge) * (bow if row > 4 else 1.0)
+				var projection := float([-1.2, 1.9, 3.2, 2.1, 1.02, 2.13, 2.47, 1.21, -1.01][row])
+				var z := _depth(x, y) - projection * edge - 0.49
+				var shade := float([-0.4, -0.26, 0.064, -0.59, -0.985, -0.799, -0.37, -0.32, -0.25][row])
+				_point(Vector3(x, y, z), shade - absf(t) * 0.143, SKIN)
+		_grid(first, 31, 9)
+
+
+	func _ear(side: float) -> void:
+		# Folded outer helix, antihelix, recessed concha and a turned lobule.
+		# The back loops curl into the head under the helmet skirt.
+		var first := _points.size()
+		var across := Vector3(0.56, 0, 0.8285 * side)
+		var normal := Vector3.UP.cross(across)
+		var origin := Vector3(94.2 * side, 3.3, -4.0)
+		var loops := [[0.08, 3.9, -0.77], [0.29, 4.7, -0.79], [0.46, 9.0, -0.29],
+				[0.66, 6.9, -0.61], [0.77, 9.8, -0.23], [0.91, 10.6, -0.1],
+				[1.0, 7.1, -0.33], [0.94, 1.8, -0.42], [0.59, -9.0, -0.61]]
+		for section in loops:
+			for i in 20:
+				var a := -side * TAU * i / 20
+				var h := sin(a) * float(section[0])
+				var w := cos(a) * float(section[0]) * (15.8 + 3.5 * h)
+				var p := origin + across * (side * (w + 5.7 * h)) + Vector3.UP * h * (32.0 + _tired)
+				p += normal * (float(section[1]) + 3.3 * _g(h + 0.72, 0.19))
+				_point(p, float(section[2]), SKIN)
+		_grid(first, 20, loops.size(), true)
+		# The axis sign cancels the mirroring in the ring traversal.
+		for i in range(1, 19):
+			_ids.append_array(PackedInt32Array([first, first + i + 1, first + i]))

@@ -185,7 +185,7 @@ func _ready() -> void:
 	gait.name = "Gait"
 	add_child(gait)
 	if _gait_body() == Gait.Body.HUMAN:
-		preload("res://src/rendering/figure_mesh.gd").fit(visual)
+		preload("res://src/rendering/figure_mesh.gd").fit(visual, kind)
 	gait.setup(self, visual, _gait_body(), walk_speed, chase_speed)
 	for n in visual.find_children("*", "GeometryInstance3D", true, false):
 		_visuals.append(n as GeometryInstance3D)

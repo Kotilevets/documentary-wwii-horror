@@ -1,40 +1,71 @@
 shader_type spatial;
 render_mode cull_disabled;
-#include "res://src/rendering/shaders/chthonic_shape.gdshaderinc"
-
-instance uniform float role = 0.0;
-varying vec3 rest_pos;
+#include "res://src/rendering/shaders/chthonic_surface.gdshaderinc"
 
 void vertex() {
-	rest_pos = VERTEX;
-	VERTEX = creature_vertex(VERTEX, MODEL_MATRIX, TIME);
+	bind_point = bind_at(VERTEX_ID);
+	VERTEX = posed(VERTEX, bind_point, MODEL_MATRIX);
 }
 
 void fragment() {
 	float id = round(UV.x);
-	float t = UV.y;
 	float c = COLOR.r;
-	float ridges = sin(190.0 * rest_pos.x + 3.2 * sin(27.0 * rest_pos.y)
-			+ 1.7 * sin(57.0 * rest_pos.z));
-	float pits = fract(sin(dot(floor(rest_pos * 530.0), vec3(12.99, 67.23, 18.37))) * 3195.17);
-	float patina = (0.84 + 0.105 * ridges + 0.15 * pits);
+	vec3 p = bind_point;
+	float span = length(fwidth(p));
+	float detail = 1.0 - smoothstep(0.0017, 0.013, span);
+	// Oblique projections break up the pattern around the sides of limbs.
+	vec2 cut = vec2(p.x + 0.62*p.z, p.y - 0.34*p.z);
+	vec2 across = vec2(p.z - 0.53*p.x, p.y + 0.42*p.x);
+	vec3 stain = pores(cut * vec2(27.0, 13.0) + vec2(19.2, 8.6));
+	vec3 grain = pores(across * vec2(83.0, 46.0) + stain.gb * 1.9);
+	vec3 fibres = pores(cut * vec2(207.0, 53.0) + grain.gb * 0.81 + stain.rb);
+	vec3 fine = pores(across * 268.0 + grain.rg);
+	float crease = (1.0 - smoothstep(0.015, 0.098, abs(grain.r - 0.46)))
+			* smoothstep(0.21, 0.59, stain.g);
+	float pits = smoothstep(0.62, 0.79, 0.6*fine.r + 0.4*grain.b);
+	float wet = smoothstep(0.31, 0.71, 0.75*stain.r + 0.25*grain.g);
+	float tooth = 0.80 + 0.31*stain.b + 0.17*(grain.g-0.5);
+	float rough = 0.83 - 0.27*wet;
+	float depth = 1.0;
 	float rim = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
-	vec3 light = vec3(0.0);
+	float light = 0.0;
 	if (id == 1.0) {
 		// Bleached, striated bone. The masked patrol wears paler porcelain.
 		c *= (role > 1.5 ? 1.45 : 1.0);
-		light = vec3(0.020 * c);
+		tooth += 0.30*(fibres.r-0.5) - 0.24*crease;
+		rough = 0.71 - 0.19*wet;
+		depth = 0.58;
+		light = 0.020*c;
+	} else if (id == 2.0) {
+		depth = 0.28;
+		rough = 0.91;
 	} else if (id == 3.0) {
-		light = vec3(1.35 + 0.14 * sin(TIME * 2.4));
+		light = 1.35 + 0.14*sin(secondary.x*2.4);
+		tooth = 1.0;
+		depth = 0.0;
 	} else if (id == 4.0) {
-		// The field patrol has a brighter metal rib collar.
 		c *= (role > 0.5 && role < 1.5 ? 1.72 : 1.0);
+		tooth += 0.25*(grain.b-0.5) - 0.26*pits;
+		rough = 0.65 - 0.22*wet;
+		depth = 0.61;
 	} else if (id == 5.0) {
-		c *= 0.5 + 0.55 * t;
+		c *= 0.5 + 0.55*UV.y;
+		tooth += 0.34*(fibres.r-0.5) - 0.17*wet;
+		rough = 0.87 - 0.39*wet;
+	} else if (id == 6.0) {
+		tooth += 0.18*(grain.b-0.5) - 0.38*pits;
+		rough = 0.49 + 0.26*grain.r;
+		depth = 0.72;
+	} else {
+		// Weathered, fluted hide with raised dry edges and darker hollows.
+		tooth += 0.35*(fibres.r-0.5) - 0.39*crease - 0.23*pits;
+		light = 0.008*c;
 	}
-	ALBEDO = vec3(c * patina) * vec3(1.0, 0.975, 0.935);
+	float height = 0.0015*(grain.g - 0.46*crease) + 0.00072*(fibres.r - 0.41*pits);
+	NORMAL = weathered_normal(NORMAL, VERTEX, height, detail*depth);
+	ALBEDO = vec3(c * max(0.24, tooth));
 	METALLIC = id == 6.0 ? 0.63 : 0.04;
-	ROUGHNESS = clamp(0.73 + pits * 0.2 - 0.12 * ridges, 0.4, 1.0);
-	EMISSION = light + vec3(0.005 * rim) * step(0.02, c);
+	ROUGHNESS = clamp(rough + 0.08*(fine.b-0.5), 0.43, 1.0);
+	EMISSION = vec3(light + (0.0045 + 0.003*wet)*rim*step(0.02, c));
 }
 

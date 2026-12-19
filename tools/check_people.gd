@@ -70,7 +70,10 @@ static func _face(actor: Node3D, guard: Node3D, verify: Callable) -> void:
 			eyes[int(p.x > 0.0)] += 1
 		if absf(p.x) < 0.022 and absf(p.y + 0.042) < 0.003:
 			lips = true
-	verify.call(head.mesh == other.mesh and head.mesh.get_surface_count() == 1
-			and eyes.x > 0 and eyes.y > 0 and lips, "shared face has a gaze and closed lips under the wire rims")
+	var wardrobe := preload("res://src/rendering/figure_mesh.gd")
+	verify.call(head.mesh != other.mesh and head.mesh == wardrobe._shared["Head4"]
+			and other.mesh == wardrobe._shared["Head0"], "the investigator and patrol use distinct cached faces")
+	verify.call(head.mesh.get_surface_count() == 1 and eyes.x > 0 and eyes.y > 0 and lips,
+			"the gaze and closed lips share one surface under the wire rims")
 	var tip := head.mesh.get_aabb().position.z
 	verify.call(tip > -0.13 and tip < -0.12, "modelled nose clears the flat police mask")

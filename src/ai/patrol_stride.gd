@@ -1,0 +1,141 @@
+extends RefCounted
+## Human gait in the local forward (-Z) plane. Only visual joints move.
+## The host, perception probes, sounds, step lengths and AI stay with Gait.
+const ANKLE := 0.125
+const SHIN := 0.375
+const THIGH := 0.405
+const HINGE := Vector3(0, -0.125, 0)
+var _coat: MeshInstance3D
+var _band: Node3D
+var _breath := 0.0
+var _shoulders: Array[Node3D] = []
+var _shoulder_y: Array[float] = []
+var _arms: Array[MeshInstance3D] = []
+var _legs: Array[MeshInstance3D] = []
+var _rest: Array[Transform3D] = []
+var _chest: Array[Node3D] = []
+var _centres: Array[Transform3D] = []
+
+
+func bind(visual: Node3D) -> void:
+	_coat = visual.get_node("Coat")
+	_band = visual.get_node_or_null("Armband")
+	for side in ["L", "R"]:
+		var leg := visual.get_node("Leg" + side) as MeshInstance3D
+		_legs.append(leg)
+		_rest.append(leg.transform)
+		_arms.append(visual.get_node("Arm" + side))
+		_shoulders.append(_arms.back())
+	if _band:
+		_shoulders.append(_band)
+	for sleeve in _shoulders:
+		_shoulder_y.append(sleeve.position.y)
+	_breath = fposmod(visual.global_position.x * 2.3 + visual.global_position.z, TAU)
+	for key in ["Coat", "Gorget", "Head", "Helmet", "Cap", "PlasterMask"]:
+		var piece := visual.get_node_or_null(NodePath(key)) as Node3D
+		if piece != null:
+			_chest.append(piece)
+			_centres.append(piece.transform)
+
+
+## Quiet sentries breathe independently. Use rest positions to avoid drift.
+func breathe(delta: float) -> void:
+	_breath = fposmod(_breath + delta * 1.54, TAU)
+	var rise := 0.0 if GameState.flag("reduce_motion") else 0.003 * sin(_breath)
+	for i in _chest.size():
+		_chest[i].position.y = _centres[i].origin.y + rise * (0.6 if i >= 2 else 1.0)
+	for i in _shoulders.size():
+		_shoulders[i].position.y = _shoulder_y[i] + rise
+
+
+## Return ankle height, forward/back position, pitch and load (1 on ground).
+## During support, local z grows by precisely the distance advanced. Over the
+## remaining cycle use Hermite tangents matching that speed at both contacts.
+static func foot(phase: float, stride: float, run: float) -> Vector4:
+	var t := fposmod(phase, 1.0)
+	var planted := lerpf(0.5, 0.341, run)
+	var angle := 0.0
+	var z := 0.0
+	var lift := 0.0
+	var travel := stride * planted
+	var heel := 0.122 + 0.022 * run
+	var toe := 0.24 + 0.27 * run
+	if t <= planted:
+		var s := t / planted
+		z = stride * (2.0 * t - planted)
+		angle = heel * (1.0 - smoothstep(0.0, 0.18, s)) - toe * smoothstep(0.79, 1.0, s)
+	else:
+		var s := (t - planted) / (1.0 - planted)
+		var arc := sin(s * PI)
+		var tangent := 2.0 * stride * (1.0 - planted)
+		z = lerpf(travel, -travel, smoothstep(0, 1, s)) + tangent * s * (1.0 - s) * (1.0 - 2.0 * s)
+		angle = lerpf(-toe, heel, smoothstep(0.28, 0.89, s)) - (0.12 + 0.24 * run) * arc
+		lift = arc * arc * (0.068 + 0.114 * run) * (1.21 - 0.73 * s)
+	# Roll on the heel or toe, keeping the outer corner of the sole in contact.
+	var end := 0.093 if angle > 0 else -0.203
+	var height := ANKLE * cos(angle) + end * sin(angle) + lift
+	z += end * (1.0 - cos(angle)) + ANKLE * sin(angle)
+	return Vector4(height, z, angle, float(t <= planted))
+
+
+func pose(phase: float, stride: float, run: float, swing: float, weight: float, bob: float) -> void:
+	if weight <= 0.0:
+		for i in 2:
+			_legs[i].transform = _rest[i]
+			_legs[i].set_instance_shader_parameter(&"joint", Vector4.ZERO)
+			_arms[i].set_instance_shader_parameter(&"joint", Vector4.ZERO)
+		_coat.set_instance_shader_parameter(&"joint", Vector4.ZERO)
+		_coat.set_instance_shader_parameter(&"ankles", Vector2.ZERO)
+		for i in _chest.size():
+			_chest[i].transform = _centres[i]
+		return
+	var quiet := GameState.flag("reduce_motion")
+	var wave := cos(TAU * phase)
+	var hem := Vector4.ZERO
+	var ankles := Vector2.ZERO
+	for i in 2:
+		var offset := phase + 0.5 * i
+		var point := foot(offset, stride, run)
+		var origin := Vector2(point.x - bob, point.y)
+		# Two-link inverse kinematics. The knee takes the forward solution.
+		var to_hip := Vector2(0.844, 0.0) - origin
+		var reach := maxf(to_hip.length(), 0.01)
+		var direction := to_hip / reach
+		var along := clampf((reach * reach + SHIN * SHIN - THIGH * THIGH) / (2.0 * reach), 0.0, SHIN)
+		var bend := sqrt(maxf(0.0, SHIN * SHIN - along * along))
+		var knee := direction * along + Vector2(direction.y, -direction.x) * bend
+		var shin := knee.angle()
+		var upper := (to_hip - knee).angle()
+		var reference := swing * wave * (1.0 if i == 0 else -1.0)
+		var turn := Basis(Vector3.RIGHT, reference)
+		var at := Vector3(_rest[i].origin.x, lerpf(ANKLE, origin.x, weight), point.y * weight)
+		_legs[i].transform = Transform3D(turn, at - turn * HINGE)
+		var solved := Vector4(shin * weight - reference, point.z * weight - reference,
+				upper * weight - reference, 0)
+		_legs[i].set_instance_shader_parameter(&"joint", solved)
+		# Tailor the two sides of the skirt to the knees under the cloth.
+		var centre := Vector2(at.y, at.z) + Vector2.from_angle(shin * weight) * SHIN
+		hem[i] = centre.y
+		hem[i + 2] = centre.x
+		ankles[i] = lerpf(centre.y, at.z, clampf((centre.x - 0.45) / maxf(0.04, centre.x - at.y), 0, 1))
+		var elbow := (0.18 + 0.61 * run + 0.098 * sin(offset * TAU + 0.55)) * weight
+		_arms[i].set_instance_shader_parameter(&"joint", Vector4(elbow, 0, 0, 0))
+	_coat.set_instance_shader_parameter(&"joint", hem)
+	_coat.set_instance_shader_parameter(&"ankles", ankles)
+	# Counter-turn the torso relative to the advancing leg. The cap, mask
+	# and skull rotate together. The chest torch keeps its gameplay aim.
+	var lean := (0.025 + 0.07 * run) * weight
+	var yaw := 0.0 if quiet else (0.055 + 0.038 * run) * wave * weight
+	var pivot := Vector3(0, 0.91, 0)
+	var shoulders := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -lean)
+	# Gait has already swung both sleeves around their rest pivots.
+	for i in 2:
+		var arm := Vector3(-0.245 if i == 0 else 0.245, 1.434, 0) - pivot
+		var shift := shoulders * arm - arm
+		_arms[i].position += shift
+		if i == 0 and _band:
+			_band.position += shift
+	for i in _chest.size():
+		var head := i >= 2
+		var turn := Basis(Vector3.UP, yaw * (0.19 if head else 1.0)) * Basis(Vector3.RIGHT, -lean)
+		_chest[i].transform = Transform3D(turn, pivot - turn * pivot) * _centres[i]
