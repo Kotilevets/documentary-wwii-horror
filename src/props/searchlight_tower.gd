@@ -40,6 +40,9 @@ func _ready() -> void:
 	lamp.spot_angle = beam_angle
 	lamp.spot_attenuation = 0.4
 	lamp.shadow_enabled = true
+	# Hold the boots to the ground even near the outer edge of the cone.
+	lamp.shadow_bias = 0.022
+	lamp.shadow_normal_bias = 0.08
 	lamp.rotation_degrees.x = -tilt_down
 	_pivot.add_child(lamp)
 	var housing := MeshInstance3D.new()
@@ -48,11 +51,39 @@ func _ready() -> void:
 	cm.bottom_radius = 0.26
 	cm.height = 0.5
 	housing.mesh = cm
+	# The lamp is inside the drum. Its closed cap must not eclipse the field.
+	housing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	housing.rotation_degrees.x = 90.0
 	var hm := StandardMaterial3D.new()
 	hm.albedo_color = Color(0.25, 0.25, 0.25)
 	housing.material_override = hm
 	lamp.add_child(housing)
+	# The pivot is above the platform. Keep its stand and the front glass
+	# clear of the shadow map. The glass itself adds no light to Stealth.
+	var pedestal := MeshInstance3D.new()
+	var column := CylinderMesh.new()
+	column.top_radius = 0.075
+	column.bottom_radius = 0.15
+	column.height = 1.0
+	pedestal.mesh = column
+	pedestal.position.y = -0.65
+	pedestal.material_override = hm
+	pedestal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pivot.add_child(pedestal)
+	var face := MeshInstance3D.new()
+	var glass := CylinderMesh.new()
+	glass.top_radius = 0.207
+	glass.bottom_radius = 0.207
+	glass.height = 0.012
+	face.mesh = glass
+	face.rotation_degrees.x = 90.0
+	face.position.z = -0.255
+	var lens := StandardMaterial3D.new()
+	lens.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens.albedo_color = Color(0.94, 0.94, 0.94)
+	face.material_override = lens
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lamp.add_child(face)
 
 
 func _build_tower() -> void:
@@ -80,6 +111,14 @@ func _build_tower() -> void:
 	hollow.operation = CSGShape3D.OPERATION_SUBTRACTION
 	hollow.size = Vector3(2.6, 1.2, 2.6)
 	rail.add_child(hollow)
+	# Cut a low sill across the illuminated half of the platform. At the
+	# corners the lowest ray passes only 0.36 m above the deck. A solid
+	# 1 m rail here used to eclipse the drawn light but not the sight test.
+	var opening := CSGBox3D.new()
+	opening.operation = CSGShape3D.OPERATION_SUBTRACTION
+	opening.size = Vector3(3.0, 0.97, 1.70)
+	opening.position = Vector3(0, 0.21, -0.75)
+	rail.add_child(opening)
 	add_child(rail)
 
 

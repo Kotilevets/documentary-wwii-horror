@@ -8,6 +8,7 @@ const FONT_SIZE := 24
 # Caption, family (repeated sounds share a line), range in metres, priority.
 const CUES := {
 	"step_boot": ["Шаги", "steps", 12, 1],
+	"step_gravel": ["Хруст щебня", "steps", 9, 1],
 	"step_player": ["Шаги", "steps", 12, 1],
 	"step_boot_board": ["Шаги по доскам", "steps", 12, 1],
 	"step_player_board": ["Шаги по доскам", "steps", 12, 1],

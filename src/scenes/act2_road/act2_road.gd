@@ -15,7 +15,17 @@ var saw_toy := false
 var _toy_time := 0.0
 
 
+func _scuff(at: Vector3, strength: float) -> void:
+	if player.global_position.distance_squared_to(at) <= 81.0:
+		Sfx.play_at("step_gravel", at, strength, self)
+
+
 func _start_story(full: bool) -> void:
+	preload("res://src/rendering/pressed_grass.gd").attach(self)
+	preload("res://src/rendering/fence_motion.gd").attach(self)
+	preload("res://src/rendering/loose_stones.gd").attach(self)
+	get_node("LooseStones").scuffed.connect(_scuff)
+	preload("res://src/rendering/beam_mist.gd").attach($Layout/Camp/Tower)
 	var kettle := preload("res://src/story/kettle_memory.gd").new()
 	kettle.name = "KettleMemory"
 	add_child(kettle)

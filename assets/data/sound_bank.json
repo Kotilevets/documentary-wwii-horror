@@ -413,6 +413,17 @@
     "max_distance": 600.0,
     "source_hint": "Sonniss GDC bundle: короткая пулемётная очередь вдалеке, ночь, ASSETS_AND_REFS № 33"
   },
+  "step_gravel": {
+    "files": [
+      "res://assets/audio/sfx/gravel_01.ogg",
+      "res://assets/audio/sfx/gravel_02.ogg",
+      "res://assets/audio/sfx/gravel_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -17.5,
+    "max_distance": 9.0,
+    "source_hint": "Щебень под сапогами на дороге. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
   "step_boot": {
     "files": [
       "res://assets/audio/sfx/step_boot_01.ogg"
