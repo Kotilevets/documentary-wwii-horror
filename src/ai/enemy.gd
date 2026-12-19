@@ -18,6 +18,7 @@ enum State { PATROL, SUSPICIOUS, SEARCH, ALERT }
 enum Kind { SOLDIER, FELDGENDARM, POLIZEI, OFFICER }
 
 const Attention := preload("res://src/ai/patrol_attention.gd")
+const Pair := preload("res://src/ai/patrol_pair.gd")
 const SUSPICIOUS_AT := 0.35
 ## Where the boy was lost: an obvious hiding place this close is looked into.
 const REDIRECT_RADIUS := 3.5
@@ -108,6 +109,8 @@ var _attention: Attention
 var read_ground: Callable
 ## Local to the handler, assigned only by his dog on a shared round.
 var dog_team: RefCounted
+var pair: Pair
+var _greet_left := 0.0
 var studying := Vector3.INF
 var _chase_sighting := Vector3.INF
 var _call_cooldown := 0.0
@@ -204,6 +207,11 @@ func _ready() -> void:
 		var costume := preload("res://src/rendering/chthonic.gd").new()
 		costume.name = "Chthonic"
 		add_child(costume)
+
+
+func _exit_tree() -> void:
+	if pair:
+		pair.release()
 
 
 func _gait_body() -> Gait.Body:
@@ -363,6 +371,9 @@ func _on_gave_up() -> void:
 ## Back to calm patrol: after a staged scene (Act III: the boy has been
 ## released, the one who caught him forgets about him).
 func stand_down() -> void:
+	if pair:
+		pair.release()
+	_greet_left = 0.0
 	if dog_team:
 		dog_team.clear()
 	if _attention:
@@ -395,6 +406,8 @@ func _physics_process(delta: float) -> void:
 	if _caught:
 		_face_captive(delta)
 	if _caught or passive:
+		if pair:
+			pair.release()
 		if _attention:
 			gait.look_towards(0.0, 0.0)
 		return
@@ -408,6 +421,8 @@ func _physics_process(delta: float) -> void:
 	var exposed := Stealth.exposed() or state == State.ALERT
 	var noticed := sees and (exposed or Stealth.staring)
 	if noticed:
+		if pair:
+			pair.release()
 		var dist := global_position.distance_to(p.global_position)
 		var rate := notice_rate(dist, view_distance, sight_distance() if exposed else view_distance)
 		if p.is_crouching:
@@ -424,9 +439,11 @@ func _physics_process(delta: float) -> void:
 		suspicion = maxf(suspicion - 0.12 * delta, 0.0)
 	_feed_panic(p, sees, delta)
 	if not _inspect(noticed, delta):
-		if not studying.is_finite():
+		if not studying.is_finite() and (not pair or pair.mode == Pair.Task.PASS):
 			_relax_torch(delta)
 		_update_state(p, sees, delta)
+	if pair:
+		pair.update(self, delta)
 	if _attention and not _caught:
 		_attention.pose(self)
 
@@ -442,6 +459,7 @@ func _feed_panic(p: Player, sees: bool, delta: float) -> void:
 
 func _update_state(p: Player, sees: bool, delta: float) -> void:
 	_call_cooldown = maxf(0.0, _call_cooldown - delta)
+	_greet_left = maxf(0.0, _greet_left - delta)
 	if suspicion >= 1.0 and state != State.ALERT:
 		_set_state(State.ALERT)
 		PanicSystem.spike(0.3)
@@ -486,7 +504,7 @@ func _update_state(p: Player, sees: bool, delta: float) -> void:
 			if is_listening():
 				_listen(delta)
 				return
-			var beside := dog_team != null and bool(dog_team.beside_trail())
+			var beside := (dog_team != null and bool(dog_team.beside_trail())) or Pair.hold_short(self)
 			if beside:
 				_apply_gravity_only(delta)
 			if beside or _move_towards(last_known, walk_speed, delta):
@@ -559,14 +577,15 @@ func _recheck_near(sighting: Vector3) -> void:
 
 
 func _call_patrol(sighting: Vector3) -> void:
-	if _call_cooldown > 0.0 or get_parent().scene_file_path != GameState.ACTS[0].scene or not _on_round():
+	if _call_cooldown > 0.0 or get_parent().scene_file_path != GameState.ACTS[0].scene or not Pair.available(self):
 		return
 	var other: Enemy = null
 	var nearest := CALL_RANGE
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var man := node as Enemy
 		if man == null or man == self or man.get_parent() != get_parent() or man.state != State.PATROL \
-				or man.suspicion > 0.0 or man._call_cooldown > 0.0 or not man._on_round():
+				or man.suspicion > 0.0 or man._call_cooldown > 0.0 or not Pair.available(man) \
+				or man._attention.occupied():
 			continue
 		var distance := global_position.distance_to(man.global_position)
 		if distance < nearest and _can_look_at(man.global_position + Vector3.UP * man.eye_height):
@@ -579,7 +598,8 @@ func _call_patrol(sighting: Vector3) -> void:
 	other._watch_length = other._listen_rng.randf_range(WATCH_MIN, WATCH_MAX)
 	other.studying = Vector3.INF
 	other._watch_left = other._watch_length
-	other._attention.cover(other, rotation.y)
+	other._attention.cover(other, global_position)
+	Pair.new().bind(self, other, Pair.Task.COVER)
 	other._call_cooldown = CALL_COOLDOWN
 	_call_cooldown = CALL_COOLDOWN
 	# Only audible to the player. No Stealth noise, alarm or hiding-spot check.
@@ -605,6 +625,8 @@ func _begin_search(time: float) -> void:
 	if _attention and not has_script_route() and not searches_hiding_spots:
 		_attention.begin(self, _search_yaw, time)
 	_set_state(State.SEARCH)
+	if _attention and not pair:
+		Pair.meet(self, true)
 
 
 ## Stopped short off his round (_on_went_to_look): standing, turned on his
@@ -638,6 +660,8 @@ func _patrol(delta: float) -> void:
 	if _move_towards(point.global_position, walk_speed, delta):
 		_route_idx = (_route_idx + 1) % patrol_route.get_child_count()
 		_wait = wait_at_point
+		if _attention:
+			Pair.meet(self, false)
 
 
 ## Returns true when the target (or the closest reachable point) is reached.
@@ -804,6 +828,8 @@ func _on_noise(noise_pos: Vector3, loudness: float, source: Node) -> void:
 	var radius := loudness * Stealth.HEARING_RANGE * hearing
 	if radius <= 0.0 or dist > radius:
 		return
+	if pair and not walled:
+		pair.release()
 	sound_located.emit(noise_pos, walled)
 	suspicion = minf(suspicion + (1.0 - dist / radius) * loudness * 0.9, 1.0)
 	# A footfall cannot erase a fresh sighting. Muffled sounds still add
@@ -903,6 +929,8 @@ func _set_state(s: State) -> void:
 	# 1.0: ALERT and its run come next frame).
 	var went_to_look := s == State.SUSPICIOUS and state == State.PATROL and suspicion < 1.0
 	if s != state:
+		if pair and s != State.SEARCH:
+			pair.release()
 		if _attention and s == State.PATROL:
 			_attention.clear()
 		_chase_sighting = Vector3.INF
@@ -1006,7 +1034,7 @@ func _spot_in_reach() -> HideSpot:
 			continue
 		var cp := spot.check_point()
 		var d := Vector2(cp.x - global_position.x, cp.z - global_position.z).length()
-		if d < spot.check_radius and d < best_d and _can_look_at(cp):
+		if d < spot.check_radius and d < best_d and _can_look_at(cp) and not Pair.taken(self, spot):
 			best = spot
 			best_d = d
 	return best
@@ -1030,7 +1058,8 @@ func _go_to_obvious_spot() -> bool:
 				or _tried.has(spot):
 			continue
 		var cp := spot.check_point()
-		if Vector2(cp.x - last_known.x, cp.z - last_known.z).length() < REDIRECT_RADIUS:
+		if Vector2(cp.x - last_known.x, cp.z - last_known.z).length() < REDIRECT_RADIUS \
+				and not Pair.taken(self, spot):
 			_tried.append(spot)
 			last_known = Vector3(cp.x, global_position.y, cp.z)
 			return true

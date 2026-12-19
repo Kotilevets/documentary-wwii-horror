@@ -1927,11 +1927,15 @@ func _test_navigation_and_dog() -> void:
 	road.global_position = hay.global_position + Vector3(0, 0, 8)
 	road.state = Enemy.State.PATROL
 	dog._bark_cooldown = 0.0
+	# The grab at the stove above spikes panic to the cap. Give the
+	# isolated bark a known baseline, independent of frame-time decay.
+	PanicSystem.level = 0.25
 	var panic_before := PanicSystem.level
 	dog.bark()
 	check(road.state == Enemy.State.SUSPICIOUS and road._target_spot == hay,
 			"bark sends the soldier to the hiding spot", [road.state, road._target_spot])
-	check(PanicSystem.level > panic_before, "bark nearby raises panic")
+	check(is_equal_approx(PanicSystem.level, panic_before + 0.06), "bark nearby raises panic",
+			[panic_before, PanicSystem.level])
 	road.global_position = hay.global_position + Vector3(0, 0, 1.2)
 	road._check_target_spot()
 	check(road._caught, "soldier at the occupied hiding spot pulls the player out")

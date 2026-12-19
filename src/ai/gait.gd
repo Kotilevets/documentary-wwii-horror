@@ -126,18 +126,25 @@ func look_angles() -> Vector2:
 	return _look
 
 
-func signal_hand(cue: StringName, strength: float, draw_in := 1.0) -> void:
+func signal_hand(cue: StringName, strength: float, progress := 1.0) -> void:
 	if _patrol == null:
 		return
 	var next := Vector4.ZERO
 	var weight := clampf(strength, 0.0, 1.0)
 	if weight > 0.0:
 		match cue:
+			&"halt":
+				# Elbow out, forearm upright, palm forward beyond the helmet.
+				next = Vector4(1.35, 1.32, 0.82, weight)
+			&"flank":
+				# A short waist-high sweep outwards, turning the palm down.
+				var sweep := smoothstep(0.18, 0.66, progress)
+				next = Vector4(0.24, 0.61, 0.18, weight).lerp(Vector4(0.02, 0.16, 0.99, weight), sweep)
 			&"wait": next = Vector4(0.56, 1.43, 0.57, weight)
 			&"seek": next = Vector4(1.16, -0.16, 0.23, weight)
 			&"heel":
 				# Reach out, then draw the glove back alongside the knee.
-				next = Vector4(0.51, 0.08, 0.72, weight).lerp(Vector4(-0.56, 0.84, 0.23, weight), draw_in)
+				next = Vector4(0.51, 0.08, 0.72, weight).lerp(Vector4(-0.56, 0.84, 0.23, weight), progress)
 	if next != hand_pose:
 		hand_pose = next
 		_patrol.signal_hand(next)

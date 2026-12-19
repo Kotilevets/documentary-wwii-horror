@@ -93,6 +93,11 @@ func aim(man: Enemy, lead: float) -> float:
 		return _yaw(man, _sighting)
 	if _look_left > 0.0 and not _muffled:
 		return _yaw(man, _sound)
+	var normal := _scan(man, lead, centre)
+	return man.pair.bearing(man, lead, normal) if man.pair else normal
+
+
+func _scan(man: Enemy, lead: float, centre: float) -> float:
 	if _directions.is_empty() or _span <= 0.0:
 		return centre
 	var t := (_span - man._search_time + lead) / _span
@@ -104,9 +109,10 @@ func aim(man: Enemy, lead: float) -> float:
 
 ## The partner initially faces the sighting, then covers the outside
 ## shoulder. Try the other shoulder if a close wall blocks this one.
-func cover(man: Enemy, caller_yaw: float) -> void:
+func cover(man: Enemy, caller: Vector3) -> void:
 	_flank = 0.0
-	var side := 1.0 if angle_difference(caller_yaw, man._watch_yaw) >= 0 else -1.0
+	# Sweep away from the caller himself, even if he turned while chasing.
+	var side := 1.0 if angle_difference(_yaw(man, caller), man._watch_yaw) >= 0 else -1.0
 	for offset: float in [side * 0.61, -side * 0.61]:
 		var dir := Vector3.FORWARD.rotated(Vector3.UP, man._watch_yaw + offset)
 		if man._can_look_at(man.global_position + Vector3.UP * 1.2 + dir * 3.2):
@@ -134,6 +140,7 @@ func _at(man: Enemy, point: Vector3, scale_yaw := 1.0) -> void:
 
 
 func pose(man: Enemy) -> void:
+	var peer := man.pair.glance(man) if man.pair else Vector3.INF
 	if man.is_inspecting():
 		_at(man, man._inspecting.check_point())
 	elif tracking():
@@ -144,6 +151,8 @@ func pose(man: Enemy) -> void:
 		_at(man, _sound + Vector3.UP * 0.68, 0.38 if _muffled else 1.0)
 	elif man.studying.is_finite():
 		_at(man, man.studying)
+	elif peer.is_finite():
+		_at(man, peer)
 	elif man.dog_team and man.dog_team.paused():
 		_at(man, man.dog_team.glance())
 	elif man.state == Enemy.State.SEARCH and _span > 0.0:

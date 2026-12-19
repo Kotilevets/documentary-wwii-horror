@@ -464,11 +464,13 @@ handler = NodePath("../SoldierRoad")
 position = Vector3(-4, 0, -8)
 kind = 1
 patrol_route = NodePath("../PatrolCenter")
+has_torch = true
 
 [node name="Polizei" parent="." node_paths=PackedStringArray("patrol_route") instance=ExtResource("3_enemy")]
 position = Vector3(-14, 0, -23)
 kind = 2
 patrol_route = NodePath("../PatrolForest")
+has_torch = true
 walk_speed = 1.1
 
 [node name="IzbaDoor" parent="." instance=ExtResource("15_door")]

@@ -28,7 +28,7 @@ func detach() -> void:
 
 
 func clear() -> void:
-	if is_instance_valid(_man) and is_instance_valid(_man.gait):
+	if is_instance_valid(_man) and is_instance_valid(_man.gait) and not _man.pair:
 		_man.gait.signal_hand(&"", 0.0)
 	cue = &""
 	strength = 0.0
@@ -39,9 +39,13 @@ func clear() -> void:
 	_bark = false
 
 
+func busy() -> bool:
+	return _working or cue != &"" or returning > 0.0 or _bark
+
+
 func _free() -> bool:
 	return is_instance_valid(_dog) and is_instance_valid(_man) and _dog.handler == _man \
-			and _man._on_round() and _man._watch_left <= 0.0 and not _man.studying.is_finite() \
+			and not _man.pair and _man._on_round() and _man._watch_left <= 0.0 and not _man.studying.is_finite() \
 			and not _dog.hold_position and not _dog.posted and not _dog.has_script_route() \
 			and not _dog._caught and not _dog.passive and _dog.is_visible_in_tree() and _dog.can_process()
 
