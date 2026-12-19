@@ -91,6 +91,7 @@ const DUST_FADE := 2.5
 var dust := 0.0
 var dust_falls := 0
 var _dust_time := 0.0
+var near_patrol := preload("res://src/player/near_patrol.gd").new()
 
 ## Leaning out (docs/ARCHITECTURE.md, "Выглянуть"): holding `lean` with a
 ## step left, right or forward tilts the head out round a jamb or a corner
@@ -134,6 +135,8 @@ func _ready() -> void:
 	camera.fov = base_fov
 	hide_overlay.visible = false
 	_view_mask = camera.cull_mask
+	near_patrol.bind(self)
+	Perception.suppression_changed.connect(near_patrol.reset)
 	# The film passes must stay on screen while only the satchel is shown.
 	for pass_node in camera.get_node("PostProcess").get_children():
 		if pass_node is VisualInstance3D:
@@ -149,6 +152,8 @@ func _on_settings_changed() -> void:
 	var old := base_fov
 	base_fov = GameState.fov()
 	camera.fov += base_fov - old
+	if GameState.flag("reduce_motion"):
+		near_patrol.reset()
 
 
 ## The field of view he would have now: the player's, narrowed by the panic
@@ -158,9 +163,11 @@ func _wanted_fov() -> float:
 
 
 func _exit_tree() -> void:
+	if Perception.suppression_changed.is_connected(near_patrol.reset):
+		Perception.suppression_changed.disconnect(near_patrol.reset)
 	if Stealth.player == self:
 		Stealth.player = null
-	if is_hidden:
+		# A last ejection may still be fading out when this scene is freed.
 		Sfx.set_muffle(Sfx.OPEN_AIR, 0.0, 0.0)
 
 
@@ -355,6 +362,7 @@ func _physics_process(delta: float) -> void:
 	_track_crouch_press()
 	_update_torch_leak(delta)
 	_update_dust(delta)
+	near_patrol.update(self, delta, _opened_k)
 	if is_hidden or is_seated or is_input_locked() or busy():
 		velocity = Vector3.ZERO
 		last_step_loudness = 0.0
@@ -593,12 +601,14 @@ func enter_hide_spot(spot: HideSpot) -> void:
 	mat.set_shader_parameter("slit_count", float(spot.slit_count))
 	_leak_gain = clampf(pow(0.16 / spot.slit_width, 2.0), 0.15, 1.0)
 	_opened_k = 0.0
+	near_patrol.enter(spot)
 	Sfx.set_muffle(spot.muffle_hz, spot.muffle_db)
 	hide_overlay.visible = true
 	hidden_changed.emit(true)
 
 
 func exit_hide_spot() -> void:
+	near_patrol.reset()
 	is_hidden = false
 	current_hide_spot = null
 	global_transform = _return_transform
@@ -671,6 +681,7 @@ func boards_overhead(at: Vector3, loudness: float = 1.0) -> void:
 	var k := (1.0 - dist / DUST_RADIUS) * clampf(loudness, 0.0, 1.0)
 	dust = maxf(dust, 0.45 + 0.55 * k)
 	dust_falls += 1
+	near_patrol.overhead(self, at, k)
 	flinch(0.3 + 0.5 * k)
 	PanicSystem.spike(0.02 + 0.04 * k)
 
