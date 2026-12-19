@@ -111,6 +111,7 @@ var _ash: ShaderMaterial
 var _wood: Node3D
 var _bark_active := false
 var _windfall: Windfall
+var _draft: RefCounted
 
 
 func attach(level: LevelBase) -> void:
@@ -120,6 +121,9 @@ func attach(level: LevelBase) -> void:
 		return
 	name = "FieldScenery"
 	level.add_child(self)
+	if _act == 0:
+		_draft = preload("res://src/rendering/house_draft.gd").new()
+		_draft.listen(level)
 	GameState.settings_changed.connect(_apply_settings)
 	_apply_settings()
 
@@ -154,11 +158,15 @@ func _apply_settings() -> void:
 	if _plume != null:
 		_plume.visible = sway
 		_plume.speed_scale = 1.0 if sway else 0.0
+	if _draft:
+		_draft.set_moving(moving)
 	set_process(moving)
 
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	if _draft:
+		_draft.advance(_elapsed)
 	_grass.set_shader_parameter("seconds", _elapsed)
 	_air.set_shader_parameter("seconds", _elapsed)
 	if _sway:
@@ -219,6 +227,7 @@ func _plant() -> void:
 	Verge.attach(self, _act)
 	match _act:
 		0:
+			_draft.furnish(self)
 			_chimney_smoke()
 			# Short weeds under the windows. Leave the whole doorway clear.
 			_band(Rect2(-3.1, 2.27, 3.3, 0.52), 12, 0.82)
@@ -233,6 +242,7 @@ func _plant() -> void:
 			# Fine dust confined to the lamplight over the table.
 			_fall(Rect2(-2.16, 6.25, 1.42, 1.56), 0.93, 1.51, 0.28, 14.0, 0.009, 0.53, 44)
 		1:
+			preload("res://src/rendering/abandoned.gd").attach(get_parent())
 			# Bare ash around the stoves. No ground cover in the field,
 			# at the gap in the fence or across the crossroads.
 			for x in [-4.25, 2.68]:

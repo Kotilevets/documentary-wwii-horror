@@ -19,7 +19,12 @@ func attach(root: Node3D, act: int) -> void:
 	match act:
 		0:
 			_place(root, "InsideIzba", Vector3(0, 0, 6), 19.0, _room)
-			Studies.place(root, "lantern", Vector3(-1.4, 1.2 - Studies.LANTERN_CENTRE, 7.2), -0.29)
+			_place(root, "Supper", Vector3(-1.7, 0.75, 7.2), 12.0, _supper)
+			var linen := preload("res://src/rendering/linen.gd").new()
+			linen.name = "Linen"
+			root.add_child(linen)
+			if Studies.place(root, "lantern", Vector3(-1.4, 1.2 - Studies.LANTERN_CENTRE, 7.2), -0.29) == null:
+				_place(root, "StockLamp", Vector3(-1.4, 1.2, 7.2), 16.0, _stock_lamp)
 			Studies.place(root, "bottle", Vector3(-0.106, 1.6, 3.86), 0.12)
 			Studies.place(root, "bowl", Vector3(-0.313, 1.6, 3.864))
 			Studies.rest(root, "iron", Vector3(-1.628, 1.2, 3.799), -0.19)
@@ -207,13 +212,15 @@ func _turn_profile(at: Vector3, profile: PackedVector2Array, shades: PackedFloat
 ## Open wire guards around the existing point light. No glass pass or
 ## additional light. The tank hangs above the two pickups on the table.
 func _lamp(at: Vector3) -> void:
-	if Studies.load_mesh("lantern") != null:
-		# Tin reflector on the suspension rod just above the wire bail.
-		_turn_profile(at, PackedVector2Array([Vector2(0.004, 0.255), Vector2(0.032, 0.25),
-				Vector2(0.108, 0.227), Vector2(0.11, 0.222)]),
-				PackedFloat32Array([0.75, 1, 0.35]), 1.0, EDGE)
-		_board(at + Vector3.UP * 0.772, Vector3(0.009, 1.14, 0.009), IRON)
-		return
+	# Tin reflector on the suspension rod just above the wire bail.
+	_turn_profile(at, PackedVector2Array([Vector2(0.004, 0.255), Vector2(0.032, 0.25),
+			Vector2(0.108, 0.227), Vector2(0.11, 0.222)]),
+			PackedFloat32Array([0.75, 1, 0.35]), 1.0, EDGE)
+	_board(at + Vector3.UP * 0.772, Vector3(0.009, 1.14, 0.009), IRON)
+
+
+func _stock_lamp() -> void:
+	var at := Vector3.ZERO
 	_turn_profile(at, PackedVector2Array([Vector2(0.003, -0.162), Vector2(0.081, -0.162),
 			Vector2(0.091, -0.149), Vector2(0.083, -0.111), Vector2(0.044, -0.087),
 			Vector2(0.039, -0.061), Vector2(0.015, -0.061), Vector2(0.006, -0.025)]),
@@ -224,7 +231,6 @@ func _lamp(at: Vector3) -> void:
 	for i in 4:
 		var turn := Basis(Vector3.UP, PI * (0.25 + 0.5 * i))
 		_board(at + turn * Vector3(0.081, -0.018, 0), Vector3(0.009, 0.239, 0.009), IRON, turn)
-	_board(at + Vector3.UP * 0.772, Vector3(0.012, 1.14, 0.012), IRON)
 
 
 ## A folded length of homespun. The two woven bands follow the folds.
@@ -243,6 +249,34 @@ func _linen(at: Vector3, width: float, length: float, tilt := 0.0,
 		for j in hems.size() - 1:
 			var tone := TIMBER if j == 1 or j == 3 else LINEN
 			_quad(a + u * hems[j], b + v * hems[j], b + v * hems[j + 1], a + u * hems[j + 1], tone)
+
+
+## The loaf model stops 10 mm above the tabletop. A worn board closes
+## that gap without changing the pickup transform, even after it is taken.
+func _supper() -> void:
+	var turn := Basis(Vector3.UP, 0.1)
+	_board(Vector3.UP * 0.005, Vector3(0.27, 0.01, 0.173), 0.096, turn)
+	_board(turn * Vector3(0.157, 0.0045, 0), Vector3(0.057, 0.009, 0.052), 0.093, turn)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 285
+	for i in 28:
+		var at := turn * Vector3(rng.randf_range(-0.115, 0.12), 0.0102, rng.randf_range(-0.071, 0.07))
+		var cut := turn * Basis(Vector3.UP, rng.randf_range(-0.42, 0.32))
+		_face(at, cut.x * 0.00042, cut.z * rng.randf_range(0.004, 0.017), 0.054)
+	for i in 14:
+		var at := turn * Vector3(rng.randf_range(-0.114, 0.116), 0.0116, rng.randf_range(-0.079, -0.058))
+		_board(at, Vector3(rng.randf_range(0.002, 0.007), 0.003, 0.004),
+				rng.randf_range(0.16, 0.38), Basis(Vector3.UP, i * 0.6))
+	# A bent teaspoon beside the mug.
+	var tip := Vector3(-0.148, 0.001, -0.145)
+	var spoon := Basis(Vector3.UP, 1.18)
+	_turn_profile(tip, PackedVector2Array([Vector2(0.003, 0), Vector2(0.016, 0.006),
+			Vector2(0.015, 0.007), Vector2(0.007, 0.002), Vector2(0.0, 0.002)]),
+			PackedFloat32Array([0.19, 0.57, 0.32, 0.23]), 1.0, 0.45,
+			Basis(spoon.x * 1.51, spoon.y, spoon.z))
+	_board(tip + spoon * Vector3(-0.073, 0.004, 0), Vector3(0.105, 0.002, 0.008), 0.19,
+			spoon * Basis(Vector3.BACK, 0.039))
+	_board(tip + spoon * Vector3(-0.129, 0.002, 0), Vector3(0.021, 0.002, 0.012), 0.12, spoon)
 
 
 func _room() -> void:
@@ -305,34 +339,10 @@ func _room() -> void:
 		_board(Vector3(x, 1.035, -2.271), Vector3(0.116, 2.07, 0.085), EDGE)
 
 
-## Two narrow curtains tied to the sides. Keep the 80 cm opening clear.
+## Sill and rod. The tied linen has its own moving surface.
 func _window_cloth(at: Vector3, turn: Basis) -> void:
 	_board(at + turn * Vector3(0, -0.333, 0.073), Vector3(1.19, 0.066, 0.326), EDGE, turn)
 	_board(at + turn * Vector3(0, 0.455, 0.109), Vector3(1.46, 0.029, 0.033), TIMBER, turn)
-	for side in [-1.0, 1.0]:
-		var sign_x := float(side)
-		var bottom := -0.43 if sign_x < 0 else -0.48
-		var rows := [0.46, 0.34, -0.044, -0.085, bottom + 0.058, bottom + 0.037, bottom]
-		var spans := [0.335, 0.31, 0.126, 0.126, 0.252, 0.26, 0.27]
-		var previous := PackedVector3Array()
-		for row in rows.size():
-			var edge := PackedVector3Array()
-			for j in 11:
-				var u := float(j) / 10.0
-				var pleat := sin(2.56 * j + row * 0.18)
-				var x := 0.413 + float(spans[row]) * u + (0.082 if row in [2, 3] else 0.0)
-				var y := float(rows[row]) + (u * 0.035 + 0.008 * pleat if row >= 4 else 0.0)
-				var p := at + turn * Vector3(sign_x * x, y, 0.141 + pleat * 0.026)
-				edge.append(p)
-				if row and j:
-					var tone := TIMBER if row in [3, 5] else LINEN * (0.87 + pleat * 0.23)
-					var a := previous[j - 1]
-					var b := previous[j]
-					if sign_x > 0:
-						_quad(a, b, p, edge[j - 1], tone)
-					else:
-						_quad(b, a, edge[j - 1], p, tone)
-			previous = edge
 
 
 ## Carved pull toy. A child's possession, deliberately outside the pickup tint.

@@ -15,6 +15,7 @@ extends Node3D
 
 signal opened
 signal closed
+signal kicked
 
 const DOOR_LAYER := 1 << 4
 ## The boy at the latch: the creak is heard by enemies (Stealth loudness),
@@ -111,6 +112,7 @@ func open(kick: bool = false, volume: float = 1.0) -> void:
 	Sfx.play_at("door_kick" if kick else "door_creak", sound_point(), volume)
 	if kick:
 		PanicSystem.spike(0.3)
+		kicked.emit()
 	opened.emit()
 
 

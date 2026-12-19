@@ -52,8 +52,14 @@ static func rest(parent: Node3D, key: String, base: Vector3, yaw: float) -> bool
 	var prop := place(parent, key, base, yaw)
 	if prop == null:
 		return false
+	var size := prop.get_aabb().size
+	contact(parent, prop.name + "Contact", base, Vector2(size.x * 1.44, size.z * 1.42), yaw)
+	return true
+
+
+static func contact(parent: Node3D, label: String, base: Vector3, footprint: Vector2, yaw := 0.0) -> Decal:
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
-		return true
+		return null
 	if _falloff == null:
 		var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 		for y in 64:
@@ -65,9 +71,8 @@ static func rest(parent: Node3D, key: String, base: Vector3, yaw: float) -> bool
 		image.generate_mipmaps()
 		_falloff = ImageTexture.create_from_image(image)
 	var patch := Decal.new()
-	patch.name = prop.name + "Contact"
-	var size := prop.get_aabb().size
-	patch.size = Vector3(size.x * 1.44, 0.008, size.z * 1.42)
+	patch.name = label
+	patch.size = Vector3(footprint.x, 0.008, footprint.y)
 	patch.position = base
 	patch.rotation.y = yaw
 	patch.texture_albedo = _falloff
@@ -76,7 +81,7 @@ static func rest(parent: Node3D, key: String, base: Vector3, yaw: float) -> bool
 	patch.distance_fade_begin = 9.0
 	patch.distance_fade_length = 4.0
 	parent.add_child(patch)
-	return true
+	return patch
 
 
 static func load_mesh(key: String) -> ArrayMesh:

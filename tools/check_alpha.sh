@@ -30,6 +30,7 @@ case "${1:-all}" in
     run patrol res://tools/check_search.tscn
     run shelter res://tools/check_shelter.tscn
     run unease res://tools/check_unease.tscn
+    run draft res://tools/check_draft.tscn
     run release --verbose res://tools/check_release.tscn
     run flow res://tests/flow_runner.tscn
     if [[ "${1:-all}" != source ]]; then
