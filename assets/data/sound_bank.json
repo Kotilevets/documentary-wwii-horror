@@ -528,6 +528,26 @@
     "max_distance": 90.0,
     "source_hint": "Sonniss GDC bundle / Freesound: горящая сигнальная ракета — ровное шипение с потрескиванием, запись без начала и конца — зациклить; ASSETS_AND_REFS № 32–33"
   },
+  "rain_yard": {
+    "files": [
+      "res://assets/audio/sfx/rain_yard_01.ogg"
+    ],
+    "placeholder": "",
+    "loop": true,
+    "volume_db": -12.0,
+    "max_distance": 0.0,
+    "source_hint": "Дождь по двору, листве и лужам. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "rain_roof": {
+    "files": [
+      "res://assets/audio/sfx/rain_roof_01.ogg"
+    ],
+    "placeholder": "",
+    "loop": true,
+    "volume_db": -16.0,
+    "max_distance": 0.0,
+    "source_hint": "Капли дождя на деревянной крыше. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
   "wind": {
     "files": [
       "res://assets/audio/sfx/wind_01.ogg"

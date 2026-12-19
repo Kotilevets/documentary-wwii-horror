@@ -12,11 +12,13 @@ const Woodland := preload("res://src/rendering/woodland.gd")
 const Treeline := preload("res://src/rendering/treeline.gd")
 const Ruins := preload("res://src/rendering/ruins.gd")
 const Windfall := preload("res://src/rendering/windfall.gd")
+const Weather := preload("res://src/rendering/village_weather.gd")
 
 const BEND := """
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, specular_disabled;
 uniform float seconds = 0.0;
+uniform vec2 breeze = vec2(0.0);
 
 void vertex() {
 	// Sample a travelling gust at the clump, not once per blade corner.
@@ -25,7 +27,7 @@ void vertex() {
 	float ripple = sin(dot(p, vec2(1.27, 0.92)) - 3.1 * seconds);
 	float lean = 0.14 + 0.17 * broad + 0.07 * ripple;
 	float h = max(0.0, VERTEX.y - MODEL_MATRIX[3].y);
-	VERTEX.xz += vec2(lean, -0.36 * lean + 0.06 * ripple) * h * UV.y;
+	VERTEX.xz += (vec2(lean, -0.36 * lean + 0.06 * ripple) + breeze * 0.065) * h * UV.y;
 	VERTEX.y -= 0.5 * lean * lean * h * UV.y;
 }
 
@@ -41,6 +43,7 @@ const RUSTLE := """
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, specular_disabled;
 uniform float seconds = 0.0;
+uniform vec2 breeze = vec2(0.0);
 
 void vertex() {
 	vec2 foot = MODEL_MATRIX[3].xz;
@@ -49,6 +52,7 @@ void vertex() {
 	// Apply the same world direction to differently rotated crowns.
 	float gust = 0.14 * sin(phase) + 0.044 * sin(phase * 2.19 + VERTEX.y * 0.31);
 	vec3 wind = vec3(gust, 0.032 * sin(phase + 0.7), -0.36 * gust);
+	wind.xz += breeze * 0.058;
 	VERTEX += wind * gain;
 }
 
@@ -112,6 +116,7 @@ var _wood: Node3D
 var _bark_active := false
 var _windfall: Windfall
 var _draft: RefCounted
+var _weather: Weather
 
 
 func attach(level: LevelBase) -> void:
@@ -160,11 +165,19 @@ func _apply_settings() -> void:
 		_plume.speed_scale = 1.0 if sway else 0.0
 	if _draft:
 		_draft.set_moving(moving)
+	if _weather:
+		_weather.configure(visible, moving, GameState.graphics_quality())
 	set_process(moving)
 
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	if _weather:
+		_weather.advance(_elapsed)
+		var air := _weather.wind
+		_grass.set_shader_parameter(&"breeze", air)
+		_wind.set_shader_parameter(&"breeze", air)
+		_plume.gravity = Vector3(air.x, 0.0, air.y) * 0.105
 	if _draft:
 		_draft.advance(_elapsed)
 	_grass.set_shader_parameter("seconds", _elapsed)
@@ -229,6 +242,8 @@ func _plant() -> void:
 		0:
 			_draft.furnish(self)
 			_chimney_smoke()
+			_weather = Weather.new()
+			_weather.build(self, _track)
 			# Short weeds under the windows. Leave the whole doorway clear.
 			_band(Rect2(-3.1, 2.27, 3.3, 0.52), 12, 0.82)
 			_band(Rect2(-4.46, 2.7, 0.72, 6.5), 14, 0.92)

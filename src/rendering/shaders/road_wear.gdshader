@@ -15,6 +15,8 @@ uniform float half_width = 2.0;
 uniform float cross_z;
 uniform float cross_width = 0.0;
 uniform vec2 footpath = vec2(0.0);
+// Pausable field clock, falling rain, water retained after the shower.
+uniform vec3 shower = vec3(0.0);
 
 varying vec3 world_p;
 varying vec3 world_n;
@@ -45,6 +47,68 @@ vec4 ruts(vec2 p, float extent, vec3 clods, float grit, float aa) {
 	float wear = 0.26 + 0.74 * smoothstep(0.19, 0.76, clods.b + bend.b * 0.26);
 	float slope = -sign(side * offset) * (4.0 * rut * (1.0 - rut) - lip * 0.38);
 	return vec4(rut * wear, lip * wear, slope * wear, basin);
+}
+
+// A short packet of capillary waves in a shallow pool. The centre stays
+// fixed until the packet has died out. Even at full radius the rim fades
+// inside its cell, so no search of neighbouring cells is needed.
+vec3 ripple(vec2 grid) {
+	vec2 tile = floor(grid) + floor(seed_uv * 128.0) + 0.5;
+	vec3 key = textureLod(field, tile / 128.0, 0.0).rgb;
+	float cycle = shower.x * (0.67 + 0.43 * key.r) + key.b;
+	vec3 spot = textureLod(field, (tile + vec2(19.0, 37.0) * floor(cycle)) / 128.0, 0.0).rgb;
+	float age = fract(cycle);
+	vec2 delta = fract(grid) - (0.34 + 0.32 * spot.rg);
+	float radius = length(delta);
+	float front = age * (0.39 + 0.09 * key.g);
+	float behind = front - radius;
+	float amp = smoothstep(0.0, 0.058, age) * (1.0 - smoothstep(0.19, 0.66, age))
+			* smoothstep(-0.032, 0.018, behind) * (1.0 - smoothstep(0.01, 0.19, behind))
+			* (1.0 - smoothstep(0.27, 0.337, radius));
+	amp *= smoothstep(spot.b * 0.86, spot.b * 0.86 + 0.14, shower.y);
+	float crest = amp * sin(60.0 * behind);
+	return vec3(delta * (crest / max(radius, 0.018)), crest);
+}
+
+// A soft silhouette clipped against the gabled envelope. These three
+// village roofs stay in the water even when the camera pitches down.
+float roof_in_pool(vec2 p, vec3 ray, vec4 roof, vec2 height) {
+	vec2 rel = p - roof.xy;
+	vec2 inv = 1.0 / (ray.xz + mix(vec2(-0.0001), vec2(0.0001), step(vec2(0.0), ray.xz)));
+	vec2 u = (-rel - roof.zw) * inv;
+	vec2 v = (-rel + roof.zw) * inv;
+	vec2 a = min(u, v);
+	vec2 b = max(u, v);
+	float start = max(max(a.x, a.y), 0.0);
+	float end_t = min(b.x, b.y);
+	if (end_t <= start) {
+		return 0.0;
+	}
+	float ridge = clamp(-rel.x * inv.x, start, end_t);
+	float h1 = height.x + height.y * (1.0 - abs(rel.x + ray.x * start) / roof.z);
+	float h2 = height.x + height.y * (1.0 - abs(rel.x + ray.x * ridge) / roof.z);
+	float skyline = max(h1 - ray.y * start, h2 - ray.y * ridge);
+	return smoothstep(-0.15, 0.16, skyline) * smoothstep(0.0, 0.28, end_t - start)
+			* (1.0 - smoothstep(7.5, 23.0, start));
+}
+
+float reflected_bank(vec2 p, vec3 ray) {
+	float shape = max(roof_in_pool(p, ray, vec4(0.0, 6.0, 3.4, 2.7), vec2(2.8, 1.7)),
+			roof_in_pool(p, ray, vec4(12.0, -4.0, 3.31, 2.81), vec2(3.49, 1.28)));
+	shape = max(shape, roof_in_pool(p, ray, vec4(-9.0, 8.0, 2.9, 2.45), vec2(2.8, 1.5)));
+	if (ray.z < -0.035 && p.y > -31.0) {
+		float path = (-31.0 - p.y) / ray.z;
+		float x = p.x + ray.x * path;
+		float y = ray.y * path;
+		// Near trunks and a broken band of distant branches in the haze.
+		float trunk = min(min(abs(x - 9.0), abs(x - 2.5)), min(abs(x + 3.0), abs(x - 15.0)));
+		vec3 twigs = textureLod(field, vec2(x * 0.061, y * 0.022) + seed_uv, 0.6).rgb;
+		float shade = 0.75 * (1.0 - smoothstep(0.16, 0.45, trunk));
+		shade += smoothstep(0.25, 0.86, twigs.r) * smoothstep(1.0, 7.0, y);
+		float crown = 1.0 - smoothstep(9.4, 13.5, y + 2.4 * (twigs.g - 0.5));
+		shape = max(shape, min(0.82, shade) * crown * (1.0 - smoothstep(9.0, 35.0, path)));
+	}
+	return shape;
 }
 
 void fragment() {
@@ -86,6 +150,11 @@ void fragment() {
 	// Pools grow from hollows and break apart at their ragged, darker meniscus.
 	float level = 0.44*wash.r + 0.28*clods.r + 0.16*pools.r + 0.12*grit.b
 			+ 0.21*pair.w + 0.018*rut - 0.024*ridge - 0.14*verge;
+	if (shower.z > 0.0) {
+		// Saturated wheel paths fill first. A little dry grit still breaks
+		// up the shoulders even when the bottoms of the ruts run together.
+		level += shower.z * (0.034 + 0.083 * pair.w + 0.018 * rut) * (1.0 - verge);
+	}
 	float moist = smoothstep(0.44, 0.766, level);
 	float edge = 0.019 + min(0.07, 0.36*span);
 	float water = smoothstep(0.776 - edge, 0.776 + edge, level);
@@ -123,13 +192,46 @@ void fragment() {
 		discard;
 	}
 	float coat = face * water;
+	vec2 waves = vec2(0.0);
+	if (shower.z > 0.0) {
+		mud *= 1.0 - shower.z * (0.09 + 0.10 * moist);
+		// Broad sky return, broken up by the dirt and low clouds. The
+		// moon itself is the existing directional light on the new normal.
+		silver += shower.z * (0.044 + 0.19 * grazing * grazing + 0.064 * (pools.b - 0.5));
+		if (shower.y > 0.0 && water > 0.0 && span < 0.029) {
+			// Two independently phased, rotated sets of impact points.
+			// A 4 cm wavelength disappears as it approaches two pixels.
+			mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+			vec3 a = ripple(p * 2.45);
+			vec3 b = ripple(turn * p * 2.11 + vec2(46.3, 11.7));
+			float fade = (1.0 - smoothstep(0.008, 0.029, span)) * shower.z;
+			vec2 slope = (a.xy + b.xy * turn) * fade;
+			vec2 eye = (mat3(INV_VIEW_MATRIX) * VIEW).xz;
+			waves = slope * 0.112;
+			silver += 0.22 * dot(eye, slope) + 0.074 * (a.z + b.z) * fade;
+		}
+		if (water > 0.0 && span < 0.21) {
+			vec3 dir = mat3(INV_VIEW_MATRIX) * VIEW;
+			vec2 choppy = waves + (grit.gb - 0.5) * 0.013 + 0.004 * (clods.rb - 0.5);
+			vec3 ray = reflect(-dir, normalize(vec3(choppy.x, 1.0, choppy.y)));
+			float bank_image = reflected_bank(p, ray);
+			float clouds = textureLod(field, ray.xz / (0.25 + max(0.0, ray.y)) * 0.127, 0.93).g;
+			silver *= (0.89 + 0.25 * clouds) * (1.0 - 0.78 * bank_image * shower.z
+					* (1.0 - smoothstep(0.085, 0.21, span)));
+		}
+		silver = clamp(silver, 0.052, 0.76);
+	}
 	ALBEDO = vec3(mix(mix(base, mud, face), silver, coat));
 	AO = mix(surface.r, 1.0, coat);
 	ROUGHNESS = mix(clamp(surface.g * dry_roughness - face*(0.19*moist + 0.08*rut), 0.36, 1.0),
 			0.27 + 0.09*(1.0-detail), coat);
+	if (shower.z > 0.0) {
+		ROUGHNESS = mix(ROUGHNESS, mix(0.56 - 0.22 * moist, 0.23 + 0.12 * (1.0 - detail), coat),
+				shower.z * face);
+	}
 	SPECULAR = mix(0.43, 0.38, coat);
 	vec2 bumps = relief_xy * vec2(1.0, -1.0) * (1.0 + 0.55*verge)
 			+ detail * tilt * compaction * 0.184 + stone * local * 2.55;
-	bumps = mix(bumps, (grit.gb - 0.5)*0.027, water);
+	bumps = mix(bumps, (grit.gb - 0.5)*0.027 + waves, water);
 	NORMAL = normalize(NORMAL + (mat3(VIEW_MATRIX) * vec3(bumps.x, 0.0, bumps.y)) * face);
 }

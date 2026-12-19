@@ -7,6 +7,7 @@ stencil_mode read, compare_equal, 0;
 #include "res://src/rendering/shaders/window_shade.gdshaderinc"
 #include "res://src/rendering/shaders/unease.gdshaderinc"
 #include "res://src/rendering/shaders/tea_mist.gdshaderinc"
+#include "res://src/rendering/shaders/hollows.gdshaderinc"
 
 // The side of the frame loses focus before the place he is looking at.
 // Sample only the current screen copy, without painting a silhouette. The
@@ -39,7 +40,7 @@ void vertex() {
 
 void fragment() {
 	float value = peripheral_luma(SCREEN_UV);
-	if (pane_light.x >= 0.0 || tea_air.x > 0.0) {
+	if (pane_light.x >= 0.0 || tea_air.x > 0.0 || hollow_air.z > 0.0) {
 		float z = textureLod(pane_depth, SCREEN_UV, 0.0).r;
 		vec4 clip = vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 		#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -47,6 +48,9 @@ void fragment() {
 		#endif
 		vec4 view = INV_PROJECTION_MATRIX * clip;
 		vec3 world = (INV_VIEW_MATRIX * vec4(view.xyz / max(view.w, 0.00001), 1.0)).xyz;
+		if (hollow_air.z > 0.0) {
+			value = in_hollows(value, INV_VIEW_MATRIX[3].xyz, world);
+		}
 		if (pane_light.x >= 0.0) {
 			value = pane_grade(value, world);
 			if (unease > 0.12) {
