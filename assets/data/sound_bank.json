@@ -846,6 +846,146 @@
     "fixed_pitch": true,
     "source_hint": "Немецкая радиопередача, «Am Nordtor. Ende.». Локальный синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "morning_01": {
+    "files": [
+      "res://assets/audio/sfx/morning_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Часовой. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_02": {
+    "files": [
+      "res://assets/audio/sfx/morning_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Командир. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_03": {
+    "files": [
+      "res://assets/audio/sfx/morning_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Часовой. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_04": {
+    "files": [
+      "res://assets/audio/sfx/morning_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Командир. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_05": {
+    "files": [
+      "res://assets/audio/sfx/morning_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Командир. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_06": {
+    "files": [
+      "res://assets/audio/sfx/morning_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Командир. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_07": {
+    "files": [
+      "res://assets/audio/sfx/morning_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_08": {
+    "files": [
+      "res://assets/audio/sfx/morning_08.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_09": {
+    "files": [
+      "res://assets/audio/sfx/morning_09.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Командир. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_10": {
+    "files": [
+      "res://assets/audio/sfx/morning_10.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_11": {
+    "files": [
+      "res://assets/audio/sfx/morning_11.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Командир. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_12": {
+    "files": [
+      "res://assets/audio/sfx/morning_12.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_13": {
+    "files": [
+      "res://assets/audio/sfx/morning_13.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Командир. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "morning_14": {
+    "files": [
+      "res://assets/audio/sfx/morning_14.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Утро в землянке. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
   "fishing_01": {
     "files": [
       "res://assets/audio/sfx/fishing_01.ogg"

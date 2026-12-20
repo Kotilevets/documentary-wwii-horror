@@ -205,6 +205,10 @@ func _routes() -> void:
 	_run_for(f,2.2)
 	_check(f._caption.text==f.words.coat,"morning")
 	_run_for(f,3.)
+	_check(ep._morning!=null and ep._fishing==null and not button.visible and f.sound.stopped,
+			"the cold cup leads into the morning")
+	if ep._morning:
+		ep._morning.finish()
 	_check(ep._fishing==null and button.visible and ep._advance.has_focus() and f.sound.stopped
 			and not f.sound.voice.playing and not f.sound.fire.playing,"automatic return and silence")
 	await get_tree().process_frame

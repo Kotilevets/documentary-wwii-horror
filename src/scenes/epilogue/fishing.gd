@@ -27,6 +27,7 @@ var clock := 0.
 var elapsed := 0.
 var misses := 0
 var still := false
+var waking := false
 var _late := false
 var _stage := Control.new()
 var _water := SubViewportContainer.new()
@@ -196,6 +197,7 @@ func act() -> void:
 				_next(Stage.LET_GO)
 		Stage.LET_GO:
 			if elapsed>=15.4:
+				waking = true
 				finish()
 
 
@@ -236,6 +238,7 @@ func advance(delta: float) -> void:
 			if before<.52 and elapsed>=.52:
 				sound.cue(&"drop")
 			if elapsed>=END:
+				waking = true
 				finish()
 				return
 	_present()
@@ -315,11 +318,11 @@ func _present() -> void:
 	if inside:
 		if world._mirror:
 			world._mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		var waking := 0. if still else smoothstep(12.,17.4,t)
+		var pull_back := 0. if still else smoothstep(12.,17.4,t)
 		_room_grade.set_shader_parameter("clock",0. if still else floorf(t*14.))
-		_table.camera.size = .235+.122*waking
-		_table.camera.position = Table.CUP+Vector3(.15,.44,.31+.15*waking)
-		_table.camera.look_at(Table.CUP+Vector3(-.01-.021*waking,.042,.0))
+		_table.camera.size = .235+.122*pull_back
+		_table.camera.position = Table.CUP+Vector3(.15,.44,.31+.15*pull_back)
+		_table.camera.look_at(Table.CUP+Vector3(-.01-.021*pull_back,.042,.0))
 		_table.camera.reset_physics_interpolation()
 		return
 	world.summer(clock,room)

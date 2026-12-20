@@ -9,6 +9,8 @@ const Report := preload("res://src/scenes/epilogue/report.gd")
 
 const Ferry := preload("res://src/scenes/epilogue/ferry.gd")
 const Fishing := preload("res://src/scenes/epilogue/fishing.gd")
+const Morning := preload("res://src/scenes/epilogue/morning.gd")
+const MORNING_COPY := "res://assets/data/morning.json"
 const SUMMER_COPY := "res://assets/data/fishing.json"
 const FERRY_COPY := "res://assets/data/ferry.json"
 
@@ -43,6 +45,9 @@ var _table_button: Button
 var _dream: Ferry
 var _ferry_button: Button
 var _fishing: Fishing
+var _morning: Morning
+var _morning_button: Button
+var _morning_text: Dictionary = {}
 var _summer_button: Button
 var _summer_text: Dictionary = {}
 var _river_text: Dictionary = {}
@@ -83,13 +88,13 @@ func _ready() -> void:
 
 
 func _occupied() -> bool:
-	return _table != null or _dream != null or _fishing != null
+	return _table != null or _dream != null or _fishing != null or _morning != null
 
 
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -129,6 +134,10 @@ func _can_cross() -> bool:
 		var summer: Variant = JSON.parse_string(FileAccess.get_file_as_string(SUMMER_COPY))
 		if summer is Dictionary:
 			_summer_text = summer
+	if _morning_text.is_empty():
+		var breakfast: Variant = JSON.parse_string(FileAccess.get_file_as_string(MORNING_COPY))
+		if breakfast is Dictionary:
+			_morning_text = breakfast
 	return _river_text.has("entry")
 
 
@@ -165,8 +174,29 @@ func _open_fishing() -> void:
 
 
 func _fishing_closed() -> void:
+	var waking := _fishing.waking
 	_fishing.queue_free()
 	_fishing = null
+	if waking and _morning_text.has("entry"):
+		_open_morning()
+	else:
+		_resume_reading(true)
+
+
+func _open_morning() -> void:
+	if _occupied() or not _can_cross() or not _morning_text.has("entry"):
+		return
+	if _page >= 0:
+		_page_visible(false)
+	_morning = Morning.new()
+	_morning.words = _morning_text
+	_morning.closed.connect(_morning_closed)
+	add_child(_morning)
+
+
+func _morning_closed() -> void:
+	_morning.queue_free()
+	_morning = null
 	_resume_reading(true)
 
 
@@ -294,6 +324,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_ferry()
 			elif _summer_button != null and _summer_button.has_focus():
 				_open_fishing()
+			elif _morning_button != null and _morning_button.has_focus():
+				_open_morning()
 			else:
 				_next_page()
 		else:
@@ -340,28 +372,27 @@ func show_summary() -> void:
 
 func _build_advance() -> void:
 	_advance = MenuStyle.button("", 27)
-	_advance.position = Vector2(700, 740)
+	_advance.position = Vector2(700, 702)
 	_advance.pressed.connect(_next_page)
 	_advance.hide()
 	add_child(_advance)
 	if data.has("table"):
-		_table_button = MenuStyle.button(data.table["return"], 27)
-		_table_button.position = Vector2(700, 815)
-		_table_button.pressed.connect(_open_table)
-		_table_button.hide()
-		add_child(_table_button)
+		_table_button = _entry(data.table["return"],767,_open_table)
 		if _can_cross():
-			_ferry_button = MenuStyle.button(_river_text.entry,27)
-			_ferry_button.position = Vector2(700,890)
-			_ferry_button.pressed.connect(_open_ferry)
-			_ferry_button.hide()
-			add_child(_ferry_button)
+			_ferry_button = _entry(_river_text.entry,832,_open_ferry)
 			if _summer_text.has("entry"):
-				_summer_button = MenuStyle.button(_summer_text.entry,27)
-				_summer_button.position = Vector2(700,965)
-				_summer_button.pressed.connect(_open_fishing)
-				_summer_button.hide()
-				add_child(_summer_button)
+				_summer_button = _entry(_summer_text.entry,897,_open_fishing)
+			if _morning_text.has("entry"):
+				_morning_button = _entry(_morning_text.entry,962,_open_morning)
+
+
+func _entry(title: String, y: float, open: Callable) -> Button:
+	var button := MenuStyle.button(title,27)
+	button.position = Vector2(700,y)
+	button.pressed.connect(open)
+	button.hide()
+	add_child(button)
+	return button
 
 
 ## Read at the player's pace after the timed sequence (including a skip).
