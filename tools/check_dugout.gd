@@ -130,6 +130,7 @@ func _routes() -> void:
 	_check(scene.sound.speaker.bus==Sfx.WORLD_BUS and scene.sound.played.size()==7
 			and scene.sound.marks==[&"sheet",&"settle",&"circle",&"point"],"each cue plays once on World")
 	table._process(0.1)
+	_check(is_equal_approx(table._fade.modulate.a,1.0),"no bright frame between the two fades")
 	_check(table.dialogue==null and table.drinking and table._voice.text==table.copy.dugout.after
 			and scene.sound.hearth.playing,"the fire continues across the cut")
 	table._process(1.6)

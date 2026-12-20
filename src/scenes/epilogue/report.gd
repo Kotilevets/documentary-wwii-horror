@@ -477,6 +477,9 @@ func _to_cup() -> void:
 	if drinking or _done:
 		return
 	_stop_dialogue()
+	if intercept_solved:
+		# Cover the very first frame, before the next _process advances the fade.
+		_fade.modulate.a = 1.0
 	_overhead.show()
 	_skip.show()
 	drinking = true
