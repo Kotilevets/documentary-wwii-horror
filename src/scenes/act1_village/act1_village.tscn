@@ -451,6 +451,7 @@ position = Vector3(-14, 0, -23)
 position = Vector3(14, 0, -23)
 
 [node name="SoldierRoad" parent="." node_paths=PackedStringArray("patrol_route") instance=ExtResource("3_enemy")]
+carries_rifle = true
 position = Vector3(6, 0, 4)
 has_armband = true
 patrol_route = NodePath("../PatrolRoad")
@@ -461,12 +462,14 @@ position = Vector3(7, 0, 4)
 handler = NodePath("../SoldierRoad")
 
 [node name="Feldgendarm" parent="." node_paths=PackedStringArray("patrol_route") instance=ExtResource("3_enemy")]
+carries_rifle = true
 position = Vector3(-4, 0, -8)
 kind = 1
 patrol_route = NodePath("../PatrolCenter")
 has_torch = true
 
 [node name="Polizei" parent="." node_paths=PackedStringArray("patrol_route") instance=ExtResource("3_enemy")]
+carries_rifle = true
 position = Vector3(-14, 0, -23)
 kind = 2
 patrol_route = NodePath("../PatrolForest")

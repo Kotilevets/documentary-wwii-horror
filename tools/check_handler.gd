@@ -308,8 +308,16 @@ func _checks() -> void:
 	dog.hold_position = true
 	dog._post = dog.global_transform
 	_step(dt)
+	# His shoulder follows the walk and the rifle's breathing pose. Check
+	# contact at this instant rather than the angle at an earlier idle frame.
+	var grip: Variant = sleeve.get_instance_shader_parameter(&"grasp")
+	var joint: Variant = sleeve.get_instance_shader_parameter(&"joint")
+	var returned_to_stock := false
+	if guard.gait.rifle and grip is Vector4 and joint is Vector4:
+		var hand := sleeve.global_transform * Vector3(joint.y, joint.z, joint.w)
+		returned_to_stock = grip.y == 1.0 and hand.distance_to(guard.gait.rifle.global_position) < 0.001
 	_check(guard.dog_team == null and guard.gait.hand_pose == Vector4.ZERO
-			and sleeve.basis.is_equal_approx(rest), "parking on the threshold releases the arm")
+			and returned_to_stock, "parking on the threshold returns the free hand to the stock")
 	dog.hold_position = false
 	_pair()
 	var wall := StaticBody3D.new()

@@ -19,11 +19,14 @@ var _head: Array[Node3D] = []
 var _fittings: Array[Transform3D] = []
 var _pivot := Vector3.ZERO
 var _carry := Transform3D.IDENTITY
+var _left_base: Transform3D
+var _signal_flex := 0.0
 var _right_rest: Transform3D
 var _right_base: Transform3D
 var _right_elbow := 0.0
 var _hand := Vector4.ZERO
 var _shield := 0.0
+var equipped := false
 # Local pivots of the fitted sleeve and its shader, in metres.
 const SHOULDER := Vector3(-0.014, 0.259, 0.0)
 const ELBOW := Vector3(0, 0.012, 0.023)
@@ -43,9 +46,11 @@ func bind(visual: Node3D) -> void:
 		_shoulders.append(_band)
 	for sleeve in _shoulders:
 		_shoulder_y.append(sleeve.position.y)
+	_left_base = _arms[0].transform
 	_right_rest = _arms[1].transform
 	_right_base = _right_rest
-	_arms[1].extra_cull_margin = maxf(_arms[1].extra_cull_margin, 0.55)
+	for sleeve in _arms:
+		sleeve.extra_cull_margin = maxf(sleeve.extra_cull_margin, 0.55)
 	_breath = fposmod(visual.global_position.x * 2.3 + visual.global_position.z, TAU)
 	for key in ["Coat", "Gorget"]:
 		var piece := visual.get_node_or_null(NodePath(key)) as Node3D
@@ -79,21 +84,67 @@ func _cover(target: Vector3) -> void:
 	var shoulder := _right_base * SHOULDER
 	var above := ELBOW - SHOULDER
 	var below := PALM - ELBOW
+	var pole := _carry.basis * Vector3(0.66, -0.52, -1.0)
+	var solution := _solve(above, below, shoulder, target, pole)
+	# With equipment, grasp() interpolates from the held pose exactly once.
+	var weight := 1.0 if equipped else _shield
+	var basis := _right_base.basis.slerp(solution[0], weight)
+	_arms[1].transform = Transform3D(basis, shoulder - basis * SHOULDER)
+	var hinge := lerpf(_right_elbow, solution[1], weight)
+	_signal_flex = hinge
+	_arms[1].set_instance_shader_parameter(&"joint", Vector4(hinge, 0, 0, 0))
+
+
+const WRIST := Vector3(0, -0.246, -0.097)
+
+
+## Both arms follow one rigid object. Solve to the wrist first. A short
+## cuff blend then seats each glove around the wood in the sleeve shader.
+func grasp(frame: Transform3D, free: float) -> void:
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var sleeve := _arms[i]
+		var weight := 1.0 if i == 0 else 1.0 - free
+		if weight <= 0.0:
+			sleeve.set_instance_shader_parameter(&"grasp", Vector4(side, 0, 0, 0))
+			continue
+		var hand := frame.translated_local(Vector3(0, 0, -0.355) if i == 0 else Vector3.ZERO)
+		hand.basis *= Basis(Vector3.BACK, 1.13 if i == 0 else 0.065) * Basis(Vector3.RIGHT, 0.50 if i == 0 else 0.72)
+		var wrist := hand * Vector3(0.037 * side, 0.054, 0.030)
+		var joint := SHOULDER * Vector3(side, 1.0, 1.0)
+		var source := _right_base if i == 1 else _left_base
+		var shoulder := source * joint
+		var above := ELBOW - joint
+		var below := WRIST - ELBOW
+		var pole := _carry.basis * Vector3(0.64 * side, -1.0, 0.44)
+		var solution := _solve(above, below, shoulder, wrist, pole)
+		var basis: Basis = solution[0]
+		var flex: float = solution[1]
+		if weight < 1.0:
+			basis = sleeve.basis.slerp(basis, weight)
+			flex = lerpf(_signal_flex, flex, weight)
+		sleeve.transform = Transform3D(basis, shoulder - basis * joint)
+		if i == 0 and _band:
+			_band.transform = sleeve.transform.translated_local(Vector3.UP * 0.16)
+		var local := sleeve.transform.affine_inverse() * hand
+		var rot := local.basis.get_rotation_quaternion()
+		sleeve.set_instance_shader_parameter(&"joint", Vector4(flex, local.origin.x, local.origin.y, local.origin.z))
+		sleeve.set_instance_shader_parameter(&"glove_basis", Vector4(rot.x, rot.y, rot.z, rot.w))
+		sleeve.set_instance_shader_parameter(&"grasp", Vector4(side, smoothstep(0.72, 1.0, weight), 0, 0))
+
+
+static func _solve(above: Vector3, below: Vector3, shoulder: Vector3, target: Vector3, pole: Vector3) -> Array:
 	var a := above.length()
 	var b := below.length()
 	var axis := shoulder.direction_to(target)
 	var d := clampf(shoulder.distance_to(target), absf(a - b) + 0.01, a + b - 0.002)
 	var along := (d * d + a * a - b * b) / (2.0 * d)
-	var pole := (_carry.basis * Vector3(0.66, -0.52, -1.0)).slide(axis).normalized()
-	var upper := axis * along + pole * sqrt(maxf(0.0, a * a - along * along))
+	var upper := axis * along + pole.slide(axis).normalized() * sqrt(maxf(0.0, a * a - along * along))
 	var lower := axis * d - upper
 	var angle := upper.angle_to(lower) - above.angle_to(below)
 	var bent := below.rotated(Vector3.RIGHT, angle)
 	var aim := _frame(upper, lower) * _frame(above, bent).transposed()
-	var basis := _right_base.basis.slerp(aim, _shield)
-	_arms[1].transform = Transform3D(basis, shoulder - basis * SHOULDER)
-	var hinge := lerpf(_right_elbow, angle, _shield)
-	_arms[1].set_instance_shader_parameter(&"joint", Vector4(hinge, 0, 0, 0))
+	return [aim, angle]
 
 
 static func _frame(upper: Vector3, lower: Vector3) -> Basis:
@@ -111,6 +162,7 @@ func breathe(delta: float) -> void:
 	_carry = Transform3D(Basis.IDENTITY, Vector3.UP * (0.6 * rise))
 	for i in _shoulders.size():
 		_shoulders[i].position.y = _shoulder_y[i] + rise
+	_left_base = _arms[0].transform
 	_right_base = _right_rest
 	_right_base.origin.y += rise
 	if _hand.w > 0.0:
@@ -124,6 +176,8 @@ func signal_hand(pose_data: Vector4) -> void:
 	var arm := _right_base
 	var weight := pose_data.w
 	if weight > 0.0:
+		if equipped:
+			weight = 1.0
 		var pivot := SHOULDER
 		var anchor := arm * pivot
 		# The raised stop signal opens away from the face.
@@ -133,6 +187,7 @@ func signal_hand(pose_data: Vector4) -> void:
 		arm.origin = anchor - arm.basis * pivot
 	_arms[1].transform = arm
 	var elbow := lerpf(_right_elbow, pose_data.y, weight)
+	_signal_flex = elbow
 	_arms[1].set_instance_shader_parameter(&"joint", Vector4(elbow, 0, 0, 0))
 
 
@@ -170,6 +225,7 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 		brace := Vector4.ZERO) -> void:
 	_shield = brace.y
 	if weight <= 0.0 and brace == Vector4.ZERO:
+		_left_base = _arms[0].transform
 		_right_base = _right_rest
 		_right_elbow = 0.0
 		for i in 2:
@@ -243,6 +299,7 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 		_arms[i].position += shift
 		if i == 0 and _band:
 			_band.position += shift
+	_left_base = _arms[0].transform
 	_right_base = _arms[1].transform
 	if _hand.w > 0.0:
 		signal_hand(_hand)

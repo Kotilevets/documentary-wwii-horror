@@ -214,22 +214,26 @@ position = Vector3(1.5, 0, -50)
 position = Vector3(1.5, 0, -97)
 
 [node name="SentryLeft" parent="." instance=ExtResource("4_enemy")]
+carries_rifle = true
 position = Vector3(-2.8, 0, -45.2)
 rotation = Vector3(0, 3.14159, 0)
 hold_position = true
 
 [node name="SentryRight" parent="." instance=ExtResource("4_enemy")]
+carries_rifle = true
 position = Vector3(2.8, 0, -45.2)
 rotation = Vector3(0, 3.14159, 0)
 kind = 1
 hold_position = true
 
 [node name="StreetPatrol" parent="." node_paths=PackedStringArray("patrol_route") instance=ExtResource("4_enemy")]
+carries_rifle = true
 position = Vector3(1.5, 0, -50)
 patrol_route = NodePath("../StreetRoute")
 walk_speed = 1.1
 
 [node name="YardGuard" parent="." instance=ExtResource("4_enemy")]
+carries_rifle = true
 position = Vector3(14.5, 0, -72.5)
 rotation = Vector3(0, 1.5708, 0)
 hold_position = true
@@ -239,6 +243,7 @@ position = Vector3(-4.5, 0, -88.2)
 hold_position = true
 
 [node name="ExitGuard" parent="." instance=ExtResource("4_enemy")]
+carries_rifle = true
 position = Vector3(2.8, 0, -102.6)
 rotation = Vector3(0, 3.14159, 0)
 kind = 1

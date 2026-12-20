@@ -18,6 +18,8 @@ var board_response: Callable
 enum Body { HUMAN, DOG }
 const PatrolStride := preload("res://src/ai/patrol_stride.gd")
 var _patrol: PatrolStride
+const PatrolCarry := preload("res://src/ai/patrol_carry.gd")
+var rifle: PatrolCarry
 var _look_goal := Vector2.ZERO
 var _look := Vector2.ZERO
 ## Shoulder pitch, elbow flexion, lateral opening and blend. Both forms
@@ -153,6 +155,29 @@ func relax() -> void:
 	if _braced and is_instance_valid(_visual) and _visual.is_inside_tree():
 		_pose(HUMAN, clampf(inverse_lerp(walk_speed, run_speed, speed), 0.0, 1.0))
 		_patrol.face(_look)
+		if rifle:
+			_hold(0.0)
+
+
+func equip() -> void:
+	_patrol.equipped = true
+	rifle = PatrolCarry.new()
+	rifle.name = "FieldGear"
+	_host.add_child(rifle)
+	_hold(0.0, true)
+
+
+func _hold(delta: float, reset := false) -> void:
+	var guard := _host as Enemy
+	const LIFT := [0.0, 0.39, 0.69, 1.0]
+	var raised: float = LIFT[guard.state]
+	if guard.passive or guard._caught:
+		raised = 0.0
+	var free := maxf(brace.y, hand_pose.w)
+	var motion := clampf(swing / HUMAN.swing[0], 0.0, 1.0)
+	var grip := rifle.advance(delta, raised, cycle_fraction(), motion, free, _patrol._carry, reset)
+	rifle.transform = _visual.transform * grip
+	_patrol.grasp(grip, free)
 
 
 func signal_hand(cue: StringName, strength: float, progress := 1.0) -> void:
@@ -177,6 +202,8 @@ func signal_hand(cue: StringName, strength: float, progress := 1.0) -> void:
 	if next != hand_pose:
 		hand_pose = next
 		_patrol.signal_hand(next)
+		if rifle:
+			_hold(0.0)
 
 
 func _turn_head(delta: float, reset := false) -> void:
@@ -191,6 +218,8 @@ func _turn_head(delta: float, reset := false) -> void:
 		if _look.distance_squared_to(_look_goal) < 0.0000001:
 			_look = _look_goal
 	_patrol.face(look_angles())
+	if rifle:
+		_hold(delta, reset)
 
 
 ## Move the neutral height without accumulating the stride's vertical bob.
@@ -243,7 +272,7 @@ func _physics_process(delta: float) -> void:
 ## Legs apart at each footfall, passing each other between them; the body
 ## lowest on the footfall.
 func _pose(p: Dictionary, run_k := 0.0) -> void:
-	if swing == 0.0 and _rested and not _braced and brace == Vector4.ZERO:
+	if not rifle and swing == 0.0 and _rested and not _braced and brace == Vector4.ZERO:
 		return
 	_braced = brace != Vector4.ZERO
 	_rested = swing == 0.0

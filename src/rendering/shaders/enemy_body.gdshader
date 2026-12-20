@@ -10,6 +10,8 @@ uniform float roughness_value : hint_range(0.0, 1.0) = 0.85;
 // silhouette. Only parts fitted by FigureMesh receive a nonzero fabric tag.
 instance uniform float fabric = 0.0;
 instance uniform vec4 joint = vec4(0.0);
+instance uniform vec4 glove_basis = vec4(0.,0.,0.,1.);
+instance uniform vec4 grasp = vec4(0.0);
 instance uniform vec2 ankles = vec2(0.0);
 instance uniform float patrol_wetness = 0.0;
 instance uniform bool shepherd_hide = false;
@@ -94,6 +96,34 @@ void vertex() {
 		float hinge = joint.x * (1.0 - smoothstep(-0.054, 0.071, VERTEX.y));
 		VERTEX.yz = pivot + pitch(VERTEX.yz - pivot, hinge);
 		NORMAL.yz = pitch(NORMAL.yz, hinge);
+		// Seat the existing palm and the five separate digits in the prop
+		// frame. Blend only the very end of the sleeve across the wrist.
+		float close_hand = grasp.y * (1.0 - smoothstep(-0.270, -0.222, rest_position.y));
+		if (close_hand > 0.0) {
+			float side = grasp.x;
+			vec3 p = rest_position;
+			float s = -p.y - 0.315;
+			float finger = max(s, 0.0);
+			float bend = side * min(2.93, finger * 35.0);
+			float r = 0.036 + p.x * side + 0.029 * smoothstep(0.035, 0.087, finger);
+			vec3 curled = vec3(side * r * cos(bend), -side * r * sin(bend) - min(s, 0.0) - 0.012, p.z + 0.134);
+			if (COLOR.a < 0.75) {
+				// The thumb comes over the top, opposite the fingertips.
+				// Alpha stores the thumb ring, independent of vertex height.
+				float u = round(COLOR.a * 10.0) * 0.2;
+				float thick = mix(0.019, 0.009, u);
+				vec3 centre = vec3(side * (0.034 - 0.055*u), 0.022 + 0.011*sin(3.14*u), 0.012 - 0.032*u);
+				curled = centre + rest_normal * thick;
+				bend = 0.0;
+			}
+			vec4 q = glove_basis;
+			vec3 goal = curled + 2.0 * cross(q.xyz, cross(q.xyz, curled) + q.w * curled);
+			vec3 normal = rest_normal;
+			normal.xy = pitch(normal.xy, -bend);
+			normal += 2.0 * cross(q.xyz, cross(q.xyz, normal) + q.w * normal);
+			VERTEX = mix(VERTEX, joint.yzw + goal, close_hand);
+			NORMAL = normalize(mix(NORMAL, normal, close_hand));
+		}
 	} else if (fabric == 2.0) {
 		// In the visual's vertical plane, drape the front over the nearer
 		// knee. The rear clears the trailing calf even as its heel rises.
@@ -248,6 +278,12 @@ void fragment() {
 				SPECULAR = 0.5 - 0.21 * film;
 			}
 		}
+	}
+	if (fabric == 4.0 && grasp.x != 0.0 && p.y < -0.240) {
+		// Dull, scuffed leather at the heel and knuckles.
+		float sheen = 0.065 * nap * detail + 0.041 * sin(245.0 * p.y + p.z * 41.0);
+		finish = 0.64 + sheen - 0.15 * patrol_wetness;
+		SPECULAR = 0.30;
 	}
 	ALBEDO = base;
 	ROUGHNESS = finish;

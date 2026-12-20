@@ -338,11 +338,15 @@ class Pattern:
 				start + Vector3(0.91 * curl, -length * 0.96, z),
 				start + Vector3(curl, -length, 0.96 * z)]),
 				PackedFloat32Array([r, r, r * 0.94, r * 0.98, r * 0.86, r * 0.76, r * 0.47]), side)
+		var thumb := v.size()
 		_digit(PackedVector3Array([
 			Vector3(-0.006 * side, -0.266, -0.136), Vector3(-0.016 * side, -0.28, -0.151),
 			Vector3(-0.026 * side, -0.296, -0.165), Vector3(-0.03 * side, -0.31, -0.175),
 			Vector3(-0.031 * side, -0.324, -0.18), Vector3(-0.028 * side, -0.332, -0.18)]),
 			PackedFloat32Array([0.018, 0.019, 0.015, 0.014, 0.011, 0.007]), side)
+		# Glove vertices reserve alpha to distinguish the opposing thumb.
+		for i in range(thumb, c.size()):
+			c[i].a = 0.1 * mini((i - thumb) >> 3, 5)
 
 
 	func boot(variant: int) -> void:

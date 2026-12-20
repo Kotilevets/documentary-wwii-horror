@@ -61,6 +61,8 @@ const WATCH_MAX := 2.4
 @export var has_armband: bool = false
 ## Optional patrol skin. The regular uniform is always available as fallback.
 @export var chthonic_form := true
+## Only assigned guards carry the prop. No effect on the generic actor.
+@export var carries_rifle := false
 ## Node whose Marker3D children are the patrol points, in order.
 @export var patrol_route: Node3D
 @export var walk_speed: float = 1.3
@@ -200,6 +202,8 @@ func _ready() -> void:
 		_attention = Attention.new()
 		preload("res://src/rendering/figure_mesh.gd").fit(visual, kind)
 	gait.setup(self, visual, _gait_body(), walk_speed, chase_speed)
+	if carries_rifle and not passive and gait.body == Gait.Body.HUMAN and gait._patrol != null:
+		gait.equip()
 	for n in visual.find_children("*", "GeometryInstance3D", true, false):
 		_visuals.append(n as GeometryInstance3D)
 	_update_visual_params()
@@ -1109,6 +1113,9 @@ func drawn_point(p: Vector3) -> Vector3:
 
 func _update_visual_params() -> void:
 	var feet := global_position + Vector3.UP * gait.footing
+	# Keep the equipment out of body height and sight calculations.
+	if gait.rifle:
+		gait.rifle.distortion(feet, grotesque, stretch_cap)
 	for gi in _visuals:
 		gi.set_instance_shader_parameter("feet_origin", feet)
 		gi.set_instance_shader_parameter("grotesque", grotesque)
@@ -1155,6 +1162,8 @@ func ceiling_stretch_cap() -> float:
 
 
 func cover_uniform(on: bool) -> void:
+	if gait.rifle:
+		gait.rifle.switch_form(on)
 	if on:
 		# Direct meshes only. In particular, keep the torch and lens intact.
 		for part in visual.get_children():
