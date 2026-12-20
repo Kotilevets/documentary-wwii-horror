@@ -154,8 +154,11 @@ static func _frame(upper: Vector3, lower: Vector3) -> Basis:
 
 
 ## Quiet sentries breathe independently. Use rest positions to avoid drift.
-func breathe(delta: float) -> void:
-	_breath = fposmod(_breath + delta * 1.54, TAU)
+func breathe(delta: float, standing: bool, run: float) -> void:
+	# Continue the same respiratory phase in the face during a stride.
+	_breath = fposmod(_breath + delta * lerpf(1.54, 3.42, run), TAU)
+	if not standing:
+		return
 	var rise := 0.0 if GameState.flag("reduce_motion") else 0.003 * sin(_breath)
 	for i in _chest.size():
 		_chest[i].position.y = _centres[i].origin.y + rise

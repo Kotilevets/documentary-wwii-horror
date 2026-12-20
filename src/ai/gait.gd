@@ -18,6 +18,8 @@ var board_response: Callable
 enum Body { HUMAN, DOG }
 const PatrolStride := preload("res://src/ai/patrol_stride.gd")
 var _patrol: PatrolStride
+const PatrolExpression := preload("res://src/ai/patrol_expression.gd")
+var expression: PatrolExpression
 const PatrolCarry := preload("res://src/ai/patrol_carry.gd")
 var rifle: PatrolCarry
 const PatrolKit := preload("res://src/ai/patrol_kit.gd")
@@ -79,6 +81,7 @@ func setup(host: Node3D, visual: Node3D, kind: Body, walk: float, run: float) ->
 	_visual_rest = visual.position
 	_limbs.clear()
 	_patrol = null
+	expression = null
 	_look_goal = Vector2.ZERO
 	_look = Vector2.ZERO
 	hand_pose = Vector4.ZERO
@@ -87,6 +90,9 @@ func setup(host: Node3D, visual: Node3D, kind: Body, walk: float, run: float) ->
 				and visual.has_node("LegR") and visual.has_node("ArmL") and visual.has_node("ArmR"):
 			_patrol = PatrolStride.new()
 			_patrol.bind(visual)
+			var head := visual.get_node_or_null("Head") as MeshInstance3D
+			if head and host is Enemy and (host as Enemy)._attention:
+				expression = PatrolExpression.new(head, host as Enemy)
 		else:
 			_limb("LegL", 1.0, 1.0)
 			_limb("LegR", -1.0, 1.0)
@@ -214,7 +220,8 @@ func signal_hand(cue: StringName, strength: float, progress := 1.0) -> void:
 
 
 func _turn_head(delta: float, reset := false) -> void:
-	if reset or GameState.flag("reduce_motion") or (_host is Enemy and (_host as Enemy).passive):
+	var quiet := reset or GameState.flag("reduce_motion") or (_host is Enemy and (_host as Enemy).passive)
+	if quiet:
 		_look_goal = Vector2.ZERO
 		_look = Vector2.ZERO
 	else:
@@ -224,7 +231,11 @@ func _turn_head(delta: float, reset := false) -> void:
 		_look += step.limit_length(4.0 * delta)
 		if _look.distance_squared_to(_look_goal) < 0.0000001:
 			_look = _look_goal
-	_patrol.face(look_angles())
+	var angles := look_angles()
+	_patrol.face(angles)
+	if expression:
+		var goal := _look_goal.lerp(Vector2(brace_look.x, brace_look.y), brace_look.z)
+		expression.advance(delta, _host as Enemy, goal, angles, sin(_patrol._breath), quiet)
 	if rifle:
 		_hold(delta, reset)
 
@@ -273,8 +284,7 @@ func _physics_process(delta: float) -> void:
 		_footfall(pos, run_k)
 	_pose(p, run_k)
 	if _patrol != null:
-		if _rested and not _braced:
-			_patrol.breathe(delta)
+		_patrol.breathe(delta, _rested and not _braced, run_k)
 		_turn_head(delta)
 
 

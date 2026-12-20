@@ -19,6 +19,7 @@ instance uniform float patrol_wetness = 0.0;
 instance uniform bool shepherd_hide = false;
 instance uniform vec2 paw_pose = vec2(0.0, -1.0);
 instance uniform vec4 canine_pose = vec4(0.0);
+#include "res://src/rendering/shaders/expression.gdshaderinc"
 varying vec3 rest_position;
 varying vec3 rest_normal;
 
@@ -82,7 +83,9 @@ void vertex() {
 		vec3 up = vec3(0.0, MODEL_MATRIX[1].y, MODEL_MATRIX[2].y);
 		VERTEX += up * extend * (1.0 - smoothstep(-0.145, 0.21, y));
 	}
-	if (fabric == 3.0) {
+	if (fabric == 1.0 && effort.w > 0.0) {
+		expression_pose(VERTEX, NORMAL, UV, UV2);
+	} else if (fabric == 3.0) {
 		// 125 mm ankle, 500 mm knee. Foot and thigh follow different
 		// rotations, but each hinge has exactly one transformed centre.
 		vec2 ankle = vec2(-0.125, 0.0);
@@ -216,17 +219,65 @@ void fragment() {
 	if (fabric == 1.0) {
 		// Eye UVs are in metres from the iris centre in rest space.
 		if (COLOR.b > 0.665) {
-			float pupil = length(UV);
-			float iris = 1.0 - smoothstep(0.0058, 0.0068, pupil);
-			float spot = 1.0 - smoothstep(0.00036, 0.00135, distance(UV,vec2(-0.0022,0.0024)));
-			float value = mix(0.56, 0.145, iris);
-			value *= mix(0.055, 1.0, smoothstep(0.0028, 0.0035, pupil));
-			base = albedo * (value + 1.12 * spot * detail);
-			finish = 0.23;
+			vec2 eye = UV * 1000.0 - eyes.xy;
+			float pupil = length(eye);
+			float iris = 1.0 - smoothstep(5.8, 6.8, pupil);
+			float spot = 1.0 - smoothstep(0.34, 1.29, distance(eye, vec2(-2.2, 1.66)));
+			float rim = smoothstep(4.85, 6.15, pupil);
+			float fibre = fibres_at(eye / max(0.5, pupil) * 24.0 + vec2(0.6*pupil));
+			float ring = mix(0.156 + fibre * 0.22, 0.062, rim);
+			float corner = smoothstep(6.7, 15.4, abs(UV.x*1000.0));
+			float value = mix(0.69 - 0.32*corner, ring, iris);
+			value *= 1.0 - 0.45 * smoothstep(0.0004, 0.0039, UV.y);
+			value *= mix(0.046, 1.0, smoothstep(2.6, 3.13, pupil));
+			float wet = 1.0 - smoothstep(0.76, 0.99, eyes.z);
+			base = albedo * (mix(0.046, value, wet) + 2.45 * spot * detail * wet);
+			finish = mix(0.69, 0.52, wet);
+			// A single corneal glint should survive a bright lantern. A
+			// broad light's specular disc would wash out the whole pupil.
+			SPECULAR = 0.038;
 		} else {
 			float beard = smoothstep(0.008, 0.056, -p.y) * smoothstep(0.018, 0.072, -p.z);
-			base *= 1.0 + detail * (0.11 * nap + (0.11 + 0.43 * beard) * fleck);
-			finish = 0.69 + beard * 0.12;
+			vec2 cheek = vec2(abs(p.x), p.y) * 1000.0;
+			float front = smoothstep(0.044, 0.086, -p.z);
+			vec2 orbit = cheek - vec2(42.,26.);
+			float bowl = front * (1.0 - smoothstep(5.0, 29.0, length(orbit*vec2(0.74,1.08))));
+			float philtrum = front * (1.0 - smoothstep(4.0, 13.0, abs(cheek.y+36.0)))
+					* (1.0 - smoothstep(25.0, 43.0, cheek.x));
+			float pores = grain(floor(2480.0 * p)) - 0.5;
+			float growth = max(beard * smoothstep(32.0, 54.0, -cheek.y), philtrum);
+			float lip = 1.0 - smoothstep(0.74,1.06,length(vec2(cheek.x/35.,(cheek.y+42.8)/10.8)));
+			growth *= 1.0 - lip;
+			// A short, tapered mark per follicle. Fade before the individual
+			// hairs become smaller than a pixel. The mouth stays clean.
+			float fine = 1.0 - smoothstep(0.00026,0.0012,span);
+			float hair = 0.0;
+			if (fine * growth > 0.0) {
+				vec2 stubble = vec2(p.x*0.84 + p.z*sign(p.x)*0.63 + p.y*0.12, p.y) * vec2(1090.,670.);
+				vec2 cell = floor(stubble);
+				float seed = grain(vec3(cell, 4.1));
+				vec2 tip = fract(stubble) - vec2(0.31 + 0.38*seed, 0.37 + 0.26*grain(vec3(cell, 2.4)));
+				tip.x += tip.y * (seed - 0.5);
+				hair = (1.0 - smoothstep(0.04,0.175, length(tip*vec2(1.0,0.53)))) * seed;
+			}
+			base *= 0.88 - 0.34*bowl - 0.14*philtrum - 0.075*growth;
+			base *= 1.0 + detail * (0.09*fleck + 0.16*pores) - 0.64*fine*growth*hair;
+			// Soft transitions from lid margins to the socket, a deeper
+			// crease between the brows on alert and a single dark lash line.
+			float line = orbit.y + 8.7 - 0.009*orbit.x*orbit.x;
+			float bag = (1.0 - smoothstep(0.25, 1.55, abs(line))) * bowl;
+			float pinch = (1.0 - smoothstep(0.8, 3.2, abs(cheek.x - 6.0 - (cheek.y-44.0)*0.2)))
+					* (1.0 - smoothstep(1.0, 15.0, abs(cheek.y-46.0))) * front;
+			base *= 1.0 - 0.23*bag - 0.41*pinch*effort.x;
+			if (bowl > 0.0 && abs(orbit.y) < 6.0 && COLOR.b > 0.26) {
+				base = mix(base, 0.042*albedo, smoothstep(0.26, 0.56, COLOR.b));
+			}
+			if (COLOR.b > 0.42 && p.y > 0.033 && front > 0.75) {
+				float strand = sin(6.7 * (cheek.y + (0.031*cheek.x-1.42)*cheek.x*0.28 + fleck*0.71));
+				base += albedo * 0.036 * fine * (1.0 + strand);
+			}
+			finish = 0.75 + beard * 0.09;
+			SPECULAR = 0.20;
 		}
 	} else if (fabric > 1.5) {
 		bool metal = COLOR.b > 0.88;

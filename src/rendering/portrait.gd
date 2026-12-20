@@ -25,6 +25,7 @@ class Carving:
 	var _normals := PackedVector3Array()
 	var _tones := PackedColorArray()
 	var _uv := PackedVector2Array()
+	var _closure := PackedVector2Array()
 	var _ids := PackedInt32Array()
 	var _profile: Array
 	var _role: int
@@ -53,17 +54,20 @@ class Carving:
 		data[Mesh.ARRAY_NORMAL] = _normals
 		data[Mesh.ARRAY_COLOR] = _tones
 		data[Mesh.ARRAY_TEX_UV] = _uv
+		data[Mesh.ARRAY_TEX_UV2] = _closure
 		data[Mesh.ARRAY_INDEX] = _ids
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
 		return mesh
 
 
-	func _point(p: Vector3, value: float, zone: float, uv := Vector2.ZERO) -> void:
+	func _point(p: Vector3, value: float, zone: float, uv := Vector2.ZERO,
+			travel := Vector2.ZERO) -> void:
 		_points.append(p * 0.001)
 		_normals.append(Vector3.FORWARD)
 		_tones.append(Color(clampf(value, 0.0, 1.0), clampf(-value, 0.0, 1.0), zone))
 		_uv.append(uv)
+		_closure.append(travel * 0.001)
 
 
 	# Generate the smooth normals after all the relief has been carved.
@@ -187,6 +191,7 @@ class Carving:
 				_points.append(_points[src])
 				_tones.append(_tones[src])
 				_uv.append(Vector2.ZERO)
+				_closure.append(Vector2.ZERO)
 				_normals.append(Vector3.DOWN if end == 0 else Vector3.UP)
 			for i in range(1, steps - 1):
 				if end == 0:
@@ -218,6 +223,7 @@ class Carving:
 		var lid := float(LID[_role]) * (1.0 - 0.045 * side * _tired)
 		var gaze := Vector2(40.65 * side, 26.57 - _tired * 0.55)
 		var iris_shade := 0.53 + 0.047 * _role
+		var seam := PackedVector2Array()
 		for row in 23:
 			for i in steps + 1:
 				var u := 2.0 * i / steps - 1.0
@@ -231,6 +237,11 @@ class Carving:
 				var skin := _depth(x, y)
 				var z := -99.69 + 5.1 * u * side + 5.18 * u * u + 0.023 * (y - axis) * (y - axis)
 				z = lerpf(skin + 0.63, minf(z, skin - 1.28), smoothstep(0.032, 0.43, arch))
+				# A single YZ destination per meridian. The upper lid sweeps
+				# about three quarters of the opening. The iris stays round.
+				if row == 0:
+					seam.append(Vector2(lerpf(bottom, top, 0.24), z - 0.14 * arch))
+				var travel := seam[i] - Vector2(y, z)
 				if row >= 6 and row <= 16:
 					var v := Vector2(x, y) - gaze
 					var r := v.length()
@@ -238,7 +249,7 @@ class Carving:
 					if r < 6.8:
 						shade = -iris_shade - 0.23 * smoothstep(4.5, 6.7, r)
 						shade = lerpf(-0.997, shade, smoothstep(2.9, 3.65, r))
-					_point(Vector3(x, y, z), shade, EYE, v * 0.001)
+					_point(Vector3(x, y, z), shade, EYE, v * 0.001, travel)
 				else:
 					var upper := row > 16
 					var step_i := row - 17 if upper else 5 - row
@@ -255,8 +266,31 @@ class Carving:
 						tone = float([-0.989, -0.39, -0.56, -0.88, -0.36, -0.26][step_i])
 					z = lerpf(z, socket, key) + ridge * (0.43 + 0.57 * arch)
 					z = lerpf(socket + 1.54, z, smoothstep(0.039, 0.26, arch))
-					_point(Vector3(x, y, z), tone, SKIN)
+					var falloff := float([1.0, 0.84, 0.54, 0.25, 0.08, 0.0][step_i])
+					var edge_uv := (Vector2(x, y) - gaze) * 0.001 if step_i == 0 else Vector2.ZERO
+					_point(Vector3(x, y, z), tone, SKIN, edge_uv, travel * falloff)
 		_grid(first, steps + 1, 23)
+		for j in 6:
+			for i in steps + 1:
+				var edge := 1.0 - smoothstep(0.0, 3.2, mini(i, steps-i))
+				var amount := maxf(edge, 1.0 - smoothstep(0.4, 3.2, j))
+				_blend(first + (steps + 1)*j + i, amount)
+				_blend(first + (steps + 1)*(22-j) + i, amount)
+
+
+	# At the perimeter, fade each insert into the skin tone and tangent
+	# of the underlying socket. Leave the wet cornea completely separate.
+	func _blend(at: int, amount: float) -> void:
+		if amount <= 0.0:
+			return
+		var p := _points[at] * 1000.0
+		var skull := _face(p.x, p.y, 0.86)
+		var c := _tones[at]
+		var tint := lerpf(c.r - c.g, skull.y, amount)
+		_tones[at] = Color(maxf(0, tint), maxf(0, -tint), c.b)
+		var normal := Vector3(_depth(p.x+1.0, p.y) - _depth(p.x-1.0, p.y),
+				_depth(p.x, p.y+1.0) - _depth(p.x, p.y-1.0), -2.0)
+		_normals[at] = _normals[at].lerp(normal.normalized(), amount).normalized()
 
 
 	func _brow(side: float) -> void:
@@ -274,6 +308,10 @@ class Carving:
 				var tone := -0.96 + 0.26 * (j - 2) * (j - 2) * 0.51 + 0.07 * sin(i * 3.77)
 				_point(Vector3(x, y, z), tone, HAIR)
 		_grid(first, 17, 5)
+		for j in 5:
+			for i in 17:
+				var ends := 1.0 - smoothstep(0.0, 2.45, mini(i, 16-i))
+				_blend(first + 17*j + i, maxf(ends, 0.89 if j == 0 or j == 4 else 0.0))
 
 
 	func _lips() -> void:
@@ -292,6 +330,11 @@ class Carving:
 				var shade := float([-0.4, -0.26, 0.064, -0.59, -0.985, -0.799, -0.37, -0.32, -0.25][row])
 				_point(Vector3(x, y, z), shade - absf(t) * 0.143, SKIN)
 		_grid(first, 31, 9)
+		for j in 9:
+			for i in 31:
+				var edge := 1.0 - smoothstep(0.0, 3.0, mini(i, 30-i))
+				var rim := 1.0 - smoothstep(0.0, 1.85, mini(j, 8-j))
+				_blend(first + j*31 + i, maxf(edge, rim) * 0.85)
 
 
 	func _ear(side: float) -> void:

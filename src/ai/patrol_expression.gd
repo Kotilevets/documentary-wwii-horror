@@ -1,0 +1,87 @@
+extends RefCounted
+## A visual response to the same evidence that already turned the head.
+## Positions are in millimetres on the cornea. No world target or AI timer
+## is written here. Each actor has a private sequence even on the same mesh.
+var eyes := Vector4.ZERO     # iris xy, lid travel, first sight
+var effort := Vector4.ZERO   # knitted brows, jaw, signed inhale, enabled
+var _head: MeshInstance3D
+var _rng := RandomNumberGenerator.new()
+var _next := 0.0
+var _duration := 0.0
+var _shift := Vector2.ZERO
+var _fixation := 0.0
+var _seen := false
+var _age := 1.0
+
+
+func _init(head: MeshInstance3D, guard: Enemy) -> void:
+	_head = head
+	_rng.seed = hash([String(guard.name), guard.position, guard.kind])
+	_rest()
+
+
+func _rest() -> void:
+	_next = _rng.randf_range(0.65, 3.8)
+	_duration = 0.0
+	_shift = Vector2.ZERO
+	_fixation = _rng.randf_range(0.35, 1.15)
+	_age = 1.0
+	_seen = false
+
+
+func _blink(delta: float, focused: bool) -> float:
+	# Finish a blink already in progress, but keep the first sight clear.
+	if _next > 0.0 and _age < 0.84:
+		_next = maxf(_next, 0.22)
+		return 0.0
+	_next -= delta
+	if _next > 0.0:
+		return 0.0
+	if _duration == 0.0:
+		_duration = _rng.randf_range(0.188, 0.241)
+	var t := -_next / _duration
+	if t >= 1.0:
+		_next += _duration + _rng.randf_range(2.15, 5.2) + (1.72 if focused else 0.0)
+		_duration = 0.0
+		return 0.0
+	return smoothstep(0.0, 0.31, t) * (1.0 - smoothstep(0.53, 1.0, t))
+
+
+func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: float, reset: bool) -> void:
+	if reset or guard.passive or guard._caught:
+		if effort.w > 0.0:
+			_rest()
+			_apply(Vector4.ZERO, Vector4.ZERO)
+		return
+	var contact := guard._attention.tracking()
+	var focused := guard._attention.occupied() or guard.is_inspecting() or guard.is_listening()
+	_age = 0.0 if contact and not _seen else _age + delta
+	_seen = contact
+	var lift := smoothstep(0.0, 0.098, _age) * (1.0 - smoothstep(0.125, 0.39, _age))
+	var blink := _blink(delta, focused)
+	# Short, held glances, suppressed while following evidence. A rapid
+	# movement takes up the angular error before the neck finishes turning.
+	_fixation -= delta
+	if focused:
+		_shift = Vector2.ZERO
+		_fixation = 0.36
+	elif _fixation <= 0.0:
+		_fixation = _rng.randf_range(0.44, 1.64)
+		_shift = Vector2(_rng.randf_range(-2.2, 2.2), _rng.randf_range(-0.74, 0.62))
+	var aim := (goal - head) * Vector2(-14.0, 12.0) + _shift
+	aim += goal * Vector2(-2.3, 1.65) * (0.0 if contact else 1.0)
+	aim = aim.clamp(Vector2(-5.65, -2.05), Vector2(5.65, 2.05))
+	var iris := Vector2(eyes.x, eyes.y).lerp(aim, 1.0 - exp(-44.0 * delta))
+	const LOAD := [0.0, 0.43, 0.68, 1.0]
+	var strain := maxf(LOAD[guard.state], guard.suspicion)
+	strain = maxf(strain, guard.gait.brace.y * 0.71)
+	var brow := lerpf(effort.x, strain, 1.0 - exp(-delta * (9.5 if strain > effort.x else 3.8)))
+	var jaw := lerpf(effort.y, strain * strain, 1.0 - exp(-delta * (6.6 if strain > effort.y else 2.7)))
+	_apply(Vector4(iris.x, iris.y, blink, lift), Vector4(brow, jaw, inhale, 1.0))
+
+
+func _apply(gaze: Vector4, muscles: Vector4) -> void:
+	eyes = gaze
+	effort = muscles
+	_head.set_instance_shader_parameter(&"eyes", eyes)
+	_head.set_instance_shader_parameter(&"effort", effort)
