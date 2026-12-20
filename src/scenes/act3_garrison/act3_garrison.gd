@@ -51,6 +51,9 @@ var seven := GazeTarget.new()
 var heard_seven := false
 var dispatch := GazeTarget.new()
 var saw_courier := false
+var dispatch_delivered := false
+const Desk := preload("res://src/rendering/dispatch_desk.gd")
+var opened_dispatch: Desk
 var receiving := false
 var interview_note := ""
 var briefing: Dictionary = {}
@@ -299,6 +302,29 @@ func _detain(suspicion: float, delay: float = 1.0) -> void:
 	t.tween_callback(_begin_interrogation.bind(suspicion, true))
 
 
+## Delivery determines what lies on the desk. Only a witness can recognise it.
+## On resume the saved observations arrive after start(), so bind it again.
+func _set_dispatch_desk() -> void:
+	var known := scouted.has("Dispatch")
+	var present := interrogation.running and interrogation.pass_valid and (dispatch_delivered or known)
+	if present and opened_dispatch == null:
+		opened_dispatch = Desk.new()
+		opened_dispatch.name = "OpenedDispatch"
+		layout.get_node("Office").add_child(opened_dispatch)
+		var fill := OmniLight3D.new()
+		fill.name = "DispatchReflection"
+		fill.set_meta(&"visual_bounce", true)
+		fill.light_color = Color("ffd8a1")
+		fill.light_energy = 0.23
+		fill.omni_range = 1.75
+		fill.omni_attenuation = 0.81
+		opened_dispatch.add_child(fill)
+		fill.position = Vector3(-0.80, 1.42, -0.03)
+	if opened_dispatch != null:
+		opened_dispatch.visible = present
+	interrogation.set_dispatch_focus(opened_dispatch.focus() if present else Vector3.ZERO, present and known)
+
+
 func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 	SceneMusic.fade_out(self)
 	stage = Stage.INTERROGATION
@@ -311,6 +337,7 @@ func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 		t.active = false
 	var p := chosen_pass_data()
 	interrogation.start(suspicion, PassRules.flaws(p, pass_data))
+	_set_dispatch_desk()
 	fade.modulate.a = 1.0
 	var t := create_tween()
 	t.tween_interval(0.5 if with_fade else 0.2)
@@ -320,7 +347,7 @@ func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 func _on_released() -> void:
 	stage = Stage.RELEASED
 	retry_note = ""
-	interview_note = GameState.interview_id(interrogation.testimony_id())
+	interview_note = GameState.interview_id(interrogation.testimony_id(), scouted)
 	_saved = {}
 	remember_place("Released")
 	var t := create_tween()
@@ -389,6 +416,8 @@ func _story_state() -> Dictionary:
 		"revealed": stage == Stage.RELEASED and interrogation.is_revealed,
 		"suspicion": float(_saved.get("suspicion", 0.0)),
 	}
+	if dispatch_delivered:
+		state["dispatch_delivered"] = true
 	if heard_seven:
 		state["heard_seven"] = true
 	var street := get_node_or_null("GarrisonStreet")
@@ -426,6 +455,7 @@ func _apply_story_state(state: Dictionary) -> void:
 					or (id=="Seven" and heard_seven)):
 				scouted.append(id)
 	dispatch.done = scouted.has("Dispatch")
+	dispatch_delivered = admitted and (dispatch.done or state.get("dispatch_delivered") == true)
 	saw_courier = dispatch.done
 	receiving = false
 	dispatch.held = 0.0
@@ -436,12 +466,13 @@ func _apply_story_state(state: Dictionary) -> void:
 	seven.active = false
 	radio.done = scouted.has("Radio")
 	radio.held = 0.0
+	_set_dispatch_desk()
 	if chosen_pass != "" and not Inventory.has_item(PASS_ITEM.id):
 		Inventory.add_item(PASS_ITEM)
 	if stage == Stage.RELEASED:
 		# LevelBase already placed him at the gate and started the fade.
 		# Restore the outcome without seating him or replaying the shatter.
-		interview_note = GameState.interview_id(state.get("interview"))
+		interview_note = GameState.interview_id(state.get("interview"), scouted)
 		if state.get("revealed", false) == true:
 			interrogation.is_revealed = true
 			interrogation.illusion = 0.0

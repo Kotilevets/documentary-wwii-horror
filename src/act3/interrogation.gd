@@ -69,6 +69,11 @@ var _questions: Array = []
 var _followed_up := false
 var _session := 0
 var _first_detail := ""
+## The seal is evidence, separate from the three calming details.
+var packet: GazeTarget
+var recognized := false
+var _seal_asked := false
+var _seal_note := ""
 var _thought_left := 0.0
 var _breath := 0.0
 var _took_breath := false
@@ -83,6 +88,14 @@ var _answers: VBoxContainer
 
 func _ready() -> void:
 	data = load_data()
+	packet = GazeTarget.new()
+	packet.name = "BrokenSeal"
+	packet.active = false
+	packet.radius = 0.18
+	packet.max_distance = 2.2
+	packet.dwell = 0.95
+	add_child(packet)
+	packet.fixed.connect(_on_packet)
 	_build_ui()
 	_ui.visible = false
 	GameState.settings_changed.connect(_refresh_controls)
@@ -130,6 +143,10 @@ func start(initial_suspicion: float, flaws: Array[String]) -> void:
 	suspicion = clampf(initial_suspicion, 0.0, 0.95)
 	pass_valid = flaws.is_empty()
 	_prepare_questions(flaws)
+	recognized = false
+	_seal_asked = false
+	_seal_note = ""
+	set_dispatch_focus(Vector3.ZERO, false)
 	_first_detail = ""
 	_thought.text = ""
 	_thought_left = 0.0
@@ -243,6 +260,10 @@ func answer(i: int) -> void:
 		add += BAD_PASS_SUSPICION
 	suspicion = clampf(suspicion + add, 0.0, 1.0)
 	outcomes.append(outcome)
+	if q.id == "q_seal":
+		_seal_note = str(option.get("seal_note", "quiet"))
+		if suspicion < 1.0 and _seal_note == "seal_admitted":
+			_questions.insert(q_index + 1, data.variants.witness)
 	if suspicion < 1.0 and not _followed_up and option.has("follow_up"):
 		_questions.insert(q_index + 1, data.variants[option.follow_up])
 		_followed_up = true
@@ -293,6 +314,12 @@ func evaluate(q: Dictionary, i: int) -> String:
 func _next_question() -> void:
 	if not running:
 		return
+	# Finish the current exchange, including a direct follow-up, first.
+	if recognized and not _seal_asked and q_index >= 0:
+		var next := q_index + 1
+		if next == _questions.size() or _questions[next].id not in ["q_work", "q_walk", "q_paper"]:
+			_questions.insert(next, data.variants.seal)
+			_seal_asked = true
 	q_index += 1
 	if q_index >= questions().size():
 		_release()
@@ -323,6 +350,23 @@ func _next_question() -> void:
 	question_asked.emit(str(q.get("id", "")))
 
 
+func set_dispatch_focus(point: Vector3, known: bool) -> void:
+	packet.global_position = point
+	packet.held = 0.0
+	packet.looking = false
+	packet.done = recognized
+	packet.active = running and pass_valid and known and not recognized
+
+
+func _on_packet(target: GazeTarget) -> void:
+	if not running or not packet.active or target != packet:
+		return
+	recognized = true
+	packet.active = false
+	_thought.text = str(data.seal_thought)
+	_show_thought()
+
+
 func _on_detail_fixed(target: GazeTarget) -> void:
 	if not running:
 		return
@@ -335,19 +379,25 @@ func _on_detail_fixed(target: GazeTarget) -> void:
 		if GameState.memories.has(memory):
 			_thought.text = str(lines[memory])
 			break
+	_show_thought()
+	PanicSystem.level = maxf(PanicSystem.level - 0.15, 0.0)
+	_set_illusion(illusion + ILLUSION_DETAIL)
+
+
+func _show_thought() -> void:
 	_thought_left = 3.4
 	_thought.modulate.a = 1.0
 	if accepting_answers() and not _took_breath:
 		_breath = 2.0
 		_took_breath = true
-	PanicSystem.level = maxf(PanicSystem.level - 0.15, 0.0)
-	_set_illusion(illusion + ILLUSION_DETAIL)
 
 
 ## Only the completed interview goes to the epilogue, never an arrest or a skip.
 func testimony_id() -> String:
 	if suspicion >= 1.0 or outcomes.is_empty() or outcomes.size() != questions().size():
 		return ""
+	if not _seal_note.is_empty():
+		return _seal_note
 	if "amended" in outcomes:
 		return "corrected"
 	if "silence" in outcomes or "timeout" in outcomes:
@@ -391,6 +441,7 @@ func _fail() -> void:
 
 func _finish() -> void:
 	running = false
+	packet.active = false
 	_waiting = true
 	PanicSystem.floor_level = 0.0
 	for d in details():

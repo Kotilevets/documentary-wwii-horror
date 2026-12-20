@@ -187,6 +187,8 @@ func advance(dt: float, ear: Vector3) -> void:
 		return
 	var before := clock
 	clock = minf(clock+minf(dt,0.10),FINISH)
+	if before < GIVE and clock >= GIVE:
+		_level.dispatch_delivered = true
 	if clock<=8:
 		descent.pose(clock,dt)
 	else:

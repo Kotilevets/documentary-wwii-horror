@@ -136,13 +136,14 @@ func _conversation(rows: Array[Dictionary]) -> void:
 	_text("МОЙ ОТВЕТ", 882, 162, 580, 22, MUTED)
 	if rows.is_empty():
 		_text("Он велел мне сесть.", 132, 244, 704, 30)
+	var compact := rows.size() > 6
 	for i in rows.size():
-		var top := 222 + 87 * i
+		var top := 212 + 66 * i if compact else 222 + 87 * i
 		var words := str(rows[i].reply)
 		_text("%02d" % (i + 1), 72, top + 3, 54, 22, QUIET)
-		_text(str(rows[i].question), 132, top, 671, 27, MUTED)
+		_text(str(rows[i].question), 132, top, 671, 23 if compact else 27, MUTED)
 		_text("Ещё не ответил." if words.is_empty() else words,
-				882, top, 582, 28, QUIET if words.is_empty() else PAPER)
+				882, top, 582, 24 if compact else 28, QUIET if words.is_empty() else PAPER)
 
 
 func _draw() -> void:

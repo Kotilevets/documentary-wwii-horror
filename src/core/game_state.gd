@@ -278,8 +278,13 @@ func game_finished(album: Array) -> void:
 
 ## Optional in both a release checkpoint and a saved ending. Older profiles
 ## keep their original pages. Never use free text from the progress file.
-static func interview_id(value: Variant) -> String:
-	if value is String and value in ["corrected", "quiet", "typewriter", "portrait", "kettle"]:
+static func interview_id(value: Variant, scouted: Array = []) -> String:
+	if not value is String:
+		return ""
+	# The bag can already be on the desk even if he missed the handoff.
+	if value in ["seal_kept", "seal_admitted"]:
+		return value if scouted.has("Dispatch") else ""
+	if value in ["corrected", "quiet", "typewriter", "portrait", "kettle"]:
 		return value
 	return ""
 
@@ -308,7 +313,7 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 			return {}
 		if result.memories.has(id) and not result.album.has(id):
 			return {}
-	var note := interview_id(raw.get("interview"))
+	var note := interview_id(raw.get("interview"), result.scouted)
 	if not note.is_empty():
 		result["interview"] = note
 	return result
@@ -908,7 +913,7 @@ static func _clean_run(raw: Variant, dropped: Array) -> Dictionary:
 		dropped.append("run.place")
 		return {}
 	if act == 2 and state.stage == "RELEASED":
-		var note := interview_id(story.get("interview"))
+		var note := interview_id(story.get("interview"), state.scouted)
 		if not note.is_empty():
 			state["interview"] = note
 	return {
@@ -1027,7 +1032,8 @@ static func _clean_story(story: Dictionary, dropped: Array) -> Dictionary:
 	elif story.has("suspicion"):
 		dropped.append("run.story.suspicion")
 	out["scouted"] = _string_list(story.get("scouted", []), "run.story.scouted", dropped)
-	for field in ["saw_return", "saw_crossroads", "saw_toy", "revealed", "street_damage", "heard_seven"]:
+	for field in ["saw_return", "saw_crossroads", "saw_toy", "revealed", "street_damage", "heard_seven",
+			"dispatch_delivered"]:
 		if _is_bool(story.get(field)):
 			out[field] = story[field]
 	return out

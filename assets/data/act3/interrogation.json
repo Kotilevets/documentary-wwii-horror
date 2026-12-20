@@ -74,7 +74,24 @@
       ]
     }
   ],
+  "seal_thought": "У двери шнур был целый. А теперь печать пополам.",
   "variants": {
+    "seal": {
+      "id": "q_seal", "text": "Ты эту сумку раньше видел?", "time": 10.0,
+      "answers": [
+        {"text": "Я на оборванный шнур смотрел.", "seal_note": "seal_kept", "reaction": "На меня смотри."},
+        {"text": "Её у двери офицеру отдали. Я видел.", "suspicious": true, "seal_note": "seal_admitted", "reaction": "Видел, значит…"},
+        {"text": "…", "silence": true}
+      ]
+    },
+    "witness": {
+      "id": "q_witness", "text": "Откуда тебе было видно дверь?", "time": 9.0,
+      "answers": [
+        {"text": "С дороги. Там всё видно.", "reaction": "С дороги… Пиши."},
+        {"text": "Я за ним от машины шёл.", "suspicious": true, "reaction": "Следил за ним?"},
+        {"text": "…", "silence": true}
+      ]
+    },
     "missing": {
       "id": "q_missing", "text": "Пропуска нет. К кому тебя пустить?", "time": 9.0,
       "answers": [

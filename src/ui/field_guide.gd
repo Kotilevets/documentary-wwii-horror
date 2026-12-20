@@ -392,9 +392,15 @@ func _garrison(aimed: Interactable) -> void:
 	var bundle := level.get_node("Bundle") as Interactable
 	var office := level.get_node("Interrogation") as Interrogation
 	if office.running:
-		if office.accepting_answers():
+		if office.packet.active and office.packet.looking:
+			_reticle = true
+			_say("Осмотрите сумку", "Задержите взгляд   ·   %d%%" % int(100 * office.packet.held / office.packet.dwell))
+		elif office.accepting_answers():
 			var keys := "Крестовина, затем A" if _pad else "1, 2, 3 или стрелки и %s" % _key("interact")
 			_say("Выберите ответ", keys + ("   ·   Без таймера" if GameState.flag("untimed_interview") else ""))
+		elif office.packet.active:
+			_reticle = true
+			_say("Осмотритесь", "Задержите взгляд на сумке у лампы.")
 		else:
 			_reticle = true
 			_say("Осмотритесь", "Задержите взгляд на вещи в кабинете, чтобы успокоиться.")

@@ -5,6 +5,7 @@ extends Node
 const REPORT := preload("res://src/scenes/epilogue/report.gd")
 const EPILOGUE := preload("res://src/scenes/epilogue/epilogue.gd")
 const SITES := ["Trucks", "Drums", "GunNest"]
+const SEAL_ANSWERS := ["seal_kept", "seal_admitted"]
 var passed := 0
 var failed := 0
 
@@ -40,6 +41,7 @@ func _optional(words: Dictionary, observations: Array) -> String:
 func _run() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/epilogue.json"))
 	var words: Dictionary = data.table
+	_dispatch_checkpoints()
 	# None of these other sightings may leak into the report being played.
 	GameState.last_scouted.assign(SITES)
 	var seen := GameState.last_scouted.duplicate()
@@ -55,6 +57,7 @@ func _run() -> void:
 			var route: Array = observations + variant
 			var label := "route %d %s" % [mask, str(variant)]
 			_exercise(words, route, observations, label)
+			_dispatch_memories(data, route, label)
 			var line: String = EPILOGUE.testimony(data, [], route, [])[0]
 			var extra := _optional(words, variant)
 			var expected := base if extra.is_empty() else (extra if observations.is_empty() else base + "\n" + extra)
@@ -75,6 +78,18 @@ func _run() -> void:
 						label + ": normal page and attribution restored")
 			replay.free()
 			await get_tree().process_frame
+	for answer in SEAL_ANSWERS:
+		var reader := EPILOGUE.new()
+		reader.replay_facts = GameState._clean_epilogue({"scouted":["Dispatch"], "memories":[],
+				"album":[], "interview":answer}, [])
+		add_child(reader)
+		_check(reader._line.text == words.dispatch, answer + ": the report describes only the handoff")
+		reader._next_page()
+		await get_tree().process_frame
+		_check(reader._line.text == data.interview[answer] and reader._fiction_note.visible
+				and reader._line.get_minimum_size().y <= 200 and not reader._table_button.visible,
+				answer + ": the office memory fits on its own page in the reader")
+		reader.free()
 	_exercise(words, ["GunNest", "other", "Trucks", "GunNest", ""], ["GunNest", "Trucks"], "repeated or unknown")
 	await get_tree().process_frame
 	_exercise(words, ["unknown"], [], "no known sights")
@@ -96,6 +111,43 @@ func _run() -> void:
 	await get_tree().create_timer(0.35).timeout
 	print(passed, " passed, ", failed, " failed")
 	get_tree().quit(1 if failed else 0)
+
+
+func _dispatch_checkpoints() -> void:
+	var run := {"schema":1, "scene":GameState.ACTS[2].scene, "checkpoint":{"marker":"Checkpoint", "index":-1},
+			"story":{"stage":"INTERROGATION", "pass":"pass_c", "scouted":["Dispatch"],
+					"dispatch_delivered":true, "interview":"seal_kept"}}
+	var clean := GameState._clean_run(run, [])
+	_check(clean.story.get("dispatch_delivered") == true and not clean.story.has("interview"),
+			"the desk can be restored before questioning without inventing an answer")
+	run.story.dispatch_delivered = "yes"
+	_check(not GameState._clean_run(run, []).story.has("dispatch_delivered"), "delivery must be a boolean")
+	run.story.dispatch_delivered = true
+	run.checkpoint.marker = "Released"
+	run.story.stage = "RELEASED"
+	for route in [[], ["Dispatch"]]:
+		run.story.scouted = route
+		for answer in SEAL_ANSWERS + ["quiet"]:
+			run.story.interview = answer
+			clean = GameState._clean_run(run, [])
+			var allowed: bool = route.has("Dispatch") or answer == "quiet"
+			_check(clean.story.get("interview", "") == (answer if allowed else "")
+					and clean.story.get("dispatch_delivered") == true and clean.story.scouted == route,
+					"delivery alone cannot establish what he saw: %s %s" % [answer, str(route)])
+
+
+func _dispatch_memories(data: Dictionary, route: Array, context: String) -> void:
+	var original := EPILOGUE.testimony(data, [], route, [])
+	for answer in SEAL_ANSWERS:
+		var facts := GameState._clean_epilogue({"scouted":route, "memories":[], "album":[], "interview":answer}, [])
+		var expected := original.duplicate()
+		if route.has("Dispatch"):
+			expected.insert(1, data.interview[answer])
+		var live := EPILOGUE.testimony(data, [], route, [], answer)
+		var replay := EPILOGUE.testimony(data, facts.memories, facts.scouted, facts.album, facts.get("interview"))
+		_check(facts.get("interview", "") == (answer if route.has("Dispatch") else "")
+				and live == expected and replay == expected,
+				context + ": only a witness remembers the answer " + answer)
 
 
 func _exercise(words: Dictionary, observations: Array, expected: Array, context: String) -> void:

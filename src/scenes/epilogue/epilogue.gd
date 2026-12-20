@@ -148,7 +148,7 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 		text[-1] = source.past_archive
 	# Prepend the three acts in reverse order, between the scout's report
 	# and the pages about the documents he brought back.
-	var note := GameState.interview_id(interview)
+	var note := GameState.interview_id(interview, scouted)
 	var office: Dictionary = source.get("interview", {})
 	if not note.is_empty() and office.has(note):
 		text.insert(1, office[note])
