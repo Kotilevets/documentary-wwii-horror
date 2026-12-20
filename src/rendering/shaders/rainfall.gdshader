@@ -30,6 +30,11 @@ bool garrison_cover(vec3 p, vec2 drift) {
 		return covered(p,vec4(0.0,8.0,3.0,4.4),2.7,0.0,drift);
 	}
 	if (p.z > -40.0 || p.z < -104.0) { return false; }
+	if (p.x > 10.0 && p.z < -70.0) {
+		float edge = 2.20 + 0.35 * clamp((-74.64-p.z)/2.36,0.0,1.0);
+		if (covered(p,vec4(15.0,-75.82,2.12,1.18),edge,0.0,drift)
+				|| covered(p,vec4(15.0,-78.5,2.0,1.5),2.6,0.0,drift)) { return true; }
+	}
 	if (p.x < 0.0) {
 		float z = -52.0 - 10.0 * clamp(round((-52.0-p.z)/10.0),0.0,3.0);
 		return covered(p,vec4(-9.0,z,2.8,3.2),3.0,1.6,drift)

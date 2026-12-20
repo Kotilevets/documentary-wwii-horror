@@ -1,7 +1,11 @@
 extends RefCounted
 ## A short performance on a stationary human rig. The post decides when.
 ## Never write Enemy state, bearings, hand signals or the search target.
-const LENGTH := {&"helmet": 2.64, &"rub": 3.76, &"check": 3.42, &"yawn": 3.68, &"talk": 4.12}
+const Rain := preload("res://src/ai/rain_gesture.gd")
+const LENGTH := {
+	&"helmet": 2.64, &"rub": 3.76, &"check": 3.42, &"yawn": 3.68, &"talk": 4.12,
+	&"collar": 3.32, &"wipe": 2.95, &"shake": 3.05,
+}
 # Lower midrange energy of the four dry takes at 20 Hz. Interpolate the
 # samples on the same clock as the turn and the one-shot from the mouth.
 const VOICE := {
@@ -17,6 +21,8 @@ var mouth := 0.0
 var squint := 0.0
 var reach := 0.0
 var tilt := 0.0
+var lift := 0.0
+var rain: Rain
 var check := Vector2.ZERO
 var _sound: AudioStreamPlayer3D
 var _line := ""
@@ -42,6 +48,9 @@ func stop() -> void:
 	squint = 0.0
 	reach = 0.0
 	tilt = 0.0
+	lift = 0.0
+	if rain:
+		rain.clear()
 	check = Vector2.ZERO
 
 
@@ -62,7 +71,28 @@ func advance(man: Enemy, delta: float) -> void:
 		stop()
 		return
 	var cloth := false
+	if rain == null and action in [&"collar", &"shake"]:
+		rain = Rain.new()
 	match action:
+		&"collar":
+			reach = _pulse(0.10, 0.91, 2.05, 2.99)
+			lift = _pulse(0.95, 1.53, 2.45, 3.28)
+			look = Vector3(0.24 * lift, -0.23 + 0.15 * lift, _pulse(0.0, 0.83, 2.41, 3.29))
+			squint = 0.48 * _pulse(1.02, 1.34, 1.66, 2.07)
+			rain.turn(man.visual, lift)
+			cloth = _crossed(0.87, delta) or _crossed(2.16, delta)
+		&"wipe":
+			reach = _pulse(0.12, 0.89, 1.84, 2.77)
+			var stroke := smoothstep(0.9, 1.8, age)
+			look = Vector3(-0.15 + 0.24 * stroke, -0.11 - 0.09 * stroke, _pulse(0.0, 0.77, 2.06, 2.83))
+			squint = _pulse(0.69, 0.94, 1.58, 2.05)
+			cloth = _crossed(0.24, delta) or _crossed(1.92, delta)
+		&"shake":
+			reach = _pulse(0.03, 0.65, 2.10, 2.91)
+			look = Vector3(-0.38, -0.38, _pulse(0.0, 0.63, 1.79, 2.92))
+			squint = 0.32 * _pulse(0.82, 0.99, 1.58, 1.98)
+			rain.shed(man.visual, age)
+			cloth = _crossed(0.94, delta) or _crossed(1.55, delta)
 		&"helmet":
 			reach = _pulse(0.20, 0.98, 1.77, 2.54)
 			tilt = _pulse(0.97, 1.27, 1.40, 1.78)
@@ -115,7 +145,28 @@ func _talk(man: Enemy, delta: float, quiet: bool) -> void:
 ## of the breast. The extra arc keeps a rising cuff outside the coat.
 func palm(side: float, rest: Transform3D, head: Transform3D) -> Transform3D:
 	var target: Transform3D
-	if action == &"rub":
+	if side < 0.0 and action in [&"collar", &"wipe", &"shake"]:
+		# The unarmed lookout keeps his other arm relaxed. On a rifle rig
+		# this hand never leaves the fore-end.
+		return rest
+	if action == &"collar":
+		var pinch := _pulse(0.78, 0.98, 2.26, 2.71)
+		var raised := lift * pinch
+		var point := Vector3(0.127, 1.431, -0.151) + Vector3(0.009, 0.088, 0.002) * raised
+		var grip := Basis(Vector3.UP,0.68) * Basis(Vector3.RIGHT,2.38+0.38*raised)
+		target = Transform3D(grip,point)
+	elif action == &"wipe":
+		# Open hand travels from the opposite cheek below the helmet rim,
+		# following the head as the man dips his chin into the cuff.
+		var stroke := smoothstep(0.89, 1.84, age)
+		var x := lerpf(-0.047,0.112,stroke)
+		var arc := 4.0 * stroke * (1.0-stroke)
+		var point := Vector3(x,-0.053-0.012*stroke+0.022*arc,-0.147-0.025*arc+0.044*stroke*stroke)
+		var pad := Basis(Vector3.UP,1.53-0.59*stroke) * Basis(Vector3.RIGHT,2.02+0.19*arc)
+		target = head * Transform3D(pad,point)
+	elif action == &"shake":
+		target = Rain.flick(age)
+	elif action == &"rub":
 		var stroke := sin(11.9 * age - 0.46 * sin(age * 3.7)) * side * _pulse(0.74, 1.04, 2.82, 3.07)
 		var slide := Vector3(0, 0.029, -0.034) * stroke
 		target = Transform3D(Basis(Vector3.RIGHT, 2.26), Vector3(side * 0.023, 1.29, -0.334) + slide)

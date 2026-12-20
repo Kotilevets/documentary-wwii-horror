@@ -8,6 +8,9 @@ var _delay := [7.4, 12.6, 1.85, 0.95, 2.46]
 var _turn := [0, 2, 1, 0, 2]
 var _pause := 1.12
 var _exchange := 0
+const RAIN := [&"collar", &"wipe", &"shake"]
+var _next_rain := [0,1,2,1,0]
+var _rain_delay := [0.61,2.77,0.83,1.76,1.35]
 
 
 func bind(scene: LevelBase) -> void:
@@ -38,16 +41,31 @@ func sample(level: LevelBase, running: bool, dt: float) -> void:
 	if stage == "GARRISON" and not Sfx.has_local_voice("de_speech"):
 		_exchange_at_gate(pos, dt)
 	var quiet := GameState.flag("reduce_motion")
+	var weather := level.get_node_or_null("FieldScenery/GarrisonWeather")
+	var raining: bool = not quiet and weather != null and weather.intensity >= 0.47 \
+			and GameState.flag("scenery")
 	for i in _guards.size():
 		var man := _guards[i]
 		var idle := man.gait.idle
 		if idle.action == &"talk":
 			continue
-		if quiet or not _available(man, pos, 16.0):
+		if (idle.action in RAIN and not GameState.flag("scenery")) or quiet or not _available(man, pos, 16.0):
 			if idle.action != &"":
 				idle.stop()
 			continue
 		if idle.action == &"":
+			# The gunner finishes his first glove rub before reaching for
+			# his face. A conversation, search or incoming round takes priority.
+			if i < 2 and _exchange == 0 and _pause > 0.0 and _pause < 1.12 \
+					and _available(_guards[1-i],pos,13.0,true) and _available(man,pos,13.0,true):
+				continue
+			if raining and (i != 3 or _turn[i] > 0):
+				_rain_delay[i] -= dt
+				if _rain_delay[i] <= 0.0:
+					idle.start(RAIN[_next_rain[i] % RAIN.size()])
+					_next_rain[i] += 1
+					_rain_delay[i] = 4.6 + fposmod(2.13*i + 1.17*_next_rain[i],3.7)
+				continue
 			_delay[i] -= dt
 			if _delay[i] <= 0.0:
 				idle.start(ROUTINE[_turn[i] % ROUTINE.size()] if man.gait.rifle else &"rub")

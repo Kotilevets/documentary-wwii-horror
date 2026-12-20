@@ -55,6 +55,9 @@ float yard_depth(vec2 p, vec3 clods, vec3 grit, vec3 pools, vec3 wash) {
 	vec2 drain = (p - vec2(-5.32,-97.62))*vec2(1.97,1.14);
 	float lip = 0.31*(pools.g-0.5)+0.21*(clods.b-0.5)+0.14*(grit.g-0.5);
 	float basin = 1.0-smoothstep(0.32,1.13,length(hollow)+lip);
+	vec2 depot = (p - vec2(16.70,-73.70))*vec2(0.98,1.25);
+	basin = max(basin,1.0-smoothstep(0.35,1.08,length(depot)+lip));
+	if (abs(p.x-15.0) < 2.12 && abs(p.y+75.82) < 1.18) { return 0.0; }
 	float runoff = 1.0-smoothstep(0.26,1.18,length(drain)+lip);
 	float dips = 0.45*wash.g+0.32*pools.b+0.16*clods.b+0.07*grit.b;
 	float rain = shower.z;

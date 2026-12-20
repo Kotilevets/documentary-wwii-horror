@@ -9,6 +9,8 @@ const LANDING := Vector3(-5.39, 0.065, -97.62)
 const PERIOD := 72.0
 
 var runoff := preload("res://src/rendering/roof_runoff.gd").new()
+var detail := preload("res://src/rendering/depot_detail.gd").new()
+var steps := preload("res://src/rendering/wet_steps.gd").new()
 var bed := preload("res://src/audio/rain_mix.gd").new()
 var drops := MultiMeshInstance3D.new()
 var wind := Vector2.ZERO
@@ -53,6 +55,16 @@ func build(field: Node3D, road: ShaderMaterial) -> void:
 	add_child(runoff)
 	bed.name = "RainMix"
 	add_child(bed)
+	detail.name = "Depot"
+	add_child(detail)
+	detail.build(level)
+	add_child(steps)
+	var terrain := preload("res://src/rendering/garrison_soil.gd").new()
+	steps.setup_street(level, _road, _mud, terrain, sheltered)
+	for man in detail.men:
+		steps.patrol.register(man)
+	for man in level.get_node("GarrisonLife").runners:
+		steps.patrol.register(man)
 
 
 func configure(enabled: bool, moving: bool, quality: int) -> void:
@@ -62,13 +74,17 @@ func configure(enabled: bool, moving: bool, quality: int) -> void:
 	_soil.material_override = _mud if enabled else null
 	set_process(enabled)
 	bed.set_active(enabled)
+	detail.configure(_moving)
+	steps.configure(enabled, _moving)
 	sample(elapsed)
+	steps.advance(0.0, intensity, wetness, wind)
 	_mix(0.0)
 
 
 static func sheltered(p: Vector3) -> bool:
 	# The interrogation room is a separate interior, east of the map.
-	return p.x > 45.0 or (absf(p.x) < 3.0 and absf(p.z-8.0) < 4.4 and p.y < 2.7)
+	var canopy := absf(p.x-15.0) < 2.12 and absf(p.z+75.82) < 1.18 and p.y < 2.56
+	return canopy or p.x > 45.0 or (absf(p.x) < 3.0 and absf(p.z-8.0) < 4.4 and p.y < 2.7)
 
 
 static func shower_at(seconds: float) -> float:
@@ -86,8 +102,11 @@ static func water_at(seconds: float) -> float:
 func _process(delta: float) -> void:
 	if _moving and not Perception.is_suppressed():
 		sample(elapsed + delta)
+		detail.advance(delta, intensity, _street.alert_time())
 	elif _street.damaged and gap < 1.0 and not _moving:
 		sample(elapsed)
+	if not Perception.is_suppressed():
+		steps.advance(delta, intensity, wetness, wind)
 	_mix(delta)
 
 
@@ -108,6 +127,7 @@ func sample(seconds: float) -> void:
 	drops.visible = fall > 0.001
 	runoff.visible = drops.visible
 	runoff.sample(fall, wetness, clock, gap)
+	detail.awning.wet(fall, clock)
 	_street.panes.wet(fall, wetness, clock)
 	_street.roof.wet(wetness)
 	for surface: ShaderMaterial in [_road, _mud]:

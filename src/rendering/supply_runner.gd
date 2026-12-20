@@ -146,6 +146,7 @@ func _expression(dt: float, recoil: float, strain: float, aim: float) -> void:
 class March extends Gait:
 	func _footfall(at: Vector3, run: float) -> void:
 		steps += 1
+		stepped.emit(at, false)
 		if Stealth.player and Stealth.player.global_position.distance_squared_to(at) <= HEAR_RADIUS*HEAR_RADIUS:
 			Sfx.play_at("step_boot", at, 0.35 + run*0.31, _host)
 

@@ -7,7 +7,7 @@ const CAPACITY := 256
 var _soles: Array[Vector2] = []
 var batch := MultiMesh.new()
 var _ink := ShaderMaterial.new()
-var _actors: Array[Enemy] = []
+var _actors: Array[Node3D] = []
 var _coats: Array[Cloth] = []
 var _damp: Array[float] = []
 var _rng := RandomNumberGenerator.new()
@@ -39,13 +39,20 @@ func setup(level: LevelBase) -> void:
 		var actor := child as Enemy
 		if actor == null or actor.gait == null:
 			continue
-		var cloth := Cloth.new()
-		cloth.bind(actor)
-		_actors.append(actor)
-		_coats.append(cloth)
-		_damp.append(0.0)
-		_soles.append(Vector2.ZERO)
-		actor.gait.stepped.connect(_step.bind(actor, _actors.size() - 1))
+		register(actor)
+
+
+# The men from the supply detail share the patrol's boots, never its AI.
+func register(actor: Node3D) -> void:
+	if actor in _actors:
+		return
+	var cloth := Cloth.new()
+	cloth.bind(actor)
+	_actors.append(actor)
+	_coats.append(cloth)
+	_damp.append(0.0)
+	_soles.append(Vector2.ZERO)
+	actor.gait.stepped.connect(_step.bind(actor, _actors.size() - 1))
 
 
 func configure(enabled: bool) -> void:
@@ -68,16 +75,16 @@ func advance(dt: float, intensity: float, elapsed: Vector2) -> void:
 			continue
 		_soles[i] = (_soles[i] - Vector2.ONE * (dt * 0.14)).max(Vector2.ZERO)
 		var rain := 0.0 if _steps._cover.call(actor.global_position) else intensity
-		var fur := actor.gait.body == Gait.Body.DOG
+		var fur: bool = actor.gait.body == Gait.Body.DOG
 		var rate := rain / (8.0 if fur else 15.0) - (1.0 - rain) / (33.0 if fur else 52.0)
 		_damp[i] = clampf(_damp[i] + rate * dt, 0.0, 1.0)
 		_coats[i].set_wetness(_damp[i])
 
 
-func _step(at: Vector3, boards: bool, actor: Enemy, index: int) -> void:
+func _step(at: Vector3, boards: bool, actor: Node3D, index: int) -> void:
 	if not _enabled or not actor.is_visible_in_tree():
 		return
-	var gait := actor.gait
+	var gait: Gait = actor.gait
 	var phase := gait.cycle_fraction()
 	var side := 1.0 if phase >= 0.5 else -1.0
 	var shoe := 1 if side > 0.0 else 0

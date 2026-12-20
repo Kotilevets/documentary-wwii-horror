@@ -12,9 +12,10 @@ var soil: RefCounted
 var elapsed := Vector2.ZERO
 var batch := MultiMesh.new()
 var _ink := ShaderMaterial.new()
+var _side := 1.0
 var _foot: float:
 	get:
-		return _source.foot
+		return _source.foot if _source else _side
 var _cursor := 0
 var _splash := 0
 var _sprays: Array[MeshInstance3D] = []
@@ -33,14 +34,42 @@ var _enabled := false
 
 func setup(level: LevelBase, road: ShaderMaterial, eaves: Node3D,
 		film: MeshInstance3D, roof_test: Callable) -> void:
+	_source = level.get_node("VillageTrail")
+	soil = _source.soil
+	_water.assign([road, eaves._channel])
+	_film = film
+	_build(level, roof_test)
+	_source.contact.connect(_contact)
+
+
+func setup_street(level: LevelBase, road: ShaderMaterial, ground: ShaderMaterial,
+		terrain: RefCounted, roof_test: Callable) -> void:
+	soil = terrain
+	soil.bind(level)
+	_water.assign([road, ground])
+	_build(level, roof_test)
+	_player.earth_step.connect(_street_step)
+
+
+# No VillageTrail in the garrison. These stamps have no evidence reader.
+func _street_step() -> void:
+	var at := _player.global_position
+	if not _enabled or _player.is_hidden or _player.seized or _player.is_seated \
+			or absf(at.y) > 0.16 or _cover.call(at):
+		return
+	var side := _side
+	_side *= -1.0
+	at += _player.global_basis.x * side * 0.081 - _player.global_basis.z * 0.065
+	var surface: Vector2 = soil.sample(Vector2(at.x, at.z), _wet)
+	at.y = surface.x + 0.003
+	_contact(at, side, surface)
+
+
+func _build(level: LevelBase, roof_test: Callable) -> void:
 	name = "WetSteps"
 	_player = level.player
 	_cover = roof_test
-	_film = film
 	_rng.seed = 50349
-	_water.assign([road, eaves._channel])
-	_source = level.get_node("VillageTrail")
-	soil = _source.soil
 	_ink.shader = preload("res://src/rendering/shaders/muddy_sole.gdshader")
 	_ink.set_shader_parameter(&"wash", Wear.noise_tile())
 	var plane := PlaneMesh.new()
@@ -90,7 +119,6 @@ func setup(level: LevelBase, road: ShaderMaterial, eaves: Node3D,
 		_seeds.append(0.0)
 	add_child(patrol)
 	patrol.setup(level)
-	_source.contact.connect(_contact)
 
 
 func _attach(item: GeometryInstance3D, mat: ShaderMaterial) -> void:
@@ -112,7 +140,8 @@ func configure(enabled: bool, moving: bool) -> void:
 		_others = PLAYER_WAVES
 	if not _moving:
 		_face = 0.0
-		_film.set_instance_shader_parameter(&"lashes", Vector4.ZERO)
+		if _film:
+			_film.set_instance_shader_parameter(&"lashes", Vector4.ZERO)
 		for i in WAVES.size():
 			_update_wave(i, Vector4.ZERO)
 
@@ -128,13 +157,14 @@ func advance(dt: float, intensity: float, wet: float, wind: Vector2) -> void:
 	_player.sleeve_wetness = clampf(_player.sleeve_wetness + dt * load_rate, 0.0, 1.0)
 	if not _moving:
 		return
-	_face = move_toward(_face, rain, dt * 0.76)
-	var eye := _player.camera
-	var right := eye.global_basis.x
-	var blocked := _player.satchel.is_open or _player.is_hidden or _player.archive_ui.is_open or not eye.current
-	var crosswind := Vector2(right.x, right.z).dot(wind)
-	var drops := Vector4(elapsed.x, _face, crosswind, 0.0)
-	_film.set_instance_shader_parameter(&"lashes", Vector4.ZERO if blocked else drops)
+	if _film:
+		_face = move_toward(_face, rain, dt * 0.76)
+		var eye := _player.camera
+		var right := eye.global_basis.x
+		var blocked := _player.satchel.is_open or _player.is_hidden or _player.archive_ui.is_open or not eye.current
+		var crosswind := Vector2(right.x, right.z).dot(wind)
+		var drops := Vector4(elapsed.x, _face, crosswind, 0.0)
+		_film.set_instance_shader_parameter(&"lashes", Vector4.ZERO if blocked else drops)
 	for i in WAVES.size():
 		var hit := _hits[i]
 		if hit.w > 0.0:

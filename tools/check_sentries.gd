@@ -103,7 +103,9 @@ func _run() -> void:
 	scene.queue_free()
 	for i in 5:
 		await get_tree().physics_frame
-	await get_tree().create_timer(0.45, true, false, true).timeout
+	# An unrendered take can enqueue the entire patrol in a single frame.
+	# Let the audio thread release its Ogg players before quitting.
+	await get_tree().create_timer(0.45 if _movie else 3.2, true, false, true).timeout
 	_check(not is_instance_valid(gun) and not is_instance_valid(gate) and not is_instance_valid(street),
 			"leaving the scene releases actors and cues")
 	print("SENTRIES failures ", failures)
