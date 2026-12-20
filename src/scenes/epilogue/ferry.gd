@@ -22,6 +22,7 @@ var phase := 0.0
 var yaw := DEFAULT_YAW
 var pitch := -0.098
 var guided := false
+var remember := false
 var still := false
 var world := Reach.new()
 var sound := Sounds.new()
@@ -188,6 +189,7 @@ func interact() -> void:
 				guided = not guided
 		Stage.BOX:
 			if elapsed>1.2:
+				remember = true
 				finish()
 
 
@@ -253,6 +255,7 @@ func advance(delta: float, movement: Vector2) -> void:
 				_change(Stage.TRACK)
 		Stage.BOX:
 			if elapsed>=6.9:
+				remember = true
 				finish()
 				return
 	_present()

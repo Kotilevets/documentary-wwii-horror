@@ -318,6 +318,10 @@ func _routes() -> void:
 	_check(f.stage==Ferry.Stage.BOX and f._caption.text==f.words.keepsake,"the quill binds the two memories")
 	for i in 100:
 		f.advance(.05,Vector2.ZERO)
+	_check(ep._dream==null and ep._fishing!=null and not f.sound._river.playing,
+			"the feather brings back the day on the river")
+	if ep._fishing:
+		ep._fishing.finish()
 	_check(ep._dream==null and ep._line.visible and ep._advance.has_focus() and not f.sound._river.playing,
 			"natural end restores reader focus and silence")
 	await get_tree().process_frame

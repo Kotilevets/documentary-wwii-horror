@@ -8,6 +8,8 @@ const DATA_PATH := "res://assets/data/epilogue.json"
 const Report := preload("res://src/scenes/epilogue/report.gd")
 
 const Ferry := preload("res://src/scenes/epilogue/ferry.gd")
+const Fishing := preload("res://src/scenes/epilogue/fishing.gd")
+const SUMMER_COPY := "res://assets/data/fishing.json"
 const FERRY_COPY := "res://assets/data/ferry.json"
 
 signal reading_closed
@@ -40,6 +42,9 @@ var _table: Report
 var _table_button: Button
 var _dream: Ferry
 var _ferry_button: Button
+var _fishing: Fishing
+var _summer_button: Button
+var _summer_text: Dictionary = {}
 var _river_text: Dictionary = {}
 
 
@@ -77,15 +82,23 @@ func _ready() -> void:
 		_play_story()
 
 
+func _occupied() -> bool:
+	return _table != null or _dream != null or _fishing != null
+
+
+func _page_visible(shown: bool) -> void:
+	_advance.visible = shown
+	_line.visible = shown
+	for button in [_table_button, _ferry_button, _summer_button]:
+		if button:
+			button.visible = shown and _page == 0
+
+
 func _open_table() -> void:
-	if _table != null or _dream != null:
+	if _occupied():
 		return
 	if _page >= 0:
-		_advance.hide()
-		_table_button.hide()
-		if _ferry_button:
-			_ferry_button.hide()
-		_line.hide()
+		_page_visible(false)
 	_table = Report.new()
 	_table.copy = data.table
 	_table.observations = _observations
@@ -112,17 +125,18 @@ func _can_cross() -> bool:
 		var copy: Variant = JSON.parse_string(FileAccess.get_file_as_string(FERRY_COPY))
 		if copy is Dictionary:
 			_river_text = copy
+	if _summer_text.is_empty():
+		var summer: Variant = JSON.parse_string(FileAccess.get_file_as_string(SUMMER_COPY))
+		if summer is Dictionary:
+			_summer_text = summer
 	return _river_text.has("entry")
 
 
 func _open_ferry() -> void:
-	if _dream != null or _table != null or not _can_cross():
+	if _occupied() or not _can_cross():
 		return
-	if _page>=0:
-		_advance.hide()
-		_table_button.hide()
-		_ferry_button.hide()
-		_line.hide()
+	if _page >= 0:
+		_page_visible(false)
 	_dream = Ferry.new()
 	_dream.words = _river_text
 	_dream.closed.connect(_ferry_closed)
@@ -130,18 +144,35 @@ func _open_ferry() -> void:
 
 
 func _ferry_closed() -> void:
+	var remember := _dream.remember
 	_dream.queue_free()
 	_dream = null
+	if remember and _summer_text.has("entry"):
+		_open_fishing()
+	else:
+		_resume_reading(true)
+
+
+func _open_fishing() -> void:
+	if _occupied() or not _can_cross() or not _summer_text.has("entry"):
+		return
+	if _page >= 0:
+		_page_visible(false)
+	_fishing = Fishing.new()
+	_fishing.words = _summer_text
+	_fishing.closed.connect(_fishing_closed)
+	add_child(_fishing)
+
+
+func _fishing_closed() -> void:
+	_fishing.queue_free()
+	_fishing = null
 	_resume_reading(true)
 
 
 func _resume_reading(told: bool) -> void:
 	if _page >= 0:
-		_advance.show()
-		_table_button.visible = _page==0
-		if _ferry_button:
-			_ferry_button.visible = _page==0
-		_line.show()
+		_page_visible(true)
 		_advance.grab_focus()
 	else:
 		# Skipping the scene retains the written account. If he has already
@@ -251,7 +282,7 @@ func shown_lines() -> Array:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _table != null or _dream != null:
+	if _occupied():
 		return
 	if _page >= 0:
 		if event.is_action_pressed("ui_cancel"):
@@ -261,6 +292,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_table()
 			elif _ferry_button != null and _ferry_button.has_focus():
 				_open_ferry()
+			elif _summer_button != null and _summer_button.has_focus():
+				_open_fishing()
 			else:
 				_next_page()
 		else:
@@ -323,6 +356,12 @@ func _build_advance() -> void:
 			_ferry_button.pressed.connect(_open_ferry)
 			_ferry_button.hide()
 			add_child(_ferry_button)
+			if _summer_text.has("entry"):
+				_summer_button = MenuStyle.button(_summer_text.entry,27)
+				_summer_button.position = Vector2(700,965)
+				_summer_button.pressed.connect(_open_fishing)
+				_summer_button.hide()
+				add_child(_summer_button)
 
 
 ## Read at the player's pace after the timed sequence (including a skip).
@@ -339,22 +378,13 @@ func _next_page() -> void:
 	var finish := "К итогам" if replay_facts.is_empty() else "В главное меню"
 	var action := finish if _page + 1 == _pages.size() else "Дальше"
 	MenuStyle.set_text(_advance, "%d / %d     %s" % [_page + 1, _pages.size(), action])
-	_advance.show()
-	if _table_button != null:
-		_table_button.visible = _page == 0
-	if _ferry_button:
-		_ferry_button.visible = _page == 0
+	_page_visible(true)
 	_advance.grab_focus()
 
 
 func _finish_reading() -> void:
 	_page = -1
-	_line.hide()
-	_advance.hide()
-	if _table_button != null:
-		_table_button.hide()
-	if _ferry_button:
-		_ferry_button.hide()
+	_page_visible(false)
 	if not replay_facts.is_empty():
 		reading_closed.emit()
 		return

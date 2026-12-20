@@ -846,6 +846,106 @@
     "fixed_pitch": true,
     "source_hint": "Немецкая радиопередача, «Am Nordtor. Ende.». Локальный синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "fishing_01": {
+    "files": [
+      "res://assets/audio/sfx/fishing_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Лето с отцом. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "fishing_02": {
+    "files": [
+      "res://assets/audio/sfx/fishing_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Лето с отцом. Отец. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "fishing_03": {
+    "files": [
+      "res://assets/audio/sfx/fishing_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Лето с отцом. Отец. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "fishing_04": {
+    "files": [
+      "res://assets/audio/sfx/fishing_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Лето с отцом. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "fishing_05": {
+    "files": [
+      "res://assets/audio/sfx/fishing_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Лето с отцом. Отец. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "fishing_06": {
+    "files": [
+      "res://assets/audio/sfx/fishing_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Лето с отцом. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "fishing_07": {
+    "files": [
+      "res://assets/audio/sfx/fishing_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Лето с отцом. Отец. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "fishing_08": {
+    "files": [
+      "res://assets/audio/sfx/fishing_08.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Лето с отцом. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "fishing_09": {
+    "files": [
+      "res://assets/audio/sfx/fishing_09.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Лето с отцом. Отец. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "fishing_10": {
+    "files": [
+      "res://assets/audio/sfx/fishing_10.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Лето с отцом. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
   "dugout_01": {
     "files": [
       "res://assets/audio/sfx/dugout_01.ogg"
