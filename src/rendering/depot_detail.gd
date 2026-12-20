@@ -10,6 +10,7 @@ const INBOUND := [3.78,3.54]
 const OUTBOUND := [5.26,4.87]
 var awning := Awning.new()
 var delivery := Unload.new()
+var receipt := preload("res://src/rendering/depot_receipt.gd").new()
 var men: Array[Runner] = []
 var amount := Vector2.ZERO
 var seeking := false
@@ -32,10 +33,14 @@ func build(level: LevelBase) -> void:
 	delivery.name = "Unloading"
 	add_child(delivery)
 	delivery.build(men,TO)
+	receipt.name = "Receipt"
+	add_child(receipt)
+	receipt.build(level,delivery)
 	reset()
 
 
 func reset() -> void:
+	receipt.reset()
 	delivery.reset()
 	amount = Vector2.ZERO
 	_wait = Vector2.ZERO
@@ -56,6 +61,7 @@ func visible_on_duty() -> bool:
 
 func configure(moving: bool) -> void:
 	delivery.visible = moving and visible_on_duty()
+	receipt.visible = delivery.visible
 	for man in men:
 		man.visible = moving and visible_on_duty()
 	if not moving:
@@ -69,11 +75,15 @@ func advance(dt: float, rain: float, alert: float, in_street := true) -> void:
 			for man in men:
 				man.hide()
 		return
+	if in_street:
+		receipt.show()
 	if in_street and delivery.advance(dt,_level.player.global_position,alert):
 		if delivery.done:
 			amount = Vector2.ONE
 			seeking = true
 			_wait = Vector2(2.48,0.85)
+		return
+	if in_street and receipt.advance(dt,alert,_level.player.global_position):
 		return
 	# Different thresholds keep the men under the canvas during a lull.
 	if not seeking and rain >= 0.56:

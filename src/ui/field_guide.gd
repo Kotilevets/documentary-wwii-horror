@@ -441,8 +441,13 @@ func _scouting(in_yard: bool) -> void:
 	var found := level.get("scouted") as Array
 	var names: Dictionary = (level.get("briefing") as Dictionary).get("scout_names", {})
 	var left := PackedStringArray()
-	var title := "Осмотрите гарнизон   ·   %d из 3" % found.size()
+	var title := "Осмотрите гарнизон   ·   %d из 3" % (found.size() - int(found.has("Radio")))
 	_reticle = true
+	var radio := level.get_node_or_null("Radio") as GazeTarget
+	if radio and radio.active and radio.looking and not radio.done:
+		_say(title, "Продолжайте смотреть   ·   %s   ·   %d %%" % [
+				names.get("Radio", "деталь"), int(100 * radio.held / radio.dwell)])
+		return
 	for node in level.get_node("Scout").get_children():
 		var detail := node as GazeTarget
 		if detail == null or found.has(str(detail.name)):

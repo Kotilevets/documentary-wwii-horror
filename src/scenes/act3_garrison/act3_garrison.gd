@@ -45,6 +45,8 @@ var stage: Stage = Stage.DUGOUT
 ## Id of the pass the boy took ("" - none).
 var chosen_pass := ""
 var scouted: Array[String] = []
+# An incidental observation stays outside the commander's three objectives.
+var radio := GazeTarget.new()
 var interview_note := ""
 var briefing: Dictionary = {}
 var pass_data: Dictionary = {}
@@ -58,6 +60,13 @@ func _start_story(full: bool) -> void:
 	var life := preload("res://src/rendering/garrison_life.gd").new()
 	life.name = "GarrisonLife"
 	add_child(life)
+	radio.name = "Radio"
+	radio.active = false
+	radio.radius = 0.32
+	radio.dwell = 1.15
+	radio.max_distance = 11.5
+	add_child(radio)
+	radio.fixed.connect(_on_scouted)
 	briefing = _load(BRIEFING_PATH)
 	pass_data = PassRules.load_data()
 	Stealth.cover = true
@@ -176,6 +185,8 @@ func _checkpoint_verdict() -> void:
 func _on_scouted(t: GazeTarget) -> void:
 	if stage == Stage.GARRISON and not scouted.has(t.name):
 		scouted.append(t.name)
+		if t == radio:
+			_say(str(briefing.get("radio_found","")),3.0)
 		remember_place("Garrison")
 
 
@@ -183,6 +194,7 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	var staring := false
 	if stage == Stage.GARRISON:
+		staring = radio.active and not radio.done and radio.looking and radio.held>0.25
 		for t in scout_targets():
 			# Looking at it now, and not just a glance: looking away stops it.
 			if not t.done and t.looking and t.held > 0.25:
@@ -225,6 +237,7 @@ func _detain(suspicion: float, delay: float = 1.0) -> void:
 	if stage == Stage.INTERROGATION:
 		return
 	stage = Stage.INTERROGATION
+	radio.active = false
 	_saved = {"suspicion": suspicion, "pass": chosen_pass}
 	for t in scout_targets():
 		t.active = false
@@ -355,8 +368,10 @@ func _apply_story_state(state: Dictionary) -> void:
 		if state.get("street_damage") == true:
 			get_node("GarrisonStreet").restore_damage()
 		for id in state.get("scouted", []):
-			if typeof(id) == TYPE_STRING and not scouted.has(id) and id in ["Trucks", "Drums", "GunNest"]:
+			if typeof(id) == TYPE_STRING and not scouted.has(id) and id in ["Trucks", "Drums", "GunNest", "Radio"]:
 				scouted.append(id)
+	radio.done = scouted.has("Radio")
+	radio.held = 0.0
 	if chosen_pass != "" and not Inventory.has_item(PASS_ITEM.id):
 		Inventory.add_item(PASS_ITEM)
 	if stage == Stage.RELEASED:
@@ -412,5 +427,8 @@ func _on_reached_forest() -> void:
 
 
 func _end_card_text() -> String:
-	var line := str(briefing.get("scouted_line", "%d / %d")) % [scouted.size(), scout_targets().size()]
+	var count := scouted.size() - int(scouted.has("Radio"))
+	var line := str(briefing.get("scouted_line", "%d / %d")) % [count, scout_targets().size()]
+	if scouted.has("Radio"):
+		line += "\n" + str(briefing.get("radio_found",""))
 	return super._end_card_text() + "\n" + line

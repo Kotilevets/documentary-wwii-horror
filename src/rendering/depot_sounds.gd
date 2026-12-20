@@ -12,7 +12,12 @@ const MIX := {
 	&"door": Vector2(-6.0,21.0),
 	&"lighter": Vector2(-13.0,16.0),
 	&"slide": Vector2(-9.5,18.0),
-	&"set": Vector2(-6.5,20.0)
+	&"set": Vector2(-6.5,20.0),
+	&"paper": Vector2(-12.0,12.5),
+	&"pencil": Vector2(-13.0,10.5),
+	&"lantern": Vector2(-9.0,14.0),
+	&"clasp": Vector2(-8.5,15.0),
+	&"lid": Vector2(-10.0,15.0)
 }
 static var _clips: Dictionary[StringName, AudioStreamWAV] = {}
 var _rng := RandomNumberGenerator.new()
@@ -53,6 +58,19 @@ func _ready() -> void:
 				&"slide":
 					samples.resize(roundi(RATE*0.61))
 					_scrape(samples)
+				&"paper", &"pencil":
+					_sheet(samples,key==&"pencil")
+				&"lantern":
+					_strike(samples,0.0,0.83,39,[162,436,629,1286])
+					_strike(samples,0.061,0.44,23,[685,1732,2128,3677])
+					_strike(samples,0.128,0.31,26,[685,1732,2128,3677])
+				&"clasp":
+					_strike(samples,0.0,0.73,48,[722,1472,2356])
+					_strike(samples,0.115,1.0,42,[349,736,1281,3126])
+				&"lid":
+					samples.resize(roundi(RATE*1.41))
+					_friction(samples,false)
+					_strike(samples,1.27,1.6,34,[126,252,576])
 				&"brake", &"hinge":
 					samples.resize(roundi(RATE*(0.84 if key == &"brake" else 0.74)))
 					_friction(samples,key == &"brake")
@@ -97,6 +115,26 @@ func _strike(samples: PackedFloat32Array, start: float, gain: float, decay: floa
 	for i in mini(samples.size()-offset,256):
 		low = lerpf(low,_rng.randf_range(-1,1),colour)
 		samples[offset+i] += low*gain*1.35*exp(-i*0.017)
+
+
+# Short pressure changes, with a pause as the pencil leaves the page.
+func _sheet(samples: PackedFloat32Array, writing: bool) -> void:
+	samples.resize(roundi(RATE*(1.56 if writing else 0.56)))
+	var high := 0.0
+	var low := 0.0
+	for i in samples.size():
+		var t := float(i)/RATE
+		var u := float(i)/samples.size()
+		var noise := _rng.randf_range(-1,1)
+		high = lerpf(high,noise,0.59 if writing else 0.36)
+		low = lerpf(low,high,0.16 if writing else 0.068)
+		var rub := 0.65+0.18*sin(38*t)+0.13*sin(71*t+1.6*sin(12*t))
+		if writing:
+			rub *= 0.15+0.85*absf(sin(29*t+1.09*sin(8*t)))
+			rub *= 1.0-smoothstep(0.48,0.51,u)*(1.0-smoothstep(0.57,0.61,u))
+		else:
+			rub *= 0.2+0.8*pow(sin(11.9*t),2)
+		samples[i] = (high-low)*rub*smoothstep(0.0,0.05,u)*(1-smoothstep(0.84,1.0,u))
 
 
 func _scrape(samples: PackedFloat32Array) -> void:

@@ -67,7 +67,8 @@ func _run() -> void:
 	_check(_texts().has(command[2]) and _texts().count("Пока не разглядел") == 3,
 			"before departure all three tasks remain and the spoken briefing can be recalled")
 	var notes: Dictionary = level.get("briefing").observations
-	_check(not _texts().has(notes.Trucks) and not _texts().has(notes.Drums) and not _texts().has(notes.GunNest),
+	_check(not _texts().has(notes.Trucks) and not _texts().has(notes.Drums) and not _texts().has(notes.GunNest)
+			and not _texts().has(notes.Radio),
 			"the bare mission never gives the report away")
 	PauseMenu._recall._back.pressed.emit()
 	_check(PauseMenu._recall_button.has_focus() and get_tree().paused, "return leaves pause in control")
@@ -142,8 +143,20 @@ func _run() -> void:
 	PauseMenu._recall_button.pressed.emit()
 	_check(_texts().count("Не разглядел") == 3 and not _texts().has(rows[1].reply), "the gate remembers only scouting")
 	PauseMenu.close()
+	var after: Dictionary = level._story_state()
+	after.scouted = ["Radio", "Radio", "other"]
+	level._apply_story_state(after)
+	PauseMenu.open()
+	PauseMenu._recall_button.pressed.emit()
+	_check(_texts().count(notes.Radio) == 1 and _texts().count("Не разглядел") == 3
+			and level._end_card_text().contains("0 из 3"), "one separate note, still three orders")
+	PauseMenu.close()
+	after["pass"] = ""
+	level._apply_story_state(after)
+	_check(level.scouted.is_empty() and not level.radio.done, "missing pass cannot unlock the radio")
 	level.queue_free()
 	await get_tree().process_frame
-	await get_tree().create_timer(0.5).timeout
+	# Allow spatial sounds from the closing scene to finish before shutdown.
+	await get_tree().create_timer(3.2,true,false,true).timeout
 	print(passed, " passed, ", failed, " failed")
 	get_tree().quit(1 if failed else 0)

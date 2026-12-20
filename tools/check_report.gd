@@ -3,6 +3,7 @@ extends Node
 ## godot --headless --path . res://tools/check_report.tscn
 
 const REPORT := preload("res://src/scenes/epilogue/report.gd")
+const EPILOGUE := preload("res://src/scenes/epilogue/epilogue.gd")
 const SITES := ["Trucks", "Drums", "GunNest"]
 var passed := 0
 var failed := 0
@@ -36,6 +37,13 @@ func _run() -> void:
 				observations.append(SITES[i])
 		GameState.settings["reduce_motion"] = mask % 2 == 0
 		_exercise(words, observations, observations.duplicate(), "route %d" % mask)
+		await get_tree().process_frame
+		var extra := observations + ["Radio"]
+		_exercise(words, extra, observations, "radio %d" % mask)
+		var base: String = EPILOGUE.testimony(data, [], observations, [])[0]
+		var line: String = EPILOGUE.testimony(data, [], extra, [])[0]
+		var expected := str(words.radio) if observations.is_empty() else base + "\n" + str(words.radio)
+		_check(line == expected and not base.contains(words.radio), "optional detail in account %d" % mask)
 		await get_tree().process_frame
 	_exercise(words, ["GunNest", "other", "Trucks", "GunNest", ""], ["GunNest", "Trucks"], "repeated or unknown")
 	await get_tree().process_frame
@@ -104,8 +112,11 @@ func _exercise(words: Dictionary, observations: Array, expected: Array, context:
 	for site in SITES:
 		if table._table.has_node(NodePath(site)) != expected.has(site):
 			accurate = false
+	var last_line: String = words.empty if expected.is_empty() else words.done
+	if observations.has("Radio"):
+		last_line = words.radio
 	_check(accurate and table._piece == null and not table._subject.visible and table._cup.visible
-			and table._voice.text == (words.empty if expected.is_empty() else words.done),
+			and table._voice.text == last_line,
 			context + ": the final map and line match the account, even with no observations")
 	table.take_cup()
 	_check(table.drinking and closed[0] == 0 and not table._cup.visible and table._voice.text == words.quiet,

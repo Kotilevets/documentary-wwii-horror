@@ -89,6 +89,11 @@ func _heading(title: String, context: String) -> void:
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
+func _remembered_rows() -> Array:
+	# Keep the original three slots until the boy actually saw the radio.
+	return TARGETS + ["Radio"] if _known.has("Radio") else TARGETS
+
+
 func _briefing(data: Dictionary, released: bool) -> void:
 	_heading("Слова командира", "АКТ III    /    ЗА ВОРОТАМИ" if released else "АКТ III    /    ЗАДАНИЕ")
 	_text("В ЗЕМЛЯНКЕ", 72, 167, 750, 22, MUTED)
@@ -98,14 +103,16 @@ func _briefing(data: Dictionary, released: bool) -> void:
 	_text("ЧТО Я ЗАПОМНИЛ", 980, 167, 476, 22, MUTED)
 	var names: Dictionary = data.get("scout_names", {})
 	var observations: Dictionary = data.get("observations", {})
-	for i in TARGETS.size():
-		var seen := _known.has(TARGETS[i])
-		var label := str(names.get(TARGETS[i], ""))
-		_text(label.left(1).to_upper() + label.substr(1), 1110, 248 + 164 * i, 362, 27, PAPER if seen else MUTED)
+	var rows := _remembered_rows()
+	var step := 129 if rows.size() > 3 else 164
+	for i in rows.size():
+		var seen := _known.has(rows[i])
+		var label := str(names.get(rows[i], ""))
+		_text(label.left(1).to_upper() + label.substr(1), 1110, 248 + step * i, 362, 27, PAPER if seen else MUTED)
 		var status := "Не разглядел" if released else "Пока не разглядел"
 		if seen:
-			status = str(observations.get(TARGETS[i], "Запомнил"))
-		_text(status, 1110, 294 + 164 * i, 360, 24, MUTED if seen else QUIET)
+			status = str(observations.get(rows[i], "Запомнил"))
+		_text(status, 1110, 294 + step * i, 360, 24, MUTED if seen else QUIET)
 
 
 func _conversation(rows: Array[Dictionary]) -> void:
@@ -131,14 +138,15 @@ func _draw() -> void:
 		draw_line(Vector2(835, 167), Vector2(835, 716), RULE, 1.0)
 		return
 	draw_line(Vector2(910, 167), Vector2(910, 706), RULE, 1.0)
-	for i in TARGETS.size():
-		var pos := Vector2(980, 286 + 164 * i)
+	var rows := _remembered_rows()
+	var step := 129 if rows.size() > 3 else 164
+	for i in rows.size():
+		var pos := Vector2(980, 286 + step * i)
 		draw_set_transform(pos)
-		_silhouette(i, PAPER if _known.has(TARGETS[i]) else Color("737674"))
+		_silhouette(i, PAPER if _known.has(rows[i]) else Color("737674"))
 		draw_set_transform(Vector2.ZERO)
 
 
-## Only the three kinds of objects named by the commander.
 func _silhouette(index: int, paint: Color) -> void:
 	match index:
 		0:
@@ -164,3 +172,11 @@ func _silhouette(index: int, paint: Color) -> void:
 			draw_rect(Rect2(30, -19, 39, 13), paint)
 			draw_rect(Rect2(66, -17, 35, 5), paint)
 			draw_line(Vector2(48, -11), Vector2(55, 10), paint, 5.0)
+		3:
+			draw_rect(Rect2(7, -21, 86, 47), paint)
+			draw_rect(Rect2(27, -32, 45, 11), paint, false, 5.0)
+			draw_rect(Rect2(16, -12, 47, 13), INK)
+			draw_line(Vector2(46, -11), Vector2(46, 0), paint, 3.0)
+			draw_circle(Vector2(77, 3), 9, INK)
+			for x in [20, 36, 52]:
+				draw_circle(Vector2(x, 13), 4, INK)

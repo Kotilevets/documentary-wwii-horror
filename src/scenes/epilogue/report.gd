@@ -124,6 +124,8 @@ func _next() -> void:
 	var pad := not Input.get_connected_joypads().is_empty()
 	if remaining.is_empty():
 		_voice.text = copy.empty if placed.is_empty() else copy.done
+		if observations.has("Radio") and copy.has("radio"):
+			_voice.text = copy.radio
 		_subject.hide()
 		_help.hide()
 		_cup.grab_focus()

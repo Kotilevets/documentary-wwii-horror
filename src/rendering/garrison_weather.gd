@@ -65,6 +65,7 @@ func build(field: Node3D, road: ShaderMaterial) -> void:
 	for man in detail.men:
 		steps.patrol.register(man)
 	steps.patrol.register(detail.delivery.driver)
+	steps.patrol.register(detail.receipt.clerk)
 	var life := level.get_node("GarrisonLife")
 	for man in life.runners + life.mess.men + life.relief.men:
 		steps.patrol.register(man)
@@ -73,6 +74,7 @@ func build(field: Node3D, road: ShaderMaterial) -> void:
 func _quiet() -> void:
 	if Perception.is_suppressed():
 		detail.delivery.silence()
+		detail.receipt.silence()
 
 
 func configure(enabled: bool, moving: bool, quality: int) -> void:
