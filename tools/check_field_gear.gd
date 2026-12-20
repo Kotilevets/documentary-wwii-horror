@@ -30,7 +30,7 @@ var _held := false
 var _signed := false
 
 
-func _run() -> void:
+func _prepare() -> void:
 	GameState.settings["graphics_quality"] = 1
 	GameState.settings["scenery"] = true
 	GameState.settings["reduce_motion"] = false
@@ -58,6 +58,10 @@ func _run() -> void:
 	man.gait._physics_process(DT)
 	for i in 12:
 		await get_tree().physics_frame
+
+
+func _run() -> void:
+	await _prepare()
 	_check(rig != null and rig.is_visible_in_tree(), "the patrol carries a single visible prop")
 	_check(scene.get_node("GunCrew").gait.rifle == null, "the gun post keeps both hands free")
 	_check(scene.get_node("OfficeScene/Investigator").gait.rifle == null, "no field kit in the office")

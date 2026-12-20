@@ -275,12 +275,18 @@ func _checks() -> void:
 	_check(fur.mesh is ArrayMesh, "fitted shepherd on the same gait")
 	_check(coat.get_instance_shader_parameter("patrol_wetness") == 1.0 and
 			fur.get_instance_shader_parameter("patrol_wetness") == 1.0, "wet wool and wet fur")
+	var kit := man.gait.kit
+	_check(kit and kit.bottle.get_instance_shader_parameter("patrol_wetness") == 1.0
+			and kit.bags[0].get_instance_shader_parameter("patrol_wetness") == 1.0,
+			"rain reaches the felt cover and the leather flap")
 	if cloak:
 		_check(cloak.body.get_instance_shader_parameter("patrol_wetness") == 1.0, "alternate silhouette wetted")
 	man.global_position = Vector3(0, 0, 6)
 	patrol.advance(8.0, 1.0, steps.elapsed)
 	_check(coat.get_instance_shader_parameter("patrol_wetness") < 0.9 and
 			fur.get_instance_shader_parameter("patrol_wetness") == 1.0, "only the sheltered coat dries")
+	_check(kit.bottle.get_instance_shader_parameter("patrol_wetness") == coat.get_instance_shader_parameter("patrol_wetness"),
+			"the canteen dries with the coat")
 	man.gait.stepped.emit(man.global_position, false)
 	man.gait.stepped.emit(Vector3(6.02, 0.0, 0.89), true)
 	man.hide()

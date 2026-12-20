@@ -460,6 +460,26 @@
     "max_distance": 9.0,
     "source_hint": "Щебень под сапогами на дороге. Синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "kit_rustle": {
+    "files": [
+      "res://assets/audio/sfx/kit_rustle_01.ogg",
+      "res://assets/audio/sfx/kit_rustle_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -11.0,
+    "max_distance": 10.0,
+    "source_hint": "Собственный синтез для проекта. Шерсть шинели и кожаные лямки, два варианта."
+  },
+  "kit_clasp": {
+    "files": [
+      "res://assets/audio/sfx/kit_clasp_01.ogg",
+      "res://assets/audio/sfx/kit_clasp_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -12.0,
+    "max_distance": 10.0,
+    "source_hint": "Собственный синтез для проекта. Сдвоенный стук фурнитуры фляги, два варианта."
+  },
   "step_boot": {
     "files": [
       "res://assets/audio/sfx/step_boot_01.ogg"

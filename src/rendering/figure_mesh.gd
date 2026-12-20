@@ -69,7 +69,7 @@ const SURFACES := {"Head": 1.0, "Coat": 2.0, "Leg": 3.0, "Arm": 4.0, "Cap": 5.0,
 static var _shared := {}
 
 
-static func fit(visual: Node3D, role := 0) -> void:
+static func fit(visual: Node3D, role := 0, equipped := false) -> void:
 	var shell := visual.get_node_or_null("Shell") as InvestigatorShell
 	if shell != null:
 		role = 4
@@ -95,13 +95,16 @@ static func fit(visual: Node3D, role := 0) -> void:
 				band.transform = mi.transform.translated_local(Vector3.UP * 0.16)
 		mi.set_instance_shader_parameter(&"fabric", 7.0 if folded != 0.0 else SURFACES[key])
 		var variant := (str(part) if key == "Arm" else key) + str(role)
+		var separate := equipped and key == "Coat" and shell == null
+		if separate:
+			variant += "_webbing"
 		if not _shared.has(variant):
 			var steps := 36 if key in ["Helmet", "Coat"] else 20
 			if key == "Head":
 				_shared[variant] = Portrait.make(SECTIONS.Head, role)
 			else:
 				var hand := signf(mi.position.x) if key == "Arm" else 0.0
-				_shared[variant] = _surface(key, SECTIONS[key], steps, folded, role, hand)
+				_shared[variant] = _surface(key, SECTIONS[key], steps, folded, role, hand, separate)
 		mi.mesh = _shared[variant]
 		if key == "Leg" or key == "Coat":
 			mi.extra_cull_margin = 0.58
@@ -163,7 +166,8 @@ static func _fingers(vertices: PackedVector3Array, normals: PackedVector3Array,
 			palm + Vector3(side * 0.039, 0.034, -0.025), -0.29)
 
 
-static func _surface(key: String, sections: Array, steps: int, folded: float, role: int, hand: float) -> ArrayMesh:
+static func _surface(key: String, sections: Array, steps: int, folded: float, role: int, hand: float,
+		equipped := false) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -230,7 +234,7 @@ static func _surface(key: String, sections: Array, steps: int, folded: float, ro
 					Vector3(0.024, 0.13 + i * 0.053, -0.146 - i * 0.008), 0.82)
 	elif folded != 0.0:
 		_fingers(vertices, normals, colors, index, folded)
-	Uniform.tailor(key, role, folded, vertices, normals, colors, index, hand)
+	Uniform.tailor(key, role, folded, vertices, normals, colors, index, hand, equipped)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

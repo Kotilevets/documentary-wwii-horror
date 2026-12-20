@@ -20,6 +20,8 @@ const PatrolStride := preload("res://src/ai/patrol_stride.gd")
 var _patrol: PatrolStride
 const PatrolCarry := preload("res://src/ai/patrol_carry.gd")
 var rifle: PatrolCarry
+const PatrolKit := preload("res://src/ai/patrol_kit.gd")
+var kit: PatrolKit
 var _look_goal := Vector2.ZERO
 var _look := Vector2.ZERO
 ## Shoulder pitch, elbow flexion, lateral opening and blend. Both forms
@@ -164,6 +166,10 @@ func equip() -> void:
 	rifle = PatrolCarry.new()
 	rifle.name = "FieldGear"
 	_host.add_child(rifle)
+	kit = PatrolKit.new()
+	kit.name = "Webbing"
+	_host.add_child(kit)
+	kit.bind(_visual, (_host as Enemy).kind)
 	_hold(0.0, true)
 
 
@@ -178,6 +184,7 @@ func _hold(delta: float, reset := false) -> void:
 	var grip := rifle.advance(delta, raised, cycle_fraction(), motion, free, _patrol._carry, reset)
 	rifle.transform = _visual.transform * grip
 	_patrol.grasp(grip, free)
+	kit.advance(delta, cycle_fraction(), motion, speed, reset)
 
 
 func signal_hand(cue: StringName, strength: float, progress := 1.0) -> void:
@@ -252,6 +259,8 @@ func _physics_process(delta: float) -> void:
 		if _patrol != null:
 			_turn_head(delta, true)
 		return
+	if kit:
+		kit.tick_audio(delta)
 	speed = lerpf(speed, d / delta, clampf(delta * 10.0, 0.0, 1.0))
 	var p := _params()
 	var run_k := clampf(inverse_lerp(walk_speed, run_speed, speed), 0.0, 1.0)
@@ -318,6 +327,8 @@ func _footfall(at: Vector3, run_k: float) -> void:
 			Sfx.play_at("step_paw", at, loud)
 		else:
 			Sfx.play_at("step_boot_board" if boards else "step_boot", at, loud)
+			if kit and p and p.global_position.distance_squared_to(at) < 100.0:
+				kit.contact(steps, loud, boards)
 			if boards:
 				var creak := _rng.randf() < CREAK_CHANCE
 				if board_response.is_valid():

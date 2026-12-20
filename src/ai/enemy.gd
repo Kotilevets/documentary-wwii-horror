@@ -200,7 +200,7 @@ func _ready() -> void:
 	add_child(gait)
 	if _gait_body() == Gait.Body.HUMAN:
 		_attention = Attention.new()
-		preload("res://src/rendering/figure_mesh.gd").fit(visual, kind)
+		preload("res://src/rendering/figure_mesh.gd").fit(visual, kind, carries_rifle and not passive)
 	gait.setup(self, visual, _gait_body(), walk_speed, chase_speed)
 	if carries_rifle and not passive and gait.body == Gait.Body.HUMAN and gait._patrol != null:
 		gait.equip()
@@ -1116,6 +1116,7 @@ func _update_visual_params() -> void:
 	# Keep the equipment out of body height and sight calculations.
 	if gait.rifle:
 		gait.rifle.distortion(feet, grotesque, stretch_cap)
+		gait.kit.distortion(feet, grotesque, stretch_cap)
 	for gi in _visuals:
 		gi.set_instance_shader_parameter("feet_origin", feet)
 		gi.set_instance_shader_parameter("grotesque", grotesque)
@@ -1164,6 +1165,7 @@ func ceiling_stretch_cap() -> float:
 func cover_uniform(on: bool) -> void:
 	if gait.rifle:
 		gait.rifle.switch_form(on)
+		gait.kit.switch_form(on)
 	if on:
 		# Direct meshes only. In particular, keep the torch and lens intact.
 		for part in visual.get_children():

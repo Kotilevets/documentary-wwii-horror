@@ -29,14 +29,14 @@ static func gorget() -> ArrayMesh:
 
 static func tailor(key: String, variant: int, folded: float,
 		vertices: PackedVector3Array, normals: PackedVector3Array,
-		colors: PackedColorArray, index: PackedInt32Array, side: float = 0.0) -> void:
+		colors: PackedColorArray, index: PackedInt32Array, side: float = 0.0, equipped := false) -> void:
 	var cut := Pattern.new()
 	cut.v = vertices
 	cut.n = normals
 	cut.c = colors
 	cut.idx = index
 	match key:
-		"Coat": cut.coat(variant)
+		"Coat": cut.coat(variant, equipped)
 		"Cap": cut.cap(variant)
 		"Helmet": cut.helmet()
 		"Leg": cut.boot(variant)
@@ -481,6 +481,30 @@ class Pattern:
 				_panel(p, q, q - depth, p - depth, Vector3.RIGHT * s, tone - 0.18)
 
 
+	## A folded rear keeper, metal slide and two runs of pale thread.
+	func _keep(back: PackedVector3Array) -> void:
+		var centre := back[2].lerp(back[3], 0.32) + Vector3.BACK * 0.003
+		for s: float in [-1, 1]:
+			_box(centre + Vector3.UP * 0.015 * s, Vector3(0.036, 0.004, 0.008), 0.46, 0, true)
+			_box(centre + Vector3.RIGHT * 0.016 * s, Vector3(0.004, 0.032, 0.009), 0.27, 0, true)
+		_box(centre, Vector3(0.030, 0.006, 0.009), 0.35, 0, true)
+		var loop := back[4].lerp(back[3], 0.36)
+		_box(loop + Vector3.BACK * 0.004, Vector3(0.032, 0.057, 0.008), -0.33)
+		_stud(loop + Vector3.BACK * 0.009, Vector3.BACK, 0.0058)
+		for j in back.size() - 1:
+			var a := back[j]
+			var b := back[j + 1]
+			var count := maxi(2, roundi(a.distance_to(b) / 0.007))
+			for k in count:
+				var p := a.lerp(b, (k + 0.18) / count) + Vector3.BACK * 0.0007
+				var q := a.lerp(b, (k + 0.79) / count) + Vector3.BACK * 0.0007
+				for s: float in [-1, 1]:
+					var offset := Vector3.RIGHT * 0.0105 * s
+					var width := Vector3.RIGHT * 0.00115
+					_panel(p + offset, p + offset + width, q + offset + width, q + offset,
+							Vector3.BACK, 0.44)
+
+
 	func _kit(side: float, broad: bool) -> void:
 		var yaw := -0.58 * side
 		var axes := Basis(UP, yaw)
@@ -598,7 +622,7 @@ class Pattern:
 				last_back = back
 
 
-	func coat(variant: int) -> void:
+	func coat(variant: int, equipped := false) -> void:
 		# The original domed fasteners are part of the same cloth surface.
 		for i in c.size():
 			if c[i].r > 0.8:
@@ -626,7 +650,9 @@ class Pattern:
 			var lip := Vector3(-0.005 * s, 0.003, -0.001)
 			_panel(f, g, g + lip, f + lip, FRONT, 0.37)
 			if variant <= 1:
-				_kit(s, variant == 0)
+				if not equipped:
+					_kit(s, variant == 0)
+				var webbing := v.size()
 				var path := PackedVector3Array([
 					Vector3(0.153 * s, 0.472, -0.076),
 					Vector3(0.167 * s, 0.417, -0.124),
@@ -635,11 +661,25 @@ class Pattern:
 					_at(s * 0.159, 0.166, 0.023),
 					Vector3(0.123 * s, 0.078, -0.133)])
 				_strap(path, FRONT, 0.024, -0.42)
-				_strap(PackedVector3Array([_at(0.143 * s, 0.46, 0.0, true),
+				var back := PackedVector3Array([_at(0.143 * s, 0.46, 0.0, true),
 						_at(0.144 * s, 0.366, 0.017, true), _at(0.092 * s, 0.276, 0.018, true),
-						_at(0.064 * s, 0.132, 0.018, true), _at(0.075 * s, 0.063, 0.004, true)]),
-						-FRONT, 0.027, -0.39)
+						_at(0.064 * s, 0.132, 0.018, true), _at(0.075 * s, 0.063, 0.004, true)])
+				if equipped:
+					back[0] = _at(0.143 * s, 0.46, 0.017, true)
+					back[4] = _at(0.075 * s, 0.066, 0.021, true)
+					var top := Vector3(0.148 * s, 0.511, 0.0)
+					_strap(PackedVector3Array([path[0], top, back[0]]), UP, 0.027, -0.39)
+					_keep(back)
+				_strap(back, -FRONT, 0.027, -0.39)
 				_box(path[3] + FRONT * 0.004, Vector3(0.029, 0.009, 0.011), 0.19, 0.0, true)
+				if equipped:
+					# Turned edges and a small adjuster sit on the moving strap.
+					_box(path[3] + FRONT * 0.005 - UP * 0.026, Vector3(0.03, 0.004, 0.011), 0.49, 0.0, true)
+					for edge: float in [-1, 1]:
+						_box(path[3] + Vector3(edge * 0.014, -0.013, -0.005),
+								Vector3(0.004, 0.029, 0.01), 0.34, 0.0, true)
+					for i in range(webbing, c.size()):
+						c[i].a = 0.5
 		_box(Vector3(0.018, 0.067, -0.167), Vector3(0.032, 0.004, 0.004), 0.19, 0.0, true)
 		# Rear storm yoke and short adjustable tab.
 		for i in 12:

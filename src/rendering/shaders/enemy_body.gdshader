@@ -13,6 +13,8 @@ instance uniform vec4 joint = vec4(0.0);
 instance uniform vec4 glove_basis = vec4(0.,0.,0.,1.);
 instance uniform vec4 grasp = vec4(0.0);
 instance uniform vec2 ankles = vec2(0.0);
+instance uniform vec4 drape = vec4(0.0);
+instance uniform bool issued = false;
 instance uniform float patrol_wetness = 0.0;
 instance uniform bool shepherd_hide = false;
 instance uniform vec2 paw_pose = vec2(0.0, -1.0);
@@ -145,6 +147,31 @@ void vertex() {
 		VERTEX.x *= 1.0 + 0.34 * spread;
 		VERTEX.y += edge * (0.18 * abs(front) * (1.0-depth) + 0.04 * back);
 		NORMAL.yz = pitch(NORMAL.yz, (1.0-depth) * near_z * 1.16);
+		// The lowered edge already clears both knees. Let the folds travel
+		// across it, with the waist held fast and the back lagging a turn.
+		if (issued && rest_position.y < -0.035) {
+			float loose = smoothstep(0.035, 0.514, -rest_position.y);
+			float swing = loose * (drape.z + 0.6 * drape.w);
+			vec2 radial = normalize(rest_position.xz + vec2(0.0001, -0.004));
+			float arc = atan(radial.x, -radial.y);
+			float fold = 6.0*arc + 4.7*rest_position.y + 0.87*swing;
+			float bell = sin(fold) + 0.32*sin(2.0*fold + 0.67);
+			VERTEX.xz += radial * (0.011 * swing * bell + 0.006 * abs(swing) + 0.009 * loose * cos(8.0 * arc));
+			NORMAL.xz = pitch(NORMAL.xz, 0.32 * loose * sin(8.0 * arc));
+			VERTEX.x += 0.026 * swing * (0.5 + 0.5 * depth);
+			VERTEX.y += 0.012 * loose * abs(swing) * (1.0 + radial.x * sign(swing));
+			NORMAL.xz = pitch(NORMAL.xz, -0.28 * swing * (cos(fold) + 0.64*cos(2.0*fold + 0.67)));
+		}
+		if (COLOR.a < 0.75) {
+			// Each strap, including its slide, bows between the belt and
+			// the shoulder. Keep contact at both attachment points.
+			float u = clamp((rest_position.y - 0.078) / 0.39, 0.0, 1.0);
+			float tension = mix(drape.x, drape.y, step(0.0, rest_position.x));
+			float pull = 4.0 * u * (1.0 - u);
+			VERTEX.x += pull * (0.020 * drape.w - 0.017 * tension);
+			VERTEX.z += sign(rest_position.z) * pull * 0.060 * abs(tension);
+			VERTEX.y += 0.028 * pull * tension;
+		}
 	}
 	VERTEX = dix_distort(VERTEX, MODEL_MATRIX, distortion_strength(), TIME);
 }
@@ -277,6 +304,25 @@ void fragment() {
 				finish = mix(finish, 0.44 + 0.14 * (run - 0.5) - 0.09 * bead, film);
 				SPECULAR = 0.5 - 0.21 * film;
 			}
+		}
+	}
+	if (issued && fabric == 2.0) {
+		// Follow the sewn-in folds and darken the valleys as they close.
+		// The separate belt and braces carry worn leather, not bright metal.
+		if (p.y < -0.045) {
+			float loose = smoothstep(0.045, 0.45, -p.y);
+			float arc = atan(p.x + 0.0001, -p.z);
+			float bias = loose * (drape.z + 0.6*drape.w);
+			float trench = 8.0*arc + 0.48*sin(6.7*p.y + arc) + 0.57*bias;
+			float fold = 0.5 + 0.5*cos(trench);
+			float ripple = sin(6.0*arc + 4.7*p.y + 0.87*bias);
+			base *= 1.0 + loose*(0.39*fold - 0.48*pow(1.0-fold, 3.0) + 0.13*bias*ripple);
+		}
+		if (COLOR.b < 0.75 && (COLOR.a < 0.75 || (p.y >= 0.04 && p.y <= 0.094))) {
+			float rub = sin(183.0*p.y + 3.1*sin(p.x*101.0) + 0.92*sin(66.0*p.z));
+			base *= 1.25 + 0.095*rub + 0.2*fleck*detail;
+			finish = 0.67 + 0.045*rub - 0.14*patrol_wetness;
+			SPECULAR = 0.20;
 		}
 	}
 	if (fabric == 4.0 && grasp.x != 0.0 && p.y < -0.240) {

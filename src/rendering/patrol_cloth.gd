@@ -35,6 +35,11 @@ func bind(actor: Node3D) -> void:
 			_original.append(part.mesh)
 			_fur.append(fitted)
 		_parts.append(part)
+	var gear := actor.get_node_or_null("Webbing")
+	if gear:
+		for child in gear.get_children():
+			if child is MeshInstance3D:
+				_parts.append(child)
 	var alternate := actor.get_node_or_null("Chthonic")
 	if alternate and not dog:
 		for part: MeshInstance3D in alternate.find_children("*", "MeshInstance3D", true, false):
