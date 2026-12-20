@@ -10,6 +10,7 @@ uniform vec2 wind;
 uniform vec4 house;
 uniform vec4 neighbour;
 uniform vec4 barn;
+uniform bool garrison = false;
 varying float silver;
 const float SPAN = 29.0;
 
@@ -21,6 +22,21 @@ bool covered(vec3 p, vec4 roof, float eave, float lift, vec2 drift) {
 	vec2 edge = min(abs(offset), abs(above));
 	float top = eave + lift * (1.0 - edge.x / roof.z);
 	return edge.x < roof.z && edge.y < roof.w && p.y < top + 0.075;
+}
+
+// Layout in Act III. Test the nearest barracks in the western row.
+bool garrison_cover(vec3 p, vec2 drift) {
+	if (p.z > 0.0) {
+		return covered(p,vec4(0.0,8.0,3.0,4.4),2.7,0.0,drift);
+	}
+	if (p.z > -40.0 || p.z < -104.0) { return false; }
+	if (p.x < 0.0) {
+		float z = -52.0 - 10.0 * clamp(round((-52.0-p.z)/10.0),0.0,3.0);
+		return covered(p,vec4(-9.0,z,2.8,3.2),3.0,1.6,drift)
+			|| covered(p,vec4(-9.5,-95.0,3.78,4.28),5.053,1.307,drift)
+			|| covered(p,vec4(-4.2,-46.5,0.9,0.9),2.3,0.0,drift);
+	}
+	return covered(p,vec4(6.5,p.z < -70.0 ? -88.0 : -52.0,2.8,3.2),3.0,1.6,drift);
 }
 
 void vertex() {
@@ -41,9 +57,10 @@ void vertex() {
 	float amount = smoothstep(r.z * 0.96, r.z * 0.96 + 0.08, strength);
 	amount *= smoothstep(0.48, 1.94, d) * (1.0 - smoothstep(8.7, 14.3, d));
 	amount *= smoothstep(0.04, 0.20, y) * (1.0 - smoothstep(7.5, 9.9, y));
-	if (covered(centre, house, 2.8, 1.70, drift)
+	if (garrison ? garrison_cover(centre, drift) :
+			(covered(centre, house, 2.8, 1.70, drift)
 			|| covered(centre, neighbour, 2.8, 1.50, drift)
-			|| covered(centre, barn, 3.49, 1.28, drift)) {
+			|| covered(centre, barn, 3.49, 1.28, drift))) {
 		amount = 0.0;
 	}
 	vec3 speed_dir = vec3(drift.x, -1.0, drift.y);
@@ -53,6 +70,7 @@ void vertex() {
 	float trace = speed * (0.006 + 0.011 * r.w);
 	VERTEX = centre + amount * (speed_dir * (0.5 - UV.y) * trace + across * (UV.x - 0.5) * width);
 	silver = mix(0.048, 0.105, r.w * r.w) * (1.0 - smoothstep(6.5, 15.0, d) * 0.28);
+	if (garrison) { silver *= 1.35 + 0.68 * r.x; }
 }
 
 void fragment() {

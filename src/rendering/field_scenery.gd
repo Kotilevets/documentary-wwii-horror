@@ -13,6 +13,7 @@ const Treeline := preload("res://src/rendering/treeline.gd")
 const Ruins := preload("res://src/rendering/ruins.gd")
 const Windfall := preload("res://src/rendering/windfall.gd")
 const Weather := preload("res://src/rendering/village_weather.gd")
+const GarrisonWeather := preload("res://src/rendering/garrison_weather.gd")
 
 const BEND := """
 shader_type spatial;
@@ -117,6 +118,7 @@ var _bark_active := false
 var _windfall: Windfall
 var _draft: RefCounted
 var _weather: Weather
+var _shower: GarrisonWeather
 var _camp_coat: RefCounted
 
 
@@ -173,6 +175,8 @@ func _apply_settings() -> void:
 		_draft.set_moving(moving)
 	if _weather:
 		_weather.configure(visible, moving, GameState.graphics_quality())
+	if _shower:
+		_shower.configure(visible, moving, GameState.graphics_quality())
 	set_process(moving)
 
 
@@ -184,6 +188,9 @@ func _process(delta: float) -> void:
 		_grass.set_shader_parameter(&"breeze", air)
 		_wind.set_shader_parameter(&"breeze", air)
 		_plume.gravity = Vector3(air.x, 0.0, air.y) * 0.105
+	if _shower:
+		_grass.set_shader_parameter(&"breeze", _shower.wind)
+		_wind.set_shader_parameter(&"breeze", _shower.wind)
 	if _draft:
 		_draft.advance(_elapsed)
 	_grass.set_shader_parameter("seconds", _elapsed)
@@ -277,6 +284,8 @@ func _plant() -> void:
 			_fall(Rect2(-2.5, -36, 5, 23), 0.14, 4.7, 2.8, 9.0, 0.029, 0.2, 74)
 		2:
 			preload("res://src/rendering/garrison_details.gd").new().dress(self)
+			_shower = GarrisonWeather.new()
+			_shower.build(self, _track)
 			# Forest path, then low stubble by the houses and taller sedge
 			# beyond the final gate. Keep the centre of the road bare.
 			for x in [-6.0, 2.0]:

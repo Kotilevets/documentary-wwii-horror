@@ -139,7 +139,7 @@ func _fence(a: Vector3, b: Vector3, parent: Node) -> void:
 # --- parts -----------------------------------------------------------------------
 
 func _ground() -> void:
-	_box(Vector3(120, 1, 170), Vector3(5, -0.5, -55), "ground")
+	_box(Vector3(120, 1, 170), Vector3(5, -0.5, -55), "ground").name = "YardSoil"
 	_box(Vector3(3, 0.02, 150), Vector3(0, 0.01, -65), "road", false).set_meta(&"lane", true)
 	# Edges of the playable area: forest and thicket (invisible walls).
 	_wall(Vector3(1, 6, 60), Vector3(-7, 3, -15))

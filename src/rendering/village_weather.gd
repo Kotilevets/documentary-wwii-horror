@@ -50,12 +50,12 @@ func build(field: Node3D, road: ShaderMaterial) -> void:
 	steps.setup(level, road, eaves, _film, sheltered)
 
 
-func _seed_rain() -> void:
+static func rain_tile(count: int, bounds: AABB) -> MultiMesh:
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_custom_data = true
 	batch.mesh = QuadMesh.new()
-	batch.instance_count = COUNTS.back()
+	batch.instance_count = count
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 190417
 	for i in batch.instance_count:
@@ -63,7 +63,12 @@ func _seed_rain() -> void:
 		batch.set_instance_transform(i, Transform3D(Basis.IDENTITY, p))
 		batch.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
 	# The shader wraps the tile at its invisible edge around the active eye.
-	batch.custom_aabb = AABB(Vector3(-60, -1, -70), Vector3(120, 12, 118))
+	batch.custom_aabb = bounds
+	return batch
+
+
+func _seed_rain() -> void:
+	var batch := rain_tile(COUNTS.back(), AABB(Vector3(-60, -1, -70), Vector3(120, 12, 118)))
 	_rain.shader = RAIN
 	_rain.set_shader_parameter(&"house", HOUSE)
 	_rain.set_shader_parameter(&"neighbour", NEIGHBOUR)

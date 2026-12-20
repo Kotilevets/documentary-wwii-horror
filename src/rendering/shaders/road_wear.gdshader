@@ -112,6 +112,8 @@ float reflected_bank(vec2 p, vec3 ray) {
 	return shape;
 }
 
+#include "res://src/rendering/shaders/garrison_pools.gdshaderinc"
+
 void fragment() {
 	vec2 p = world_p.xz;
 	vec2 uv = p * road_uv;
@@ -156,6 +158,14 @@ void fragment() {
 		// up the shoulders even when the bottoms of the ruts run together.
 		level += shower.z * (0.034 + 0.083 * pair.w + 0.018 * rut) * (1.0 - verge);
 	}
+	if (garrison && abs(p.x) < 3.0 && p.y > 3.6 && p.y < 12.4) { level = 0.0; }
+	if (yard_soil) {
+		level = yard_depth(p,clods,grit,pools,wash);
+		tilt = vec2(0.0);
+		verge = 0.0;
+		rut = 0.0;
+		ridge = 0.0;
+	}
 	float moist = smoothstep(0.44, 0.766, level);
 	float edge = 0.019 + min(0.07, 0.36*span);
 	float water = smoothstep(0.776 - edge, 0.776 + edge, level);
@@ -189,13 +199,17 @@ void fragment() {
 	float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float shine = smoothstep(0.32, 0.78, 0.68*wash.g + 0.32*clods.g + 0.12*(grit.g-0.5));
 	float silver = 0.155 + grazing * (0.195 + 0.185*shine) + 0.073*(pools.g-0.5);
-	if (border < bank || face < 0.5) {
+	if (!yard_soil && (border < bank || face < 0.5)) {
 		discard;
 	}
 	float coat = face * water;
 	vec2 waves = vec2(0.0);
 	if (shower.z > 0.0) {
-		mud *= 1.0 - shower.z * (0.09 + 0.10 * moist);
+		float outside = garrison ? 1.0-smoothstep(3.28,3.76,p.y) : 1.0;
+		mud *= 1.0 - shower.z * (0.09 + 0.10 * moist) * outside;
+		if (yard_soil) {
+			mud = base * (1.0 - outside * shower.z * (0.21 + 0.23 * moist + 0.12 * silt));
+		}
 		// Broad sky return, broken up by the dirt and low clouds. The
 		// moon itself is the existing directional light on the new normal.
 		silver += shower.z * (0.044 + 0.19 * grazing * grazing + 0.064 * (pools.b - 0.5));
@@ -206,7 +220,9 @@ void fragment() {
 			vec3 a = ripple(p * 2.45);
 			vec3 b = ripple(turn * p * 2.11 + vec2(46.3, 11.7));
 			float fade = (1.0 - smoothstep(0.008, 0.029, span)) * shower.z;
-			vec2 slope = (a.xy + b.xy * turn) * fade;
+			vec3 drain = yard_soil ? gutter_wave(p) : vec3(0.0);
+			vec2 slope = (a.xy + b.xy * turn + drain.xy) * fade;
+			silver += drain.z * 0.16 * fade;
 			vec2 eye = (mat3(INV_VIEW_MATRIX) * VIEW).xz;
 			waves = slope * 0.112;
 			silver += 0.22 * dot(eye, slope) + 0.074 * (a.z + b.z) * fade;
@@ -219,11 +235,19 @@ void fragment() {
 		if (water > 0.0 && span < 0.21) {
 			vec3 dir = mat3(INV_VIEW_MATRIX) * VIEW;
 			vec2 choppy = waves + (grit.gb - 0.5) * 0.013 + 0.004 * (clods.rb - 0.5);
+			if (garrison) { choppy *= 0.59; }
 			vec3 ray = reflect(-dir, normalize(vec3(choppy.x, 1.0, choppy.y)));
-			float bank_image = reflected_bank(p, ray);
+			float bank_image = garrison ? 0.0 : reflected_bank(p, ray);
 			float clouds = textureLod(field, ray.xz / (0.25 + max(0.0, ray.y)) * 0.127, 0.93).g;
 			silver *= (0.89 + 0.25 * clouds) * (1.0 - 0.78 * bank_image * shower.z
 					* (1.0 - smoothstep(0.085, 0.21, span)));
+			if (garrison) {
+				float image = post_image(p,ray,silver);
+				// The facade masks the sky, but wave crests still scatter light.
+				image += dot(waves,vec2(0.49,-0.36)) + 0.27*length(waves);
+				image *= 0.93+0.09*clods.r+0.04*grit.b;
+				silver = mix(silver,image,1.0-smoothstep(0.08,0.2,span));
+			}
 		}
 		silver = clamp(silver, 0.052, 0.76);
 	}

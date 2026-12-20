@@ -183,6 +183,8 @@ func _resume() -> void:
 	_check(scene.resumed and fx.finished and not fx.running and fx.dust.hits == 0 and scene.guide_stage() == "GARRISON",
 			"continue avoids a second explosion")
 	_matches("restored the same individual fragments")
+	var rain := scene.get_node("FieldScenery/GarrisonWeather")
+	_check(rain.gap == 1.0 and rain.wetness > 0.8 and rain.runoff.visible, "water returns with the roof gap")
 	scene.queue_free()
 	await get_tree().create_timer(2.45,true,false,true).timeout
 	if not GameState.run.is_empty():

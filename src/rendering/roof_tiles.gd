@@ -30,6 +30,7 @@ const PROFILE := [
 const CLAY := """
 shader_type spatial;
 uniform sampler2D flecks : repeat_enable, filter_linear_mipmap;
+uniform float moisture;
 varying vec3 seed;
 void vertex() {
 	seed = INSTANCE_CUSTOM.xyz;
@@ -39,9 +40,10 @@ void fragment() {
 	vec3 drip = texture(flecks, UV*vec2(0.034,0.146)+seed.yx).rgb;
 	float dry = 0.68 + 0.36*pores.r + 0.27*drip.g;
 	float clay = COLOR.r*seed.z*dry;
-	ALBEDO = vec3(clay);
-	ROUGHNESS = 0.72+0.24*pores.g;
-	SPECULAR = 0.21;
+	float glaze = moisture * (0.53 + 0.47 * smoothstep(0.13,0.68,drip.g));
+	ALBEDO = vec3(clay*(1.0-0.31*glaze));
+	ROUGHNESS = mix(0.72+0.24*pores.g,0.19+0.11*pores.g,glaze);
+	SPECULAR = 0.21 + 0.23 * glaze;
 	EMISSION = vec3(clay*0.044);
 }
 """
@@ -73,6 +75,10 @@ class Shard:
 	var initial: Transform3D
 	var rest: Transform3D
 	var duration: float
+
+
+func wet(moisture: float) -> void:
+	_material.set_shader_parameter(&"moisture", moisture)
 
 
 func _ready() -> void:

@@ -47,6 +47,13 @@ func _open(at: Vector3, yaw: float) -> void:
 	_openings.append(sash)
 
 
+# Both intact and broken meshes are shared between levels. Keep the
+# weather local to this opening and use the street's pausable clock.
+func wet(rain: float, moisture: float, seconds: float) -> void:
+	for i in _openings.size():
+		_openings[i].set_instance_shader_parameter(&"rain_glass", Vector4(rain, moisture, seconds, i))
+
+
 # One man ducks after the first shot. A second pulls a curtain during
 # the burst. Each window has its own recovery time and direction.
 func watch(age: float) -> void:
