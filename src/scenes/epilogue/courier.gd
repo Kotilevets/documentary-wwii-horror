@@ -31,6 +31,7 @@ var meal := Meal.new()
 var hands := Hands.new()
 var sound := Sounds.new()
 var stage := Stage.KNOCK
+var completed := false
 var pending: Array[int] = []
 var buttons: Array[Button] = []
 var _queue: Array = []
@@ -238,6 +239,7 @@ func advance(delta: float) -> void:
 	if (stage==Stage.NEWS or stage==Stage.REPLY) and elapsed>=_end+.27:
 		_next(Stage.ASK)
 	elif stage==Stage.CALL and elapsed>=FINISH:
+		completed = true
 		finish()
 	else:
 		_present()

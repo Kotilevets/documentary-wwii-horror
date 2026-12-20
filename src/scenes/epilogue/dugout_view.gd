@@ -1,6 +1,5 @@
 extends Control
-## Shared camera, letterboxing and captions for the two conversations at
-## the table. Concrete scenes own their cast, branching and timing.
+## Epilogue viewport, letterboxing and captions. Concrete scenes own their cast, branching and timing.
 signal closed
 const FRAME := Vector2(1920,1080)
 const Interior := preload("res://src/rendering/morning_room.gd")
@@ -21,6 +20,12 @@ var _black := ColorRect.new()
 
 func _prepare(body: Interior) -> void:
 	_interior = body
+	var screen := _screen(body)
+	body.build(screen)
+	_titles()
+
+
+func _screen(body: Node3D) -> SubViewportContainer:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	still = GameState.flag("reduce_motion")
@@ -31,8 +36,7 @@ func _prepare(body: Interior) -> void:
 	_fit()
 	var screen := SubViewportContainer.new()
 	_viewport(screen,body)
-	body.build(screen)
-	_titles()
+	return screen
 
 
 func _viewport(screen: SubViewportContainer, body: Node3D) -> void:
@@ -73,13 +77,16 @@ func _titles() -> void:
 	var shade := ColorRect.new()
 	shade.size = FRAME
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shade.material = _interior._shader("""
+	var gradient := ShaderMaterial.new()
+	gradient.shader = Shader.new()
+	gradient.shader.code = """
 shader_type canvas_item;
 void fragment(){
 	float a=.79*smoothstep(.688,1.017,UV.y);
 	a+=.34*(1.-smoothstep(0.,.26,UV.y));
 	COLOR=vec4(.015,.014,.012,a);
-}""")
+}"""
+	shade.material = gradient
 	_stage.add_child(shade)
 	_chapter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.add_child(_chapter)

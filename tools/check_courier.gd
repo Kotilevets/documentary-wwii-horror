@@ -232,6 +232,9 @@ func _routes() -> void:
 			"the toy comes to rest on the mitten")
 	_check(f.sound.played.slice(-8)==[13,14,15,16,17,18,19,20],"the last exchange plays once")
 	_pass(f,2.)
+	_check(ep._camp!=null and not button.visible,"returning the whistle opens the camp")
+	if ep._camp:
+		ep._camp.finish()
 	_check(ep._courier==null and button.visible and ep._advance.has_focus() and not f.sound.hearth.playing
 			and not f.sound.voice.playing and not f.sound.foley.playing,"return in silence to the reader")
 	await get_tree().process_frame
