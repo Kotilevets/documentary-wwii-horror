@@ -7,6 +7,9 @@ const HEIGHT := 44.0
 const FONT_SIZE := 24
 # Caption, family (repeated sounds share a line), range in metres, priority.
 const CUES := {
+	"lorry_roll": ["Мотор грузовика", "motor", 40, 1],
+	"stew_pot": ["Бульканье в котле", "room", 10, 0],
+	"quarters_latch": ["Стук щеколды", "room", 10, 1],
 	"patrol_yawn": ["Зевок", "patrol", 8, 1],
 	"patrol_gloves": ["Шорох перчаток", "patrol", 6, 0],
 	"patrol_ask1": ["Тихий разговор", "patrol", 11, 2],

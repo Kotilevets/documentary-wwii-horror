@@ -54,6 +54,9 @@ func _start_story(full: bool) -> void:
 	var street := preload("res://src/rendering/garrison_street.gd").new()
 	street.name = "GarrisonStreet"
 	add_child(street)
+	var life := preload("res://src/rendering/garrison_life.gd").new()
+	life.name = "GarrisonLife"
+	add_child(life)
 	briefing = _load(BRIEFING_PATH)
 	pass_data = PassRules.load_data()
 	Stealth.cover = true

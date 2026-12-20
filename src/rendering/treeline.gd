@@ -34,7 +34,8 @@ func attach(field: Node3D, act: int) -> void:
 			_strip(Vector2(-11, 14), Vector2(11, 14), Vector2.DOWN)
 			for side in [-1, 1]:
 				_strip(Vector2(7 * side, 14), Vector2(7 * side, -41), Vector2(side, 0))
-				var x := 28 if side > 0 else -16
+				# Keep the service road behind the western fence free of trunks.
+				var x := 28 if side > 0 else -21
 				_strip(Vector2(x, -137), Vector2(x, -43), Vector2(side, 0))
 
 

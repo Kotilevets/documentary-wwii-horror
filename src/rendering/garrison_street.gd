@@ -99,7 +99,7 @@ func _process(dt: float) -> void:
 
 func _finish() -> void:
 	guards.clear()
-	set_physics_process(false)
+	# The one-shot is over. Keep the independent post scheduler alive.
 	finished = true
 	running = false
 	set_process(false)

@@ -595,6 +595,37 @@
     "max_distance": 90.0,
     "source_hint": "Sonniss GDC bundle / Freesound: горящая сигнальная ракета — ровное шипение с потрескиванием, запись без начала и конца — зациклить; ASSETS_AND_REFS № 32–33"
   },
+  "lorry_roll": {
+    "files": [
+      "res://assets/audio/sfx/lorry_roll.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -3,
+    "max_distance": 45,
+    "loop": true,
+    "fixed_pitch": true,
+    "source_hint": "Синтез для проекта. Двигатель и качение шин на просёлке. См. ASSETS_AND_REFS."
+  },
+  "stew_pot": {
+    "files": [
+      "res://assets/audio/sfx/stew_pot.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -11,
+    "max_distance": 13,
+    "loop": true,
+    "fixed_pitch": true,
+    "source_hint": "Синтез для проекта. Кипение и дрожание крышки полевой кухни. См. ASSETS_AND_REFS."
+  },
+  "quarters_latch": {
+    "files": [
+      "res://assets/audio/sfx/quarters_latch.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -11,
+    "max_distance": 13,
+    "source_hint": "Синтез для проекта. Деревянная дверь и щеколда. См. ASSETS_AND_REFS."
+  },
   "patrol_yawn": {
     "files": [
       "res://assets/audio/sfx/patrol_yawn.ogg"

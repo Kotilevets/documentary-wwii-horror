@@ -80,7 +80,7 @@ static func _attach(parent: Node3D, group: Node3D) -> void:
 		group.free()
 
 
-static func place(parent: Node3D, key: String, origin: Vector3, yaw := 0.0) -> bool:
+static func place(parent: Node3D, key: String, origin: Vector3, yaw := 0.0, solid_prop := true) -> bool:
 	if not Studies.enabled() or not SIZES.has(key):
 		return false
 	if not _sets.has(key):
@@ -93,6 +93,10 @@ static func place(parent: Node3D, key: String, origin: Vector3, yaw := 0.0) -> b
 	item.mesh = data.mesh
 	item.position = origin
 	item.rotation.y = yaw
+	if not solid_prop:
+		item.visibility_range_end = 31.0
+		parent.add_child(item)
+		return true
 	var solid := StaticBody3D.new()
 	solid.name = "Solid"
 	solid.collision_layer = 1
