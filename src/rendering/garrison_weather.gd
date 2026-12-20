@@ -63,7 +63,8 @@ func build(field: Node3D, road: ShaderMaterial) -> void:
 	steps.setup_street(level, _road, _mud, terrain, sheltered)
 	for man in detail.men:
 		steps.patrol.register(man)
-	for man in level.get_node("GarrisonLife").runners:
+	var life := level.get_node("GarrisonLife")
+	for man in life.runners + life.mess.men:
 		steps.patrol.register(man)
 
 

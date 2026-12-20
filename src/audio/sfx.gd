@@ -275,21 +275,30 @@ func play_at(id: String, position: Vector3, volume_scale: float = 1.0,
 	if stream == null:
 		return null
 	var entry: Dictionary = _bank.get(id, {})
+	var db := float(entry.get("volume_db", 0.0)) + linear_to_db(maxf(volume_scale, 0.01))
+	# Preserve the actors' voices. Variations come from actual takes.
+	var fixed := id in VOICE_IDS or bool(entry.get("fixed_pitch", false))
+	var pitch := 1.0 if fixed else _rng.randf_range(0.93, 1.07)
+	return play_stream_at(id, stream, position, db, float(entry.get("max_distance", 40.0)),
+			parent, pitch, world_source)
+
+
+## Scene-generated cues share occlusion, settings and captions with recordings.
+func play_stream_at(id: String, stream: AudioStream, position: Vector3, volume_db: float,
+		max_distance: float, parent: Node, pitch: float = 1.0, world_source: bool = false) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.name = "Sfx_" + id
 	p.stream = stream
-	p.volume_db = float(entry.get("volume_db", 0.0)) + linear_to_db(maxf(volume_scale, 0.01))
-	p.max_distance = float(entry.get("max_distance", 40.0))
-	# Preserve the actors' voices. Variations come from actual takes.
-	var fixed := id in VOICE_IDS or bool(entry.get("fixed_pitch", false))
-	p.pitch_scale = 1.0 if fixed else _rng.randf_range(0.93, 1.07)
+	p.volume_db = volume_db
+	p.max_distance = max_distance
+	p.pitch_scale = pitch
 	p.bus = WORLD_BUS if world_source else bus_of(id)
 	if parent == null:
 		parent = get_tree().current_scene if get_tree().current_scene != null else get_tree().root
 	parent.add_child(p)
 	p.global_position = position
 	# "occlude": false in the bank - a sound in his head (the memory's room).
-	if p.bus == WORLD_BUS and bool(entry.get("occlude", true)):
+	if p.bus == WORLD_BUS and bool((_bank.get(id, {}) as Dictionary).get("occlude", true)):
 		_world_players.append(p)
 		p.tree_exiting.connect(_forget_world_player.bind(p), CONNECT_ONE_SHOT)
 		if is_occluded(position):

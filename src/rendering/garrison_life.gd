@@ -3,6 +3,7 @@ extends Node3D
 ## scouting groups. All motion and audible loops belong to this level.
 const Room := preload("res://src/rendering/quarters.gd")
 const Wagon := preload("res://src/rendering/field_kitchen.gd")
+const Mess := preload("res://src/rendering/mess_queue.gd")
 const Truck := preload("res://src/rendering/field_lorry.gd")
 const Vapour := preload("res://src/rendering/garrison_vapour.gd")
 const Wear := preload("res://src/rendering/road_wear.gd")
@@ -20,6 +21,7 @@ var rear: Supplies
 var runners: Array[Runner] = []
 var _responding := false
 var kitchen: Wagon
+var mess: Mess
 var lorry: Truck
 var trail: Vapour
 var motor: AudioStreamPlayer3D
@@ -56,12 +58,20 @@ func _build() -> void:
 	_column(self, Vapour.Kind.HEARTH, Vector3(7.62, 4.86, -50.73))
 	kitchen = Wagon.new()
 	kitchen.name = "FieldKitchen"
-	kitchen.position = Vector3(12.02, 0, -79.48)
-	kitchen.rotation.y = -PI * 0.5
+	kitchen.position = Vector3(12.61, 0, -81.01)
 	add_child(kitchen)
+	var lamp := Node3D.new()
+	lamp.name = "WorkLamp"
+	lamp.position = Vector3(11.62,2.26,-79.24)
+	add_child(lamp)
+	kitchen.work_lamp(lamp)
 	_column(kitchen, Vapour.Kind.PIPE, Wagon.FLUE)
 	_column(kitchen, Vapour.Kind.STEAM, Wagon.STEAM)
 	_table()
+	mess = Mess.new()
+	mess.name = "MessQueue"
+	add_child(mess)
+	mess.build(kitchen.to_global(Wagon.STEAM))
 	Studies.contact(kitchen, "HearthShadow", Vector3.ZERO, Vector2(2.36, 1.67), 0.0)
 	_lane()
 	rear = Supplies.new()
@@ -152,6 +162,7 @@ func refresh() -> void:
 			_responding = false
 			for man in runners:
 				man.reset()
+			mess.reset()
 			kitchen.pose(0.0)
 			lorry.hide()
 	set_process(visible)
@@ -164,6 +175,8 @@ static func _release(player: AudioStreamPlayer3D) -> void:
 
 
 func silence() -> void:
+	if _built:
+		mess.silence()
 	_release(motor)
 	_release(bubbling)
 	motor = null
@@ -198,6 +211,8 @@ func _process(dt: float) -> void:
 		rear.visible = stage == "GARRISON"
 		if not rear.visible:
 			_stand_down()
+	if not rear.visible and mess.visible:
+		mess.reset()
 	var boy := _level.player
 	if stage not in ["GARRISON", "RELEASED"] or Perception.is_suppressed() or not _level.echo_allowed() \
 			or not boy.is_physics_processing() or boy.is_input_locked():
@@ -240,6 +255,10 @@ func advance(dt: float, ear: Vector3) -> void:
 				room.advance(dt, ear)
 		if ear.distance_squared_to(kitchen.global_position) < 32.0*32.0:
 			kitchen.pose(seconds)
+			if _level.guide_stage() == "GARRISON" and not _level._ending:
+				mess.advance(dt,age)
+		elif mess.visible:
+			mess.reset()
 	if passing:
 		_drive(dt, ear)
 

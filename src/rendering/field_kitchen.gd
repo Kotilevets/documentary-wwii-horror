@@ -34,6 +34,27 @@ func _ready() -> void:
 	pose(0.0)
 
 
+func work_lamp(lamp: Node3D) -> void:
+	var maker := Smith.new()
+	maker._place(lamp,"YardBracket",Vector3.ZERO,31.0,maker.bracket)
+	maker._place(lamp,"TinLamp",Vector3.ZERO,31.0,maker._stock_lamp)
+	var wick := MeshInstance3D.new()
+	wick.name = "Wick"
+	var bulb := CylinderMesh.new()
+	bulb.top_radius = 0.032
+	bulb.bottom_radius = 0.051
+	bulb.height = 0.122
+	bulb.radial_segments = 12
+	var flame := StandardMaterial3D.new()
+	flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flame.albedo_color = Color(1,1,1)
+	bulb.material = flame
+	wick.mesh = bulb
+	wick.position.y = 0.016
+	wick.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lamp.add_child(wick)
+
+
 func pose(t: float) -> void:
 	# Two small lifts followed by a longer vent. The hinge remains seated.
 	var pulse := maxf(0.0, sin(t * 3.9 - 0.69 * sin(t * 1.33)))
@@ -107,6 +128,13 @@ class Smith extends "res://src/rendering/hamlet.gd":
 	func _button(at: Vector3, radius: float, turn := Basis.IDENTITY) -> void:
 		_turn_profile(at, PackedVector2Array([Vector2(radius, 0), Vector2(radius * 0.82, radius * 0.64),
 				Vector2(0.001, radius * 0.82)]), PackedFloat32Array([0.72, 1.0]), 1.0, 0.34, turn)
+
+
+	func bracket() -> void:
+		_board(Vector3(1.355,0.113,0),Vector3(0.062,0.509,0.12),0.129)
+		_rod(Vector3(-0.09,0.293,0), Vector3(1.38,0.293,0),0.046,0.16)
+		_rod(Vector3(0.62,0.293,0), Vector3(1.36,-0.109,0),0.041,0.143)
+		_rod(Vector3(0,0.293,0), Vector3(0,0.205,0),0.011,0.212)
 
 
 	func stove() -> void:

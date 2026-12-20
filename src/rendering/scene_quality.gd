@@ -31,6 +31,10 @@ func _ready() -> void:
 		# and the metal hoops legible against one another at street level.
 		_bounce(Vector3(12.9, 3.45, -70.6), Color.WHITE, 0.84, 7.5)
 		_bounce(Vector3(19.2, 2.6, -75.9), Color.WHITE, 0.56, 4.65)
+		# A shaded work lamp hanging off the west side of the shed.
+		# Its range follows the two other visual-only depot fills.
+		_bounce(Vector3(11.62, 2.26, -79.24), Color(1.0,0.96,0.90), 0.79, 3.93)
+		_lights.back().name = "CookLamp"
 	GameState.settings_changed.connect(_refresh)
 	_refresh()
 
@@ -102,4 +106,4 @@ func _refresh() -> void:
 		_moon.directional_shadow_max_distance = [32.0, 65.0, 96.0][quality]
 		_moon.shadow_blur = [1.0, 1.1, 1.35][quality]
 	for glow in _lights:
-		glow.visible = quality != 0
+		glow.visible = quality != 0 and (glow.name != &"CookLamp" or dressed)
