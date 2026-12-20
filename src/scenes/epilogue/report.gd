@@ -16,6 +16,9 @@ var copy: Dictionary = {}
 var remaining: Array[String] = []
 var placed: Array[String] = []
 var drinking := false
+var dream_ready := false
+var dream_label := ""
+var _dream_button: Button
 var _stage := Control.new()
 var _table := Table.new()
 var _piece: Node3D
@@ -422,7 +425,9 @@ func _input(event: InputEvent) -> void:
 		_selected = sites[posmod(index + (1 if forward else -1), sites.size())]
 		_marks.queue_redraw()
 	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
-		if drinking or (_skip.has_focus() and event.is_action_pressed("ui_accept")):
+		if drinking and _dream_button != null and _dream_button.has_focus():
+			_enter_dream()
+		elif drinking or (_skip.has_focus() and event.is_action_pressed("ui_accept")):
 			finish()
 		elif route_pending() or intercept_pending():
 			if _selected == "":
@@ -494,9 +499,18 @@ func _to_cup() -> void:
 	_voice.text = copy.dugout.after if intercept_solved else copy.quiet
 	_voice.modulate.a = 0.0
 	MenuStyle.set_text(_skip, copy.next)
-	_skip.grab_focus()
+	if intercept_solved and not dream_label.is_empty():
+		_dream_button = _button(dream_label,31,716,_enter_dream)
+		_dream_button.grab_focus()
+	else:
+		_skip.grab_focus()
 	_table.reach(0.0, _still)
 	set_process(true)
+
+
+func _enter_dream() -> void:
+	dream_ready = intercept_solved
+	finish()
 
 
 func _process(delta: float) -> void:
@@ -514,7 +528,7 @@ func _process(delta: float) -> void:
 	if _seconds >= 5.3:
 		_fade.modulate.a = smoothstep(5.3, 6.4, _seconds)
 	if _seconds >= 6.4:
-		finish()
+		_enter_dream()
 
 
 func finish() -> void:

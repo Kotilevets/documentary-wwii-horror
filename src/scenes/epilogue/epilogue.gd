@@ -7,6 +7,9 @@ extends Control
 const DATA_PATH := "res://assets/data/epilogue.json"
 const Report := preload("res://src/scenes/epilogue/report.gd")
 
+const Ferry := preload("res://src/scenes/epilogue/ferry.gd")
+const FERRY_COPY := "res://assets/data/ferry.json"
+
 signal reading_closed
 
 ## Set before entering the tree only when opened as a reader in the menu.
@@ -35,6 +38,9 @@ var _available := 0
 var _observations: Array = []
 var _table: Report
 var _table_button: Button
+var _dream: Ferry
+var _ferry_button: Button
+var _river_text: Dictionary = {}
 
 
 func _ready() -> void:
@@ -72,25 +78,69 @@ func _ready() -> void:
 
 
 func _open_table() -> void:
-	if _table != null:
+	if _table != null or _dream != null:
 		return
 	if _page >= 0:
 		_advance.hide()
 		_table_button.hide()
+		if _ferry_button:
+			_ferry_button.hide()
 		_line.hide()
 	_table = Report.new()
 	_table.copy = data.table
 	_table.observations = _observations
+	if _can_cross():
+		_table.dream_label = _river_text.entry
 	_table.closed.connect(_table_closed)
 	add_child(_table)
 
 
 func _table_closed() -> void:
 	var told := _table.drinking
+	var crossing := _table.dream_ready
 	_remove_table()
+	if crossing and _can_cross():
+		_open_ferry()
+	else:
+		_resume_reading(told)
+
+
+func _can_cross() -> bool:
+	if not _observations.has("Route") or not _observations.has("Intercept"):
+		return false
+	if _river_text.is_empty():
+		var copy: Variant = JSON.parse_string(FileAccess.get_file_as_string(FERRY_COPY))
+		if copy is Dictionary:
+			_river_text = copy
+	return _river_text.has("entry")
+
+
+func _open_ferry() -> void:
+	if _dream != null or _table != null or not _can_cross():
+		return
+	if _page>=0:
+		_advance.hide()
+		_table_button.hide()
+		_ferry_button.hide()
+		_line.hide()
+	_dream = Ferry.new()
+	_dream.words = _river_text
+	_dream.closed.connect(_ferry_closed)
+	add_child(_dream)
+
+
+func _ferry_closed() -> void:
+	_dream.queue_free()
+	_dream = null
+	_resume_reading(true)
+
+
+func _resume_reading(told: bool) -> void:
 	if _page >= 0:
 		_advance.show()
-		_table_button.show()
+		_table_button.visible = _page==0
+		if _ferry_button:
+			_ferry_button.visible = _page==0
 		_line.show()
 		_advance.grab_focus()
 	else:
@@ -201,7 +251,7 @@ func shown_lines() -> Array:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _table != null:
+	if _table != null or _dream != null:
 		return
 	if _page >= 0:
 		if event.is_action_pressed("ui_cancel"):
@@ -209,6 +259,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("interact"):
 			if _table_button != null and _table_button.has_focus():
 				_open_table()
+			elif _ferry_button != null and _ferry_button.has_focus():
+				_open_ferry()
 			else:
 				_next_page()
 		else:
@@ -265,6 +317,12 @@ func _build_advance() -> void:
 		_table_button.pressed.connect(_open_table)
 		_table_button.hide()
 		add_child(_table_button)
+		if _can_cross():
+			_ferry_button = MenuStyle.button(_river_text.entry,27)
+			_ferry_button.position = Vector2(700,890)
+			_ferry_button.pressed.connect(_open_ferry)
+			_ferry_button.hide()
+			add_child(_ferry_button)
 
 
 ## Read at the player's pace after the timed sequence (including a skip).
@@ -284,6 +342,8 @@ func _next_page() -> void:
 	_advance.show()
 	if _table_button != null:
 		_table_button.visible = _page == 0
+	if _ferry_button:
+		_ferry_button.visible = _page == 0
 	_advance.grab_focus()
 
 
@@ -293,6 +353,8 @@ func _finish_reading() -> void:
 	_advance.hide()
 	if _table_button != null:
 		_table_button.hide()
+	if _ferry_button:
+		_ferry_button.hide()
 	if not replay_facts.is_empty():
 		reading_closed.emit()
 		return
