@@ -1,0 +1,457 @@
+extends Node3D
+## A runner carrying the wet bundle between his hands. Both sleeves are
+## solved against the same pose that drives the parcel, including its tilt.
+const Portrait := preload("res://src/rendering/portrait.gd")
+const Shape := preload("res://src/rendering/figure_mesh.gd")
+const TABLE := Vector3(-.287,.001,-.102)
+const BOY := Vector3(-.026,.438,.808)
+const CAPTAIN := Vector3(.214,.527,-.582)
+const SKIN := Color(.373,.237,.169,.12)
+const WOOL := Color(.156,.164,.128,.26)
+const HEM := Color(.075,.078,.064,.26)
+const SCARF := Color(.297,.274,.227,.31)
+const HAT := Color(.054,.059,.055,.27)
+const BELT := Color(.057,.029,.017,.61)
+const HAIR := Color(.045,.021,.009,.78)
+const BRASS := Color(.286,.197,.095,.89)
+const DEW := Color(.62,.646,.689,.98)
+const WET := """
+shader_type spatial;
+render_mode cull_disabled;
+varying vec3 local;
+void vertex(){local=VERTEX;}
+void fragment(){
+	vec3 p=local*1000.;
+	float salt=fract(52.982*fract(dot(floor(p),vec3(.06711,.00583,.12615))))-.5;
+	vec3 c=COLOR.rgb;
+	float zone=COLOR.a;
+	if(zone>.94){
+		ROUGHNESS=.08;
+		EMISSION=vec3(.065);
+		c*=.31+.68*pow(1.-max(dot(NORMAL,VIEW),0.),1.5);
+	}else if(zone>.86){
+		METALLIC=.76; ROUGHNESS=.34; c*=1.+salt*.4;
+	}else if(zone>.70){
+		ROUGHNESS=.61; c*=1.+.16*sin(p.x*1.5+p.z+p.y*.41)+salt*.44;
+	}else if(zone>.48){
+		ROUGHNESS=.43; c*=1.+salt*.45+.16*cos(p.y*.33+p.z*.09);
+	}else if(zone>.20){
+		float weave=sin(p.x*2.6+p.z*.51)*sin(p.y*2.92+p.z);
+		float rain=sin(.037*p.x+.4*sin(.11*p.z))+cos(.061*p.z+.021*p.y)+.28*cos(.107*p.x+.025*p.y);
+		float wet=smoothstep(-.62,.46,rain+.29*salt);
+		c*=(1.+.086*weave+.25*salt)*(1.-.54*wet);
+		ROUGHNESS=.91-.27*wet;
+		SPECULAR=.24;
+	}else{
+		c*=.98+salt*.087;
+		ROUGHNESS=.56;
+	}
+	ALBEDO=c;
+}"""
+const FACE := """
+shader_type spatial;
+uniform float jaw;
+uniform float blink;
+uniform vec2 glance;
+varying vec3 q;
+varying float lip;
+void vertex(){
+	q=VERTEX*1000.;
+	float front=smoothstep(52.,89.,-q.z);
+	float x=abs(q.x);
+	float u=q.x/32.7;
+	lip=q.y+42.+1.1*u+2.26*u*u;
+	float curve=(1.-smoothstep(19.,44.,x))*front;
+	float j=max((1.-smoothstep(-1.8,.9,lip))*curve,(1.-smoothstep(-99.,-52.,q.y))*front);
+	VERTEX.y-=j*jaw*.012;
+	VERTEX.z+=j*jaw*.002;
+	VERTEX.x*=1.-.072*(1.-smoothstep(-85.,-17.,q.y));
+	VERTEX.yz+=UV2*(.066+blink*.934);
+	VERTEX.y+=.004*front*(1.-smoothstep(8.,47.,x))*smoothstep(32.,49.,q.y)*(1.-smoothstep(50.,66.,q.y));
+}
+void fragment(){
+	float x=abs(q.x);
+	float grain=fract(52.982*fract(dot(floor(q*1.7),vec3(.06711,.00583,.12615))));
+	float front=smoothstep(47.,89.,-q.z);
+	float cheek=front*exp(-.00119*dot(vec2(x-45.,q.y+7.),vec2(x-45.,q.y+7.)));
+	float tired=front*exp(-dot(vec2((x-35.)*.055,(q.y-12.)*.123),vec2((x-35.)*.055,(q.y-12.)*.123)));
+	float mouth=front*(1.-smoothstep(21.,33.,x));
+	float wet=front*exp(-.082*abs(x-53.+3.*sin(q.y*.14)));
+	vec3 c=vec3(.366,.235,.168)*(.948+.62*(COLOR.r-COLOR.g)+.097*grain);
+	c*=vec3(1.07,.71,.65)*cheek+vec3(1.-cheek);
+	c*=1.-tired*.38-.072*wet;
+	c*=mix(vec3(1.),vec3(.81,.506,.53),mouth*(1.-smoothstep(1.3,6.7,abs(lip))));
+	c=mix(c,vec3(.034,.009,.004),mouth*(1.-smoothstep(.8,1.7,abs(lip)))*smoothstep(.0,.15,jaw));
+	ROUGHNESS=.73-.27*wet;
+	SPECULAR=.27;
+	if(COLOR.b>.65){
+		vec2 eye=UV*1000.-glance;
+		float r=length(eye);
+		vec3 iris=mix(vec3(.011),vec3(.111,.14,.125),smoothstep(2.8,3.4,r)*(1.-smoothstep(4.9,6.,r)));
+		c=mix(iris,vec3(.53,.49,.442),smoothstep(5.9,6.54,r));
+		ROUGHNESS=.23;
+		EMISSION=vec3(.6*(1.-smoothstep(.31,1.43,length(eye-vec2(1.84,1.8)))));
+	}else if(COLOR.b>.39){
+		c=vec3(.045,.024,.015)*(.5+grain);
+	}
+	ALBEDO=max(vec3(.006),c);
+}"""
+var _head := Node3D.new()
+var _body := Node3D.new()
+var _sleeves: Array[Node3D] = []
+var _arms: Array[Node3D] = []
+var _thighs: Array[Node3D] = []
+var _boots: Array[Node3D] = []
+var _feet: Array[Node3D] = []
+var _hands: Array[Node3D] = []
+var _load := Transform3D.IDENTITY
+var _skin := ShaderMaterial.new()
+var _thread := ShaderMaterial.new()
+var _st := SurfaceTool.new()
+var _first := 0
+var _fine := true
+
+
+func build(quality: int) -> void:
+	_fine = quality>0
+	_skin.shader = Shader.new()
+	_skin.shader.code = FACE
+	_thread.shader = Shader.new()
+	_thread.shader.code = WET
+	add_child(_head)
+	add_child(_body)
+	_head.name = "Courier"
+	_portrait()
+	_jacket()
+	for i in 2:
+		for group in [_sleeves,_arms,_thighs,_boots,_feet,_hands]:
+			var bone := Node3D.new()
+			add_child(bone)
+			group.append(bone)
+		_limbs(i)
+	sample(0.,0.,0.,0.,1.,false)
+
+
+func face() -> Vector3:
+	return _head.to_global(Vector3(0,-.003,-.106))
+
+
+func parcel() -> Transform3D:
+	return global_transform*_load
+
+
+# Each rigid section has a single indexed mesh. Vertex alpha selects
+# the surface finish from wool, leather, hair, brass and water.
+func _begin() -> void:
+	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_first = 0
+
+
+func _end(parent: Node3D) -> void:
+	_st.generate_normals()
+	var m := MeshInstance3D.new()
+	m.mesh = _st.commit()
+	m.material_override = _thread
+	parent.add_child(m)
+
+
+func _skin_ring(steps: int) -> void:
+	for j in steps:
+		var a := _first-steps+j
+		var b := _first-steps+(j+1)%steps
+		for i: int in [a,a+steps,b,b,a+steps,b+steps]:
+			_st.add_index(i)
+
+
+# Each section is height, half width, half depth, then Z offset.
+func _form(rows: Array, color: Color, fold := 0., count := 24, base := Vector3.ZERO, axes := Basis.IDENTITY) -> void:
+	var steps := count if _fine else maxi(6,int(count*.71))
+	_st.set_color(color)
+	for j in rows.size():
+		var row: Array = rows[j]
+		for i in steps:
+			var a := TAU*i/steps
+			var r := fold*(.0037*sin(a*13.+j*.48)+.0019*cos(a*8.-j*.54)+.0011*sin(31.*a-.37*j))
+			var p := Vector3((row[1]+r)*sin(a),row[0]+.0026*fold*sin(5.*a+j),row[3]+(row[2]+r)*cos(a))
+			_st.add_vertex(base+axes*p)
+		if j>0:
+			_skin_ring(steps)
+		_first += steps
+
+
+func _rod(a: Vector3, b: Vector3, r: float, c: Color, top := -1., count := 9) -> void:
+	var high := top if top>=0. else r
+	var d := a.distance_to(b)
+	var axes := Basis(Quaternion(Vector3.UP,(b-a)/d))
+	_form([[0,r,r,0],[d,high,high,0]],c,0.,count,a,axes)
+
+
+func _oval(p: Vector3, size: Vector3, c: Color, turn := Vector3.ZERO, steps := 14) -> void:
+	var rows := []
+	var count := maxi(5,steps/2)
+	for i in count+1:
+		var a := PI*i/count
+		var s := maxf(.003,sin(a))
+		rows.append([-size.y*cos(a),size.x*s,size.z*s,0.])
+	_form(rows,c,0.,steps,p,Basis.from_euler(turn))
+
+
+func _curved(a: Vector3, b: Vector3, bend: Vector3, r: float, tint: Color, tip: float, segments := 7) -> void:
+	var prev := a
+	for j in range(1,segments+1):
+		var t := j/float(segments)
+		var p := a.lerp(b,t)+bend*4.*t*(1.-t)
+		_rod(prev,p,lerpf(r,tip,t-1./segments),tint,lerpf(r,tip,t),6)
+		prev = p
+
+
+func _portrait() -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = Portrait.make(Shape.SECTIONS.Head,3)
+	mesh.material_override = _skin
+	_head.add_child(mesh)
+	_begin()
+	# Scalloped locks under a tilted eight-panel cap.
+	for i in 23:
+		var a := (i-11)*.17
+		var p := Vector3(.091*sin(a),.036+.019*cos(a),.103*cos(a))
+		_oval(p,Vector3(.017,.039,.021),HAIR,Vector3(.07,a,.17*sin(i*4.)))
+	for i in 20:
+		var f := i/19.
+		var p := Vector3(lerpf(-.077,.076,f),.082,-.106+.036*pow(2.*f-1.,2.))
+		var tip := p+Vector3(.027-.049*f,.009*sin(i*2.6)-.042+.019*sin(f*9.),-.003)
+		_curved(p,tip,Vector3(-.01,.005,-.011),.0065,HAIR,.00092,7)
+		if i%6==0:
+			_oval(tip,Vector3(.0013,.0025,.0016),DEW)
+	var cap := Basis.from_euler(Vector3(-.037,-.137,.084))
+	_form([[.069,.097,.117,.003],[.071,.108,.125,.003],
+			[.087,.113,.132,.001],[.106,.135,.151,-.015],[.122,.141,.157,-.011],
+			[.133,.119,.136,-.007],[.149,.079,.093,-.001],[.161,.036,.048,0],
+			[.163,.001,.001,0]],HAT,.56,68,Vector3.ZERO,cap)
+	_form([[.066,.104,.12,.003],[.08,.111,.128,.003],[.086,.113,.13,.003]],BELT,.25,56,Vector3.ZERO,cap)
+	_oval(cap*Vector3(0,.064,-.11),Vector3(.106,.008,.081),HAT,Vector3(-.16,-.13,.084),52)
+	_oval(cap*Vector3(0,.054,-.132),Vector3(.099,.005,.059),BELT,Vector3(-.16,-.13,.084),48)
+	_oval(cap*Vector3(0,.164,0),Vector3(.011,.005,.011),HEM)
+	for i in 8:
+		var a := TAU*(i+.5)/8.
+		var peak := cap*Vector3(.14*sin(a),.122,.157*cos(a)-.011)
+		_curved(cap*Vector3.UP*.163,peak,Vector3(0,.009,0),.0014,HEM,.0018)
+	for s: float in [-1,1]:
+		_oval(cap*Vector3(.103*s,.076,-.041),Vector3(.004,.008,.009),BRASS)
+		for i in 4:
+			var p := cap*Vector3(s*(.019+i*.016),.052,-.188+.003*i*i)
+			_oval(p,Vector3(.0015,.0027,.0017),DEW)
+	_end(_head)
+
+
+func _jacket() -> void:
+	_begin()
+	_form([[-.154,.199,.14,-.006],[-.134,.2,.147,-.008],[-.017,.176,.136,0.],
+			[.058,.169,.126,0],[.111,.179,.136,0],[.186,.177,.118,0],[.245,.169,.124,.002],
+			[.332,.194,.146,.004],[.396,.215,.142,.003],[.448,.226,.124,.01],
+			[.477,.216,.101,.008],[.516,.092,.081,.006],[.514,.001,.001,0]],WOOL,1.11,59)
+	_form([[.064,.17,.137,.005],[.077,.174,.139,.004],[.103,.178,.143,.003],[.113,.18,.14,.003]],BELT,.39,48)
+	_oval(Vector3(0,.543,.004),Vector3(.07,.11,.069),SKIN)
+	for s: float in [-1,1]:
+		_curved(Vector3(.125*s,.287,.114),Vector3(.103*s,.116,.104),
+				Vector3(.004*s,.017,-.002),.006,HEM,.004)
+		for j in 12:
+			var p := Vector3(s*(.05+j*.009),.338,.151-.0045*j)
+			_rod(p,p+Vector3(0,-.031+.006*abs(j-6.),.004),.0054,HEM)
+		_oval(Vector3(.096*s,.324,.136),Vector3(.008,.008,.003),BRASS)
+	for i in 4:
+		var p := Vector3(.015,.173+i*.063,.131+.007*i)
+		_oval(p,Vector3(.008,.008,.004),BRASS)
+	_curved(Vector3(.022,.121,.141),Vector3(.037,.443,.153),Vector3(-.003,.009,-.014),.0041,HEM,.0032)
+	# The narrow strap turns over the shoulder and disappears behind the belt.
+	for j in 12:
+		var dx := (j-5.5)*.00325
+		var a := Vector3(-.164+dx,.483,.018)
+		var b := Vector3(-.104+dx,.39,.144)
+		var c := Vector3(.129+dx,.042,.103)
+		var tint := SCARF if j in [1,10] else BELT
+		_curved(a,b,Vector3(-.006,.039,.03),.0029,tint,.0028)
+		_curved(b,c,Vector3(0,.005,.039),.0029,tint,.0028,11)
+		_curved(a,c*Vector3(1,1,-1),Vector3(0,-.016,-.119),.0028,BELT,.0028)
+	_oval(Vector3(.142,.028,.112),Vector3(.033,.022,.007),BRASS,Vector3(0,.34,-.48))
+	for i in 5:
+		var c := Vector3(.004,.458+i*.013,.028)
+		_oval(c,Vector3(.121,.026,.113),SCARF.darkened(.23*float(i%2)),Vector3(.086,.012,.12*sin(i*2.)),30)
+	_curved(Vector3(.06,.461,.127),Vector3(.102,.362,.129),Vector3(.016,0,.017),.031,SCARF,.017)
+	for i in 26:
+		var a := i*.447
+		_oval(Vector3(.188*sin(a),.429+.009*cos(i*5.),.135*cos(a)+.007),
+				Vector3(.0014,.0025,.0016),DEW)
+	_end(_body)
+
+
+func _limbs(i: int) -> void:
+	var side := -1. if i==0 else 1.
+	_begin()
+	_form([[-.068,.008,.014,0],[-.048,.061,.069,0],[.01,.086,.088,0],
+			[.052,.091,.089,0],[.112,.082,.073,.003],[.184,.079,.072,0],
+			[.229,.073,.074,0],[.251,.079,.077,-.007],[.277,.071,.07,0],
+			[.323,.069,.067,0],[.353,.052,.041,0],[.374,.001,.001,0]],WOOL,1.18,30)
+	_curved(Vector3(0,.031,.089),Vector3(0,.316,.068),
+			Vector3(.002,.004,.003),.0034,HEM,.0028)
+	_end(_sleeves[i])
+	_begin()
+	_form([[-.049,.014,.008,0],[-.019,.06,.058,.001],[.024,.069,.072,.003],
+			[.038,.074,.073,.008],[.066,.065,.068,0],[.085,.073,.067,.003],
+			[.143,.062,.061,0],[.201,.057,.058,0],[.24,.062,.054,0],[.264,.047,.051,0],
+			[.278,.048,.046,0],[.282,.01,.01,0]],WOOL,1.27,26)
+	_form([[.243,.057,.057,0],[.257,.054,.055,0],[.289,.048,.048,0],
+			[.295,.034,.03,0]],HEM,.61,28)
+	_oval(Vector3(0,.302,0),Vector3(.037,.047,.029),SKIN)
+	_oval(Vector3(0,.264,.053),Vector3(.008,.008,.004),BRASS)
+	for j in 15:
+		var a := j*1.33
+		var f := j/14.
+		var r := .074-.015*f
+		_oval(Vector3(r*sin(a),.043+.18*f,r*cos(a)),Vector3(.0015,.002,.0015),DEW)
+	_end(_arms[i])
+	_begin()
+	_form([[-.056,.045,.061,0],[-.011,.094,.099,0],[.074,.104,.101,.006],
+			[.197,.087,.087,.005],[.264,.084,.083,0],[.329,.074,.078,0],
+			[.364,.082,.076,-.007],[.379,.07,.074,0],[.402,.076,.071,.002],
+			[.444,.048,.04,.003],[.469,.01,.01,.003]],HEM,1.04,24)
+	_end(_thighs[i])
+	_begin()
+	_form([[-.059,.011,.013,0],[-.023,.062,.068,0],[.03,.072,.069,0],
+			[.064,.069,.079,0],[.119,.072,.073,0],[.194,.07,.068,0],
+			[.246,.061,.064,.003],[.306,.048,.064,0],[.349,.055,.063,0],
+			[.366,.048,.063,0],[.405,.044,.064,0]],BELT,.61,23)
+	_form([[.066,.071,.08,0],[.092,.074,.081,0],[.099,.071,.079,0]],HEM,.41,24)
+	_end(_boots[i])
+	_begin()
+	_form([[-.091,.06,.151,.067],[-.075,.067,.155,.066],
+			[-.037,.064,.15,.066],[-.023,.054,.14,.061],[.007,.054,.086,.018],
+			[.049,.049,.069,0],[.062,.048,.065,0]],BELT,.18,27)
+	_end(_feet[i])
+	# The hands cup the back corners. Four hooked fingertips travel
+	# down each side while the thumbs hold the folded cloth on top.
+	_begin()
+	_oval(Vector3(0,0,.049),Vector3(.034,.027,.064),SKIN,Vector3(.15,-.046*side,.36*side),20)
+	_oval(Vector3(-.017*side,-.006,.049),Vector3(.021,.017,.046),SKIN,Vector3(-.11,-.196*side,.03))
+	for j in 4:
+		var f := j/3.
+		var h := .029-.056*f
+		var z := .108+.032*f
+		var x := side*(.003+.023*f)
+		_finger([Vector3(x,h*.49,.065),Vector3(.014*side,h*.69,.104-.038*f),
+				Vector3(.012*side,h-.017,z-.061*f),Vector3(-.008*side,h-.043,z+.029-.083*f)],
+				.0109-.00071*j,side)
+	_finger([Vector3(-.011*side,.002,.051),Vector3(-.039*side,.008,.074),
+			Vector3(-.066*side,.013,.087),Vector3(-.076*side,.009,.115)],.0131,side)
+	_end(_hands[i])
+
+
+func _finger(path: Array, r: float, side: float) -> void:
+	for j in path.size():
+		var p: Vector3 = path[j]
+		var radius := r*(1.-j*.079)
+		_oval(p,Vector3.ONE*radius,SKIN,Vector3.ZERO,10)
+		if j<path.size()-1:
+			_rod(p,path[j+1],radius,SKIN,radius-r*.079)
+	var end: Vector3 = path[-1]
+	_oval(end+Vector3(.0043*side,.004,0),Vector3(.003,.004,.006),
+			Color(.447,.297,.236,.11),Vector3(0,0,-.63*side),9)
+	_oval(end+Vector3(0,-.007,.002),Vector3(.0011,.002,.0011),DEW,Vector3.ZERO,8)
+
+
+# Two bone solution constrained by the tabletop. Raise any low elbow
+# along its feasible circle instead of stretching the upper arm.
+func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
+		first: Node3D, last: Node3D, arm: bool) -> void:
+	var axis := a.direction_to(b)
+	var span := a.distance_to(b)
+	var reach := (n*n-m*m+span*span)/(2.*span)
+	var centre := a+axis*reach
+	var radius := sqrt(maxf(0.,n*n-reach*reach))
+	var normal := pole.slide(axis).normalized()
+	var joint := centre+radius*normal
+	if arm and joint.y<.084:
+		var up := Vector3.UP.slide(axis).normalized()
+		var s := clampf((.084-centre.y)/maxf(.00001,radius*up.y),-1.,1.)
+		var across := axis.cross(up)
+		joint = centre+radius*(s*up+across*signf(normal.dot(across))*sqrt(1.-s*s))
+	_bone(first,a,joint,n)
+	_bone(last,joint,b,m)
+
+
+func _bone(piece: Node3D, base: Vector3, tip: Vector3, size: float) -> void:
+	var axis := base.direction_to(tip)
+	var basis_y := Basis(Quaternion(Vector3.UP,axis))
+	basis_y.y *= base.distance_to(tip)/size
+	piece.transform = Transform3D(basis_y,base)
+
+
+func _step(i: int, u: float, base: Vector3, angle: float) -> void:
+	var side := -1. if i==0 else 1.
+	var hip := base+Basis(Vector3.UP,angle)*Vector3(.102*side,-.031,0)
+	var start := Vector3(-1.37+.066*side,-.659,-.87-.094*side)
+	var middle := Vector3(-1.081+.124*side,-.659,-.803-.105*side)
+	var end := Vector3(-.607+.15*side,-.659,-.735-.066*side)
+	var lift := smoothstep(.249*i,.18+.249*i,u)
+	var land := smoothstep(.47+.249*i,.685+.249*i,u)
+	var p := start.lerp(middle,lift).lerp(end,land)
+	p.y = -.659+.073*(sin(PI*lift)+sin(PI*land))
+	_feet[i].position = p
+	_feet[i].rotation.y = lerpf(1.11,.48+.26*side,land)
+	_solve(hip,p,Vector3(1.+.25*side,0,.31),.406,.406,_thighs[i],_boots[i],false)
+
+
+func _grasp(i: int, pull: float) -> void:
+	var side := -1. if i==0 else 1.
+	var wrist := _load*Vector3(.117*side,.093,-.088)
+	var rest := Vector3(-.605+.208*side,.086,-.513-.013*side)
+	wrist = wrist.lerp(rest,pull)
+	wrist += Vector3(.04*side,.078,0)*sin(PI*pull)
+	var turn := Basis.from_euler(Vector3(.25,-.26*side,-.51*side))
+	_hands[i].transform = Transform3D(_load.basis.slerp(turn,pull),wrist)
+	var shoulder := _body.transform*Vector3(.195*side,.433,0)
+	_solve(shoulder,wrist,Vector3(.79*side,-1.,-.383),.324,.304,_sleeves[i],_arms[i],true)
+
+
+func sample(t: float, arrive: float, give: float, speech: float, look: float, still: bool) -> void:
+	if still:
+		t = 0.
+		arrive = 1.
+		give = 1.
+		speech = 0.
+		look = 1.
+	var u := clampf(arrive,0.,1.)
+	var h := clampf(give,0.,1.)
+	var step := sin(TAU*u*2.)*sin(PI*u)
+	var breath := sin(t*2.31+.21*sin(1.52*t))
+	var pull := smoothstep(.72,.993,h)
+	var set_down := smoothstep(.013,.72,h)
+	var bend := smoothstep(.093,.707,h)*(1.-smoothstep(.765,1.,h))
+	var base := Vector3(lerpf(-1.37,-.6,u),.142+.003*breath-.023*absf(step)-.034*bend,
+			lerpf(-.912,-.732,u)+.022*step+.012*bend)
+	var angle := 1.112+.402*(1.-smoothstep(0.,.28,u))-.634*smoothstep(.36,1.,u)+.043*step
+	var lean := .108+.628*bend+.008*breath
+	_body.position = base
+	_body.basis = Basis(Vector3.UP,angle)*Basis(Vector3.RIGHT,lean)
+	# Ease the hands away only once the bottom is level on the wood.
+	var carry := _body.transform*Vector3(0,.118+.006*breath,.393)
+	carry.y += .015*step
+	var loaded := Basis.from_euler(Vector3(-.096+.038*step,angle*.94,.041*step))
+	_load = Transform3D(loaded.slerp(Basis.IDENTITY,set_down),carry.lerp(TABLE,set_down))
+	_load.origin.y += .049*sin(PI*set_down)
+	for i in 2:
+		_step(i,u,base,angle)
+		_grasp(i,pull)
+	_head.position = _body.transform*Vector3(0,.605,.043)
+	var sight := clampf(look,-1.,1.)*(1.-.93*bend)
+	var aim := TABLE.lerp(BOY if sight>=0 else CAPTAIN,absf(sight))-_head.position
+	var yaw := atan2(aim.x,aim.z)
+	yaw = angle+clampf(wrapf(yaw-angle,-PI,PI),-1.17,1.17)
+	var pitch := .81*atan2(-aim.y,Vector2(aim.x,aim.z).length())
+	var talk := clampf(speech,0.,1.)
+	_head.basis = Basis(Vector3.UP,yaw+.014*sin(1.34*t))*Basis(Vector3.RIGHT,pitch+.018*talk+.013*breath)*Basis(Vector3.BACK,-.058+.035*sin(.94*t))*Basis(Vector3.UP,PI)
+	_head.scale = Vector3(.889,.96,.928)
+	var blink := 1.-smoothstep(.019,.134,absf(fposmod(t+2.7,4.79)-2.395))
+	_skin.set_shader_parameter("jaw",talk)
+	_skin.set_shader_parameter("blink",blink)
+	_skin.set_shader_parameter("glance",Vector2(-.8*sight+.32*sin(1.61*t),-.9-1.33*(1.-absf(sight))+.23*breath))

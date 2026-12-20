@@ -846,6 +846,206 @@
     "fixed_pitch": true,
     "source_hint": "Немецкая радиопередача, «Am Nordtor. Ende.». Локальный синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "courier_01": {
+    "files": [
+      "res://assets/audio/sfx/courier_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_02": {
+    "files": [
+      "res://assets/audio/sfx/courier_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Командир. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_03": {
+    "files": [
+      "res://assets/audio/sfx/courier_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_04": {
+    "files": [
+      "res://assets/audio/sfx/courier_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_05": {
+    "files": [
+      "res://assets/audio/sfx/courier_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_06": {
+    "files": [
+      "res://assets/audio/sfx/courier_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Командир. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_07": {
+    "files": [
+      "res://assets/audio/sfx/courier_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_08": {
+    "files": [
+      "res://assets/audio/sfx/courier_08.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_09": {
+    "files": [
+      "res://assets/audio/sfx/courier_09.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_10": {
+    "files": [
+      "res://assets/audio/sfx/courier_10.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_11": {
+    "files": [
+      "res://assets/audio/sfx/courier_11.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Командир. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_12": {
+    "files": [
+      "res://assets/audio/sfx/courier_12.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Командир. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_13": {
+    "files": [
+      "res://assets/audio/sfx/courier_13.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_14": {
+    "files": [
+      "res://assets/audio/sfx/courier_14.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_15": {
+    "files": [
+      "res://assets/audio/sfx/courier_15.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_16": {
+    "files": [
+      "res://assets/audio/sfx/courier_16.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_17": {
+    "files": [
+      "res://assets/audio/sfx/courier_17.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_18": {
+    "files": [
+      "res://assets/audio/sfx/courier_18.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_19": {
+    "files": [
+      "res://assets/audio/sfx/courier_19.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Голос за дверью. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "courier_20": {
+    "files": [
+      "res://assets/audio/sfx/courier_20.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Возвращение связного. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
   "morning_01": {
     "files": [
       "res://assets/audio/sfx/morning_01.ogg"

@@ -9,6 +9,8 @@ const Report := preload("res://src/scenes/epilogue/report.gd")
 
 const Ferry := preload("res://src/scenes/epilogue/ferry.gd")
 const Fishing := preload("res://src/scenes/epilogue/fishing.gd")
+const Courier := preload("res://src/scenes/epilogue/courier.gd")
+const COURIER_COPY := "res://assets/data/courier.json"
 const Morning := preload("res://src/scenes/epilogue/morning.gd")
 const MORNING_COPY := "res://assets/data/morning.json"
 const SUMMER_COPY := "res://assets/data/fishing.json"
@@ -45,6 +47,9 @@ var _table_button: Button
 var _dream: Ferry
 var _ferry_button: Button
 var _fishing: Fishing
+var _courier: Courier
+var _courier_button: Button
+var _courier_text: Dictionary = {}
 var _morning: Morning
 var _morning_button: Button
 var _morning_text: Dictionary = {}
@@ -88,13 +93,13 @@ func _ready() -> void:
 
 
 func _occupied() -> bool:
-	return _table != null or _dream != null or _fishing != null or _morning != null
+	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null
 
 
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -116,9 +121,12 @@ func _open_table() -> void:
 func _table_closed() -> void:
 	var told := _table.drinking
 	var crossing := _table.dream_ready
+	var wait_for_news := _table.cup_finished and not crossing and _page<0
 	_remove_table()
 	if crossing and _can_cross():
 		_open_ferry()
+	elif wait_for_news and _has_news():
+		_open_courier()
 	else:
 		_resume_reading(told)
 
@@ -195,8 +203,38 @@ func _open_morning() -> void:
 
 
 func _morning_closed() -> void:
+	var heard_knock := _morning.completed
 	_morning.queue_free()
 	_morning = null
+	if heard_knock and _has_news():
+		_open_courier()
+	else:
+		_resume_reading(true)
+
+
+func _has_news() -> bool:
+	if _courier_text.is_empty():
+		var copy: Variant = JSON.parse_string(FileAccess.get_file_as_string(COURIER_COPY))
+		if copy is Dictionary:
+			_courier_text = copy
+	return _courier_text.has("entry")
+
+
+func _open_courier() -> void:
+	if _occupied() or not _has_news():
+		return
+	if _page>=0:
+		_page_visible(false)
+	_courier = Courier.new()
+	_courier.words = _courier_text
+	_courier.observations = _observations.duplicate()
+	_courier.closed.connect(_courier_closed)
+	add_child(_courier)
+
+
+func _courier_closed() -> void:
+	_courier.queue_free()
+	_courier = null
 	_resume_reading(true)
 
 
@@ -326,6 +364,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_fishing()
 			elif _morning_button != null and _morning_button.has_focus():
 				_open_morning()
+			elif _courier_button != null and _courier_button.has_focus():
+				_open_courier()
 			else:
 				_next_page()
 		else:
@@ -372,18 +412,21 @@ func show_summary() -> void:
 
 func _build_advance() -> void:
 	_advance = MenuStyle.button("", 27)
-	_advance.position = Vector2(700, 702)
+	_advance.position = Vector2(700, 679)
 	_advance.pressed.connect(_next_page)
 	_advance.hide()
 	add_child(_advance)
 	if data.has("table"):
-		_table_button = _entry(data.table["return"],767,_open_table)
+		_table_button = _entry(data.table["return"],737,_open_table)
 		if _can_cross():
-			_ferry_button = _entry(_river_text.entry,832,_open_ferry)
+			_ferry_button = _entry(_river_text.entry,795,_open_ferry)
 			if _summer_text.has("entry"):
-				_summer_button = _entry(_summer_text.entry,897,_open_fishing)
+				_summer_button = _entry(_summer_text.entry,853,_open_fishing)
 			if _morning_text.has("entry"):
-				_morning_button = _entry(_morning_text.entry,962,_open_morning)
+				_morning_button = _entry(_morning_text.entry,911,_open_morning)
+		if _has_news():
+			var y := 969. if _morning_button else 795.
+			_courier_button = _entry(_courier_text.entry,y,_open_courier)
 
 
 func _entry(title: String, y: float, open: Callable) -> Button:

@@ -1,0 +1,347 @@
+extends Node3D
+## Child at the threshold. The body turns about the hips while both
+## boots stay planted. Local +Z looks into the room.
+const Portrait := preload("res://src/rendering/portrait.gd")
+const Shape := preload("res://src/rendering/figure_mesh.gd")
+const FACE := """
+shader_type spatial;
+uniform float blink;
+uniform float speech;
+uniform float smile;
+uniform vec2 look;
+varying vec3 rest;
+varying float seam;
+void vertex(){
+	rest=VERTEX*1000.;
+	float x=abs(rest.x);
+	float y=rest.y;
+	float u=rest.x/32.7;
+	seam=y+42.+1.1*u+1.96*u*u;
+	float front=smoothstep(36.,82.,-rest.z);
+	float lip=front*(1.-smoothstep(23.,48.,x))*exp(-pow(.066*abs(seam),2.));
+	float jaw=max(front*(1.-smoothstep(-81.,-56.,y)),lip*(1.-smoothstep(-1.,.9,seam)));
+	// Short lower face, high cranium, round cheeks and a small bridge.
+	float cheek=front*exp(-pow(.036*abs(y+12.),2.))*smoothstep(19.,49.,x);
+	float bridge=front*exp(-pow(.038*abs(y+4.),2.))*(1.-smoothstep(8.,24.,x));
+	VERTEX.x*=.931-.16*(1.-smoothstep(-91.,-28.,y))+.091*cheek;
+	VERTEX.z*=.923;
+	VERTEX.z+=.010*bridge-.006*cheek;
+	VERTEX.y*=.774+.33*smoothstep(35.,110.,y);
+	VERTEX.y-=.011*front*smoothstep(-32.,25.,y)*(1.-smoothstep(58.,87.,y));
+	float f=1.-smoothstep(4.,23.,abs(y-26.));
+	VERTEX.y+=.000635*(y-26.)*f*front;
+	VERTEX.yz+=vec2(1.42,.90)*UV2*blink;
+	VERTEX.y+=.0034*smile*cheek+.0027*front*smile*exp(-pow(.058*abs(y-44.),2.));
+	VERTEX.y-=.0097*speech*jaw;
+	VERTEX.y+=.0093*smile*lip*smoothstep(3.,31.,x);
+	VERTEX.x*=1.+lip*(.13*smile-.06*speech);
+	VERTEX.z+=.0018*speech*jaw;
+}
+void fragment(){
+	float front=smoothstep(35.,79.,-rest.z);
+	float x=abs(rest.x);
+	float freckles=fract(52.982*fract(dot(floor(rest*1.05),vec3(.06711,.00583,.12615))));
+	float red=front*exp(-pow(abs(rest.y+8.)*.04,2.))*(.34+.62*smoothstep(22.,43.,x));
+	vec3 c=vec3(.562,.381,.265)*(.975+.52*(COLOR.r-COLOR.g)+.051*freckles);
+	c*=mix(vec3(1.),vec3(1.12,.682,.68),red);
+	c*=1.-.24*red*smoothstep(.964,.99,freckles);
+	float mouth=front*(1.-smoothstep(20.,32.,x));
+	c*=mix(vec3(1.),vec3(.83,.51,.56),mouth*(1.-smoothstep(1.5,5.,abs(seam))));
+	float open=mouth*(1.-smoothstep(.63,1.60,abs(seam)));
+	c=mix(c,vec3(.064,.018,.008),open*(.46+.54*smoothstep(.0,.19,speech)));
+	float teeth=1.-smoothstep(.19,.84,abs(seam-.52));
+	c=mix(c,vec3(.74,.64,.49),open*teeth*speech*smile);
+	ROUGHNESS=.68;
+	if(COLOR.b>.65){
+		vec2 eye=vec2(1.,1.46)*UV*1000.-look;
+		float r=length(eye);
+		vec3 iris=mix(vec3(.009),vec3(.128,.095,.053),smoothstep(3.,4.,r)*(1.-smoothstep(5.6,6.8,r)));
+		c=mix(iris,vec3(.682,.617,.548),smoothstep(6.6,7.34,r));
+		float glint=1.-smoothstep(.45,1.53,length(eye-vec2(2.18,1.4)));
+		glint+=.36*(1.-smoothstep(.16,.74,length(eye+vec2(2.47,1.71))));
+		EMISSION=vec3(.93*glint);
+		ROUGHNESS=.24;
+	}else if(COLOR.b>.39){
+		c=vec3(.137,.075,.031)*(.47+freckles);
+	}
+	ALBEDO=max(vec3(.005),c);
+}"""
+const KNIT := """
+shader_type spatial;
+render_mode cull_disabled;
+varying vec3 p;
+void vertex(){p=VERTEX*1000.;}
+void fragment(){
+	float fuzz=fract(52.982*fract(dot(floor(p),vec3(.06711,.00583,.12615))))-.5;
+	float yarn=sin(p.x*1.84+p.z*.55+.62*cos(p.y*1.64))*sin(p.y*1.32);
+	float rim=pow(1.-max(0.,dot(VIEW,NORMAL)),2.);
+	float fabric=1.+.17*fuzz+.063*yarn;
+	if(COLOR.a>.79){
+		fabric+=.22*cos(p.x*1.9+p.y*.51+p.z*1.37);
+		ROUGHNESS=.61;
+	}else{
+		fabric+=.38*rim;
+		ROUGHNESS=.92;
+	}
+	ALBEDO=COLOR.rgb*fabric;
+}"""
+const CAP := Color(.293,.197,.137,.32)
+const KNITTING := Color(.554,.427,.287,.31)
+const SCARF := Color(.331,.093,.048,.45)
+const COAT := Color(.131,.105,.07,.18)
+const LINING := Color(.086,.069,.049,.17)
+const HAIR := Color(.104,.052,.021,.91)
+const MITTEN := Color(.334,.259,.157,.39)
+const BOOT := Color(.059,.046,.039,.53)
+var _head := Node3D.new()
+var _body := Node3D.new()
+var _upper: Array[Node3D] = []
+var _lower: Array[Node3D] = []
+var _palms: Array[Node3D] = []
+var _skin := ShaderMaterial.new()
+var _thread := ShaderMaterial.new()
+var _st := SurfaceTool.new()
+var _fine := true
+var _first := 0
+
+
+func build(quality: int) -> void:
+	_fine = quality>0
+	_skin.shader = Shader.new()
+	_skin.shader.code = FACE
+	_thread.shader = Shader.new()
+	_thread.shader.code = KNIT
+	_head.name = "Boy"
+	add_child(_head)
+	add_child(_body)
+	_portrait()
+	_coat()
+	for i in 2:
+		for group in [_upper,_lower,_palms]:
+			var part := Node3D.new()
+			group.append(part)
+			add_child(part)
+		_arm(i)
+	sample(0.,0.,false)
+
+
+func face() -> Vector3:
+	return _head.to_global(Vector3(0,.003,-.097))
+
+
+func _begin() -> void:
+	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_first = 0
+
+
+func _end(parent: Node3D) -> void:
+	_st.generate_normals()
+	var m := MeshInstance3D.new()
+	m.mesh = _st.commit()
+	m.material_override = _thread
+	parent.add_child(m)
+
+
+func _skin_ring(steps: int) -> void:
+	for j in steps:
+		var a := _first-steps+j
+		var b := _first-steps+(j+1)%steps
+		for i: int in [a,a+steps,b,b,a+steps,b+steps]:
+			_st.add_index(i)
+
+
+# Each section is height, half width, half depth, then Z offset.
+func _form(rows: Array, color: Color, fold := 0., count := 24, base := Vector3.ZERO, axes := Basis.IDENTITY) -> void:
+	var steps := count if _fine else maxi(6,int(count*.71))
+	_st.set_color(color)
+	for j in rows.size():
+		var row: Array = rows[j]
+		for i in steps:
+			var a := TAU*i/steps
+			var r := fold*(.0037*sin(a*13.+j*.48)+.0019*cos(a*8.-j*.54)+.0011*sin(31.*a-.37*j))
+			var p := Vector3((row[1]+r)*sin(a),row[0]+.0026*fold*sin(5.*a+j),row[3]+(row[2]+r)*cos(a))
+			_st.add_vertex(base+axes*p)
+		if j>0:
+			_skin_ring(steps)
+		_first += steps
+
+
+func _rod(a: Vector3, b: Vector3, r: float, c: Color, top := -1., count := 9) -> void:
+	var high := top if top>=0. else r
+	var d := a.distance_to(b)
+	var axes := Basis(Quaternion(Vector3.UP,(b-a)/d))
+	_form([[0,r,r,0],[d,high,high,0]],c,0.,count,a,axes)
+
+
+func _oval(p: Vector3, size: Vector3, c: Color, turn := Vector3.ZERO, steps := 14) -> void:
+	var rows := []
+	var count := maxi(5,steps/2)
+	for i in count+1:
+		var a := PI*i/count
+		var s := maxf(.003,sin(a))
+		rows.append([-size.y*cos(a),size.x*s,size.z*s,0.])
+	_form(rows,c,0.,steps,p,Basis.from_euler(turn))
+
+
+func _curved(a: Vector3, b: Vector3, bend: Vector3, r: float, tint: Color, tip: float, segments := 7) -> void:
+	var prev := a
+	for j in range(1,segments+1):
+		var t := j/float(segments)
+		var p := a.lerp(b,t)+bend*4.*t*(1.-t)
+		_rod(prev,p,lerpf(r,tip,t-1./segments),tint,lerpf(r,tip,t),6)
+		prev = p
+
+
+func _portrait() -> void:
+	var face_mesh := MeshInstance3D.new()
+	face_mesh.mesh = Portrait.make(Shape.SECTIONS.Head,3)
+	face_mesh.material_override = _skin
+	_head.add_child(face_mesh)
+	_begin()
+	# Scattered curls at the temples and a fringe escaping the folded brim.
+	for i in 27:
+		var a := (i-13)*.155
+		var p := Vector3(.088*sin(a),.03+.017*cos(a),.104*cos(a))
+		_oval(p,Vector3(.013,.033,.025),HAIR,Vector3(.56,a,.42*cos(5.*i)),14)
+		_curved(p,p+Vector3(.018*sin(a),-.048,.013*cos(a)),
+			Vector3(.015*sin(3.*i),.005,-.018),.009,HAIR,.001)
+	for j in 25:
+		var u := (j-12.)/12.
+		var p := Vector3(.077*u,.059,-.099+.033*u*u)
+		var tip := p+Vector3(.016*sin(3.*u)+.008*cos(j*1.7),-.023+.012*cos(j*.8),.001)
+		_curved(p,tip,Vector3(.006*sin(j),.002,-.011),.006,
+				HAIR.lightened(.014*(j%4)),.0004)
+	var tilt := Basis.from_euler(Vector3(.035,-.03,-.117))
+	_form([[.054,.099,.111,0],[.065,.106,.117,0],[.093,.104,.122,.005],
+			[.116,.091,.111,.008],[.14,.069,.092,.017],[.158,.043,.066,.025],
+			[.171,.005,.017,.031]],CAP,.69,63,Vector3.ZERO,tilt)
+	_form([[.046,.093,.108,0],[.049,.105,.115,0],[.056,.108,.12,0],
+			[.087,.105,.121,0],[.091,.098,.115,0]],KNITTING,.29,58,Vector3.ZERO,tilt)
+	for h: float in [.058,.081]:
+		_form([[h,.11,.122,0],[h+.003,.109,.123,0]],SCARF,.21,57,Vector3.ZERO,tilt)
+	for j in 68:
+		var a := TAU*j/68.
+		var p := tilt*Vector3(.106*sin(a),.06,.119*cos(a))
+		var q := tilt*Vector3(.105*sin(a),.079,.12*cos(a))
+		_rod(p,q,.0029,KNITTING.darkened(.081))
+	for j in 19:
+		var a := 2.39996*j
+		var p := Vector3(.074*sin(a),.135,.082*cos(a)+.012)
+		_curved(tilt*p,tilt*Vector3(0,.169,.024),tilt*Vector3(.01*sin(a),.008,.022*cos(a)),
+				.0029,CAP.darkened(.084),.002)
+	_oval(tilt*Vector3(0,.169,.032),Vector3(.026,.016,.027),CAP)
+	_end(_head)
+
+
+func _coat() -> void:
+	_begin()
+	for s: float in [-1,1]:
+		var boot := Vector3(.076*s,.005,.026-.031*s)
+		_form([[-.005,.038,.097,.042],[.013,.046,.106,.041],[.037,.049,.099,.036],
+				[.066,.046,.069,.015],[.103,.049,.051,0],[.173,.058,.062,0],
+				[.243,.061,.066,0],[.25,.059,.064,0]],BOOT,.68,24,boot,Basis(Vector3.UP,.11*s))
+		_form([[.226,.067,.069,0],[.239,.064,.064,0],[.316,.059,.063,.026],
+				[.339,.076,.067,.022],[.41,.064,.071,.018],[.61,.083,.087,0]],
+				LINING,1.26,27,boot)
+	_end(self)
+	_begin()
+	_form([[-.166,.159,.129,0],[-.156,.157,.132,0],[-.105,.154,.125,0],
+			[.027,.138,.107,0],[.118,.124,.101,0],[.177,.127,.116,0],
+			[.286,.143,.115,.004],[.322,.145,.102,.004],[.349,.117,.093,.006],
+			[.373,.064,.057,0]],COAT,.82,40)
+	_form([[-.162,.158,.132,0],[-.151,.159,.132,0]],LINING,.56,44)
+	for i in 5:
+		var p := Vector3(.034,.249-i*.08,.114-.012*sin(i*1.11))
+		_oval(p,Vector3(.011,.012,.005),BOOT)
+		_rod(p+Vector3(0,-.005,.005),p+Vector3(0,.004,.005),.0015,MITTEN)
+	_curved(Vector3(.062,-.153,.125),Vector3(.062,.324,.102),Vector3(.001,.011,-.02),.005,LINING,.004)
+	for s: float in [-1.,1.]:
+		_rod(Vector3(.08*s,.084,.081),Vector3(.128*s,.014,.057),.008,LINING)
+	# A striped muffler, with one end falling free of the jacket.
+	for j in 7:
+		var p := Vector3(-.006,.328+.012*j,.027)
+		var wool := KNITTING if j in [1,4] else SCARF
+		_oval(p,Vector3(.118,.031,.115),wool,Vector3(.04,.18,.064*sin(j)),30)
+	for i in 9:
+		var x := -.062+i*.006
+		var root := Vector3(x,.353,.127)
+		var tip := Vector3(x-.057,.113+.008*cos(i),.098)
+		_curved(root,tip,Vector3(-.016,.003,.031),.013,SCARF,.008)
+		_rod(tip,tip+Vector3(.003*sin(i),-.031-.011*cos(i),-.002),.0035,KNITTING,.0015)
+	_end(_body)
+
+
+func _arm(i: int) -> void:
+	var side := -1. if i==0 else 1.
+	_begin()
+	_form([[-.043,.017,.012,0],[-.034,.041,.039,0],[.001,.051,.049,0],
+			[.049,.054,.051,0],[.09,.05,.051,0],[.172,.044,.045,0],
+			[.193,.048,.045,0],[.211,.046,.051,0],[.246,.029,.022,0],[.26,.003,.002,0]],COAT,.91,26)
+	_end(_upper[i])
+	_begin()
+	_form([[-.032,.041,.036,0],[0,.047,.051,0],[.078,.043,.052,0],[.093,.051,.044,0],
+			[.114,.044,.044,0],[.162,.042,.042,0],[.183,.046,.041,0],[.189,.031,.032,0]],COAT,.89,24)
+	_form([[.144,.047,.047,0],[.163,.05,.05,0],[.179,.052,.051,0],
+			[.187,.043,.044,0],[.193,.033,.029,0]],LINING,.6,24)
+	_end(_lower[i])
+	_begin()
+	_oval(Vector3(0,0,.034),Vector3(.033,.021,.06),MITTEN,Vector3.ZERO,22)
+	_oval(Vector3(-side*.023,.004,.032),Vector3(.013,.014,.034),MITTEN,
+			Vector3(-.48,-side*.69,.011),16)
+	var band := Basis(Vector3.RIGHT,PI/2.)
+	_form([[-.013,.027,.023,0],[.007,.029,.024,0],[.027,.033,.022,0]],SCARF,
+			.32,22,Vector3.ZERO,band)
+	for j in 3:
+		var z := .033+.009*j
+		_rod(Vector3(-.016,-.018,z),Vector3(.016,-.019,z),.002,KNITTING)
+	_end(_palms[i])
+
+
+func _pose_arm(i: int, reach: float) -> void:
+	var side := -1. if i==0 else 1.
+	var start := _body.transform*Vector3(.117*side,.308,.007)
+	var rest := _body.transform*Vector3(.087*side,.046,.165)
+	var aim := Vector3(-.065,.891,.412)
+	var wrist := rest.lerp(aim,reach)
+	wrist.y += .095*sin(PI*reach)
+	var axis := start.direction_to(wrist)
+	var span := wrist.distance_to(start)
+	var along := (.211*.211-.19*.19+span*span)/(2.*span)
+	var pole := Vector3(side*.07,-1,-.72).slide(axis).normalized()
+	var joint := start+axis*along+pole*sqrt(maxf(0.,.211*.211-along*along))
+	_upper[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,start.direction_to(joint))),start)
+	_lower[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,joint.direction_to(wrist))),joint)
+	_palms[i].position = wrist
+	_palms[i].rotation = Vector3(.26-.43*reach,-.56*side-.34*reach,side*(.45-.19*reach))
+
+
+func gift() -> Vector3:
+	return _palms[0].to_global(Vector3(.0,.047,.043))
+
+
+func sample(t: float, speech: float, still: bool) -> void:
+	var receiving := t>=2.21
+	if still:
+		t = 0.
+		speech = 0.
+	var peek := 1. if still else smoothstep(.0,.71,t)
+	var smile := 1. if still else smoothstep(.33,.84,t)
+	var reach := float(receiving) if still else smoothstep(1.51,2.63,t)
+	var rock := 0. if still else .011*sin(t*3.2)
+	_body.position = Vector3(0,.607+.004*sin(t*3.),0)
+	_body.rotation = Vector3(.036+.14*peek+.046*reach+rock,.076*reach,.052-.11*peek)
+	_head.position = _body.transform*Vector3(.007,.486,.006)
+	var nod := sin(PI*smoothstep(.953,1.61,t))
+	var pitch := .096+.124*peek-.121*smile+.078*nod+.114*reach
+	var yaw := -.051+.087*peek+.018*sin(t*2.1)
+	_head.basis = Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,-.137+.049*reach+rock)*Basis(Vector3.UP,PI)
+	_head.scale = Vector3(.88,.869,.878)
+	var blink := 1.-smoothstep(.013,.113,absf(fposmod(t+2.29,3.85)-1.925))
+	if t>2.:
+		blink = maxf(blink,1.-smoothstep(.014,.112,absf(t-2.67)))
+	_skin.set_shader_parameter("blink",blink)
+	_skin.set_shader_parameter("speech",clampf(speech,0.,1.))
+	_skin.set_shader_parameter("smile",smile)
+	_skin.set_shader_parameter("look",Vector2(.81-.52*peek,-2.08+1.83*smile-.92*reach))
+	_pose_arm(0,reach)
+	_pose_arm(1,0.)

@@ -226,6 +226,9 @@ func _routes() -> void:
 	_check(f.meal.bread().z<-.036 and f.sound.played==TALKED,"move one half across the table")
 	_check(f.sound.marks==[&"cloth",&"bench",&"bread",&"lay"],"no duplicate sounds")
 	_pass_time(f,1.5)
+	_check(ep._morning==null and ep._courier!=null and f.sound.stopped,"knock after sharing breakfast")
+	if ep._courier:
+		ep._courier.finish()
 	_check(ep._morning==null and f.sound.stopped and not f.sound.voice.playing and not f.sound.hearth.playing
 			and not f.sound.foley.playing and ep._advance.has_focus(),"natural return with no lingering audio")
 	await get_tree().process_frame

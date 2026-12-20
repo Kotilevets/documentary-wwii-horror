@@ -17,6 +17,7 @@ var remaining: Array[String] = []
 var placed: Array[String] = []
 var drinking := false
 var dream_ready := false
+var cup_finished := false
 var dream_label := ""
 var _dream_button: Button
 var _stage := Control.new()
@@ -528,6 +529,7 @@ func _process(delta: float) -> void:
 	if _seconds >= 5.3:
 		_fade.modulate.a = smoothstep(5.3, 6.4, _seconds)
 	if _seconds >= 6.4:
+		cup_finished = true
 		_enter_dream()
 
 

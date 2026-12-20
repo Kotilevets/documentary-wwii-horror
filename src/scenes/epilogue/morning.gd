@@ -1,12 +1,10 @@
-extends Control
+extends "res://src/scenes/epilogue/dugout_view.gd"
 ## Clocks for the different parts of breakfast are local to each part.
 ## A pause over a choice cannot truncate a line or affect the next gesture.
-signal closed
 const Room := preload("res://src/rendering/morning_room.gd")
 const Man := preload("res://src/rendering/morning_commander.gd")
 const Meal := preload("res://src/rendering/morning_breakfast.gd")
 const Sound := preload("res://src/rendering/morning_audio.gd")
-const FRAME := Vector2(1920,1080)
 enum Stage { WAKE, ASK, TELL, QUIET, OFFER, SHARE, END }
 const RISE := 8.05
 const ANSWER := 12.21
@@ -22,118 +20,27 @@ const LINES := {
 	Stage.SHARE:[[.34,13,2.99]]
 }
 const MARKS := {Stage.ASK:[[.07,&"cloth"],[3.32,&"bench"]],Stage.SHARE:[[1.14,&"bread"],[2.82,&"lay"]]}
-var words: Dictionary
 var room := Room.new()
 var man := Man.new()
 var meal := Meal.new()
 var sound := Sound.new()
-var still := false
 var stage := Stage.WAKE
-var elapsed := 0.
-var clock := 0.
 var told := false
-var _stage := Control.new()
-var _chapter := Control.new()
-var _actions := Control.new()
+var completed := false
 var _talk: Button
 var _silence: Button
-var _caption: Label
-var _role: Label
-var _cue: Label
-var _noise: Label
-var _black := ColorRect.new()
 var _current := -1
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	still = GameState.flag("reduce_motion")
-	add_child(_stage)
-	_stage.size = FRAME
-	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	resized.connect(_fit)
-	_fit()
-	var screen := SubViewportContainer.new()
-	_viewport(screen,room)
-	room.build(screen)
+	_prepare(room)
 	room.add_child(man)
 	room.add_child(meal)
 	meal.build(GameState.graphics_quality())
 	add_child(sound)
-	_titles()
-	_present()
-
-
-func _viewport(screen: SubViewportContainer, body: Node3D) -> void:
-	_stage.add_child(screen)
-	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var view := SubViewport.new()
-	view.size = Vector2i(FRAME)
-	view.gui_disable_input = true
-	view.own_world_3d = true
-	if GameState.graphics_quality()>0:
-		view.msaa_3d = Viewport.MSAA_2X
-	else:
-		view.scaling_3d_scale = .72
-	screen.add_child(view)
-	view.add_child(body)
-
-
-func _fit() -> void:
-	var ratio := minf(size.x/FRAME.x,size.y/FRAME.y)
-	_stage.scale = Vector2.ONE*ratio
-	_stage.position = (size-FRAME*ratio)*.5
-
-
-func _text(parent: Control, at: Vector2, size_px: int, shade: Color) -> Label:
-	var label := MenuStyle.label("",size_px,shade)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.position = at
-	label.add_theme_color_override("font_shadow_color",Color(0,0,0,.95))
-	label.add_theme_constant_override("shadow_offset_y",2)
-	label.add_theme_constant_override("shadow_outline_size",3)
-	parent.add_child(label)
-	return label
-
-
-func _titles() -> void:
-	var white := Color("fff8e9")
-	var tint := Color("e7c99b")
-	var shade := ColorRect.new()
-	shade.size = FRAME
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shade.material = room._shader("""
-shader_type canvas_item;
-void fragment(){
-	float a=.79*smoothstep(.688,1.017,UV.y);
-	a+=.34*(1.-smoothstep(0.,.26,UV.y));
-	COLOR=vec4(.015,.014,.012,a);
-}""")
-	_stage.add_child(shade)
-	_chapter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stage.add_child(_chapter)
-	_text(_chapter,Vector2(92,76),21,tint).text = words.where
-	_text(_chapter,Vector2(88,112),55,white).text = words.entry
-	_role = _text(_stage,Vector2(70,882),24,tint)
-	_caption = _text(_stage,Vector2(70,927),36,white)
-	_cue = _text(_stage,Vector2(70,934),36,white)
-	for label in [_caption,_cue,_role]:
-		label.size.x = 1780
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_noise = _text(_stage,Vector2(1230,74),24,white)
-	_noise.size.x = 600
-	_noise.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_noise.visible = GameState.flag("sound_captions")
-	_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stage.add_child(_actions)
 	_talk = _choice(words.tell,450,570,true)
 	_silence = _choice(words.quiet,1070,380,false)
-	_actions.hide()
-	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_black.size = FRAME
-	_black.color = Color.BLACK
-	_stage.add_child(_black)
+	_present()
 
 
 func _choice(title: String, x: float, w: float, speak: bool) -> Button:
@@ -221,6 +128,7 @@ func advance(delta: float) -> void:
 	if (stage==Stage.TELL and elapsed>=13.14) or (stage==Stage.QUIET and elapsed>=6.23):
 		_next(Stage.OFFER)
 	elif stage==Stage.SHARE and elapsed>=FINISH:
+		completed = true
 		finish()
 	else:
 		_present()
@@ -313,13 +221,6 @@ func _present() -> void:
 
 func _beat(t: float, peak: float, width := .47) -> float:
 	return 1.-smoothstep(0.,width,absf(t-peak))
-
-
-func _frame(eye: Vector3, aim: Vector3, field: float) -> void:
-	room.camera.position = eye
-	room.camera.look_at(aim,Vector3.UP)
-	room.camera.fov = field
-	room.camera.reset_physics_interpolation()
 
 
 func _portrait(field: float) -> void:
