@@ -440,8 +440,41 @@ func _garrison(aimed: Interactable) -> void:
 		"GARRISON":
 			_scouting(Stealth.in_restricted())
 		"RELEASED":
+			var mill := level.get_node_or_null("MillDetour")
+			if mill != null and mill.changing:
+				return
+			if mill != null and mill.visiting:
+				_mill_guide(mill)
+				return
+			if mill != null:
+				if mill.near_sign():
+					_say("Развилка", "%s  ·  Свернуть к лесопилке. Прямо через лес — в отряд." % _key("interact"))
+				else:
+					_say("Развилка", "К своим идите прямо. Чтобы проверить маршрут, подойдите к указателю справа.")
+					_mark(mill.FORK + Vector3.UP*2.0, "Лесопилка")
+				return
 			_say("Идите к лесу", "Перейдите опушку и переведите дух.")
 			_mark(level.forest_zone.global_position, "Лес")
+
+
+func _mill_guide(mill: Node) -> void:
+	var cargo := mill.cargo as GazeTarget
+	if cargo.done or boy.global_position.z > mill.TRAIL.z - 2.1:
+		_say("Вернитесь в отряд", "За штабелями уходит тропа в лес.")
+		if level.subtitle.text.is_empty() or not boy.camera.is_position_behind(mill.TRAIL):
+			_mark(mill.TRAIL, "К своим")
+	elif cargo.active:
+		_reticle = true
+		var detail := "Задержите взгляд на открытом ящике."
+		if cargo.looking:
+			detail = "Рассмотрите содержимое   ·   %d%%" % int(100 * cargo.held / cargo.dwell)
+		_say("Ящик № 27", detail)
+		if not cargo.looking:
+			_mark(cargo.global_position, "Ящик")
+	elif mill.clock >= mill.Delivery.REVEAL:
+		_say("Ящик открыт", "Шагните в сторону, чтобы заглянуть внутрь.")
+	else:
+		_say("Лесопилка", "Проследите за разгрузкой семёрки. Тропа к своим позади вас.")
 
 
 func _scouting(in_yard: bool) -> void:

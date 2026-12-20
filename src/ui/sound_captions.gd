@@ -25,6 +25,8 @@ const CUES := {
 	"depot_clasp": ["Щелчок замка на ящике", "cargo", 13, 1],
 	"depot_lid": ["Скрип крышки", "cargo", 13, 1],
 	"depot_pencil": ["Шорох карандаша", "receipt", 9, 1],
+	"mill_blade": ["Вращается пила", "mill", 23, 0],
+	"mill_cut": ["Пила вгрызается в бревно", "mill", 22, 0],
 	"signal_rod": ["Щелчок антенны", "receiver", 12, 1],
 	"signal_phones": ["Стук наушников", "receiver", 11, 1],
 	"signal_search": ["Свист настройки", "receiver", 13, 1],

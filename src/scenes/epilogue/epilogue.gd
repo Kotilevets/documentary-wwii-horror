@@ -152,6 +152,8 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 	var office: Dictionary = source.get("interview", {})
 	if not note.is_empty() and office.has(note):
 		text.insert(1, office[note])
+	if scouted.has("Route") and scouted.has("MillRadio") and source.has("mill_memory"):
+		text.insert(1, source.mill_memory)
 	if memories.has(GameState.CROSSROADS_SEEN) and source.has("crossroads"):
 		text.insert(1, source.crossroads)
 	if memories.has(GameState.TOY_SEEN) and source.has("window_toy"):

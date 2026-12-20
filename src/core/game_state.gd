@@ -310,7 +310,7 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 		return {}
 	var documents := VILLAGE_FINDS + [ROAD_FIND]
 	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, TOY_SEEN, CROSSROADS_SEEN],
-			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven", "Dispatch", "Waybill", "Route"]}
+			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven", "Dispatch", "Waybill", "Route", "MillRadio"]}
 	var result := {}
 	for field in allowed:
 		var values: Variant = raw.get(field)
@@ -322,6 +322,8 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 				return {}
 			ids.append(id)
 		result[field] = ids
+	if result.scouted.has("MillRadio") and not result.scouted.has("Route"):
+		return {}
 	if result.scouted.has("Waybill") and result.scouted.has("Route"):
 		return {}
 	for id in documents:
@@ -928,13 +930,16 @@ static func _clean_run(raw: Variant, dropped: Array) -> Dictionary:
 	if not _valid_place(act, cleaned, state):
 		dropped.append("run.place")
 		return {}
-	if state.scouted.has("Waybill") or state.scouted.has("Route"):
+	if state.scouted.has("Waybill") or state.scouted.has("Route") or state.scouted.has("MillRadio"):
+		var mill: bool = state.scouted.has("MillRadio")
 		var order := released_order(state) if act == 2 else ""
-		state.scouted = state.scouted.filter(func(id: String) -> bool: return id not in ["Waybill", "Route"])
+		state.scouted = state.scouted.filter(func(id: String) -> bool: return id not in ["Waybill", "Route", "MillRadio"])
 		if not order.is_empty():
 			var passes := PassRules.load_data()
 			if PassRules.is_valid(PassRules.find(passes, state.get("pass", "")), passes):
 				state.scouted.append(order)
+				if mill and order == "Route":
+					state.scouted.append("MillRadio")
 	if act == 2 and state.stage == "RELEASED":
 		var note := interview_id(story.get("interview"), state.scouted)
 		if not note.is_empty():

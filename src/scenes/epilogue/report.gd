@@ -126,7 +126,7 @@ static func extra_line(words: Dictionary, seen: Array) -> String:
 	if seen.has("Dispatch"):
 		account.append(str(words.get("dispatch", "")))
 	if seen.has("Route"):
-		account.append(str(words.get("route", "")))
+		account.append(str(words.get("mill" if seen.has("MillRadio") else "route", "")))
 	elif seen.has("Waybill"):
 		account.append(str(words.get("waybill", "")))
 	return "\n".join(account).strip_edges()

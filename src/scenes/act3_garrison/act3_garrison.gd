@@ -54,6 +54,8 @@ var saw_courier := false
 var dispatch_delivered := false
 const Desk := preload("res://src/rendering/dispatch_desk.gd")
 var opened_dispatch: Desk
+const Mill := preload("res://src/act3/mill_detour.gd")
+var mill: Mill
 var receiving := false
 var interview_note := ""
 var briefing: Dictionary = {}
@@ -345,6 +347,17 @@ func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 	t.tween_property(fade, "modulate:a", 0.0, 1.5)
 
 
+func _mill_path() -> void:
+	if stage == Stage.RELEASED and scouted.has("Route") and not scouted.has("MillRadio"):
+		if not is_instance_valid(mill):
+			mill = Mill.new()
+			mill.name = "MillDetour"
+			add_child(mill)
+	elif is_instance_valid(mill):
+		mill.queue_free()
+		mill = null
+
+
 func _on_released() -> void:
 	stage = Stage.RELEASED
 	retry_note = ""
@@ -355,6 +368,7 @@ func _on_released() -> void:
 		scouted.append(interrogation.order_note)
 	_saved = {}
 	remember_place("Released")
+	_mill_path()
 	var t := create_tween()
 	t.tween_interval(1.0)
 	t.tween_property(fade, "modulate:a", 1.0, 1.2)
@@ -462,6 +476,8 @@ func _apply_story_state(state: Dictionary) -> void:
 		var order := GameState.released_order(state)
 		if not order.is_empty():
 			scouted.append(order)
+			if order == "Route" and state.scouted.has("MillRadio"):
+				scouted.append("MillRadio")
 	dispatch.done = scouted.has("Dispatch")
 	dispatch_delivered = admitted and (dispatch.done or state.get("dispatch_delivered") == true)
 	saw_courier = dispatch.done
@@ -475,6 +491,7 @@ func _apply_story_state(state: Dictionary) -> void:
 	radio.done = scouted.has("Radio")
 	radio.held = 0.0
 	_set_dispatch_desk()
+	_mill_path()
 	if chosen_pass != "" and not Inventory.has_item(PASS_ITEM.id):
 		Inventory.add_item(PASS_ITEM)
 	if stage == Stage.RELEASED:
@@ -534,7 +551,9 @@ func _end_card_text() -> String:
 	for target in scout_targets():
 		count += int(scouted.has(target.name))
 	var line := str(briefing.get("scouted_line", "%d / %d")) % [count, scout_targets().size()]
-	if scouted.has("Route"):
+	if scouted.has("MillRadio"):
+		line += "\n" + str(briefing.mill_found)
+	elif scouted.has("Route"):
 		line += "\n" + str(briefing.route_found)
 	elif scouted.has("Waybill"):
 		line += "\n" + str(briefing.waybill_found)
