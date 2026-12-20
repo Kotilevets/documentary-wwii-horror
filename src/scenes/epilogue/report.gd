@@ -5,6 +5,7 @@ signal closed
 const Table := preload("res://src/scenes/epilogue/report_table.gd")
 const Map := preload("res://src/scenes/epilogue/report_route.gd")
 const Slip := preload("res://src/scenes/epilogue/report_intercept.gd")
+const Dugout := preload("res://src/scenes/epilogue/dugout_scene.gd")
 const FRAME := Vector2(1920, 1080)
 const INK := Color(0.13, 0.11, 0.09)
 const PAPER := Color(0.99, 0.94, 0.82)
@@ -36,6 +37,9 @@ var route_solved := false
 var _slip: Slip
 var intercept_step := 0
 var intercept_solved := false
+var dialogue: Dugout
+var _overhead: SubViewportContainer
+var _room_sound: Dugout.Sound
 
 
 func _ready() -> void:
@@ -62,6 +66,7 @@ func _build() -> void:
 	resized.connect(_fit)
 	_fit()
 	var screen := SubViewportContainer.new()
+	_overhead = screen
 	screen.mouse_filter = MOUSE_FILTER_IGNORE
 	_stage.add_child(screen)
 	var view := SubViewport.new()
@@ -73,6 +78,8 @@ func _build() -> void:
 	screen.add_child(view)
 	view.add_child(_table)
 	_table.build(screen)
+	if observations.has("Intercept"):
+		_table.prepare_grip()
 	_stage.add_child(_marks)
 	_marks.size = FRAME
 	_marks.mouse_filter = MOUSE_FILTER_IGNORE
@@ -166,6 +173,7 @@ func choose_intercept(id: String) -> bool:
 	_slip.enter(intercept_step)
 	if intercept_solved:
 		_lead.text = "— Дрозд, D-41. Записал."
+		MenuStyle.set_text(_cup,copy.dugout.open)
 	_next()
 	return true
 
@@ -342,7 +350,7 @@ func _hit(at: Vector2) -> String:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if _done or drinking or not event is InputEventMouse:
+	if _done or drinking or dialogue != null or not event is InputEventMouse:
 		return
 	var point := ((event as InputEventMouse).position - _stage.position) / _stage.scale
 	var down: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
@@ -395,6 +403,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		finish()
 		return
+	if dialogue != null:
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+			get_viewport().set_input_as_handled()
+			_to_cup()
+		return
 	if back or forward:
 		if remaining.is_empty() and not route_pending() and not intercept_pending():
 			return
@@ -435,8 +448,37 @@ func _input(event: InputEvent) -> void:
 
 
 func take_cup() -> void:
-	if drinking or _done or not remaining.is_empty() or route_pending() or intercept_pending():
+	if drinking or _done or dialogue != null or not remaining.is_empty() or route_pending() or intercept_pending():
 		return
+	if intercept_solved:
+		_slip.hide()
+		_skip.hide()
+		_cup.hide()
+		_overhead.hide()
+		dialogue = Dugout.new()
+		_stage.add_child(dialogue)
+		_room_sound = Dugout.Sound.new()
+		add_child(_room_sound)
+		dialogue.open(copy.dugout,_still,_room_sound,_to_cup)
+		set_process(true)
+	else:
+		_to_cup()
+
+
+func _stop_dialogue() -> void:
+	if dialogue != null:
+		_room_sound.stop_lines()
+		dialogue.hide()
+		dialogue.queue_free()
+		dialogue = null
+
+
+func _to_cup() -> void:
+	if drinking or _done:
+		return
+	_stop_dialogue()
+	_overhead.show()
+	_skip.show()
 	drinking = true
 	if _slip:
 		_slip.hide()
@@ -446,7 +488,7 @@ func take_cup() -> void:
 	_cup.hide()
 	_help.hide()
 	_voice.position.y = 509
-	_voice.text = copy.quiet
+	_voice.text = copy.dugout.after if intercept_solved else copy.quiet
 	_voice.modulate.a = 0.0
 	MenuStyle.set_text(_skip, copy.next)
 	_skip.grab_focus()
@@ -455,10 +497,19 @@ func take_cup() -> void:
 
 
 func _process(delta: float) -> void:
+	if dialogue != null:
+		if dialogue.advance(delta):
+			_to_cup()
+		return
+	if _room_sound:
+		_room_sound.at_cup(_seconds,_seconds+delta,_still)
 	_seconds += delta
+	if intercept_solved:
+		_fade.modulate.a = 1.0-smoothstep(0.0,0.53,_seconds)
 	_table.reach(_seconds, _still)
 	_voice.modulate.a = smoothstep(1.3, 2.0, _seconds)
-	_fade.modulate.a = smoothstep(5.3, 6.4, _seconds)
+	if _seconds >= 5.3:
+		_fade.modulate.a = smoothstep(5.3, 6.4, _seconds)
 	if _seconds >= 6.4:
 		finish()
 
@@ -467,5 +518,9 @@ func finish() -> void:
 	if _done:
 		return
 	_done = true
+	_stop_dialogue()
+	if _room_sound:
+		_room_sound.stop_lines()
+		_room_sound.hearth.stop()
 	set_process(false)
 	closed.emit()

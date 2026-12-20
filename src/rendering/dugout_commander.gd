@@ -1,0 +1,422 @@
+extends Node3D
+## Table is at Y=0, the boy sits on the +Z side. Deterministic poses,
+## including the grip on the folding sheet, for instant jumps and replay.
+const Shape := preload("res://src/rendering/figure_mesh.gd")
+const Portrait := preload("res://src/rendering/portrait.gd")
+const Map := preload("res://src/rendering/dugout_map.gd")
+const FERRY := Map.CROSSING
+const BOAT := Vector3(-0.056,0.0017,-0.044)
+const WRIST := Vector3(-0.115,0.067,-0.111)
+const AXIS := Vector3(-0.365,0.839,-0.404)
+const FACE := """
+shader_type spatial;
+uniform float jaw;
+uniform float blink;
+uniform float surprise;
+uniform vec2 glance;
+varying vec3 rest;
+varying float gap;
+void vertex(){
+	rest=VERTEX;
+	VERTEX.yz+=UV2*blink;
+	float brow=smoothstep(0.019,0.040,VERTEX.y)*(1.0-smoothstep(0.045,0.065,VERTEX.y));
+	VERTEX.y+=brow*surprise*0.004*smoothstep(0.050,0.08,-VERTEX.z);
+	float x=VERTEX.x/0.0327;
+	gap=VERTEX.y+0.042+0.0011*x+0.00506*x*x;
+	float lower=(1.0-smoothstep(-0.002,0.001,gap))*(1.0-smoothstep(0.023,0.061,abs(VERTEX.x)));
+	float j=max(lower, 1.0-smoothstep(-0.098,-0.057,VERTEX.y))*smoothstep(0.012,0.10,-VERTEX.z);
+	VERTEX.y-=jaw*0.010*j;
+	VERTEX.z+=jaw*j*0.002;
+}
+void fragment(){
+	vec3 p=rest*1000.0;
+	float intensity=COLOR.r-COLOR.g;
+	float freckles=fract(sin(dot(floor(1.2*p),vec3(21.31,31.96,88.27)))*412.17);
+	float skin=0.352+intensity*0.30+freckles*0.032;
+	float whisker=1.0-smoothstep(0.17,1.05,abs(gap/0.0028));
+	float front=smoothstep(59.0,92.0,-p.z);
+	float laugh=1.0-smoothstep(0.9,2.85,abs(abs(p.x)-30.0+(p.y+31.0)*0.51));
+	float crease=exp(-0.0018*(p.y+35.0)*(p.y+35.0))*laugh;
+	float wrinkles=sin(0.78*p.y-0.0009*p.x*p.x+0.23*cos(p.x*0.14));
+	float high=smoothstep(48.0,56.0,p.y)*(1.0-smoothstep(60.0,77.0,p.y));
+	skin-=front*(crease*0.035+0.073*high*smoothstep(0.38,1.0,wrinkles));
+	skin*=1.0-0.96*front*whisker*(1.0-smoothstep(24.0,31.7,abs(p.x)))*smoothstep(0.0,0.21,jaw);
+	skin-=0.021*exp(-0.007*(p.y-13.0)*(p.y-13.0))*exp(-0.003*(abs(p.x)-42.0)*(abs(p.x)-42.0));
+	vec3 tone=vec3(1.0,0.865,0.71)*skin;
+	ROUGHNESS=0.72;
+	if(COLOR.b>0.66){
+		vec2 uv=UV*1000.0-glance;
+		float iris=length(uv);
+		float ball=0.59-0.17*smoothstep(10.0,17.0,iris);
+		ball=mix(0.025+0.102*smoothstep(2.3,3.8,iris)*(1.0-smoothstep(4.7,6.2,iris)),ball,smoothstep(6.3,6.85,iris));
+		float glint=1.0-smoothstep(0.3,1.48,distance(uv,vec2(2.2,1.42)));
+		tone=vec3(ball);
+		EMISSION=vec3(glint*0.59);
+		ROUGHNESS=0.25;
+	}else if(COLOR.b>0.406){
+		float grey=(1.0-smoothstep(18.0,65.0,abs(p.y)))*smoothstep(72.0,90.0,abs(p.x));
+		tone=vec3(0.027+freckles*0.035+grey*0.095);
+	}
+	ALBEDO=max(tone,vec3(0.005));
+}
+"""
+var _head := Node3D.new()
+var _body := Node3D.new()
+var _writing := Node3D.new()
+var _folding := Node3D.new()
+var _face := ShaderMaterial.new()
+var _upper: Array[Node3D] = []
+var _lower: Array[Node3D] = []
+var _materials := {}
+
+
+func _ready() -> void:
+	for part: Node3D in [_body,_head,_writing,_folding]:
+		add_child(part)
+	_head.name = "Commander"
+	_body.name = "QuiltedCoat"
+	_writing.name = "Pencil"
+	_folding.name = "MapHand"
+	_portrait()
+	_coat()
+	_hands()
+	pose(0.0,0.0,false)
+
+
+func mouth() -> Vector3:
+	return _head.to_global(Vector3(0,-0.042,-0.114))
+
+
+func tip() -> Vector3:
+	return _writing.global_position
+
+
+# Negative values are wool. Its grain uses object space, so it follows
+# even the elbow and the cap when he bends over the map.
+func _material(value: float) -> Material:
+	if _materials.has(value):
+		return _materials[value]
+	var mat := StandardMaterial3D.new()
+	mat.roughness = 0.82
+	var shade := absf(value)
+	mat.albedo_color = Color(shade,shade,shade)
+	if value<0:
+		var cloth := Surfaces.material("canvas")
+		if cloth:
+			mat = cloth.duplicate()
+			mat.uv1_world_triplanar = false
+			mat.uv1_scale = Vector3.ONE*3.2
+			mat.normal_scale = 0.31
+			mat.albedo_color = Color(shade,shade,shade)
+	elif value==0.61:
+		mat.albedo_color = Color(0.604,0.541,0.489)
+	elif value==0.79:
+		mat.metallic = 0.69
+		mat.roughness = 0.37
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_materials[value] = mat
+	return mat
+
+
+func _part(parent: Node3D, mesh: Mesh, p: Vector3, grey: float) -> MeshInstance3D:
+	var item := MeshInstance3D.new()
+	item.mesh = mesh
+	item.material_override = _material(grey)
+	item.position = p
+	parent.add_child(item)
+	return item
+
+
+func _oval(parent: Node3D, p: Vector3, radius: Vector3, shade: float) -> MeshInstance3D:
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = 20
+	sphere.rings = 10
+	sphere.height = 2
+	sphere.radius = 1
+	var m := _part(parent,sphere,p,shade)
+	m.scale = radius
+	return m
+
+
+func _pin(parent: Node3D, a: Vector3, b: Vector3, radius: float, grey: float, end := -1.0, segments := 10) -> MeshInstance3D:
+	var rod := CylinderMesh.new()
+	rod.radial_segments = segments
+	rod.rings = 1
+	rod.height = a.distance_to(b)
+	rod.top_radius = end if end>=0 else radius
+	rod.bottom_radius = radius
+	var m := _part(parent,rod,(a+b)*0.5,grey)
+	m.basis = Basis(Quaternion(Vector3.UP,(b-a).normalized()))
+	return m
+
+
+# Rounded, joined cross-sections. In the figures' profiles, rows give
+# height, width radius, forward radius and offset in the direction of view.
+func _loft(parent: Node3D, profile: Array, tone: float, wrinkle := 0.0, steps := 40) -> MeshInstance3D:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in profile.size():
+		var r: Array = profile[row]
+		for i in steps:
+			var a := TAU*i/steps
+			var fold := wrinkle*(0.004*cos(a*13.0+row*0.63)+0.001*sin(a*43.0+row*1.11))
+			s.add_vertex(Vector3(sin(a)*(r[1]+fold),r[0]+wrinkle*0.002*sin(4*a+row*0.5),
+					r[3]+cos(a)*(r[2]+fold)))
+			if row>0:
+				var u := int((row-1)*steps+i)
+				var v := int((row-1)*steps+(i+1)%steps)
+				for j: int in [u,u+steps,v,v,u+steps,v+steps]:
+					s.add_index(j)
+	s.generate_normals()
+	return _part(parent,s.commit(),Vector3.ZERO,tone)
+
+
+func _portrait() -> void:
+	var carving := Portrait.Carving.new()
+	var mesh := carving.build(Shape.SECTIONS.Head,4)
+	var face := _part(_head,mesh,Vector3.ZERO,0.61)
+	_face.shader = Shader.new()
+	_face.shader.code = FACE
+	face.material_override = _face
+	# Paired, greying moustache with individual drooping ends. The centre
+	# leaves the philtrum and the moving lower lip visible.
+	for side: float in [-1,1]:
+		for i in 28:
+			var u := (i+0.5)/28.0
+			var x := (1.0+u*33.6)*side
+			var y := -29.3-6.9*u-6.0*u*u+sin(i*2.7)
+			var z := carving._depth(x,y)-1.4
+			var size := Vector3(3.0-0.8*u,8.1-1.3*u+0.61*sin(i*8),5.2-1.4*u)
+			var hair := _oval(_head,Vector3(x,y,z)*0.001,size*0.001,0.19+0.036*(i%4))
+			hair.rotation.z = side*lerpf(0.63,0.19,u)
+		for i in 11:
+			var x := side*(6.0+2.55*i)
+			var y := -27.3-0.61*i-0.05*i*i
+			var z := carving._depth(x,y)-6.2
+			var start := Vector3(x,y,z)*0.001
+			_pin(_head,start,start+Vector3(side*0.003,-0.007,0.001),0.00058,0.42,0.00018,5)
+	# Soft ushanka, turned-up cheek guards, seam and small stamped star.
+	var cap := Node3D.new()
+	_head.add_child(cap)
+	cap.rotation = Vector3(0.065,0.046,-0.04)
+	_loft(cap,[[0.059,0.095,0.109,0.006],[0.063,0.108,0.123,0.006],[0.104,0.112,0.129,0.008],
+			[0.148,0.116,0.12,0.009],[0.162,0.092,0.095,0.006],[0.165,0.047,0.049,0],[0.163,0.001,0.001,0]],-0.44,0.78)
+	_loft(cap,[[0.059,0.098,0.112,0.007],[0.065,0.115,0.133,0.008],[0.104,0.121,0.135,0.005],
+			[0.129,0.126,0.135,0.005],[0.135,0.115,0.127,0.006],[0.134,0.109,0.119,0.003]],-0.33,1.36,80)
+	for side: float in [-1,1]:
+		_oval(cap,Vector3(side*0.111,0.102,0.005),Vector3(0.014,0.054,0.072),-0.39).rotation.x=0.15
+		_pin(cap,Vector3(0.112*side,0.149,-0.01),Vector3(0.0,0.172,-0.04),0.004,-0.255)
+	for i in 5:
+		var a := TAU*i/5.0
+		var p := Vector3(0,0.099,-0.133)
+		_pin(cap,p,p+Vector3(sin(a),cos(a),0)*0.020,0.008,0.79,0.0003,5)
+	_oval(cap,Vector3(0,0.099,-0.136),Vector3(0.007,0.007,0.002),0.56)
+
+
+func _flap(parent: Node3D, p: Vector3, extent: Vector3, shade: float) -> MeshInstance3D:
+	var piece := BoxMesh.new()
+	piece.size = extent
+	return _part(parent,piece,p,shade)
+
+
+func _coat() -> void:
+	# Loose belted winter jacket. Raised stitched channels run along the
+	# front panels, leaving a heavier cloth placket for the buttons.
+	_loft(_body,[[-0.24,0.231,0.142,-0.008],[-0.071,0.196,0.14,-0.011],[0.012,0.184,0.126,-0.006],
+			[0.064,0.18,0.13,-0.004],[0.078,0.197,0.145,0],[0.172,0.203,0.159,0.007],
+			[0.255,0.222,0.160,0.002],[0.301,0.23,0.146,-0.007],[0.332,0.232,0.133,-0.009],
+			[0.359,0.219,0.118,-0.006],[0.38,0.144,0.095,0],[0.39,0.067,0.058,0.015]],-0.515,0.98,68)
+	_oval(_body,Vector3(0,0.418,0.02),Vector3(0.075,0.115,0.081),0.61)
+	_loft(_body,[[0.322,0.101,0.097,0.02],[0.37,0.105,0.101,0.013],[0.415,0.108,0.101,0.008],
+			[0.432,0.097,0.099,0.011],[0.437,0.07,0.065,0.016]],-0.296,0.72)
+	for i in 3:
+		_oval(_body,Vector3(0,0.35+i*0.024,0.019),Vector3(0.111,0.029,0.112),-0.36+0.024*i).rotation.z = (i-1)*0.09
+	var strap := [Vector3(-0.174,0.367,0.084),Vector3(-0.128,0.298,0.14),
+			Vector3(-0.054,0.209,0.178),Vector3(0.053,0.085,0.162),Vector3(0.17,-0.05,0.069)]
+	for i in 4:
+		var a: Vector3 = strap[i]
+		var b: Vector3 = strap[i+1]
+		var centre := _flap(_body,(a+b)*0.5,Vector3(0.042,a.distance_to(b)+0.004,0.006),0.208)
+		var run := (b-a).normalized()
+		var width := Vector3.BACK.cross(run).normalized()
+		centre.basis = Basis(width,-run,width.cross(-run))
+		for side: float in [-1,1]:
+			var shift := width*0.017*side+centre.basis.z*0.003
+			_pin(_body,a+shift,b+shift,0.0008,0.421)
+		if i==2:
+			for end: float in [-1,1]:
+				_flap(centre,Vector3(0.021*end,0.009,0.005),Vector3(0.004,0.050,0.005),0.79)
+				_flap(centre,Vector3(0,0.009+end*0.023,0.005),Vector3(0.040,0.004,0.005),0.79)
+	for s: float in [-1,1]:
+		var collar := _oval(_body,Vector3(s*0.084,0.336,0.108),Vector3(0.051,0.117,0.032),-0.447)
+		collar.rotation = Vector3(-0.357,0.33*s,-0.61*s)
+		_pin(_body,Vector3(0.014*s,0.25,0.17),Vector3(0.135*s,0.413,0.093),0.0045,-0.312)
+		var pocket := _flap(_body,Vector3(0.114*s,0.161,0.131),Vector3(0.115,0.106,0.019),-0.489)
+		pocket.rotation = Vector3(0.095,0.465*s,0.008*s)
+		_flap(pocket,Vector3(0,0.033,0.011),Vector3(0.118,0.043,0.007),-0.415)
+		_flap(pocket,Vector3(0,-0.02,0.010),Vector3(0.027,0.066,0.003),-0.461)
+		_flap(pocket,Vector3(0,0.011,0.015),Vector3(0.117,0.003,0.002),0.218)
+		_pin(pocket,Vector3(0,0.025,0.014),Vector3(0,0.025,0.019),0.0075,0.79)
+		for edge: float in [-1,1]:
+			_flap(pocket,Vector3(0.055*edge,0,0.010),Vector3(0.002,0.106,0.004),-0.388)
+	for i in 3:
+		_pin(_body,Vector3(0.009,0.117+0.066*i,0.158),Vector3(0.009,0.117+0.066*i,0.173),0.010,0.79)
+	for i in 2:
+		var upper := Node3D.new()
+		var forearm := Node3D.new()
+		_upper.append(upper)
+		_lower.append(forearm)
+		add_child(upper)
+		add_child(forearm)
+		_loft(upper,[[-0.072,0.014,0.016,0],[-0.058,0.046,0.046,0],[-0.019,0.081,0.075,0],
+				[0.045,0.084,0.091,0],[0.12,0.081,0.081,0],[0.23,0.073,0.068,0],
+				[0.246,0.076,0.074,0],[0.266,0.067,0.067,0],[0.29,0.074,0.071,0],
+				[0.316,0.074,0.071,0],[0.35,0.059,0.061,0],[0.374,0.003,0.003,0]],-0.512,0.75)
+		_loft(forearm,[[-0.058,0.024,0.023,0],[-0.041,0.06,0.051,0],[0.0,0.075,0.073,0],
+				[0.034,0.073,0.071,0],[0.059,0.063,0.062,0],[0.077,0.071,0.066,0],
+				[0.138,0.069,0.067,0],[0.158,0.061,0.061,0],[0.175,0.067,0.065,0],
+				[0.233,0.053,0.054,0],[0.245,0.049,0.05,0],[0.249,0.03,0.034,0]],-0.518,0.81)
+		_pin(forearm,Vector3(0,0.225,0),Vector3(0,0.268,0),0.055,-0.372,0.048,24)
+		_pin(forearm,Vector3(0,0.248,0),Vector3(0,0.299,0),0.036,0.61,0.032,18)
+		for y: float in [0.226,0.26]:
+			_pin(forearm,Vector3(0,y,0),Vector3(0,y+0.003,0),0.056-(y-0.226)*0.172,-0.22, -1,24)
+
+
+func _digit(hand: Node3D, row: Array, size: float, nail: Vector3) -> void:
+	for i in row.size():
+		var p: Vector3 = row[i]
+		var r := size*(1.0-0.08*i)
+		_oval(hand,p,Vector3.ONE*(r*1.05),0.61)
+		if i+1<row.size():
+			_pin(hand,p,row[i+1],r,0.61,r-size*0.08,10)
+	var n := _oval(hand,row.back()+nail.normalized()*size*0.67,Vector3(size*0.46,size*0.19,size*0.55),0.70)
+	n.basis = Basis(Quaternion(Vector3.UP,nail.normalized()))*n.basis
+
+
+func _hands() -> void:
+	var r := _writing
+	_oval(r,Vector3(-0.095,0.060,-0.083),Vector3(0.044,0.034,0.073),0.61).rotation=Vector3(0.08,0.61,-0.24)
+	# Thumb on the inside, index finger laid across the shaft, middle
+	# finger cradling the pencil. The other knuckles rest on the sheet.
+	_oval(r,Vector3(-0.078,0.059,-0.062),Vector3(0.038,0.035,0.047),0.61).rotation=Vector3(-0.19,0.72,-0.44)
+	_oval(r,Vector3(-0.057,0.058,-0.066),Vector3(0.032,0.028,0.046),0.61).rotation.y=0.63
+	_digit(r,[Vector3(-0.069,0.080,-0.038),Vector3(-0.035,0.068,-0.011),
+			Vector3(-0.027,0.045,-0.011),Vector3(-0.024,0.032,-0.014)],0.0119,Vector3(0,0.19,1))
+	_digit(r,[Vector3(-0.058,0.057,-0.065),Vector3(-0.031,0.048,-0.053),
+			Vector3(-0.009,0.040,-0.034),Vector3(-0.008,0.03,-0.023)],0.014,Vector3(1,0.1,0.1))
+	for i in 3:
+		var f := float(i)
+		_digit(r,[Vector3(-0.083-f*0.008,0.066-f*0.012,-0.041-f*0.01),
+				Vector3(-0.048-f*0.012,0.045-f*0.01,-0.017-f*0.012),
+				Vector3(-0.032-f*0.013,0.023-f*0.005,-0.012-f*0.012),
+				Vector3(-0.016-f*0.018,0.014-f*0.002,-0.017-f*0.013)],0.0119-f*0.0009,Vector3(0,0.28,1))
+	_pin(r,Vector3.ZERO,AXIS*0.004,0.00042,0.074,0.0015,8)
+	_pin(r,AXIS*0.004,AXIS*0.018,0.00145,0.84,0.0048,6)
+	_pin(r,AXIS*0.018,AXIS*0.174,0.0048,0.308,-1,6)
+	_pin(r,AXIS*0.162,AXIS*0.165,0.00491,0.77,-1,6)
+	_pin(r,AXIS*0.174,AXIS*0.176,0.0048,0.17,-1,6)
+	var l := _folding
+	_oval(l,Vector3(0.025,0.033,-0.096),Vector3(0.048,0.032,0.079),0.61).rotation.x=-0.05
+	_digit(l,[Vector3(0.004,0.036,-0.083),Vector3(-0.023,0.028,-0.057),
+			Vector3(-0.023,0.011,-0.030),Vector3(-0.012,0.008,-0.013)],0.0139,Vector3(-0.7,1,0))
+	for i in 4:
+		var x := 0.021*float(i)
+		var back := 0.007*i+0.003*i*i
+		_digit(l,[Vector3(x,0.038,-0.059),Vector3(x,0.031,-0.031-back*0.46),
+				Vector3(x,0.012,-0.013-back*0.86),Vector3(x,0.008,-back)],0.0117-0.0006*i,Vector3.UP)
+
+
+func _window(t: float, a: float, b: float, c: float, d: float) -> float:
+	return smoothstep(a,b,t)*(1.0-smoothstep(c,d,t))
+
+
+func _sleeve(index: int, shoulder: Vector3, wrist: Vector3) -> void:
+	# Solve the two rigid segments in the elbow plane. Sleeves are longer
+	# than the bones at each end, overlapping the moving joint and cuff.
+	var side := -1.0 if index==0 else 1.0
+	var axis := (wrist-shoulder).normalized()
+	var length := wrist.distance_to(shoulder)
+	var along := (length*length+0.31*0.31-0.28*0.28)/(2.0*length)
+	var height := sqrt(maxf(0,0.31*0.31-along*along))
+	# The writing hand rests against the desk. Rotate around the
+	# shoulder-wrist axis to clear its surface, preserving both lengths.
+	var centre := shoulder + axis*along
+	var down := Vector3.DOWN.slide(axis).normalized()
+	var outward := axis.cross(down)*side
+	var limit := clampf((centre.y-0.078)/maxf(0.0001,-height*down.y),-1.0,1.0)
+	var turn := maxf(0.49,acos(limit))
+	if index==1 and wrist.x<0.28:
+		turn = lerpf(turn,-1.68,smoothstep(0.0,0.20,0.28-wrist.x))
+
+	var elbow := centre + height*(cos(turn)*down + sin(turn)*outward)
+	elbow.y = maxf(0.078,elbow.y)
+	for pair in [[_upper[index],shoulder,elbow,0.31],[_lower[index],elbow,wrist,0.28]]:
+		var bone: Node3D = pair[0]
+		var run: Vector3 = pair[2]-pair[1]
+		var align := Basis(Quaternion(Vector3.UP,run.normalized()))
+		align.y *= run.length()/float(pair[3])
+		bone.transform = Transform3D(align,pair[1])
+
+
+func _write(t: float) -> void:
+	var gate := _window(t,7.04,9.12,12.53,14.07)
+	var again := _window(t,23.58,24.82,26.17,27.55)
+	var angle := TAU*smoothstep(10.15,11.48,t)
+	var radius := Map.PEN_RADIUS*smoothstep(9.48,10.15,t)
+	var target := FERRY+Vector3(cos(angle),0,sin(angle))*radius
+	var lifting := _window(t,9.13,10.15,11.48,12.19)
+	target.y += 0.017*(1.0-lifting)
+	var settle := smoothstep(17.4,19.54,t)
+	var rest := Vector3(-0.312,0.106,-0.221).lerp(Vector3(-0.212,0.060,-0.212),settle)
+	rest.y += 0.019*cos(t*2.35)+0.027*_window(t,14.7,15.7,16.3,17.34)
+	rest.x += 0.018*sin(1.43*t)
+	rest.z += 0.014*sin(2.56*t)
+	var point := rest.lerp(target,gate).lerp(BOAT,again)
+	point.y += 0.11*(gate*(1.0-gate)+again*(1.0-again))
+	var away := 1.0-gate-again
+	_writing.position = point
+	_writing.rotation = Vector3(0.03+0.11*away, -0.16+0.14*sin(1.37*t), 0.12*away)
+	_sleeve(0,_body.transform * Vector3(-0.208,0.301,0.016),_writing.transform*WRIST)
+
+
+func _open(t: float) -> void:
+	var turn := smoothstep(4.0,7.2,t)
+	var cross := _window(t,2.61,4.0,7.2,8.49)
+	var rest := Vector3(0.318+0.013*sin(t*1.1),0.002,-0.165)
+	var grip := Map.grip(t)
+	_folding.position = rest.lerp(grip,cross)+Vector3.UP*0.44*cross*(1.0-cross)
+	_folding.rotation = Vector3(0.24,-0.15+cross*(0.12-0.41*(1.0-turn)),0.30*sin(PI*turn))
+	_sleeve(1,_body.transform*Vector3(0.21,0.301,0.015),_folding.transform*Vector3(0.026,0.032,-0.135))
+
+
+func pose(t: float, speech: float, still: bool) -> void:
+	if still:
+		t = 10.86
+		speech = 0.0
+	var fold := _window(t,2.66,4.25,5.0,7.22)
+	var crossing := _window(t,6.71,9.10,12.15,14.3)
+	var boat := _window(t,22.5,24.55,26.04,27.56)
+	var study := _window(t,2.55,3.65,12.45,13.62)+_window(t,21.85,23.25,26.45,27.50)
+	var question := _window(t,14.49,15.35,17.68,18.45)
+	var surprised := _window(t,13.54,13.96,15.26,16.0)
+	var nod := _window(t,27.72,28.07,28.12,28.52)+0.44*_window(t,28.52,28.82,28.87,29.28)
+	var lean := 0.055+0.17*study+0.096*boat+0.044*question
+	_body.position = Vector3(0.054-0.042*fold-0.032*crossing,0.016+0.004*sin(2.0*t),-0.682)
+	_body.rotation = Vector3(lean,-0.37*fold+0.055*sin(0.82*t),0.053*crossing)
+	_head.position = _body.transform*Vector3(0,0.533+0.012*surprised,0.035)
+	_head.position.z += 0.034*study+0.014*question
+	_head.position.y -= 0.036*study+0.011*nod
+	var pitch := 0.017+0.66*study-0.075*surprised+0.146*nod+0.028*sin(2.7*t)+speech*0.018
+	var yaw := -0.034-0.125*fold-0.172*crossing-0.151*boat+0.035*sin(1.93*t)
+	var roll := 0.021*sin(1.24*t)-0.074*question-0.046*crossing
+	_head.basis = Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)*Basis(Vector3.UP,PI)
+	_head.scale = Vector3(0.925,0.994,0.967)
+	var blink := 0.0
+	for cue: float in [1.92,3.05,6.72,9.21,12.91,15.64,18.56,22.19,26.76,28.21,31.37]:
+		blink += _window(t,cue-0.089,cue-0.012,cue+0.022,cue+0.121)
+	_face.set_shader_parameter(&"jaw",clampf(speech,0.0,1.0))
+	_face.set_shader_parameter(&"blink",blink)
+	_face.set_shader_parameter(&"surprise",surprised+0.33*question)
+	_face.set_shader_parameter(&"glance",Vector2(0.53*sin(t*1.42)+fold*1.7-0.95*question,-study*2.47+0.61*cos(t*0.91)))
+	_write(t)
+	_open(t)

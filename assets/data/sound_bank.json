@@ -846,6 +846,76 @@
     "fixed_pitch": true,
     "source_hint": "Немецкая радиопередача, «Am Nordtor. Ende.». Локальный синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "dugout_01": {
+    "files": [
+      "res://assets/audio/sfx/dugout_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Землянка, Командир. Локальный синтез речи для проекта, см. ASSETS_AND_REFS."
+  },
+  "dugout_02": {
+    "files": [
+      "res://assets/audio/sfx/dugout_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Землянка, Коля. Локальный синтез речи для проекта, см. ASSETS_AND_REFS."
+  },
+  "dugout_03": {
+    "files": [
+      "res://assets/audio/sfx/dugout_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Землянка, Командир. Локальный синтез речи для проекта, см. ASSETS_AND_REFS."
+  },
+  "dugout_04": {
+    "files": [
+      "res://assets/audio/sfx/dugout_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Землянка, Коля. Локальный синтез речи для проекта, см. ASSETS_AND_REFS."
+  },
+  "dugout_05": {
+    "files": [
+      "res://assets/audio/sfx/dugout_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Землянка, Командир. Локальный синтез речи для проекта, см. ASSETS_AND_REFS."
+  },
+  "dugout_06": {
+    "files": [
+      "res://assets/audio/sfx/dugout_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Землянка, Коля. Локальный синтез речи для проекта, см. ASSETS_AND_REFS."
+  },
+  "dugout_07": {
+    "files": [
+      "res://assets/audio/sfx/dugout_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Землянка, Командир. Локальный синтез речи для проекта, см. ASSETS_AND_REFS."
+  },
   "intercept_call": {
     "files": [
       "res://assets/audio/sfx/intercept_call.ogg"

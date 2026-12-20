@@ -35,6 +35,7 @@ void fragment() {
 """
 var camera: Camera3D
 var hand: Node3D
+var _left: Node3D
 var cup: Node3D
 var water: Node3D
 var ripples: Array[Node3D] = []
@@ -271,8 +272,21 @@ func _enamel() -> void:
 	var ear := _ring(cup, Vector3(-0.049, 0.047, 0), 0.026, 0.0048, 0.71)
 	ear.rotation.x = PI * 0.5
 	ear.scale.x = 0.84
+	# Only the outer semicircle belongs to the handle. A full torus
+	# comes through the back wall and breaks the surface of the drink.
+	var arr := ear.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var outside := PackedInt32Array()
+	for j in range(0, indices.size(), 3):
+		if points[indices[j]].x + points[indices[j+1]].x + points[indices[j+2]].x < 0.0:
+			outside.append_array(indices.slice(j, j+3))
+	arr[Mesh.ARRAY_INDEX] = outside
+	var handle := ArrayMesh.new()
+	handle.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	ear.mesh = handle
 	for y in [0.023, 0.071]:
-		_block(cup, Vector3(-0.046, y, 0), Vector3(0.009, 0.011, 0.016), 0.66, "china")
+		_block(cup, Vector3(-0.0475, y, 0), Vector3(0.007, 0.012, 0.016), 0.66, "china")
 	water = Node3D.new()
 	water.position = Vector3.UP * 0.0715
 	cup.add_child(water)
@@ -287,6 +301,17 @@ func _enamel() -> void:
 		r.visible = false
 
 
+func prepare_grip() -> void:
+	# Put the handle behind the cup so both palms can warm on the enamel.
+	cup.rotation.y = -PI * 0.5
+	_left = Node3D.new()
+	_left.name = "SupportingHand"
+	_left.scale.x = -1.0
+	_left.add_child(preload("res://src/player/hand_rig.gd").beside_cup(0.045))
+	add_child(_left)
+	_left.hide()
+
+
 func reach(seconds: float, still: bool) -> void:
 	var blend := 1.0 if still else smoothstep(0.0, 1.42, seconds)
 	focus_cup(blend)
@@ -297,6 +322,10 @@ func reach(seconds: float, still: bool) -> void:
 	cup.position = CUP + Vector3(0.015 * lift, 0.003 * lift, 0.013 * lift)
 	cup.position += Vector3(0.0013, 0.00065, 0.001) * tremor
 	hand.position = cup.position + Vector3(0.31, 0.025, 0.11) * (1.0 - blend)
+	if _left != null:
+		var support := 1.0 if still else smoothstep(0.21, 1.57, seconds)
+		_left.show()
+		_left.position = cup.position + Vector3.DOWN * 0.004 + Vector3(-0.36, 0.034, 0.21) * (1.0 - support)
 	water.rotation.z = 0.017 * tremor
 	for i in ripples.size():
 		var p := fposmod(seconds * 0.71 + i / 3.0, 1.0)

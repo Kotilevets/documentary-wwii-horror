@@ -150,6 +150,8 @@ func _play(walk: bool) -> void:
 			_check(table.intercept_solved and table._cup.visible,"message recorded")
 		if tick==47*hz:
 			table.take_cup()
+		if tick==49*hz:
+			_press(table,&"interact")
 		if photos and tick%2==0 and FRAMES.has(tick/2):
 			_save = FRAMES[tick/2]
 	print("WALK END " if walk else "TAKE END ",Engine.get_process_frames()-1)
@@ -254,7 +256,9 @@ func _routes() -> void:
 	_check(table._voice.position.y+table._voice.get_minimum_size().y<table._cup.position.y,
 			"longest report clears the cup")
 	table.take_cup()
-	_check(table.drinking and not table._slip.visible,"put down slip")
+	_check(table.dialogue!=null and not table._slip.visible,"put down slip")
+	_press(table,&"interact")
+	_check(table.drinking and table.dialogue==null,"skip to cup")
 	table.finish()
 	ep._open_table()
 	_check(ep._table.intercept_step==0 and ep._table.current()=="Trucks","fresh choices on replay")
