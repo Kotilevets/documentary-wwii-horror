@@ -452,15 +452,18 @@ func _scouting(in_yard: bool) -> void:
 			looking = detail
 	# Optional clues appear only during an actual observation. They never
 	# enter the commander's list of outstanding orders.
-	for id in ["Radio", "Seven"]:
+	for id in ["Radio", "Seven", "Dispatch"]:
 		var extra := level.get_node_or_null(id) as GazeTarget
 		if extra and extra.active and extra.looking and not extra.done:
 			looking = extra
 			break
 	var title := "Осмотрите гарнизон   ·   %d из %d" % [orders.size() - left.size(), orders.size()]
 	if looking:
+		var focus := str(names.get(str(looking.name), "деталь"))
+		if looking.name == &"Dispatch" and level.get("saw_courier"):
+			focus = "передача сумки"
 		_say(title, "Продолжайте смотреть   ·   %s   ·   %d %%" % [
-				names.get(str(looking.name), "деталь"), int(100 * looking.held / looking.dwell)])
+				focus, int(100 * looking.held / looking.dwell)])
 		return
 	var gate := (level.get_node("ExitZone") as Node3D).global_position
 	if left.is_empty():

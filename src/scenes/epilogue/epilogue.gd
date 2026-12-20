@@ -140,7 +140,7 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 	var key := "+".join(seen)
 	if reports.has(key):
 		text[0] = reports[key]
-	# These two details belong to the same account, even with no map pieces.
+	# The boy can describe the handoff even if he saw none of the map sites.
 	var extra := Report.extra_line(source.get("table", {}), scouted)
 	if not extra.is_empty():
 		text[0] = extra if seen.is_empty() else str(text[0]) + "\n" + extra
@@ -318,6 +318,11 @@ func _set_line(text: String, index: int) -> void:
 	# author's dedication or archive help as a character's memory.
 	_fiction_note.visible = index < lines.size() and text != data.get("empty_archive", "") \
 			and text != data.get("past_archive", "")
+	# Give a long report room for both spoken memories at the usual type size.
+	var half_width := 720.0 if index == 0 and text.count("\n") >= 2 else 600.0
+	_line.offset_left = -half_width
+	_line.offset_right = half_width
+	_fiction_note.size.x = 2.0 * half_width
 	_line.text = text
 	_line.modulate.a = 0.0
 
@@ -327,9 +332,7 @@ func _build() -> void:
 	_line = MenuStyle.label("", 34, MenuStyle.BRIGHT)
 	add_child(_line)
 	_line.set_anchors_preset(Control.PRESET_CENTER)
-	_line.offset_left = -600
 	_line.offset_top = -100
-	_line.offset_right = 600
 	_line.offset_bottom = 100
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -337,7 +340,6 @@ func _build() -> void:
 	_line.modulate.a = 0.0
 	_fiction_note = MenuStyle.label(str(data.get("fiction_note", "")), 22)
 	_fiction_note.position = Vector2(0, -38)
-	_fiction_note.size.x = 1200
 	_fiction_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_line.add_child(_fiction_note)
 	_summary = VBoxContainer.new()

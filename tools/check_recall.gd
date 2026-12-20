@@ -52,7 +52,7 @@ func _texts() -> Array[String]:
 	return result
 
 
-func _fits() -> bool:
+func _fits(rows: int) -> bool:
 	var edge := 200.0
 	var lines := 0
 	for label: Label in PauseMenu._recall._content.get_children():
@@ -62,7 +62,7 @@ func _fits() -> bool:
 			return false
 		edge = label.position.y + label.get_minimum_size().y + 3.0
 		lines += 1
-	return lines==10 and edge<756.0
+	return lines == 2 * rows and edge < 756.0
 
 
 func _run() -> void:
@@ -81,7 +81,7 @@ func _run() -> void:
 			"before departure all three tasks remain and the spoken briefing can be recalled")
 	var notes: Dictionary = level.get("briefing").observations
 	_check(not _texts().has(notes.Trucks) and not _texts().has(notes.Drums) and not _texts().has(notes.GunNest)
-			and not _texts().has(notes.Radio) and not _texts().has(notes.Seven),
+			and not _texts().has(notes.Radio) and not _texts().has(notes.Seven) and not _texts().has(notes.Dispatch),
 			"the bare mission never gives the report away")
 	PauseMenu._recall._back.pressed.emit()
 	_check(PauseMenu._recall_button.has_focus() and get_tree().paused, "return leaves pause in control")
@@ -196,12 +196,59 @@ func _run() -> void:
 	PauseMenu.open()
 	PauseMenu._recall_button.pressed.emit()
 	await get_tree().process_frame
-	_check(_texts().has(notes.Radio) and _texts().has(notes.Seven) and _fits()
+	_check(_texts().has(notes.Radio) and _texts().has(notes.Seven) and _fits(5)
 			and level._end_card_text().contains("3 из 3"), "five clear rows, three orders")
+	PauseMenu.close()
+	var dispatch := level.get_node("Dispatch") as GazeTarget
+	var bag: String = level.get("briefing").scout_names.Dispatch
+	after.erase("heard_seven")
+	after.scouted = []
+	level._apply_story_state(after)
+	dispatch.active = true
+	guide._scouting(false)
+	_check(not guide._detail.contains(bag), "no clue before watching the messenger")
+	dispatch.looking = true
+	dispatch.held = dispatch.dwell * 0.5
+	guide._scouting(false)
+	_check(guide._detail.contains(bag) and guide._detail.contains("50 %")
+			and not guide._detail.contains("передача"), "the first glance reveals only the bag")
+	level.saw_courier = true
+	dispatch.active = false
+	guide._scouting(false)
+	_check(not guide._detail.contains("передача") and not guide._detail.contains(bag),
+			"no early handoff prompt outside the observation")
+	PauseMenu.open()
+	PauseMenu._recall_button.pressed.emit()
+	_check(not _texts().has(notes.Dispatch) and not level._story_state().scouted.has("Dispatch"),
+			"a glimpse of the runner does not identify the recipient")
+	PauseMenu.close()
+	dispatch.active = true
+	dispatch.looking = true
+	dispatch.held = dispatch.dwell * 0.75
+	guide._scouting(false)
+	_check(guide._heading.contains("0 из 3") and guide._detail.contains("передача сумки")
+			and guide._detail.contains("75 %"), "second glance has its own progress")
+	after.scouted = ["Dispatch", "Dispatch"]
+	level._apply_story_state(GameState._clean_story(after, []))
+	PauseMenu.open()
+	PauseMenu._recall_button.pressed.emit()
+	_check(_texts().count(notes.Dispatch) == 1 and not _texts().has(notes.Seven)
+			and not _texts().has(notes.Radio) and dispatch.done and not level.heard_seven
+			and level._end_card_text().contains("0 из 3"), "the handoff alone is a separate observation")
+	PauseMenu.close()
+	after.heard_seven = true
+	after.scouted = ["Dispatch", "Trucks", "Seven", "GunNest", "Radio", "Drums"]
+	level._apply_story_state(after)
+	PauseMenu.open()
+	PauseMenu._recall_button.pressed.emit()
+	await get_tree().process_frame
+	_check(_texts().has(notes.Radio) and _texts().has(notes.Seven) and _texts().has(notes.Dispatch)
+			and _fits(6) and level._end_card_text().contains("3 из 3"), "six clear rows, three orders")
 	PauseMenu.close()
 	after["pass"] = ""
 	level._apply_story_state(after)
-	_check(level.scouted.is_empty() and not level.radio.done and not seven.done and not level.heard_seven,
+	_check(level.scouted.is_empty() and not level.radio.done and not seven.done and not level.heard_seven
+			and not dispatch.done and not level.saw_courier,
 			"missing pass cannot unlock optional observations")
 	level.queue_free()
 	await get_tree().process_frame

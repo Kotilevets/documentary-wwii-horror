@@ -49,6 +49,9 @@ var scouted: Array[String] = []
 var radio := GazeTarget.new()
 var seven := GazeTarget.new()
 var heard_seven := false
+var dispatch := GazeTarget.new()
+var saw_courier := false
+var receiving := false
 var interview_note := ""
 var briefing: Dictionary = {}
 var pass_data: Dictionary = {}
@@ -66,6 +69,13 @@ func _start_story(full: bool) -> void:
 	seven.max_distance = 15.0
 	add_child(seven)
 	seven.fixed.connect(_on_scouted)
+	dispatch.name = "Dispatch"
+	dispatch.active = false
+	dispatch.radius = 0.39
+	dispatch.dwell = 0.85
+	dispatch.max_distance = 14.0
+	add_child(dispatch)
+	dispatch.fixed.connect(_on_scouted)
 	var life := preload("res://src/rendering/garrison_life.gd").new()
 	life.name = "GarrisonLife"
 	add_child(life)
@@ -200,12 +210,28 @@ func on_north_message() -> void:
 func _on_scouted(t: GazeTarget) -> void:
 	if t==seven and not heard_seven:
 		return
+	if t == dispatch:
+		if stage != Stage.GARRISON or not dispatch.active or _ending:
+			return
+		dispatch.active = false
+		dispatch.held = 0.0
+		dispatch.looking = false
+		if not receiving:
+			saw_courier = true
+			dispatch.done = false
+			_say(str(briefing.get("courier_seen","")),3.2)
+			return
+		if not saw_courier:
+			dispatch.done = false
+			return
 	if stage == Stage.GARRISON and not scouted.has(t.name):
 		scouted.append(t.name)
 		if t == radio:
 			_say(str(briefing.get("radio_found","")),3.0)
 		elif t == seven:
 			_say(str(briefing.get("seven_found","")),3.5)
+		elif t == dispatch:
+			_say(str(briefing.get("dispatch_found","")),3.5)
 		remember_place("Garrison")
 
 
@@ -214,6 +240,8 @@ func _physics_process(delta: float) -> void:
 	var staring := false
 	if stage == Stage.GARRISON:
 		staring = radio.active and not radio.done and radio.looking and radio.held>0.25
+		if dispatch.active and not dispatch.done and dispatch.looking and dispatch.held>0.25:
+			staring = true
 		if seven.active and not seven.done and seven.looking and seven.held>0.25:
 			staring = true
 		for t in scout_targets():
@@ -260,6 +288,7 @@ func _detain(suspicion: float, delay: float = 1.0) -> void:
 	stage = Stage.INTERROGATION
 	radio.active = false
 	seven.active = false
+	dispatch.active = false
 	_saved = {"suspicion": suspicion, "pass": chosen_pass}
 	for t in scout_targets():
 		t.active = false
@@ -393,9 +422,15 @@ func _apply_story_state(state: Dictionary) -> void:
 		if state.get("street_damage") == true:
 			get_node("GarrisonStreet").restore_damage()
 		for id in state.get("scouted", []):
-			if typeof(id) == TYPE_STRING and not scouted.has(id) and (id in ["Trucks", "Drums", "GunNest", "Radio"]
+			if typeof(id) == TYPE_STRING and not scouted.has(id) and (id in ["Trucks", "Drums", "GunNest", "Radio", "Dispatch"]
 					or (id=="Seven" and heard_seven)):
 				scouted.append(id)
+	dispatch.done = scouted.has("Dispatch")
+	saw_courier = dispatch.done
+	receiving = false
+	dispatch.held = 0.0
+	dispatch.active = false
+	dispatch.looking = false
 	seven.done = scouted.has("Seven")
 	seven.held = 0.0
 	seven.active = false
@@ -456,9 +491,13 @@ func _on_reached_forest() -> void:
 
 
 func _end_card_text() -> String:
-	var count := scouted.size() - int(scouted.has("Radio")) - int(scouted.has("Seven"))
+	var count := 0
+	for target in scout_targets():
+		count += int(scouted.has(target.name))
 	var line := str(briefing.get("scouted_line", "%d / %d")) % [count, scout_targets().size()]
-	if scouted.has("Seven"):
+	if scouted.has("Dispatch"):
+		line += "\n" + str(briefing.get("dispatch_found",""))
+	elif scouted.has("Seven"):
 		line += "\n" + str(briefing.get("seven_found",""))
 	elif scouted.has("Radio"):
 		line += "\n" + str(briefing.get("radio_found",""))

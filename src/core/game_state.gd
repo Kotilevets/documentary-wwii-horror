@@ -291,7 +291,7 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 		return {}
 	var documents := VILLAGE_FINDS + [ROAD_FIND]
 	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, TOY_SEEN, CROSSROADS_SEEN],
-			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven"]}
+			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven", "Dispatch"]}
 	var result := {}
 	for field in allowed:
 		var values: Variant = raw.get(field)

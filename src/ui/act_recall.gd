@@ -91,7 +91,7 @@ func _heading(title: String, context: String) -> void:
 
 func _remembered_rows() -> Array:
 	var rows := TARGETS.duplicate()
-	for id in ["Radio", "Seven"]:
+	for id in ["Radio", "Seven", "Dispatch"]:
 		if _known.has(id):
 			rows.append(id)
 	return rows
@@ -101,7 +101,8 @@ func _row_step(count: int) -> int:
 	match count:
 		3: return 164
 		4: return 129
-		_: return 100
+		5: return 100
+		_: return 84
 
 
 func _briefing(data: Dictionary, released: bool) -> void:
@@ -115,14 +116,18 @@ func _briefing(data: Dictionary, released: bool) -> void:
 	var observations: Dictionary = data.get("observations", {})
 	var rows := _remembered_rows()
 	var step := _row_step(rows.size())
+	var compact := rows.size() == 6
 	for i in rows.size():
 		var seen := _known.has(rows[i])
 		var label := str(names.get(rows[i], ""))
-		_text(label.left(1).to_upper() + label.substr(1), 1110, 248 + step * i, 362, 27, PAPER if seen else MUTED)
+		var top := (238 if compact else 248) + step * i
+		_text(label.left(1).to_upper() + label.substr(1), 1110, top, 362, 26 if compact else 27,
+				PAPER if seen else MUTED)
 		var status := "Не разглядел" if released else "Пока не разглядел"
 		if seen:
 			status = str(observations.get(rows[i], "Запомнил"))
-		_text(status, 1110, 294 + step * i, 360, 24, MUTED if seen else QUIET)
+		_text(status, 1110, top + (39 if compact else 46), 360, 23 if compact else 24,
+				MUTED if seen else QUIET)
 
 
 func _conversation(rows: Array[Dictionary]) -> void:
@@ -151,7 +156,7 @@ func _draw() -> void:
 	var rows := _remembered_rows()
 	var step := _row_step(rows.size())
 	for i in rows.size():
-		var pos := Vector2(980, 286 + step * i)
+		var pos := Vector2(980, (274 if rows.size() == 6 else 286) + step * i)
 		draw_set_transform(pos)
 		_silhouette(rows[i], PAPER if _known.has(rows[i]) else Color("737674"))
 		draw_set_transform(Vector2.ZERO)
@@ -201,3 +206,12 @@ func _silhouette(id: String, paint: Color) -> void:
 			draw_rect(Rect2(34, -9, 32, 27), INK)
 			draw_polyline(PackedVector2Array([Vector2(42, -4), Vector2(57, -4),
 					Vector2(47, 13)]), paint, 4.0, true)
+		"Dispatch":
+			draw_rect(Rect2(32, -31, 36, 16), paint, false, 5.0)
+			draw_rect(Rect2(8, -20, 84, 49), paint)
+			draw_polyline(PackedVector2Array([Vector2(7, -9), Vector2(50, 5),
+					Vector2(93, -9)]), INK, 4.0, true)
+			for x in [23, 77]:
+				draw_line(Vector2(x, -20), Vector2(x, 29), INK, 4.0)
+			draw_circle(Vector2(50, 6), 13, INK)
+			draw_circle(Vector2(50, 6), 8, paint)

@@ -115,9 +115,14 @@ func current() -> String:
 
 
 static func extra_line(words: Dictionary, seen: Array) -> String:
+	var account := PackedStringArray()
 	if seen.has("Seven"):
-		return str(words.get("radio_seven" if seen.has("Radio") else "seven", ""))
-	return str(words.get("radio", "")) if seen.has("Radio") else ""
+		account.append(str(words.get("radio_seven" if seen.has("Radio") else "seven", "")))
+	elif seen.has("Radio"):
+		account.append(str(words.get("radio", "")))
+	if seen.has("Dispatch"):
+		account.append(str(words.get("dispatch", "")))
+	return "\n".join(account).strip_edges()
 
 
 func _next() -> void:
@@ -133,6 +138,9 @@ func _next() -> void:
 		var extra := extra_line(copy, observations)
 		if not extra.is_empty():
 			_voice.text = extra
+			# The second memory can use the space vacated by the piece name.
+			if extra.contains("\n"):
+				_voice.position.y = _subject.position.y - 44.0
 		_subject.hide()
 		_help.hide()
 		_cup.grab_focus()
@@ -285,6 +293,7 @@ func take_cup() -> void:
 	_lead.hide()
 	_cup.hide()
 	_help.hide()
+	_voice.position.y = 509
 	_voice.text = copy.quiet
 	_voice.modulate.a = 0.0
 	MenuStyle.set_text(_skip, copy.next)

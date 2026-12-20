@@ -8,6 +8,7 @@ const Papers := preload("res://src/rendering/gate_papers.gd")
 const Vapour := preload("res://src/rendering/garrison_vapour.gd")
 const FINISH := 35.4
 var truck := Truck.new()
+var delivery := preload("res://src/rendering/dispatch.gd").new()
 var bar := Barrier.new()
 var papers := Papers.new()
 var sounds := preload("res://src/rendering/north_audio.gd").new()
@@ -38,11 +39,15 @@ func build(level: LevelBase, guard: Runner) -> void:
 	exhaust.position = Vector3(-0.55,0.44,2.73)
 	Runner.Studies.contact(truck,"SevenShade",Vector3.ZERO,Vector2(2.42,6.12))
 	add_child(sounds)
+	delivery.name = "CourierDetail"
+	add_child(delivery)
+	delivery.build(level,truck)
 	reset()
 
 
 func silence() -> void:
 	sounds.silence()
+	delivery.silence()
 	_guard._head.set_instance_shader_parameter(&"joint",Vector4.ZERO)
 
 
@@ -64,6 +69,7 @@ func reset() -> void:
 	_warned = false
 	bar.reset()
 	papers.reset()
+	delivery.reset()
 	truck.drive(0,false)
 	truck.hide()
 	hide()
@@ -116,6 +122,7 @@ func advance(dt: float, ear: Vector3, alert: float, clear: bool) -> bool:
 		started = true
 		truck.show()
 	if clock>=FINISH:
+		delivery.advance(dt,ear)
 		_observe(ear)
 		return false
 	var old := clock

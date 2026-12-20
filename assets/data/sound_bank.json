@@ -876,6 +876,36 @@
     "fixed_pitch": true,
     "source_hint": "Часовой северных ворот, «Weiter!». Локальный синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "dispatch_report": {
+    "files": [
+      "res://assets/audio/sfx/dispatch_report.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -3,
+    "max_distance": 16,
+    "fixed_pitch": true,
+    "source_hint": "У комендатуры, «Für den Kommandanten.». Локальный синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "dispatch_seal": {
+    "files": [
+      "res://assets/audio/sfx/dispatch_seal.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -3,
+    "max_distance": 16,
+    "fixed_pitch": true,
+    "source_hint": "У комендатуры, «Das Siegel ist unversehrt.». Локальный синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "dispatch_dismiss": {
+    "files": [
+      "res://assets/audio/sfx/dispatch_dismiss.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -4,
+    "max_distance": 19,
+    "fixed_pitch": true,
+    "source_hint": "У комендатуры, «Abtreten!». Локальный синтез для проекта, см. ASSETS_AND_REFS."
+  },
   "wind": {
     "files": [
       "res://assets/audio/sfx/wind_01.ogg"

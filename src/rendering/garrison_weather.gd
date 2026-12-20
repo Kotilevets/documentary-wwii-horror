@@ -69,6 +69,8 @@ func build(field: Node3D, road: ShaderMaterial) -> void:
 	steps.patrol.register(detail.receipt.clerk)
 	steps.patrol.register(detail.post.man)
 	var life := level.get_node("GarrisonLife")
+	steps.patrol.register(life.north.delivery.man)
+	steps.patrol.register(life.north.delivery.officer)
 	for man in life.runners + life.mess.men + life.relief.men:
 		steps.patrol.register(man)
 
