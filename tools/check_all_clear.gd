@@ -56,6 +56,11 @@ func _run() -> void:
 	for man in life.runners:
 		last.append(man.position)
 		_check(not man.is_in_group("enemies") and man.gait._patrol != null, "supply detail, fitted human gait")
+		var ordinary := true
+		for root: Node in [man.get_node("Visual"),man.gear]:
+			for part in root.find_children("*","GeometryInstance3D",true,false):
+				ordinary = ordinary and part.get_instance_shader_parameter(&"grotesque") == 0.0
+		_check(ordinary, "panic cannot pull the uniform or kit away from its owner")
 	Sfx.played.connect(_monitor)
 	Stealth.noise_emitted.connect(_noise)
 	life.rooms[0].advance(4.23, Vector3(-3.9,0,-51))

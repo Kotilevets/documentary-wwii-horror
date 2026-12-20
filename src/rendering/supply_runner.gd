@@ -54,6 +54,11 @@ func _ready() -> void:
 	gear = Gear.new()
 	add_child(gear)
 	gear.bind(model, Enemy.Kind.SOLDIER)
+	# Only hostile figures take the fear form. Without an explicit opt-out,
+	# the shared uniforms would stretch from the world origin during panic.
+	for part in model.find_children("*","GeometryInstance3D",true,false):
+		part.set_instance_shader_parameter(&"grotesque", 0.0)
+	gear.distortion(position, 0.0, 0.0)
 	Studies.contact(self, "BootShadow", Vector3.ZERO, Vector2(0.61,0.5), 0.0)
 	reset()
 
