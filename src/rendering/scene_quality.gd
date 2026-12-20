@@ -35,6 +35,11 @@ func _ready() -> void:
 		# Its range follows the two other visual-only depot fills.
 		_bounce(Vector3(11.62, 2.26, -79.24), Color(1.0,0.96,0.90), 0.79, 3.93)
 		_lights.back().name = "CookLamp"
+		# Reflected sky at the open barrier, separate from stealth lights.
+		_bounce(Vector3(0,3.05,-47.34),Color(0.90,0.94,1.0),0.89,5.6)
+		_lights.back().name = "GateFill"
+		_bounce(Vector3(-4.18,2.38,-50.89),Color(1.0,0.96,0.90),0.84,4.27)
+		_lights.back().name = "DoorFill"
 	GameState.settings_changed.connect(_refresh)
 	_refresh()
 
@@ -106,4 +111,4 @@ func _refresh() -> void:
 		_moon.directional_shadow_max_distance = [32.0, 65.0, 96.0][quality]
 		_moon.shadow_blur = [1.0, 1.1, 1.35][quality]
 	for glow in _lights:
-		glow.visible = quality != 0 and (glow.name != &"CookLamp" or dressed)
+		glow.visible = quality != 0 and (glow.name not in [&"CookLamp",&"GateFill",&"DoorFill"] or dressed)

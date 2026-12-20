@@ -104,10 +104,7 @@ func advance(man: Enemy, delta: float) -> void:
 			if _crossed(0.31, delta):
 				_sound = Sfx.play_at("patrol_gloves", man.global_position + Vector3.UP * 1.29, 1.0, man)
 		&"check":
-			check.x = _pulse(0.24, 1.15, 2.55, 3.38)
-			check.y = _pulse(1.01, 1.59, 1.85, 2.55)
-			look = Vector3(-0.13 + 0.56 * _pulse(0.92, 1.89, 2.24, 2.85),
-					-0.47, _pulse(0.01, 0.73, 2.52, 3.14))
+			inspect_rifle(age)
 			cloth = _crossed(0.32, delta) or _crossed(2.62, delta)
 		&"yawn":
 			mouth = _pulse(0.26, 1.43, 2.07, 2.99)
@@ -121,6 +118,15 @@ func advance(man: Enemy, delta: float) -> void:
 			_talk(man, delta, quiet)
 	if cloth:
 		_sound = Sfx.play_at("kit_rustle", man.global_position + Vector3.UP * 1.3, 0.51, man)
+
+
+## The living post uses the idle timer, the relief column its own clock.
+func inspect_rifle(t: float) -> void:
+	age = t
+	check.x = _pulse(0.24, 1.15, 2.55, 3.38)
+	check.y = _pulse(1.01, 1.59, 1.85, 2.55)
+	look = Vector3(-0.13 + 0.56 * _pulse(0.92, 1.89, 2.24, 2.85),
+			-0.47, _pulse(0.01, 0.73, 2.52, 3.14))
 
 
 func _talk(man: Enemy, delta: float, quiet: bool) -> void:

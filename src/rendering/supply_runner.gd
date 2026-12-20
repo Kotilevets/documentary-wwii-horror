@@ -31,36 +31,41 @@ func _init(index: int) -> void:
 
 
 func _ready() -> void:
+	_fit(Enemy.Kind.SOLDIER, March.new())
+	var skin := _head.material_override.duplicate() as ShaderMaterial
+	skin.set_shader_parameter(&"physique", Vector4(5,-3,1,1) if _index == 0 else Vector4(-4,5,0,3))
+	skin.set_shader_parameter(&"grooming", Vector4(34,0.72,1,-1) if _index == 0 else Vector4(24,0.17,0,2))
+	_head.material_override = skin
+	reset()
+
+
+func _fit(role: Enemy.Kind, stride: March) -> void:
 	# Strip the uninitialised template off-tree. No enemy registration,
-	# collision, perception connection or weapon on the supply detail.
+	# collision, perception connection or weapon on the template.
 	var body := Uniform.instantiate()
 	var model := body.get_node("Visual") as Node3D
 	body.remove_child(model)
 	body.free()
 	add_child(model)
-	for part in ["Armband", "Cap", "Gorget", "PlasterMask"]:
+	for part in ["Armband", "Cap", "PlasterMask"]:
 		model.get_node(part).hide()
-	Tailor.fit(model, Enemy.Kind.SOLDIER, true)
+	model.get_node("Gorget").visible = role == Enemy.Kind.FELDGENDARM
+	Tailor.fit(model, role, true)
 	_head = model.get_node("Head") as MeshInstance3D
 	_blink = 1.05 + _index
-	var skin := _head.material_override.duplicate() as ShaderMaterial
-	skin.set_shader_parameter(&"physique", Vector4(5,-3,1,1) if _index == 0 else Vector4(-4,5,0,3))
-	skin.set_shader_parameter(&"grooming", Vector4(34,0.72,1,-1) if _index == 0 else Vector4(24,0.17,0,2))
-	_head.material_override = skin
-	gait = March.new()
+	gait = stride
 	add_child(gait)
 	gait.set_physics_process(false)
 	gait.setup(self, model, Gait.Body.HUMAN, 1.36, 3.48)
 	gear = Gear.new()
 	add_child(gear)
-	gear.bind(model, Enemy.Kind.SOLDIER)
+	gear.bind(model, role)
 	# Only hostile figures take the fear form. Without an explicit opt-out,
 	# the shared uniforms would stretch from the world origin during panic.
 	for part in model.find_children("*","GeometryInstance3D",true,false):
 		part.set_instance_shader_parameter(&"grotesque", 0.0)
 	gear.distortion(position, 0.0, 0.0)
 	Studies.contact(self, "BootShadow", Vector3.ZERO, Vector2(0.61,0.5), 0.0)
-	reset()
 
 
 func reset() -> void:

@@ -8,6 +8,7 @@ var _delay := [7.4, 12.6, 1.85, 0.95, 2.46]
 var _turn := [0, 2, 1, 0, 2]
 var _pause := 1.12
 var _exchange := 0
+var relieving := false
 const RAIN := [&"collar", &"wipe", &"shake"]
 var _next_rain := [0,1,2,1,0]
 var _rain_delay := [0.61,2.77,0.83,1.76,1.35]
@@ -38,7 +39,7 @@ func sample(level: LevelBase, running: bool, dt: float) -> void:
 		clear()
 		return
 	var pos := boy.global_position
-	if stage == "GARRISON" and not Sfx.has_local_voice("de_speech"):
+	if stage == "GARRISON" and not relieving and not Sfx.has_local_voice("de_speech"):
 		_exchange_at_gate(pos, dt)
 	var quiet := GameState.flag("reduce_motion")
 	var weather := level.get_node_or_null("FieldScenery/GarrisonWeather")
@@ -47,6 +48,8 @@ func sample(level: LevelBase, running: bool, dt: float) -> void:
 	for i in _guards.size():
 		var man := _guards[i]
 		var idle := man.gait.idle
+		if relieving and i < 2:
+			continue
 		if idle.action == &"talk":
 			continue
 		if (idle.action in RAIN and not GameState.flag("scenery")) or quiet or not _available(man, pos, 16.0):

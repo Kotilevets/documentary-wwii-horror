@@ -64,7 +64,7 @@ func build(field: Node3D, road: ShaderMaterial) -> void:
 	for man in detail.men:
 		steps.patrol.register(man)
 	var life := level.get_node("GarrisonLife")
-	for man in life.runners + life.mess.men:
+	for man in life.runners + life.mess.men + life.relief.men:
 		steps.patrol.register(man)
 
 

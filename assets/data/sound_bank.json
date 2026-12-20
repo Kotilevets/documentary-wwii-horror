@@ -726,6 +726,46 @@
     "fixed_pitch": true,
     "source_hint": "Черновой синтез для проекта. У шлагбаума, ответ о холоде. См. ASSETS_AND_REFS."
   },
+  "relief_report1": {
+    "files": [
+      "res://assets/audio/sfx/relief_report1.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -5.5,
+    "max_distance": 14,
+    "fixed_pitch": true,
+    "source_hint": "Черновой синтез для проекта. Смена караула, «Alles ruhig.». См. ASSETS_AND_REFS."
+  },
+  "relief_reply1": {
+    "files": [
+      "res://assets/audio/sfx/relief_reply1.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -5.5,
+    "max_distance": 14,
+    "fixed_pitch": true,
+    "source_hint": "Черновой синтез для проекта. Смена караула, «Ich übernehme.». См. ASSETS_AND_REFS."
+  },
+  "relief_report2": {
+    "files": [
+      "res://assets/audio/sfx/relief_report2.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -5.5,
+    "max_distance": 14,
+    "fixed_pitch": true,
+    "source_hint": "Черновой синтез для проекта. Смена караула, «Nichts zu melden.». См. ASSETS_AND_REFS."
+  },
+  "relief_reply2": {
+    "files": [
+      "res://assets/audio/sfx/relief_reply2.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -5.5,
+    "max_distance": 14,
+    "fixed_pitch": true,
+    "source_hint": "Черновой синтез для проекта. Смена караула, «Du bist abgelöst.». См. ASSETS_AND_REFS."
+  },
   "step_puddle": {
     "files": [
       "res://assets/audio/sfx/puddle_01.ogg",

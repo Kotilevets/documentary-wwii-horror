@@ -98,6 +98,22 @@ func advance(dt: float, ear: Vector3) -> void:
 	_hinge_sound(before)
 
 
+# The barracks door normally opens only a crack for a passer-by.
+# Keep the entire threshold free until the trailing rifle has cleared it.
+func depart(t: float) -> void:
+	var before := aperture
+	elapsed = 0.0
+	_alerting = false
+	aperture = smoothstep(2.42,3.54,t)*(1.0-smoothstep(6.48,7.44,t))
+	hinge.rotation.y = 1.65*aperture
+	pool.visible = aperture>0.035
+	pool.scale.x = maxf(0.001,aperture*1.10)
+	pool.position.x = -0.404+0.355*pool.scale.x
+	hall.set_instance_shader_parameter(&"figure",Vector4(-1.5,0,0,0))
+	pane.set_instance_shader_parameter(&"figure",_window(t))
+	_hinge_sound(before)
+
+
 func _hinge_sound(before: float) -> void:
 	if before <= 0.001 and aperture > 0.001:
 		_sound = Sfx.play_at("door_creak", global_position + Vector3.UP, 0.32, self)
@@ -143,14 +159,15 @@ func _lamp(level: float, drop: float) -> void:
 
 ## Street time in seconds. Keep elapsed at its pre-shot value so an
 ## occupied doorway or a raised cup can finish its motion from that pose.
-func alert(age: float) -> void:
+func alert(age: float, hold_open := false) -> void:
 	_alerting = true
 	var speed := 1.39 if _short else 1.0
 	var start := elapsed * speed
 	var shot := 0.76 if _short else 0.93
 	var before := aperture
-	_door(start + minf(age, shot) * speed, smoothstep(shot, shot + 0.54, age))
-	_hinge_sound(before)
+	if not hold_open:
+		_door(start + minf(age, shot) * speed, smoothstep(shot, shot + 0.54, age))
+		_hinge_sound(before)
 
 	# The closer occupant ducks at the first shot. In the south house
 	# he lowers his cup and listens until the burst sends him down.

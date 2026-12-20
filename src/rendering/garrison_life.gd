@@ -4,6 +4,7 @@ extends Node3D
 const Room := preload("res://src/rendering/quarters.gd")
 const Wagon := preload("res://src/rendering/field_kitchen.gd")
 const Mess := preload("res://src/rendering/mess_queue.gd")
+const Relief := preload("res://src/rendering/guard_relief.gd")
 const Truck := preload("res://src/rendering/field_lorry.gd")
 const Vapour := preload("res://src/rendering/garrison_vapour.gd")
 const Wear := preload("res://src/rendering/road_wear.gd")
@@ -22,6 +23,7 @@ var runners: Array[Runner] = []
 var _responding := false
 var kitchen: Wagon
 var mess: Mess
+var relief: Relief
 var lorry: Truck
 var trail: Vapour
 var motor: AudioStreamPlayer3D
@@ -56,6 +58,10 @@ func _build() -> void:
 		rooms.append(house)
 		_column(self, Vapour.Kind.HEARTH, Vector3(-10.12, 4.86, z + 1.27))
 	_column(self, Vapour.Kind.HEARTH, Vector3(7.62, 4.86, -50.73))
+	relief = Relief.new()
+	relief.name = "Relief"
+	add_child(relief)
+	relief.build(_level, rooms[0])
 	kitchen = Wagon.new()
 	kitchen.name = "FieldKitchen"
 	kitchen.position = Vector3(12.61, 0, -81.01)
@@ -163,6 +169,7 @@ func refresh() -> void:
 			for man in runners:
 				man.reset()
 			mess.reset()
+			relief.reset()
 			kitchen.pose(0.0)
 			lorry.hide()
 	set_process(visible)
@@ -177,6 +184,7 @@ static func _release(player: AudioStreamPlayer3D) -> void:
 func silence() -> void:
 	if _built:
 		mess.silence()
+		relief.silence()
 	_release(motor)
 	_release(bubbling)
 	motor = null
@@ -211,8 +219,11 @@ func _process(dt: float) -> void:
 		rear.visible = stage == "GARRISON"
 		if not rear.visible:
 			_stand_down()
-	if not rear.visible and mess.visible:
-		mess.reset()
+	if not rear.visible:
+		if mess.visible:
+			mess.reset()
+		if relief.started:
+			relief.reset()
 	var boy := _level.player
 	if stage not in ["GARRISON", "RELEASED"] or Perception.is_suppressed() or not _level.echo_allowed() \
 			or not boy.is_physics_processing() or boy.is_input_locked():
@@ -239,10 +250,11 @@ func advance(dt: float, ear: Vector3) -> void:
 			if plume.visible and ear.distance_squared_to(plume.global_position) < 50.0*50.0:
 				plume.pose(seconds)
 		var age: float = _street.alert_time()
+		relief.advance(dt,ear,age)
 		if age >= 0.0:
 			_responding = true
 			for room in rooms:
-				room.alert(age)
+				room.alert(age,room == rooms[0] and relief.owns_door() and relief.clock >= 3.5)
 			for man in runners:
 				man.follow(age, dt)
 		else:
@@ -252,7 +264,8 @@ func advance(dt: float, ear: Vector3) -> void:
 					if man.position.distance_squared_to(ear) < 32.0 * 32.0:
 						man.on_duty(dt)
 			for room in rooms:
-				room.advance(dt, ear)
+				if room != rooms[0] or not relief.owns_door():
+					room.advance(dt, ear)
 		if ear.distance_squared_to(kitchen.global_position) < 32.0*32.0:
 			kitchen.pose(seconds)
 			if _level.guide_stage() == "GARRISON" and not _level._ending:
