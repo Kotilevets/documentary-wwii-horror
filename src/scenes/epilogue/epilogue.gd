@@ -318,8 +318,11 @@ func _set_line(text: String, index: int) -> void:
 	# author's dedication or archive help as a character's memory.
 	_fiction_note.visible = index < lines.size() and text != data.get("empty_archive", "") \
 			and text != data.get("past_archive", "")
-	# Give a long report room for both spoken memories at the usual type size.
+	# The fullest report includes three memories in addition to the orders.
+	_line.add_theme_font_size_override("font_size", 27 if index == 0 and text.count("\n") >= 3 else 34)
 	var half_width := 720.0 if index == 0 and text.count("\n") >= 2 else 600.0
+	if index == 0 and text.count("\n") >= 3:
+		half_width = 786.0
 	_line.offset_left = -half_width
 	_line.offset_right = half_width
 	_fiction_note.size.x = 2.0 * half_width

@@ -14,6 +14,10 @@ var _time := 0.0
 var _save := ""
 
 
+func _test_name() -> String:
+	return "SEALED"
+
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	_offscreen = args.has("--offscreen")
@@ -34,7 +38,7 @@ func _run() -> void:
 		while Time.get_ticks_msec() < stop:
 			OS.delay_msec(10)
 			await get_tree().process_frame
-	print("SEALED WALK failures " if walk else "SEALED failures ", failures)
+	print(_test_name(), " WALK failures " if walk else " failures ", failures)
 	get_tree().quit(1 if failures else 0)
 
 

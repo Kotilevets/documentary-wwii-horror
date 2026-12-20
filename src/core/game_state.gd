@@ -291,12 +291,26 @@ static func interview_id(value: Variant, scouted: Array = []) -> String:
 
 ## Reject an incomplete record instead of inventing a different ending.
 ## Only small lists of known ids survive. Never load text from progress.json.
+## A waybill and the conclusion drawn from it occupy a single place in
+## memory. Only the release checkpoint may contain the result of reading it.
+static func released_order(story: Dictionary) -> String:
+	if story.get("stage") != "RELEASED":
+		return ""
+	var seen: Array = story.get("scouted", [])
+	if story.get("dispatch_delivered") != true and not seen.has("Dispatch"):
+		return ""
+	if seen.has("Route") and seen.has("Waybill"):
+		return ""
+	var expected := "Route" if story.get("heard_seven") == true else "Waybill"
+	return expected if seen.has(expected) else ""
+
+
 static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 	if not raw is Dictionary:
 		return {}
 	var documents := VILLAGE_FINDS + [ROAD_FIND]
 	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, TOY_SEEN, CROSSROADS_SEEN],
-			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven", "Dispatch"]}
+			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven", "Dispatch", "Waybill", "Route"]}
 	var result := {}
 	for field in allowed:
 		var values: Variant = raw.get(field)
@@ -308,6 +322,8 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 				return {}
 			ids.append(id)
 		result[field] = ids
+	if result.scouted.has("Waybill") and result.scouted.has("Route"):
+		return {}
 	for id in documents:
 		if result.album.has(id) and not found.has(id):
 			return {}
@@ -912,6 +928,13 @@ static func _clean_run(raw: Variant, dropped: Array) -> Dictionary:
 	if not _valid_place(act, cleaned, state):
 		dropped.append("run.place")
 		return {}
+	if state.scouted.has("Waybill") or state.scouted.has("Route"):
+		var order := released_order(state) if act == 2 else ""
+		state.scouted = state.scouted.filter(func(id: String) -> bool: return id not in ["Waybill", "Route"])
+		if not order.is_empty():
+			var passes := PassRules.load_data()
+			if PassRules.is_valid(PassRules.find(passes, state.get("pass", "")), passes):
+				state.scouted.append(order)
 	if act == 2 and state.stage == "RELEASED":
 		var note := interview_id(story.get("interview"), state.scouted)
 		if not note.is_empty():

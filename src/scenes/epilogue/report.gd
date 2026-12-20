@@ -3,6 +3,7 @@ extends Control
 signal closed
 
 const Table := preload("res://src/scenes/epilogue/report_table.gd")
+const Map := preload("res://src/scenes/epilogue/report_route.gd")
 const FRAME := Vector2(1920, 1080)
 const INK := Color(0.13, 0.11, 0.09)
 const PAPER := Color(0.99, 0.94, 0.82)
@@ -29,6 +30,8 @@ var _dragging := false
 var _still := false
 var _done := false
 var _seconds := 0.0
+var _route: Map
+var route_solved := false
 
 
 func _ready() -> void:
@@ -122,24 +125,60 @@ static func extra_line(words: Dictionary, seen: Array) -> String:
 		account.append(str(words.get("radio", "")))
 	if seen.has("Dispatch"):
 		account.append(str(words.get("dispatch", "")))
+	if seen.has("Route"):
+		account.append(str(words.get("route", "")))
+	elif seen.has("Waybill"):
+		account.append(str(words.get("waybill", "")))
 	return "\n".join(account).strip_edges()
+
+
+func route_pending() -> bool:
+	return not _done and not route_solved and remaining.is_empty() and observations.has("Route")
+
+
+func choose_route(id: String) -> bool:
+	if not route_pending() or not Map.SITES.has(id):
+		return false
+	_selected = id
+	_marks.queue_redraw()
+	if id != "Sawmill":
+		_route.sound(&"tap")
+		_voice.text = copy.order.hint
+		return false
+	route_solved = true
+	_route.depart(_still)
+	_lead.text = copy.order.confirm
+	_next()
+	return true
 
 
 func _next() -> void:
 	_dragging = false
 	_selected = ""
 	_marks.queue_redraw()
-	_cup.visible = remaining.is_empty()
+	_cup.visible = remaining.is_empty() and not route_pending()
 	_help.visible = GameState.flag("act1_hints")
 	var key := Controls.key_name(Controls.key_of("interact"))
 	var pad := not Input.get_connected_joypads().is_empty()
+	if route_pending():
+		_route = Map.new()
+		_table.add_child(_route)
+		_route.build(_table)
+		_lead.text = copy.order.ask
+		_subject.text = copy.order.heading
+		_voice.text = copy.order.memory
+		_help.text = copy.order.pick + "\n\n" + (copy.pad if pad else copy.keys % key)
+		return
 	if remaining.is_empty():
 		_voice.text = copy.empty if placed.is_empty() else copy.done
 		var extra := extra_line(copy, observations)
 		if not extra.is_empty():
 			_voice.text = extra
 			# The second memory can use the space vacated by the piece name.
-			if extra.contains("\n"):
+			if extra.count("\n") >= 2:
+				_voice.position.y = 352
+				_voice.add_theme_font_size_override("font_size", 25)
+			elif extra.contains("\n"):
 				_voice.position.y = _subject.position.y - 44.0
 		_subject.hide()
 		_help.hide()
@@ -157,6 +196,8 @@ func _next() -> void:
 
 
 func _sites() -> Array:
+	if route_pending():
+		return Map.SITES.keys()
 	return Table.SITES.keys().filter(func(id: String) -> bool: return not placed.has(id))
 
 
@@ -164,7 +205,31 @@ func _project(p: Vector3) -> Vector2:
 	return _table.camera.unproject_position(p)
 
 
+func _route_box(p: Vector2) -> Rect2:
+	return Rect2(p + Vector2(-97, -157), Vector2(194, 44))
+
+
+func _draw_route() -> void:
+	for id in Map.SITES:
+		var p := _project(Map.SITES[id])
+		var chosen: bool = id == ("Sawmill" if route_solved else _selected)
+		if chosen:
+			_marks.draw_arc(p, 85, 0, TAU, 80, INK, 4, true)
+			_marks.draw_arc(p, 79, 0, TAU, 80, PAPER, 3, true)
+		var box := _route_box(p)
+		_marks.draw_rect(box, PAPER if chosen else INK)
+		_marks.draw_string(ThemeDB.fallback_font, box.position + Vector2(0, 31),
+				copy.order[id], HORIZONTAL_ALIGNMENT_CENTER, 194, 25, INK if chosen else PAPER)
+	var gate := _project(Map.GATE)
+	_marks.draw_rect(Rect2(gate + Vector2(-139, 38), Vector2(278, 45)), INK)
+	_marks.draw_string(ThemeDB.fallback_font, gate + Vector2(-139, 69),
+			copy.order.from, HORIZONTAL_ALIGNMENT_CENTER, 278, 25, PAPER)
+
+
 func _draw_sites() -> void:
+	if _route != null and not drinking:
+		_draw_route()
+		return
 	if remaining.is_empty() or drinking:
 		return
 	for id in _sites():
@@ -209,6 +274,12 @@ func place(site: String) -> bool:
 
 
 func _hit(at: Vector2) -> String:
+	if route_pending():
+		for id in Map.SITES:
+			var p := _project(Map.SITES[id])
+			if at.distance_to(p) <= HIT or _route_box(p).has_point(at):
+				return id
+		return ""
 	for id in _sites():
 		if at.distance_to(_project(Table.SITES[id])) <= HIT:
 			return id
@@ -220,6 +291,13 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var point := ((event as InputEventMouse).position - _stage.position) / _stage.scale
 	var down: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+	if route_pending():
+		if event is InputEventMouseMotion:
+			_selected = _hit(point)
+			_marks.queue_redraw()
+		elif down:
+			choose_route(_hit(point))
+		return
 	if remaining.is_empty():
 		if down and point.distance_to(_project(Table.CUP)) < HIT:
 			take_cup()
@@ -260,7 +338,7 @@ func _input(event: InputEvent) -> void:
 		finish()
 		return
 	if back or forward:
-		if remaining.is_empty():
+		if remaining.is_empty() and not route_pending():
 			return
 		if _skip.has_focus():
 			_skip.release_focus()
@@ -273,6 +351,12 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
 		if drinking or (_skip.has_focus() and event.is_action_pressed("ui_accept")):
 			finish()
+		elif route_pending():
+			if _selected == "":
+				_selected = _sites()[0]
+				_marks.queue_redraw()
+			else:
+				choose_route(_selected)
 		elif remaining.is_empty():
 			take_cup()
 		elif _selected != "":
@@ -287,9 +371,11 @@ func _input(event: InputEvent) -> void:
 
 
 func take_cup() -> void:
-	if drinking or _done or not remaining.is_empty():
+	if drinking or _done or not remaining.is_empty() or route_pending():
 		return
 	drinking = true
+	_marks.queue_redraw()
+	_voice.add_theme_font_size_override("font_size", 30)
 	_lead.hide()
 	_cup.hide()
 	_help.hide()

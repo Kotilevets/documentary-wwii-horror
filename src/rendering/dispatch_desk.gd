@@ -7,7 +7,7 @@ const HANDLE := Vector3(-0.206,SLIDE+0.387,-0.191)
 const FLAP := Vector3(0,-0.092,0.053)
 const LIFT := -0.297
 const RECEIPT := Vector3(-0.444,0.773,-0.19)
-const MANIFEST := Vector3(-0.376,0.820,0.168)
+const MANIFEST := Vector3(-0.430,0.820,0.133)
 var valise := Node3D.new()
 var slip := Node3D.new()
 var docket := Node3D.new()
@@ -30,10 +30,11 @@ func _ready() -> void:
 	_type(slip,"Nr. 27",Vector3(-0.101,0.008,0.002),0.022)
 	_mount(docket,"Waybill",MANIFEST,-PI/2,-1.037)
 	maker._place(docket,"InterviewWaybill",Vector3.ZERO,10,maker.waybill)
-	_type(docket,"FAHRBEFEHL",Vector3(0,0.103,0.002),0.019)
-	_type(docket,"WAGEN  7",Vector3(0,0.057,0.002),0.029)
-	_type(docket,"NORDTOR",Vector3(0,0.022,0.002),0.020)
-	_type(docket,"27",Vector3(0.062,-0.085,0.002),0.016)
+	_type(docket,"FAHRBEFEHL 27",Vector3(0,0.104,0.002),0.016)
+	_type(docket,"WAGEN  7",Vector3(0,0.057,0.002),0.025)
+	_type(docket,"NORDTOR",Vector3(0,0.019,0.002),0.021)
+	_type(docket,"27",Vector3(-0.060,-0.047,0.002),0.016)
+	_type(docket,"SÄGEWERK",Vector3(0,-0.102,0.002),0.021)
 	for mesh in [get_node("InterviewSlide"),valise.get_node("InterviewValise"),
 			slip.get_node("InterviewReceipt"),docket.get_node("InterviewWaybill")]:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -45,6 +46,12 @@ func focus() -> Vector3:
 
 func wax() -> Vector3:
 	return slip.to_global(Vector3(0.047,-0.006,0.008))
+
+
+## Anchor at the bottom of the diagram. A look at the centre of the sheet
+## also counts without letting the cone reach the typewriter behind it.
+func order_focus() -> Vector3:
+	return docket.to_global(Vector3(-0.035,-0.079,0.005))
 
 
 func _mount(part: Node3D, label: String, at: Vector3, yaw: float, lean: float) -> void:
@@ -88,7 +95,7 @@ class Maker extends Bag.Leather:
 				_line(pin,pin+Vector3.LEFT*0.026,0.008,0.324)
 		# Two resting heights for the opened leaves on the ledgers.
 		_board(Vector3(-0.379,0.751,-0.19),Vector3(0.057,0.058,0.291),0.093)
-		var book := Vector3(-0.267,0.786,0.168)
+		var book := Vector3(-0.321,0.786,0.133)
 		_board(book,Vector3(0.089,0.115,0.237),0.37)
 		for y: float in [-0.061,0.061]:
 			_board(book+Vector3.UP*y,Vector3(0.094,0.006,0.251),0.055)
@@ -204,21 +211,48 @@ class Maker extends Bag.Leather:
 		for s: float in [-1,1]:
 			_board(Vector3(0,0.13*s,0.001),Vector3(0.192,0.002,0.0003),0.132)
 			_board(Vector3(0.095*s,0,0.001),Vector3(0.002,0.26,0.0003),0.132)
-		for y: float in [0.081,-0.004]:
+		for y: float in [0.081,-0.003,-0.078]:
 			_board(Vector3(0,y,0.001),Vector3(0.19,0.002,0.0003),0.048)
-		for j in 6:
-			for i in 7:
-				var x := -0.075+0.017*i
-				var w := 0.011+0.003*sin(i*1.173+j*0.71)
-				_board(Vector3(x,-0.024-j*0.011,0.001),Vector3(w,0.003,0.0004),0.15)
-		for i in 36:
-			var r := Basis(Vector3.BACK,TAU*i/36)
-			for k: float in [0.022,0.027]:
-				_board(Vector3(0.062,-0.085,0.001)+r.y*k,Vector3(0.0046,0.0017,0.0004),0.093,r)
-		for i in 12:
-			var x := -0.073+i*0.008
-			_line(Vector3(x,-0.102+0.004*sin(2.4*i),0.001),Vector3(x+0.009,-0.102+0.004*sin(2.4*(i+1)),0.001),0.0014,0.046)
+		_print_route()
 		_board(Vector3(0,0.146,0.003),Vector3(0.083,0.021,0.006),0.144)
 		_board(Vector3(0,0.142,0.009),Vector3(0.065,0.011,0.013),0.34)
 		for s: float in [-1,1]:
 			_coin(Vector3(s*0.029,0.146,0.008),0.005,0.229)
+
+
+	# All marks are flat faces in the same paper batch. Coordinates are
+	# millimetres from the middle of the sheet, positive Y towards the clip.
+	func _stroke(x0: float, y0: float, x1: float, y1: float, w := 3.2) -> void:
+		var a := Vector3(x0,y0,1.3)*0.001
+		var b := Vector3(x1,y1,1.3)*0.001
+		var cap := a.direction_to(b)*w*0.0005
+		_face((a+b)*0.5,(b-a)*0.5+cap,Vector3.BACK.cross(cap),0.027)
+
+
+	func _print_route() -> void:
+		# Crate 27, seen from above and a little to the right.
+		for x: float in [-84,-36]:
+			_stroke(x,-26,x,-67)
+			_stroke(x,-26,x+12,-16)
+		for y: float in [-67,-26]:
+			_stroke(-84,y,-36,y)
+			_stroke(-36,y,-24,y+10)
+		_stroke(-72,-16,-24,-16)
+		_stroke(-24,-16,-24,-57)
+		for x: float in [-78,-42]:
+			_stroke(x,-28,x,-66,2.4)
+			_stroke(x,-26,x+12,-16,2.4)
+		for y: float in [-38,-53]:
+			_stroke(-35,y,-24,y+9,2.5)
+		# Direction of transport, then the blade over a timber stack.
+		_stroke(-15,-41,6,-41,5.0)
+		_triangle(Vector3(0.007,-0.030,0.0013),Vector3(0.022,-0.041,0.0013),
+				Vector3(0.007,-0.052,0.0013),0.027)
+		var hub := Vector3(0.057,-0.035,0.0013)
+		for i in 14:
+			var a := Basis(Vector3.BACK,i*TAU/14).x
+			var b := Basis(Vector3.BACK,(i+1)*TAU/14).x
+			_quad(hub+a*0.005,hub+b*0.005,hub+b*0.018,hub+a*0.018,0.027)
+			_triangle(hub+a*0.018,hub+b*0.018,hub+b*0.024,0.027)
+		for i in 2:
+			_stroke(31+4*i,-62-6*i,83-4*i,-62-6*i,3.8)

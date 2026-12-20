@@ -322,7 +322,8 @@ func _set_dispatch_desk() -> void:
 		fill.position = Vector3(-0.80, 1.42, -0.03)
 	if opened_dispatch != null:
 		opened_dispatch.visible = present
-	interrogation.set_dispatch_focus(opened_dispatch.focus() if present else Vector3.ZERO, present and known)
+	interrogation.set_dispatch_focus(opened_dispatch.focus() if present else Vector3.ZERO, present and known,
+			opened_dispatch.order_focus() if present else Vector3.ZERO, heard_seven)
 
 
 func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
@@ -348,6 +349,10 @@ func _on_released() -> void:
 	stage = Stage.RELEASED
 	retry_note = ""
 	interview_note = GameState.interview_id(interrogation.testimony_id(), scouted)
+	# The desk memory belongs only to a successful attempt.
+	if not interrogation.order_note.is_empty() and not scouted.has(interrogation.order_note) \
+			and interrogation.suspicion < 1.0 and interrogation.outcomes.size() == interrogation.questions().size():
+		scouted.append(interrogation.order_note)
 	_saved = {}
 	remember_place("Released")
 	var t := create_tween()
@@ -454,6 +459,9 @@ func _apply_story_state(state: Dictionary) -> void:
 			if typeof(id) == TYPE_STRING and not scouted.has(id) and (id in ["Trucks", "Drums", "GunNest", "Radio", "Dispatch"]
 					or (id=="Seven" and heard_seven)):
 				scouted.append(id)
+		var order := GameState.released_order(state)
+		if not order.is_empty():
+			scouted.append(order)
 	dispatch.done = scouted.has("Dispatch")
 	dispatch_delivered = admitted and (dispatch.done or state.get("dispatch_delivered") == true)
 	saw_courier = dispatch.done
@@ -526,7 +534,11 @@ func _end_card_text() -> String:
 	for target in scout_targets():
 		count += int(scouted.has(target.name))
 	var line := str(briefing.get("scouted_line", "%d / %d")) % [count, scout_targets().size()]
-	if scouted.has("Dispatch"):
+	if scouted.has("Route"):
+		line += "\n" + str(briefing.route_found)
+	elif scouted.has("Waybill"):
+		line += "\n" + str(briefing.waybill_found)
+	elif scouted.has("Dispatch"):
 		line += "\n" + str(briefing.get("dispatch_found",""))
 	elif scouted.has("Seven"):
 		line += "\n" + str(briefing.get("seven_found",""))

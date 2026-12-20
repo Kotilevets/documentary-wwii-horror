@@ -56,6 +56,9 @@ func begin(level: LevelBase) -> void:
 	_in_office = it.running
 	if _in_office:
 		_conversation(it.recall())
+		if not it.order_note.is_empty():
+			var note := "Приказ № 27    /    Семёрка идёт на лесопилку" if it.order_note == "Route" else "Приказ № 27"
+			_text(note, 422, 69, 641, 23, MUTED)
 	else:
 		_known.assign(level.get("scouted"))
 		_briefing(level.get("briefing"), level.call("guide_stage") == "RELEASED")
@@ -91,7 +94,7 @@ func _heading(title: String, context: String) -> void:
 
 func _remembered_rows() -> Array:
 	var rows := TARGETS.duplicate()
-	for id in ["Radio", "Seven", "Dispatch"]:
+	for id in ["Radio", "Seven", "Dispatch", "Waybill", "Route"]:
 		if _known.has(id):
 			rows.append(id)
 	return rows
@@ -102,7 +105,8 @@ func _row_step(count: int) -> int:
 		3: return 164
 		4: return 129
 		5: return 100
-		_: return 84
+		6: return 84
+		_: return 74
 
 
 func _briefing(data: Dictionary, released: bool) -> void:
@@ -116,11 +120,11 @@ func _briefing(data: Dictionary, released: bool) -> void:
 	var observations: Dictionary = data.get("observations", {})
 	var rows := _remembered_rows()
 	var step := _row_step(rows.size())
-	var compact := rows.size() == 6
+	var compact := rows.size() >= 6
 	for i in rows.size():
 		var seen := _known.has(rows[i])
 		var label := str(names.get(rows[i], ""))
-		var top := (238 if compact else 248) + step * i
+		var top := (217 if rows.size() == 7 else (238 if compact else 248)) + step * i
 		_text(label.left(1).to_upper() + label.substr(1), 1110, top, 362, 26 if compact else 27,
 				PAPER if seen else MUTED)
 		var status := "Не разглядел" if released else "Пока не разглядел"
@@ -153,11 +157,12 @@ func _draw() -> void:
 	if _in_office:
 		draw_line(Vector2(835, 167), Vector2(835, 716), RULE, 1.0)
 		return
-	draw_line(Vector2(910, 167), Vector2(910, 706), RULE, 1.0)
 	var rows := _remembered_rows()
+	draw_line(Vector2(910, 167), Vector2(910, 730 if rows.size() == 7 else 706), RULE, 1.0)
 	var step := _row_step(rows.size())
 	for i in rows.size():
-		var pos := Vector2(980, (274 if rows.size() == 6 else 286) + step * i)
+		var y := 250 if rows.size() == 7 else (274 if rows.size() == 6 else 286)
+		var pos := Vector2(980, y + step * i)
 		draw_set_transform(pos)
 		_silhouette(rows[i], PAPER if _known.has(rows[i]) else Color("737674"))
 		draw_set_transform(Vector2.ZERO)
@@ -207,6 +212,17 @@ func _silhouette(id: String, paint: Color) -> void:
 			draw_rect(Rect2(34, -9, 32, 27), INK)
 			draw_polyline(PackedVector2Array([Vector2(42, -4), Vector2(57, -4),
 					Vector2(47, 13)]), paint, 4.0, true)
+		"Waybill", "Route":
+			draw_rect(Rect2(24, -31, 51, 60), paint)
+			draw_rect(Rect2(32, -23, 35, 3), INK)
+			draw_rect(Rect2(32, -16, 23, 3), INK)
+			draw_string(ThemeDB.fallback_font, Vector2(35, 11), "27", HORIZONTAL_ALIGNMENT_LEFT, -1, 21, INK)
+			if id == "Route":
+				draw_polyline(PackedVector2Array([Vector2(12, 24), Vector2(43, 24),
+						Vector2(58, 15), Vector2(89, 15)]), INK, 7.0)
+				draw_polyline(PackedVector2Array([Vector2(12, 24), Vector2(43, 24),
+						Vector2(58, 15), Vector2(89, 15)]), paint, 3.0)
+				draw_circle(Vector2(90, 15), 6, paint)
 		"Dispatch":
 			draw_rect(Rect2(32, -31, 36, 16), paint, false, 5.0)
 			draw_rect(Rect2(8, -20, 84, 49), paint)

@@ -71,6 +71,11 @@ var _session := 0
 var _first_detail := ""
 ## The seal is evidence, separate from the three calming details.
 var packet: GazeTarget
+var waybill: GazeTarget
+var order_note := ""
+var _heard_message := false
+const OrderMemory := preload("res://src/ui/order_memory.gd")
+var _memory: OrderMemory
 var recognized := false
 var _seal_asked := false
 var _seal_note := ""
@@ -96,6 +101,14 @@ func _ready() -> void:
 	packet.dwell = 0.95
 	add_child(packet)
 	packet.fixed.connect(_on_packet)
+	waybill = GazeTarget.new()
+	waybill.name = "Waybill"
+	waybill.active = false
+	waybill.radius = 0.085
+	waybill.max_distance = 2.2
+	waybill.dwell = 1.15
+	add_child(waybill)
+	waybill.fixed.connect(_on_waybill)
 	_build_ui()
 	_ui.visible = false
 	GameState.settings_changed.connect(_refresh_controls)
@@ -146,6 +159,8 @@ func start(initial_suspicion: float, flaws: Array[String]) -> void:
 	recognized = false
 	_seal_asked = false
 	_seal_note = ""
+	order_note = ""
+	_memory.reset()
 	set_dispatch_focus(Vector3.ZERO, false)
 	_first_detail = ""
 	_thought.text = ""
@@ -350,12 +365,28 @@ func _next_question() -> void:
 	question_asked.emit(str(q.get("id", "")))
 
 
-func set_dispatch_focus(point: Vector3, known: bool) -> void:
+func set_dispatch_focus(point: Vector3, known: bool, paper := Vector3.ZERO, heard := false) -> void:
+	_heard_message = heard
+	waybill.global_position = paper
+	waybill.held = 0.0
+	waybill.looking = false
+	waybill.done = not order_note.is_empty()
+	waybill.active = running and pass_valid and paper != Vector3.ZERO and not waybill.done
 	packet.global_position = point
 	packet.held = 0.0
 	packet.looking = false
 	packet.done = recognized
 	packet.active = running and pass_valid and known and not recognized
+
+
+func _on_waybill(target: GazeTarget) -> void:
+	if not running or not waybill.active or target != waybill:
+		return
+	waybill.active = false
+	order_note = "Route" if _heard_message else "Waybill"
+	_memory.remember(_heard_message)
+	_thought.text = str(data.route_thought if _heard_message else data.order_thought)
+	_show_thought()
 
 
 func _on_packet(target: GazeTarget) -> void:
@@ -442,6 +473,8 @@ func _fail() -> void:
 func _finish() -> void:
 	running = false
 	packet.active = false
+	waybill.active = false
+	_memory.reset()
 	_waiting = true
 	PanicSystem.floor_level = 0.0
 	for d in details():
@@ -471,6 +504,8 @@ func _build_ui() -> void:
 	_ui = CanvasLayer.new()
 	_ui.layer = 9
 	add_child(_ui)
+	_memory = OrderMemory.new()
+	_ui.add_child(_memory)
 	_thought = Label.new()
 	_thought.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_thought.offset_left = -500.0

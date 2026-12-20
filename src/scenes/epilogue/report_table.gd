@@ -41,6 +41,7 @@ var ripples: Array[Node3D] = []
 var _rng := RandomNumberGenerator.new()
 var _materials: Dictionary = {}
 var _grade: ShaderMaterial
+var sketch: Array[Node3D] = []
 
 
 func build(screen: SubViewportContainer) -> void:
@@ -77,7 +78,10 @@ func build(screen: SubViewportContainer) -> void:
 	add_child(sun)
 	sun.look_at(Vector3(0.82, -0.85, 0.7), Vector3.UP)
 	_planks()
+	var before := get_child_count()
 	_map()
+	for i in range(before, get_child_count()):
+		sketch.append(get_child(i))
 	_sticks()
 	_enamel()
 
@@ -305,6 +309,7 @@ func reach(seconds: float, still: bool) -> void:
 func piece(subject: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = subject
+	sketch.append(root)
 	add_child(root)
 	match subject:
 		"Trucks":
