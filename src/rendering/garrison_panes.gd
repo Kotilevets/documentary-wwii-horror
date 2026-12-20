@@ -22,19 +22,48 @@ var displacement := 0.0
 func _ready() -> void:
 	if _window == null:
 		_window = _assemble()
-	# Leave the boarded window nearest the corner alone.
+	# Leave the boarded windows alone. Two rooms on the south facade
+	# can be seen over the sandbags on the way up the street.
 	for z: float in [-95.0, -97.54]:
 		for y: float in [1.39, 3.684]:
-			var sash := MeshInstance3D.new()
-			sash.mesh = _window
-			sash.position = Vector3(-6, y, z)
-			sash.rotation.y = PI * 0.5
-			sash.extra_cull_margin = 0.06
-			sash.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-			sash.visibility_range_end = 42.0
-			sash.visibility_range_end_margin = 2.0
-			add_child(sash)
-			_openings.append(sash)
+			_open(Vector3(-6, y, z), PI * 0.5)
+	_open(Vector3(-7.32, 3.684, -91), 0.0)
+	_open(Vector3(-9.5, 1.39, -91), 0.0)
+	watch(-1.0)
+
+
+func _open(at: Vector3, yaw: float) -> void:
+	var sash := MeshInstance3D.new()
+	sash.mesh = _window
+	sash.position = at
+	sash.rotation.y = yaw
+	sash.extra_cull_margin = 0.06
+	sash.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	sash.visibility_range_end = 42.0
+	sash.visibility_range_end_margin = 2.0
+	add_child(sash)
+	_openings.append(sash)
+
+
+# One man ducks after the first shot. A second pulls a curtain during
+# the burst. Each window has its own recovery time and direction.
+func watch(age: float) -> void:
+	for i in 2:
+		var upstairs := i == 0
+		var cue := 0.79 if upstairs else 2.57
+		var restore := 11.35 if upstairs else 8.67
+		var start := smoothstep(cue, cue + 0.24, age)
+		var dip := smoothstep(cue + 0.14, cue + 0.69, age)
+		var curtain := smoothstep(cue + 0.43, cue + 1.28, age)
+		var reveal := smoothstep(restore, restore + 1.48, age)
+		var look := smoothstep(restore + 1.12, restore + 2.41, age)
+		var settle := smoothstep(restore + 2.97, restore + 4.65, age)
+		var side := 1.0 if upstairs else -1.0
+		var x := 0.18 + 0.065 * start - 0.39 * dip
+		x += 0.28 * look + 0.045 * settle
+		var y := 0.032 * start - 0.92 * dip + 0.82 * look + 0.068 * settle
+		var value := Vector4(1.0 - curtain + reveal, side*x, y, side)
+		_openings[4 + i].set_instance_shader_parameter(&"watch", value)
 
 
 func strike(strength: float) -> void:

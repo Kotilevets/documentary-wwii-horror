@@ -10,6 +10,8 @@ var hinge: Node3D
 var pool: MeshInstance3D
 var elapsed := 0.0
 var aperture := 0.0
+var glow := 1.0
+var _alerting := false
 var _short := false
 var _period := 33.0
 var _sound: AudioStreamPlayer3D
@@ -68,6 +70,8 @@ func _shade(label: String, size: Vector2, at: Vector3) -> MeshInstance3D:
 
 
 func reset() -> void:
+	_alerting = false
+	_lamp(1.0, 0.0)
 	elapsed = 0.0
 	_sample(0.0)
 	silence()
@@ -81,6 +85,8 @@ func silence() -> void:
 
 
 func advance(dt: float, ear: Vector3) -> void:
+	if _alerting:
+		reset()
 	var range_sq := global_position.distance_squared_to(ear)
 	if range_sq > 13.0 * 13.0 or range_sq < 1.48 * 1.48:
 		if elapsed > 0.0:
@@ -89,6 +95,10 @@ func advance(dt: float, ear: Vector3) -> void:
 	var before := aperture
 	elapsed = fposmod(elapsed + dt, _period)
 	_sample(elapsed)
+	_hinge_sound(before)
+
+
+func _hinge_sound(before: float) -> void:
 	if before <= 0.001 and aperture > 0.001:
 		_sound = Sfx.play_at("door_creak", global_position + Vector3.UP, 0.32, self)
 	elif before > 0.001 and aperture <= 0.001:
@@ -97,6 +107,11 @@ func advance(dt: float, ear: Vector3) -> void:
 
 func _sample(t: float) -> void:
 	var a := t * (1.39 if _short else 1.0)
+	pane.set_instance_shader_parameter(&"figure", _window(a))
+	_door(a)
+
+
+func _window(a: float) -> Vector4:
 	var pass_by := smoothstep(0.5, 2.16, a)
 	var leave := smoothstep(4.09, 5.76, a)
 	var at := -0.91 + 0.83*pass_by + 1.11*leave
@@ -106,15 +121,66 @@ func _sample(t: float) -> void:
 		at = lerpf(-0.89, 0.99, smoothstep(1.47, 5.2, a))
 		lift = 0.0
 		at += 0.025 * sin(6.08*a)
-	pane.set_instance_shader_parameter(&"figure", Vector4(at, glance, lift, 1.0 if _short else 2.0))
+	return Vector4(at, glance, lift, 1.0 if _short else 2.0)
+
+
+func _door(a: float, shut := 0.0) -> void:
 	# The figure leaves the light before the door shuts against its stop.
-	var cross := smoothstep(6.32, 8.53, a)
+	var cross := lerpf(smoothstep(6.32, 8.53, a), 1.0, shut)
 	hall.set_instance_shader_parameter(&"figure", Vector4(-0.88+1.79*cross, 0.5, 0.0, 1.0 if _short else 2.0))
-	aperture = smoothstep(6.0, 6.99, a) * (1.0 - smoothstep(8.27, 9.05, a))
+	aperture = smoothstep(6.0, 6.99, a) * (1.0 - smoothstep(8.27, 9.05, a)) * (1.0 - shut)
 	hinge.rotation.y = aperture * (0.97 + 0.033*sin((a-6.88)*6.1))
 	pool.visible = aperture > 0.035
 	pool.scale.x = maxf(0.001, aperture * aperture * 0.65)
 	pool.position.x = -0.404 + 0.355 * pool.scale.x
+
+
+func _lamp(level: float, drop: float) -> void:
+	glow = level
+	pane.set_instance_shader_parameter(&"lamp_and_drop", Vector2(glow, drop))
+	hall.set_instance_shader_parameter(&"lamp_and_drop", Vector2(glow, 0.0))
+
+
+## Street time in seconds. Keep elapsed at its pre-shot value so an
+## occupied doorway or a raised cup can finish its motion from that pose.
+func alert(age: float) -> void:
+	_alerting = true
+	var speed := 1.39 if _short else 1.0
+	var start := elapsed * speed
+	var shot := 0.76 if _short else 0.93
+	var before := aperture
+	_door(start + minf(age, shot) * speed, smoothstep(shot, shot + 0.54, age))
+	_hinge_sound(before)
+
+	# The closer occupant ducks at the first shot. In the south house
+	# he lowers his cup and listens until the burst sends him down.
+	var warning := shot if _short else 2.57
+	var person := _window(start + minf(age, warning) * speed)
+	if _short and (start < 4.0 or start >= 9.05):
+		var x := _window(start).x
+		person.x = lerpf(x, -0.04, smoothstep(0.0, shot, age))
+		if x > 0.84:
+			person.w = -1.0
+	var duck := smoothstep(warning, warning + 0.47, age)
+	var listen := smoothstep(shot, shot + 0.31, age)
+	person.y = lerpf(lerpf(person.y, -0.42, listen), 1.22, duck)
+	person.z *= 1.0 - listen
+	person.x += 0.078 * duck * signf(person.w)
+	var drop := 0.69 * duck
+	var dark := smoothstep(1.48, 2.22, age) if _short else smoothstep(3.12, 3.91, age)
+	var lit := smoothstep(12.6, 14.0, age) if _short else smoothstep(9.55, 11.10, age)
+	if age > 8.0:
+		# Rise just above the sill, look along the road and drop back
+		# before handing the empty window back to the ordinary visit.
+		var t := age - (13.95 if _short else 11.05)
+		var end := 2.90 if _short else 3.70
+		var peer := smoothstep(0.0, 0.92, t) * (1.0 - smoothstep(end - 0.72, end, t))
+		var lean := smoothstep(1.04, end - 0.93, t)
+		var side := -1.0 if _short else 1.0
+		person = Vector4(side * (-0.19 + 0.16 * lean), 0.22 - 0.68 * lean, 0.0, -1.0 if _short else 2.0)
+		drop = 0.69 - (0.50 - 0.055 * lean) * peer
+	_lamp(1.0 - dark + lit, drop)
+	pane.set_instance_shader_parameter(&"figure", person)
 
 
 class Joiner extends "res://src/rendering/hamlet.gd":

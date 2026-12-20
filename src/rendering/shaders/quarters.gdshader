@@ -6,6 +6,8 @@ render_mode unshaded, shadows_disabled;
 uniform sampler2D flecks : repeat_enable, filter_linear_mipmap;
 instance uniform vec4 figure = vec4(-1.0, 0.0, 0.0, 1.0);
 instance uniform bool hall = false;
+// Lamp intensity and vertical displacement below the sill, in metres.
+instance uniform vec2 lamp_and_drop = vec2(1.0, 0.0);
 varying vec2 point;
 varying vec3 inside;
 
@@ -36,6 +38,7 @@ void fragment() {
 	float crease = 0.5 + 0.5*cos(p.x*109.0 + 0.31*folds);
 	if (hall) { p.y -= 0.482; }
 	p -= view * (hall ? 0.27 : 0.044);
+	p.y += lamp_and_drop.y;
 	p.x = (p.x-figure.x)*sign(figure.w);
 	bool peak = abs(figure.w) > 1.5;
 	vec2 head = p - vec2(0.038 + 0.028*figure.y,0.067 - 0.026*figure.y);
@@ -109,5 +112,6 @@ void fragment() {
 		float light = smoothstep(-0.26,0.16,q.y - 0.23 * view.y);
 		value = glow + 0.027 * light * grain.r + 0.021 * max(0.0,moisture - 0.58);
 	}
-	ALBEDO = vec3(value * (0.87 + 0.24 * grain.g));
+	float unlit = hall ? 0.001 : 0.0017 + 0.0024 * grain.r;
+	ALBEDO = vec3(mix(unlit, value, lamp_and_drop.x) * (0.87 + 0.24 * grain.g));
 }

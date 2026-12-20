@@ -43,7 +43,7 @@ func _run() -> void:
 		await get_tree().physics_frame
 	_mug = fx.cup.mug.position
 	_spoon = fx.cup.spoon.position
-	_check(fx.panes.get_child_count() == 4, "four unobstructed windows")
+	_check(fx.panes.get_child_count() == 6, "four east windows and two facing the road")
 	_check(fx.find_children("*", "CollisionObject3D", true, false).is_empty(), "no new blockers or cover")
 	_check(not fx.running and not fx.finished, "silent in the dugout")
 	fx._process(2.0)
@@ -228,6 +228,7 @@ func _detail(i: int) -> void:
 func _checks() -> void:
 	_check(not fx.plaster.active and fx.plaster.fallen == fx.plaster._pieces.size(), "all fragments landed")
 	var previous := fx.plaster.fallen
+	var sashes := fx.panes.get_children()
 	fx.plaster.strike(1.0)
 	fx.plaster.advance(0.35)
 	_check(fx.plaster.fallen == previous, "a second shock cannot build the wall again")
@@ -248,7 +249,7 @@ func _checks() -> void:
 	GameState.settings["scenery"] = true
 	GameState.settings["reduce_motion"] = false
 	fx._refresh()
-	_check(fx.visible and fx.cup.visible and fx.panes.get_child_count() == 4, "restoring decorations adds no duplicates")
+	_check(fx.visible and fx.cup.visible and fx.panes.get_children() == sashes, "restoring decorations adds no duplicates")
 	var cut := Street.new()
 	scene.add_child(cut)
 	cut._process(0.1)

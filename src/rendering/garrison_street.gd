@@ -19,6 +19,7 @@ const GLASS := BLAST + 0.051
 const TIN := BLAST + 0.093
 const FALL := BLAST + 0.84
 const END := BLAST + 2.82
+const ALL_CLEAR := 17.0
 
 var dust := StreetDust.new()
 var panes := Sash.new()
@@ -61,10 +62,19 @@ func _refresh() -> void:
 	if not _moving:
 		for detail in [dust, panes, plaster, cup]:
 			detail.reset()
+	panes.watch(alert_time() if _moving else -1.0)
+
+
+# The sound and impact still end at END. Keep the same clock running
+# during the quiet interval so recovery can be paused with the street.
+func alert_time() -> float:
+	if running or (finished and _elapsed < ALL_CLEAR):
+		return _elapsed
+	return -1.0
 
 
 func _physics_process(dt: float) -> void:
-	posts.sample(_level, running, dt)
+	posts.sample(_level, running or (finished and _elapsed < 10.75), dt)
 	if not running:
 		return
 	if GunfireAmbience.muted or _level.guide_stage() != "GARRISON" or Perception.is_suppressed() \
@@ -81,13 +91,22 @@ func _exit_tree() -> void:
 func _process(dt: float) -> void:
 	# Leave the clock alone while looking through a document. Once
 	# detained, cancel any remaining cues, even on an early arrest.
-	if finished:
-		return
 	if _level.guide_stage() != "GARRISON" or GunfireAmbience.muted:
-		if running:
-			_finish()
+		if running or finished:
+			if running:
+				_finish()
+			_elapsed = ALL_CLEAR
+			panes.watch(-1.0)
+			set_process(false)
 		return
 	if Perception.is_suppressed() or Perception.in_safe_zone() or not _level.echo_allowed():
+		return
+	if finished:
+		_elapsed = minf(ALL_CLEAR, _elapsed + dt)
+		if _moving:
+			panes.watch(alert_time())
+		if _elapsed >= ALL_CLEAR:
+			set_process(false)
 		return
 	if not running:
 		var at := _level.player.global_position
@@ -102,7 +121,6 @@ func _finish() -> void:
 	# The one-shot is over. Keep the independent post scheduler alive.
 	finished = true
 	running = false
-	set_process(false)
 	# If the scene moves indoors mid-impact, settle the exterior too.
 	if _moving:
 		_animate(3.0)
@@ -120,6 +138,7 @@ func advance(dt: float) -> void:
 	_elapsed += dt
 	if _moving:
 		_animate(dt)
+		panes.watch(_elapsed)
 	if before < FIRST and _elapsed >= FIRST:
 		Sfx.play_at("gunshot_far", NORTH, 0.78, self)
 		if _moving:

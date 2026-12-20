@@ -8,12 +8,17 @@ const Vapour := preload("res://src/rendering/garrison_vapour.gd")
 const Wear := preload("res://src/rendering/road_wear.gd")
 const Studies := preload("res://src/rendering/study_props.gd")
 const Yard := preload("res://src/rendering/yard.gd")
+const Supplies := preload("res://src/rendering/gate_supplies.gd")
+const Runner := preload("res://src/rendering/supply_runner.gd")
 const LANE := -18.85
 const START := -126.0
 const DISTANCE := 88.0
 const SPEED := 7.1
 var rooms: Array[Room] = []
 var plumes: Array[Vapour] = []
+var rear: Supplies
+var runners: Array[Runner] = []
+var _responding := false
 var kitchen: Wagon
 var lorry: Truck
 var trail: Vapour
@@ -59,6 +64,15 @@ func _build() -> void:
 	_table()
 	Studies.contact(kitchen, "HearthShadow", Vector3.ZERO, Vector2(2.36, 1.67), 0.0)
 	_lane()
+	rear = Supplies.new()
+	rear.name = "BeyondGate"
+	rear.hide()
+	add_child(rear)
+	for i in 2:
+		var man := Runner.new(i)
+		man.name = "Orderly%d" % (i+1)
+		rear.add_child(man)
+		runners.append(man)
 	lorry = Truck.new()
 	lorry.name = "PassingLorry"
 	lorry.position = Vector3(LANE, 0.015, START)
@@ -135,6 +149,9 @@ func refresh() -> void:
 		if not moving:
 			for room in rooms:
 				room.reset()
+			_responding = false
+			for man in runners:
+				man.reset()
 			kitchen.pose(0.0)
 			lorry.hide()
 	set_process(visible)
@@ -153,12 +170,34 @@ func silence() -> void:
 	bubbling = null
 	for room in rooms:
 		room.silence()
+	for man in runners:
+		man.gait.silence()
+
+
+func _stand_down() -> void:
+	if not _responding:
+		return
+	_responding = false
+	for man in runners:
+		man.reset()
+	for room in rooms:
+		room.reset()
 
 
 func _process(dt: float) -> void:
 	var stage: String = _level.guide_stage()
-	if stage == "INTERROGATION" and passing:
-		_finish_drive()
+	# They are gone by the time the boy can go through the north gate.
+	# Hold the last visible pose during the fade to the office.
+	if stage == "INTERROGATION":
+		if passing:
+			_finish_drive()
+		if _level.player.global_position.x > 40.0 or _level.get_node("Overlay/Fade").modulate.a > 0.99:
+			rear.hide()
+			_stand_down()
+	else:
+		rear.visible = stage == "GARRISON"
+		if not rear.visible:
+			_stand_down()
 	var boy := _level.player
 	if stage not in ["GARRISON", "RELEASED"] or Perception.is_suppressed() or not _level.echo_allowed() \
 			or not boy.is_physics_processing() or boy.is_input_locked():
@@ -167,10 +206,10 @@ func _process(dt: float) -> void:
 	var ear := boy.global_position
 	if stage == "GARRISON" and not passing and not passed and ear.z < -51.0 and ear.z > -83.5:
 		passing = true
-	advance(dt, ear, _street.running)
+	advance(dt, ear)
 
 
-func advance(dt: float, ear: Vector3, under_fire := false) -> void:
+func advance(dt: float, ear: Vector3) -> void:
 	if not visible or Perception.is_suppressed():
 		return
 	var near := ear.distance_squared_to(kitchen.global_position) < 12.5 * 12.5
@@ -184,10 +223,20 @@ func advance(dt: float, ear: Vector3, under_fire := false) -> void:
 		for plume in plumes:
 			if plume.visible and ear.distance_squared_to(plume.global_position) < 50.0*50.0:
 				plume.pose(seconds)
-		for room in rooms:
-			if under_fire:
-				room.reset()
-			else:
+		var age: float = _street.alert_time()
+		if age >= 0.0:
+			_responding = true
+			for room in rooms:
+				room.alert(age)
+			for man in runners:
+				man.follow(age, dt)
+		else:
+			_stand_down()
+			if rear.visible:
+				for man in runners:
+					if man.position.distance_squared_to(ear) < 32.0 * 32.0:
+						man.on_duty(dt)
+			for room in rooms:
 				room.advance(dt, ear)
 		if ear.distance_squared_to(kitchen.global_position) < 32.0*32.0:
 			kitchen.pose(seconds)
