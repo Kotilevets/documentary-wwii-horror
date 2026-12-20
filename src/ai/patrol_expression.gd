@@ -12,9 +12,11 @@ var _shift := Vector2.ZERO
 var _fixation := 0.0
 var _seen := false
 var _age := 1.0
+var _glance := 1.0
 
 
-func _init(head: MeshInstance3D, guard: Enemy) -> void:
+func _init(head: MeshInstance3D, guard: Enemy, glance := 1.0) -> void:
+	_glance = glance
 	_head = head
 	_rng.seed = hash([String(guard.name), guard.position, guard.kind])
 	_rest()
@@ -66,8 +68,8 @@ func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: f
 		_shift = Vector2.ZERO
 		_fixation = 0.36
 	elif _fixation <= 0.0:
-		_fixation = _rng.randf_range(0.44, 1.64)
-		_shift = Vector2(_rng.randf_range(-2.2, 2.2), _rng.randf_range(-0.74, 0.62))
+		_fixation = _rng.randf_range(0.44, 1.64) / _glance
+		_shift = Vector2(_rng.randf_range(-2.2, 2.2), _rng.randf_range(-0.74, 0.62)) * _glance
 	var aim := (goal - head) * Vector2(-14.0, 12.0) + _shift
 	aim += goal * Vector2(-2.3, 1.65) * (0.0 if contact else 1.0)
 	aim = aim.clamp(Vector2(-5.65, -2.05), Vector2(5.65, 2.05))

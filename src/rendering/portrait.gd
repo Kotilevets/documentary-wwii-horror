@@ -36,8 +36,8 @@ class Carving:
 
 
 	func build(profile: Array, role: int) -> ArrayMesh:
-		_profile = _contour(profile)
 		_role = role
+		_profile = _contour(profile)
 		_jaw = JAW[role]
 		_bridge = BRIDGE[role]
 		_tired = FATIGUE[role]
@@ -112,6 +112,18 @@ class Carving:
 			for j in range(1, 4):
 				var blend := lerpf(float(before[j]), float(after[j]), t)
 				out[i][j] = lerpf(float(profile[i][j]), blend, 0.53)
+		# The old flat crown only had to fit under a helmet. Subdivide
+		# above the brow, preserving the original profile in rest space.
+		# The identity shader can now round a cut without a sharp ridge.
+		if _role < 3:
+			for i in range(profile.size()-1, 0, -1):
+				if float(profile[i-1][0]) < 0.079:
+					break
+				for step in range(3, 0, -1):
+					var row := []
+					for k in 4:
+						row.append(lerpf(profile[i-1][k], profile[i][k], step*0.25))
+					out.insert(i, row)
 		return out
 
 

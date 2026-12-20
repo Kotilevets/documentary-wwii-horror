@@ -19,6 +19,7 @@ enum Body { HUMAN, DOG }
 const PatrolStride := preload("res://src/ai/patrol_stride.gd")
 var _patrol: PatrolStride
 const PatrolExpression := preload("res://src/ai/patrol_expression.gd")
+const Roster := preload("res://src/rendering/patrol_roster.gd")
 var expression: PatrolExpression
 const PatrolCarry := preload("res://src/ai/patrol_carry.gd")
 var rifle: PatrolCarry
@@ -92,7 +93,10 @@ func setup(host: Node3D, visual: Node3D, kind: Body, walk: float, run: float) ->
 			_patrol.bind(visual)
 			var head := visual.get_node_or_null("Head") as MeshInstance3D
 			if head and host is Enemy and (host as Enemy)._attention:
-				expression = PatrolExpression.new(head, host as Enemy)
+				var guard := host as Enemy
+				if Roster.CAST.has(guard.portrait_id):
+					_patrol.manner = Roster.dress(head, guard.portrait_id)
+				expression = PatrolExpression.new(head, guard, _patrol.manner.w)
 		else:
 			_limb("LegL", 1.0, 1.0)
 			_limb("LegR", -1.0, 1.0)

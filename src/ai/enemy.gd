@@ -63,6 +63,8 @@ const WATCH_MAX := 2.4
 @export var chthonic_form := true
 ## Only assigned guards carry the prop. No effect on the generic actor.
 @export var carries_rifle := false
+## Optional authored identity, independent of the current route or save.
+@export var portrait_id: StringName = &""
 ## Node whose Marker3D children are the patrol points, in order.
 @export var patrol_route: Node3D
 @export var walk_speed: float = 1.3

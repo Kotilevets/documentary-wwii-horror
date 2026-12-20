@@ -8,6 +8,8 @@ const HINGE := Vector3(0, -0.125, 0)
 var _coat: MeshInstance3D
 var _band: Node3D
 var _breath := 0.0
+## Lean (degrees), shoulder swing, respiratory rate and idle eye movement.
+var manner := Vector4(0, 1, 1, 1)
 var _shoulders: Array[Node3D] = []
 var _shoulder_y: Array[float] = []
 var _arms: Array[MeshInstance3D] = []
@@ -156,7 +158,7 @@ static func _frame(upper: Vector3, lower: Vector3) -> Basis:
 ## Quiet sentries breathe independently. Use rest positions to avoid drift.
 func breathe(delta: float, standing: bool, run: float) -> void:
 	# Continue the same respiratory phase in the face during a stride.
-	_breath = fposmod(_breath + delta * lerpf(1.54, 3.42, run), TAU)
+	_breath = fposmod(_breath + delta * lerpf(1.54 * manner.z, 3.42, run), TAU)
 	if not standing:
 		return
 	var rise := 0.0 if GameState.flag("reduce_motion") else 0.003 * sin(_breath)
@@ -285,6 +287,12 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 	# and skull rotate together. The chest torch keeps its gameplay aim.
 	var lean := (0.025 + 0.07 * run) * weight + 0.32 * brace.x
 	var yaw := 0.0 if quiet else (0.055 + 0.038 * run) * wave * weight
+	# Keep character in the shoulders, upstream of the sleeves and grip.
+	# Let a sprint, a signal or a defensive pose take precedence.
+	if not quiet:
+		var style := (1.0 - run) * (1.0 - maxf(brace.x, maxf(brace.y, _hand.w)))
+		lean += deg_to_rad(manner.x) * weight * style
+		yaw *= lerpf(1.0, manner.y, style)
 	var pivot := Vector3(0, 0.91, 0)
 	var shoulders := Basis(Vector3.UP, yaw + brace.z) * Basis(Vector3.RIGHT, -lean)
 	# Gait has already swung both sleeves around their rest pivots.

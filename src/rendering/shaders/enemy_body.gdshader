@@ -20,6 +20,7 @@ instance uniform bool shepherd_hide = false;
 instance uniform vec2 paw_pose = vec2(0.0, -1.0);
 instance uniform vec4 canine_pose = vec4(0.0);
 #include "res://src/rendering/shaders/expression.gdshaderinc"
+#include "res://src/rendering/shaders/patrol_identity.gdshaderinc"
 varying vec3 rest_position;
 varying vec3 rest_normal;
 
@@ -83,8 +84,9 @@ void vertex() {
 		vec3 up = vec3(0.0, MODEL_MATRIX[1].y, MODEL_MATRIX[2].y);
 		VERTEX += up * extend * (1.0 - smoothstep(-0.145, 0.21, y));
 	}
-	if (fabric == 1.0 && effort.w > 0.0) {
-		expression_pose(VERTEX, NORMAL, UV, UV2);
+	if (fabric == 1.0) {
+		if (effort.w > 0.0) { expression_pose(VERTEX, NORMAL, UV, UV2); }
+		if (grooming.x > 0.0) { carve_person(VERTEX, NORMAL, rest_position); }
 	} else if (fabric == 3.0) {
 		// 125 mm ankle, 500 mm knee. Foot and thigh follow different
 		// rotations, but each hinge has exactly one transformed centre.
@@ -248,6 +250,7 @@ void fragment() {
 			float growth = max(beard * smoothstep(32.0, 54.0, -cheek.y), philtrum);
 			float lip = 1.0 - smoothstep(0.74,1.06,length(vec2(cheek.x/35.,(cheek.y+42.8)/10.8)));
 			growth *= 1.0 - lip;
+			if (grooming.x > 0.0) { growth *= grooming.y * 1.45; }
 			// A short, tapered mark per follicle. Fade before the individual
 			// hairs become smaller than a pixel. The mouth stays clean.
 			float fine = 1.0 - smoothstep(0.00026,0.0012,span);
@@ -275,6 +278,10 @@ void fragment() {
 			if (COLOR.b > 0.42 && p.y > 0.033 && front > 0.75) {
 				float strand = sin(6.7 * (cheek.y + (0.031*cheek.x-1.42)*cheek.x*0.28 + fleck*0.71));
 				base += albedo * 0.036 * fine * (1.0 + strand);
+			}
+			if (grooming.x > 0.0) {
+				base *= 1.0 - 0.26*growth;
+				base = person_surface(base, p, detail, fleck, pores);
 			}
 			finish = 0.75 + beard * 0.09;
 			SPECULAR = 0.20;

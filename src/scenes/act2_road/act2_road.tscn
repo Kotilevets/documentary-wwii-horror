@@ -80,6 +80,7 @@ position = Vector3(-3.2, 0, -88)
 position = Vector3(-3.2, 0, -116)
 
 [node name="VillagePolizei" parent="." node_paths=PackedStringArray("patrol_route") instance=ExtResource("4_enemy")]
+portrait_id = &"village_polizei"
 carries_rifle = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -16)
 kind = 2
@@ -87,6 +88,7 @@ patrol_route = NodePath("../VillageRoute")
 walk_speed = 1.1
 
 [node name="SentryFeldgendarm" parent="." instance=ExtResource("4_enemy")]
+portrait_id = &"sentry_feldgendarm"
 carries_rifle = true
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1, 0, -64)
 kind = 1
@@ -94,12 +96,14 @@ hold_position = true
 posted = true
 
 [node name="SentrySoldier" parent="." instance=ExtResource("4_enemy")]
+portrait_id = &"sentry_soldier"
 carries_rifle = true
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.6, 0, -64)
 hold_position = true
 posted = true
 
 [node name="CampGuard" parent="." node_paths=PackedStringArray("patrol_route") instance=ExtResource("4_enemy")]
+portrait_id = &"camp_guard"
 carries_rifle = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.2, 0, -88)
 patrol_route = NodePath("../CampRoute")
