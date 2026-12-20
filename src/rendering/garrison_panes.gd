@@ -10,6 +10,7 @@ const GLASS := 2.0
 const PULL := 3.0
 const PIVOT := Vector3(-0.024, -0.036, 0.126)
 static var _window: ArrayMesh
+static var _broken: ArrayMesh
 var _openings: Array[MeshInstance3D] = []
 var _tool: SurfaceTool
 var _leaf := 0.0
@@ -22,6 +23,7 @@ var displacement := 0.0
 func _ready() -> void:
 	if _window == null:
 		_window = _assemble()
+		_broken = _assemble(true)
 	# Leave the boarded windows alone. Two rooms on the south facade
 	# can be seen over the sandbags on the way up the street.
 	for z: float in [-95.0, -97.54]:
@@ -66,6 +68,15 @@ func watch(age: float) -> void:
 		_openings[4 + i].set_instance_shader_parameter(&"watch", value)
 
 
+func damage(broken: bool) -> float:
+	var sash := _openings[0]
+	var mesh := _broken if broken else _window
+	if sash.mesh != mesh:
+		sash.mesh = mesh
+	var motion = sash.get_instance_shader_parameter(&"motion")
+	return motion.y if motion is Vector4 else 0.0
+
+
 func strike(strength: float) -> void:
 	if strength <= 0.0:
 		return
@@ -108,7 +119,7 @@ func advance(dt: float) -> void:
 		displacement = maxf(displacement, maxf(edge, maxf(grip, absf(glass))))
 
 
-func _assemble() -> ArrayMesh:
+func _assemble(broken := false) -> ArrayMesh:
 	_tool = SurfaceTool.new()
 	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var mat := ShaderMaterial.new()
@@ -128,7 +139,7 @@ func _assemble() -> ArrayMesh:
 		_bar(Vector3(0.485 * s, 0, 0.108), Vector3(0.015, 1.303, 0.022), 0.212)
 		_glass(Vector3(0.231 * s, 0.425, 0.069), 0.419, 0.386)
 		_leaf = s
-		_casement(s)
+		_casement(s, broken and s > 0)
 		_leaf = 0.0
 	_leaf = -1.0
 	_handle()
@@ -139,7 +150,7 @@ func _assemble() -> ArrayMesh:
 	return result
 
 
-func _casement(s: float) -> void:
+func _casement(s: float, broken: bool) -> void:
 	var x := 0.219 * s
 	for rail in [0.024, 0.414]:
 		_bar(Vector3(rail * s, -0.221, 0.08), Vector3(0.038, 0.798, 0.034), 0.16)
@@ -147,7 +158,8 @@ func _casement(s: float) -> void:
 		_bar(Vector3(x, rail, 0.079), Vector3(0.354, 0.045, 0.032), 0.139)
 	_bar(Vector3(x, -0.221, 0.08), Vector3(0.356, 0.025, 0.031), 0.185)
 	for y in [-0.404, -0.038]:
-		_glass(Vector3(x, y, 0.072), 0.369, 0.358)
+		if not broken:
+			_glass(Vector3(x, y, 0.072), 0.369, 0.358)
 		# Thin strips of light putty cover the cut edges of the glass.
 		for j: float in [-1.0, 1.0]:
 			_bar(Vector3(x + j * 0.173, y, 0.084), Vector3(0.009, 0.338, 0.016), 0.249)

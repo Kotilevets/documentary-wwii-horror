@@ -322,6 +322,9 @@ func _band(area: Rect2, clusters: int, height: float) -> void:
 		for j in 4:
 			var delta_p := Vector2.from_angle(_rng.randf() * TAU) * (j * 0.23)
 			var p := (centre + delta_p).clamp(area.position, area.end)
+			# Worn ground below the pail. Preserve the seed for the rest of the street.
+			if _act == 2 and Rect2(-5.53, -92.73, 1.31, 1.55).has_point(p):
+				p.x = -5.59 - 0.21 * (p.x + 5.53) / 1.31
 			var basis := Basis(Vector3.UP, _rng.randf_range(0.0, TAU))
 			var width := _rng.randf_range(0.72, 1.36)
 			var stretch := Vector3(width, vigour * _rng.randf_range(0.62, 1.03), width)

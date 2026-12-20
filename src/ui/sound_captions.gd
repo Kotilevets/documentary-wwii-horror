@@ -7,6 +7,10 @@ const HEIGHT := 44.0
 const FONT_SIZE := 24
 # Caption, family (repeated sounds share a line), range in metres, priority.
 const CUES := {
+	"glass_break": ["Бьётся стекло", "broken_glass", 23, 2],
+	"hinge_snap": ["Треск ставни", "shutter", 16, 1],
+	"pail_drop": ["Падает ведро", "pail", 14, 1],
+	"tiles_land": ["Осыпается черепица", "tiles", 21, 2],
 	"lorry_roll": ["Мотор грузовика", "motor", 40, 1],
 	"stew_pot": ["Бульканье в котле", "room", 10, 0],
 	"quarters_latch": ["Стук щеколды", "room", 10, 1],

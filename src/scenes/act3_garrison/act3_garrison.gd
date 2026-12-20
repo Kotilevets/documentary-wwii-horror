@@ -54,6 +54,7 @@ func _start_story(full: bool) -> void:
 	var street := preload("res://src/rendering/garrison_street.gd").new()
 	street.name = "GarrisonStreet"
 	add_child(street)
+	street.struck.connect(_on_street_struck)
 	var life := preload("res://src/rendering/garrison_life.gd").new()
 	life.name = "GarrisonLife"
 	add_child(life)
@@ -309,6 +310,13 @@ func guide_stage() -> String:
 	return str(Stage.keys()[stage])
 
 
+func _on_street_struck() -> void:
+	# Keep the latest legitimate checkpoint, including its satchel.
+	if stage == Stage.GARRISON and _checkpoint.get("scene") == scene_file_path \
+			and _checkpoint.get("marker") == "Garrison":
+		_persist_run()
+
+
 func _story_state() -> Dictionary:
 	var state := {
 		"stage": Stage.keys()[stage],
@@ -317,6 +325,9 @@ func _story_state() -> Dictionary:
 		"revealed": stage == Stage.RELEASED and interrogation.is_revealed,
 		"suspicion": float(_saved.get("suspicion", 0.0)),
 	}
+	var street := get_node_or_null("GarrisonStreet")
+	if street and street.damaged:
+		state["street_damage"] = true
 	if stage == Stage.RELEASED and not interview_note.is_empty():
 		state["interview"] = interview_note
 	return state
@@ -341,6 +352,8 @@ func _apply_story_state(state: Dictionary) -> void:
 	# save must not give him observations from inside the garrison in that case.
 	var admitted := stage >= Stage.GARRISON and PassRules.is_valid(chosen_pass_data(), pass_data)
 	if admitted:
+		if state.get("street_damage") == true:
+			get_node("GarrisonStreet").restore_damage()
 		for id in state.get("scouted", []):
 			if typeof(id) == TYPE_STRING and not scouted.has(id) and id in ["Trucks", "Drums", "GunNest"]:
 				scouted.append(id)

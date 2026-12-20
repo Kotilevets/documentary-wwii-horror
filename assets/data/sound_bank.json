@@ -435,6 +435,46 @@
     "max_distance": 11.0,
     "source_hint": "Осыпание штукатурки на землю. Синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "glass_break": {
+    "files": [
+      "res://assets/audio/sfx/glass_break.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -12,
+    "max_distance": 26,
+    "fixed_pitch": true,
+    "source_hint": "Оконное стекло лопается, осколки звенят на земле. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "hinge_snap": {
+    "files": [
+      "res://assets/audio/sfx/hinge_snap.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -14,
+    "max_distance": 18,
+    "fixed_pitch": true,
+    "source_hint": "Ставня срывается с петли. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "pail_drop": {
+    "files": [
+      "res://assets/audio/sfx/pail_drop.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -15,
+    "max_distance": 17,
+    "fixed_pitch": true,
+    "source_hint": "Ведро падает на бок, отскакивает и катится. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "tiles_land": {
+    "files": [
+      "res://assets/audio/sfx/tiles_land.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -13,
+    "max_distance": 24,
+    "fixed_pitch": true,
+    "source_hint": "Несколько черепиц бьются о землю. Синтез для проекта, см. ASSETS_AND_REFS."
+  },
   "gunshot_far": {
     "files": [],
     "placeholder": "shot",

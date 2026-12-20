@@ -2,6 +2,12 @@ extends Node3D
 ## One short exchange beyond the north end of the street, then a shell
 ## outside the playable area. Never a shot at the player. No gameplay
 ## noise, threat, flinch, light or changes to the three observation targets.
+signal struck
+
+const Glass := preload("res://src/rendering/broken_glass.gd")
+const Shutter := preload("res://src/rendering/broken_shutter.gd")
+const Roof := preload("res://src/rendering/roof_tiles.gd")
+const Pail := preload("res://src/rendering/falling_pail.gd")
 const StreetDust := preload("res://src/rendering/impact_dust.gd")
 const Sash := preload("res://src/rendering/garrison_panes.gd")
 const Plaster := preload("res://src/rendering/facade_plaster.gd")
@@ -17,7 +23,11 @@ const BLAST := 5.13
 # than the window catch to rock back onto its base.
 const GLASS := BLAST + 0.051
 const TIN := BLAST + 0.093
+const SPLIT := BLAST + Glass.CRACK
+const HINGE := BLAST + Shutter.RELEASE
+const PAIL := BLAST + Pail.HIT
 const FALL := BLAST + 0.84
+const TILES := BLAST + 1.201
 const END := BLAST + 2.82
 const ALL_CLEAR := 17.0
 
@@ -25,6 +35,12 @@ var dust := StreetDust.new()
 var panes := Sash.new()
 var plaster := Plaster.new()
 var cup := Cup.new()
+var glass := Glass.new()
+var shutter := Shutter.new()
+var roof := Roof.new()
+var pail := Pail.new()
+var damaged := false
+var _settled := false
 var running := false
 var finished := false
 var _level: LevelBase
@@ -48,7 +64,11 @@ func _ready() -> void:
 	panes.name = "Windows"
 	plaster.name = "Plaster"
 	cup.name = "Tin"
-	for detail: Node in [dust, panes, plaster, cup]:
+	glass.name = "BrokenGlass"
+	shutter.name = "Shutters"
+	roof.name = "Tiles"
+	pail.name = "Bucket"
+	for detail: Node in [dust, panes, plaster, cup, glass, shutter, roof, pail]:
 		add_child(detail)
 	GameState.settings_changed.connect(_refresh)
 	_refresh()
@@ -62,6 +82,10 @@ func _refresh() -> void:
 	if not _moving:
 		for detail in [dust, panes, plaster, cup]:
 			detail.reset()
+		if damaged:
+			_settle()
+	elif damaged and _settled:
+		_settle()
 	panes.watch(alert_time() if _moving else -1.0)
 
 
@@ -124,6 +148,38 @@ func _finish() -> void:
 	# If the scene moves indoors mid-impact, settle the exterior too.
 	if _moving:
 		_animate(3.0)
+	if damaged and not _settled:
+		_settle()
+
+
+func _damage(age: float) -> void:
+	glass.sample(age, panes.damage(age >= Glass.CRACK))
+	shutter.sample(age)
+	roof.sample(age)
+	pail.sample(age)
+
+
+func _settle() -> void:
+	_settled = true
+	_damage(3.0)
+	if plaster.fallen == 0:
+		plaster.strike(_strength(PLINTH))
+		plaster.advance(3.0)
+	if _moving:
+		cup.strike(_strength(cup.global_position))
+		cup.advance(3.0)
+
+
+# Rebuild from a single story flag without playing the exchange again.
+func restore_damage() -> void:
+	damaged = true
+	if running:
+		_finish()
+	finished = true
+	_elapsed = ALL_CLEAR
+	set_process(false)
+	panes.watch(-1.0)
+	_settle()
 
 
 func _animate(dt: float) -> void:
@@ -155,12 +211,22 @@ func advance(dt: float) -> void:
 		_next_round = VOLLEY + _round * _spacing
 	if before < BLAST and _elapsed >= BLAST:
 		_strike()
+	if damaged and not _settled:
+		_damage(_elapsed - BLAST)
 	if before < GLASS and _elapsed >= GLASS:
 		Sfx.play_at("pane_rattle", WINDOW, _strength(WINDOW), self)
 	if before < TIN and _elapsed >= TIN:
 		Sfx.play_at("tin_clink", cup.global_position, _strength(cup.global_position), self)
+	if before < SPLIT and _elapsed >= SPLIT:
+		Sfx.play_at("glass_break", Vector3(-5.89,1.3,-95.22), 0.96, self)
+	if before < HINGE and _elapsed >= HINGE:
+		Sfx.play_at("hinge_snap", Vector3(-5.824,0.957,-94.484), 0.92, self)
+	if before < PAIL and _elapsed >= PAIL:
+		Sfx.play_at("pail_drop", Vector3(-4.966,0.16,-92.26), 0.95, self)
 	if before < FALL and _elapsed >= FALL:
 		Sfx.play_at("plaster_fall", PLINTH, _strength(PLINTH), self)
+	if before < TILES and _elapsed >= TILES:
+		Sfx.play_at("tiles_land", Vector3(-4.03,0.10,-97.62), 0.97, self)
 	if _elapsed >= END:
 		_finish()
 
@@ -171,7 +237,10 @@ func _strength(at: Vector3) -> float:
 
 func _strike() -> void:
 	Sfx.play_at("garrison_thump", SHELL, 1.0, self)
+	damaged = true
+	struck.emit()
 	if not _moving:
+		_settle()
 		return
 	panes.strike(_strength(WINDOW))
 	plaster.strike(_strength(PLINTH))
