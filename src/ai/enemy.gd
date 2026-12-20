@@ -379,6 +379,7 @@ func stand_down() -> void:
 	if _attention:
 		_attention.clear()
 		gait.look_towards(0.0, 0.0)
+		gait.relax()
 	_caught = false
 	_chase_sighting = Vector3.INF
 	_call_cooldown = 0.0
@@ -406,6 +407,7 @@ func _physics_process(delta: float) -> void:
 	if _caught:
 		_face_captive(delta)
 	if _caught or passive:
+		gait.relax()
 		if pair:
 			pair.release()
 		if _attention:
@@ -446,6 +448,8 @@ func _physics_process(delta: float) -> void:
 		pair.update(self, delta)
 	if _attention and not _caught:
 		_attention.pose(self)
+	if gait.brace != Vector4.ZERO and not free_to_brace():
+		gait.relax()
 
 
 func _feed_panic(p: Player, sees: bool, delta: float) -> void:
@@ -648,6 +652,15 @@ func is_listening() -> bool:
 	return state == State.SUSPICIOUS and _listen_left > 0.0
 
 
+## A real sighting, a sound, a script or a partner's signal always wins.
+func free_to_brace() -> bool:
+	return state == State.PATROL and not passive and not _caught and suspicion == 0.0 \
+			and _attention != null and not _attention.occupied() and not is_listening() \
+			and not is_inspecting() and not has_script_route() and not studying.is_finite() \
+			and _watch_left <= 0.0 and pair == null and gait.hand_pose.w == 0.0 \
+			and is_visible_in_tree() and can_process()
+
+
 func _patrol(delta: float) -> void:
 	if patrol_route == null or patrol_route.get_child_count() == 0:
 		_apply_gravity_only(delta)
@@ -657,7 +670,8 @@ func _patrol(delta: float) -> void:
 		_apply_gravity_only(delta)
 		return
 	var point := patrol_route.get_child(_route_idx) as Node3D
-	if _move_towards(point.global_position, walk_speed, delta):
+	var pace := gait.pace if gait.pace < 1.0 and free_to_brace() else 1.0
+	if _move_towards(point.global_position, walk_speed * pace, delta):
 		_route_idx = (_route_idx + 1) % patrol_route.get_child_count()
 		_wait = wait_at_point
 		if _attention:

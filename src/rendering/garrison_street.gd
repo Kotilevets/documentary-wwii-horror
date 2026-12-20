@@ -32,10 +32,15 @@ var _round := 0
 var _next_round := VOLLEY
 var _spacing := 0.075
 var _moving := true
+var guards := preload("res://src/ai/garrison_response.gd").new()
 
 
 func _ready() -> void:
 	_level = get_parent() as LevelBase
+	guards.bind(_level)
+	# Resolve sight lines before Enemy advances the patrol and Gait.
+	process_physics_priority = -5
+	Perception.suppression_changed.connect(_refresh)
 	dust.name = "Verge"
 	panes.name = "Windows"
 	plaster.name = "Plaster"
@@ -47,11 +52,27 @@ func _ready() -> void:
 
 
 func _refresh() -> void:
+	if Perception.is_suppressed() or GameState.flag("reduce_motion"):
+		guards.clear()
 	visible = GameState.flag("scenery")
 	_moving = visible and not GameState.flag("reduce_motion")
 	if not _moving:
 		for detail in [dust, panes, plaster, cup]:
 			detail.reset()
+
+
+func _physics_process(_dt: float) -> void:
+	if not running:
+		return
+	if GunfireAmbience.muted or _level.guide_stage() != "GARRISON" or Perception.is_suppressed() \
+			or Perception.in_safe_zone() or not _level.echo_allowed():
+		guards.clear()
+		return
+	guards.sample(self)
+
+
+func _exit_tree() -> void:
+	guards.clear()
 
 
 func _process(dt: float) -> void:
@@ -74,6 +95,8 @@ func _process(dt: float) -> void:
 
 
 func _finish() -> void:
+	guards.clear()
+	set_physics_process(false)
 	finished = true
 	running = false
 	set_process(false)

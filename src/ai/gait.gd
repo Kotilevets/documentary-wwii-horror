@@ -23,6 +23,12 @@ var _look := Vector2.ZERO
 ## Shoulder pitch, elbow flexion, lateral opening and blend. Both forms
 ## use these local angles. The handler decides when to ease in and out.
 var hand_pose := Vector4.ZERO
+## Street reaction, separate from the ordinary attention and hand signals.
+## Crouch, right forearm cover, torso yaw, reserved.
+var brace := Vector4.ZERO
+var brace_look := Vector3.ZERO
+var pace := 1.0
+var _braced := false
 
 ## Footfalls farther than this from the boy are not played (saves players;
 ## they would be inaudible anyway).
@@ -135,7 +141,18 @@ func look_towards(yaw: float, pitch: float) -> void:
 
 ## Both the ordinary uniform and the alternate rig use the same timed turn.
 func look_angles() -> Vector2:
-	return _look
+	return _look.lerp(Vector2(brace_look.x, brace_look.y), brace_look.z)
+
+
+## The underlying look keeps tracking throughout the response. Restore
+## even an idle guard on the exact frame that an inspection takes over.
+func relax() -> void:
+	pace = 1.0
+	brace = Vector4.ZERO
+	brace_look = Vector3.ZERO
+	if _braced and is_instance_valid(_visual) and _visual.is_inside_tree():
+		_pose(HUMAN, clampf(inverse_lerp(walk_speed, run_speed, speed), 0.0, 1.0))
+		_patrol.face(_look)
 
 
 func signal_hand(cue: StringName, strength: float, progress := 1.0) -> void:
@@ -173,7 +190,7 @@ func _turn_head(delta: float, reset := false) -> void:
 		_look += step.limit_length(4.0 * delta)
 		if _look.distance_squared_to(_look_goal) < 0.0000001:
 			_look = _look_goal
-	_patrol.face(_look)
+	_patrol.face(look_angles())
 
 
 ## Move the neutral height without accumulating the stride's vertical bob.
@@ -202,6 +219,7 @@ func _physics_process(delta: float) -> void:
 	var d := Vector2(pos.x - _last.x, pos.z - _last.z).length()
 	_last = pos
 	if d > TELEPORT:
+		relax()
 		if _patrol != null:
 			_turn_head(delta, true)
 		return
@@ -217,7 +235,7 @@ func _physics_process(delta: float) -> void:
 		_footfall(pos, run_k)
 	_pose(p, run_k)
 	if _patrol != null:
-		if _rested:
+		if _rested and not _braced:
 			_patrol.breathe(delta)
 		_turn_head(delta)
 
@@ -225,8 +243,9 @@ func _physics_process(delta: float) -> void:
 ## Legs apart at each footfall, passing each other between them; the body
 ## lowest on the footfall.
 func _pose(p: Dictionary, run_k := 0.0) -> void:
-	if swing == 0.0 and _rested:
+	if swing == 0.0 and _rested and not _braced and brace == Vector4.ZERO:
 		return
+	_braced = brace != Vector4.ZERO
 	_rested = swing == 0.0
 	var c := cos(_phase * PI)
 	for l in _limbs:
@@ -253,7 +272,7 @@ func _pose(p: Dictionary, run_k := 0.0) -> void:
 		if GameState.flag("reduce_motion"):
 			bob *= 0.35
 		_patrol.pose(cycle_fraction(), lerpf(p["stride"][0], p["stride"][1], run_k),
-				run_k, swing, weight, bob)
+				run_k, swing, weight, bob, brace)
 	else:
 		bob *= (1.0 - absf(c)) * signf(swing)
 	_visual.position = _visual_rest + Vector3.UP * bob

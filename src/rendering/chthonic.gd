@@ -177,12 +177,18 @@ class PatrolHand extends SkeletonModifier3D:
 	var gait: Gait
 	var _arm := -1
 	var _forearm := -1
+	var _wrist := -1
+	var _head := -1
+	var _chest := -1
 
 
 	func _ready() -> void:
 		var sk := get_skeleton()
 		_arm = sk.find_bone("RightArm")
 		_forearm = sk.find_bone("RightForeArm")
+		_wrist = sk.find_bone("RightHand")
+		_head = sk.find_bone("Head")
+		_chest = sk.find_bone("Spine")
 
 
 	func _process_modification_with_delta(_delta: float) -> void:
@@ -190,6 +196,8 @@ class PatrolHand extends SkeletonModifier3D:
 			return
 		var cue := gait.hand_pose
 		if cue.w <= 0.0:
+			if gait.brace.y > 0.0 and _wrist >= 0 and _head >= 0 and _chest >= 0:
+				_shield(get_skeleton(), gait.brace.y)
 			return
 		var sk := get_skeleton()
 		var outward := 0.72 * smoothstep(1.0, 1.43, cue.y)
@@ -198,6 +206,31 @@ class PatrolHand extends SkeletonModifier3D:
 		# The uniform sleeve already has a natural bend sewn into it.
 		var lower := Basis(Vector3.RIGHT, -cue.y - 0.398)
 		_aim(sk, _forearm, frame * lower * Vector3.DOWN, cue.w)
+
+
+	## PatrolNeck has already turned the head. Aim just clear of the long
+	## muzzle and fold the forearm inward, keeping the elbow outside the ribs.
+	## Solve in skeleton space, using the clip's actual upper and lower lengths.
+	func _shield(sk: Skeleton3D, weight: float) -> void:
+		var shoulder := sk.get_bone_global_pose(_arm).origin
+		var elbow := sk.get_bone_global_pose(_forearm).origin
+		var upper := shoulder.distance_to(elbow)
+		var lower := elbow.distance_to(sk.get_bone_global_pose(_wrist).origin)
+		if minf(upper, lower) < 0.0001:
+			return
+		var head := sk.get_bone_global_pose(_head)
+		var face := head.basis.orthonormalized()
+		var span := upper + lower
+		var target := head.origin + face * Vector3(-0.23, 0.25, 0.44) * span
+		var axis := shoulder.direction_to(target)
+		var reach := clampf(shoulder.distance_to(target), absf(upper - lower) + span * 0.01, span * 0.995)
+		var along := (reach * reach + upper * upper - lower * lower) / (2.0 * reach)
+		var pole := sk.get_bone_global_pose(_chest).basis * Vector3(-0.7, -0.85, 0.3)
+		var bend := pole.slide(axis).normalized() * sqrt(maxf(0.0, upper * upper - along * along))
+		var arm := axis * along + bend
+		_aim(sk, _arm, arm.normalized(), weight)
+		_aim(sk, _forearm, (axis * reach - arm).normalized(), weight)
+		_aim(sk, _wrist, face * Vector3(0.88, 0.5, -0.05).normalized(), weight)
 
 
 	func _aim(sk: Skeleton3D, index: int, target: Vector3, weight: float) -> void:

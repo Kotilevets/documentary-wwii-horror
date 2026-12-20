@@ -23,6 +23,11 @@ var _right_rest: Transform3D
 var _right_base: Transform3D
 var _right_elbow := 0.0
 var _hand := Vector4.ZERO
+var _shield := 0.0
+# Local pivots of the fitted sleeve and its shader, in metres.
+const SHOULDER := Vector3(-0.014, 0.259, 0.0)
+const ELBOW := Vector3(0, 0.012, 0.023)
+const PALM := Vector3(0, -0.294, -0.122)
 
 
 func bind(visual: Node3D) -> void:
@@ -64,6 +69,37 @@ func face(angles: Vector2) -> void:
 	var frame := _carry * Transform3D(turn, _pivot - turn * _pivot)
 	for i in _head.size():
 		_head[i].transform = frame * _fittings[i]
+	if _shield > 0.0 and _hand.w == 0.0:
+		_cover(frame * (_pivot + Vector3(-0.006, 0.064, -0.212)))
+
+
+## Solve the elbow on the outside of the ribcage and aim the palm at a
+## point beyond the visor. The glove is part of the continuous sleeve.
+func _cover(target: Vector3) -> void:
+	var shoulder := _right_base * SHOULDER
+	var above := ELBOW - SHOULDER
+	var below := PALM - ELBOW
+	var a := above.length()
+	var b := below.length()
+	var axis := shoulder.direction_to(target)
+	var d := clampf(shoulder.distance_to(target), absf(a - b) + 0.01, a + b - 0.002)
+	var along := (d * d + a * a - b * b) / (2.0 * d)
+	var pole := (_carry.basis * Vector3(0.66, -0.52, -1.0)).slide(axis).normalized()
+	var upper := axis * along + pole * sqrt(maxf(0.0, a * a - along * along))
+	var lower := axis * d - upper
+	var angle := upper.angle_to(lower) - above.angle_to(below)
+	var bent := below.rotated(Vector3.RIGHT, angle)
+	var aim := _frame(upper, lower) * _frame(above, bent).transposed()
+	var basis := _right_base.basis.slerp(aim, _shield)
+	_arms[1].transform = Transform3D(basis, shoulder - basis * SHOULDER)
+	var hinge := lerpf(_right_elbow, angle, _shield)
+	_arms[1].set_instance_shader_parameter(&"joint", Vector4(hinge, 0, 0, 0))
+
+
+static func _frame(upper: Vector3, lower: Vector3) -> Basis:
+	var x := upper.cross(lower).normalized()
+	var y := -upper.normalized()
+	return Basis(x, y, x.cross(y))
 
 
 ## Quiet sentries breathe independently. Use rest positions to avoid drift.
@@ -88,7 +124,7 @@ func signal_hand(pose_data: Vector4) -> void:
 	var arm := _right_base
 	var weight := pose_data.w
 	if weight > 0.0:
-		var pivot := Vector3(-0.014, 0.259, 0)
+		var pivot := SHOULDER
 		var anchor := arm * pivot
 		# The raised stop signal opens away from the face.
 		var outward := 0.72 * smoothstep(1.0, 1.43, pose_data.y)
@@ -130,8 +166,10 @@ static func foot(phase: float, stride: float, run: float) -> Vector4:
 	return Vector4(height, z, angle, float(t <= planted))
 
 
-func pose(phase: float, stride: float, run: float, swing: float, weight: float, bob: float) -> void:
-	if weight <= 0.0:
+func pose(phase: float, stride: float, run: float, swing: float, weight: float, bob: float,
+		brace := Vector4.ZERO) -> void:
+	_shield = brace.y
+	if weight <= 0.0 and brace == Vector4.ZERO:
 		_right_base = _right_rest
 		_right_elbow = 0.0
 		for i in 2:
@@ -150,55 +188,66 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 	var wave := cos(TAU * phase)
 	var hem := Vector4.ZERO
 	var ankles := Vector2.ZERO
+	var sink := Vector3(0, -0.11, 0.031) * brace.x
 	for i in 2:
 		var offset := phase + 0.5 * i
 		var point := foot(offset, stride, run)
 		var origin := Vector2(point.x - bob, point.y)
 		# Two-link inverse kinematics. The knee takes the forward solution.
-		var to_hip := Vector2(0.844, 0.0) - origin
+		var to_hip := Vector2(0.844 + sink.y, sink.z) - origin
 		var reach := maxf(to_hip.length(), 0.01)
 		var direction := to_hip / reach
 		var along := clampf((reach * reach + SHIN * SHIN - THIGH * THIGH) / (2.0 * reach), 0.0, SHIN)
 		var bend := sqrt(maxf(0.0, SHIN * SHIN - along * along))
 		var knee := direction * along + Vector2(direction.y, -direction.x) * bend
-		var shin := knee.angle()
-		var upper := (to_hip - knee).angle()
+		# Stationary boots keep their exact positions as the knees fold.
+		var shin := lerpf(-0.493 * brace.x, knee.angle(), weight)
+		var upper := lerpf(0.541 * brace.x, (to_hip - knee).angle(), weight)
 		var reference := swing * wave * (1.0 if i == 0 else -1.0)
 		var turn := Basis(Vector3.RIGHT, reference)
 		var at := Vector3(_rest[i].origin.x, lerpf(ANKLE, origin.x, weight), point.y * weight)
 		_legs[i].transform = Transform3D(turn, at - turn * HINGE)
-		var solved := Vector4(shin * weight - reference, point.z * weight - reference,
-				upper * weight - reference, 0)
+		var solved := Vector4(shin - reference, point.z * weight - reference, upper - reference, 0)
 		_legs[i].set_instance_shader_parameter(&"joint", solved)
 		# Tailor the two sides of the skirt to the knees under the cloth.
-		var centre := Vector2(at.y, at.z) + Vector2.from_angle(shin * weight) * SHIN
-		hem[i] = centre.y
-		hem[i + 2] = centre.x
+		var centre := Vector2(at.y, at.z) + Vector2.from_angle(shin) * SHIN
+		hem[i] = centre.y - 0.124 * brace.x
+		hem[i + 2] = centre.x - sink.y
 		ankles[i] = lerpf(centre.y, at.z, clampf((centre.x - 0.45) / maxf(0.04, centre.x - at.y), 0, 1))
 		var elbow := (0.18 + 0.61 * run + 0.098 * sin(offset * TAU + 0.55)) * weight
 		if i == 1:
 			_right_elbow = elbow
+		else:
+			elbow += brace.x * 0.55
 		_arms[i].set_instance_shader_parameter(&"joint", Vector4(elbow, 0, 0, 0))
 	_coat.set_instance_shader_parameter(&"joint", hem)
 	_coat.set_instance_shader_parameter(&"ankles", ankles)
 	# Counter-turn the torso relative to the advancing leg. The cap, mask
 	# and skull rotate together. The chest torch keeps its gameplay aim.
-	var lean := (0.025 + 0.07 * run) * weight
+	var lean := (0.025 + 0.07 * run) * weight + 0.32 * brace.x
 	var yaw := 0.0 if quiet else (0.055 + 0.038 * run) * wave * weight
 	var pivot := Vector3(0, 0.91, 0)
-	var shoulders := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -lean)
+	var shoulders := Basis(Vector3.UP, yaw + brace.z) * Basis(Vector3.RIGHT, -lean)
 	# Gait has already swung both sleeves around their rest pivots.
 	for i in 2:
 		var arm := Vector3(-0.245 if i == 0 else 0.245, 1.434, 0) - pivot
-		var shift := shoulders * arm - arm
+		var shift := shoulders * arm - arm + sink
+		if i == 0 and brace.x > 0:
+			# The free arm steadies the torso; its band is sewn to it.
+			var anchor := _arms[i].transform * Vector3(0.014, 0.259, 0)
+			var spread := Basis(Vector3.BACK, -0.31 * brace.x) * Basis(Vector3.RIGHT, 0.27 * brace.x)
+			var steady := Transform3D(spread, anchor - spread * anchor)
+			_arms[i].transform = steady * _arms[i].transform
+			if _band:
+				_band.transform = steady * _band.transform
 		_arms[i].position += shift
 		if i == 0 and _band:
 			_band.position += shift
 	_right_base = _arms[1].transform
 	if _hand.w > 0.0:
 		signal_hand(_hand)
-	var chest := Transform3D(shoulders, pivot - shoulders * pivot)
+	var chest := Transform3D(shoulders, pivot - shoulders * pivot + sink)
 	for i in _chest.size():
 		_chest[i].transform = chest * _centres[i]
-	var turn_head := Basis(Vector3.UP, yaw * 0.19) * Basis(Vector3.RIGHT, -lean)
-	_carry = Transform3D(turn_head, pivot - turn_head * pivot)
+	var turn_head := Basis(Vector3.UP, yaw * 0.19 + brace.z) * Basis(Vector3.RIGHT, -lean)
+	_carry = Transform3D(turn_head, pivot - turn_head * pivot + sink)
