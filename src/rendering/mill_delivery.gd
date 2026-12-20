@@ -8,6 +8,7 @@ const Grip := preload("res://src/rendering/depot_grip.gd")
 const Post := preload("res://src/rendering/depot_signal.gd")
 const Cases := Post.Cases
 const Operator := Post.Operator
+const Sender := preload("res://src/rendering/mill_operator.gd")
 const Vapour := preload("res://src/rendering/garrison_vapour.gd")
 const PARK := Vector3(-4.4,0,-0.43)
 const BENCH := Vector3(0.56,0,1.10)
@@ -16,10 +17,10 @@ const AXIS := PI/2.0
 const STOP := 8.7
 const LIFT := 14.0
 const REVEAL := 26.25
-const END := 40.0
+const END := 50.50
 var truck := Seven.new()
 var driver := Driver.new(0)
-var operator := Operator.new(1)
+var operator := Sender.new(1)
 var men: Array[Runner] = [Runner.new(0),operator]
 var grips: Array[Grip] = []
 var crate: Node3D
@@ -55,11 +56,16 @@ func _ready() -> void:
 	crate = Cases.new().make(self,false)
 	crate.name = "Case27"
 	rig = Cases.Radio.rig(crate)
+	operator.connect_set(crate)
 	sample(0,0)
 
 
 func focus() -> Vector3:
 	return Cases.dial(crate)
+
+
+func mouth() -> Vector3:
+	return operator._head.to_global(Sender.LIPS)
 
 
 func silence() -> void:
@@ -91,6 +97,8 @@ func sample(t: float, dt: float) -> void:
 			_radio(t-14.0,dt,jump)
 		else:
 			_porter(i,t,dt,jump)
+	if jump and t<40.0:
+		operator.stow()
 	if t<26.50:
 		rig.extend_rod(0)
 		rig.tune(0,0)
@@ -236,4 +244,7 @@ func _radio(age: float, dt: float, jump: bool) -> void:
 		operator.gait.rest()
 	rig.extend_rod(pull)
 	rig.tune(tuning,signal_level)
-	operator.pose(age,dt,-1,crate,rig)
+	if age<26.0:
+		operator.pose(age,dt,-1,crate,rig)
+	else:
+		operator.transmit(age+LIFT,dt,crate,rig)

@@ -46,10 +46,10 @@ var stage: Stage = Stage.DUGOUT
 var chosen_pass := ""
 var scouted: Array[String] = []
 # An incidental observation stays outside the commander's three objectives.
-var radio := GazeTarget.new()
-var seven := GazeTarget.new()
+@onready var radio := GazeTarget.new()
+@onready var seven := GazeTarget.new()
 var heard_seven := false
-var dispatch := GazeTarget.new()
+@onready var dispatch := GazeTarget.new()
 var saw_courier := false
 var dispatch_delivered := false
 const Desk := preload("res://src/rendering/dispatch_desk.gd")
@@ -348,7 +348,8 @@ func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 
 
 func _mill_path() -> void:
-	if stage == Stage.RELEASED and scouted.has("Route") and not scouted.has("MillRadio"):
+	if stage == Stage.RELEASED and scouted.has("Route") \
+			and not (scouted.has("MillRadio") and scouted.has("Intercept")):
 		if not is_instance_valid(mill):
 			mill = Mill.new()
 			mill.name = "MillDetour"
@@ -478,6 +479,8 @@ func _apply_story_state(state: Dictionary) -> void:
 			scouted.append(order)
 			if order == "Route" and state.scouted.has("MillRadio"):
 				scouted.append("MillRadio")
+			if order == "Route" and state.scouted.has("Intercept"):
+				scouted.append("Intercept")
 	dispatch.done = scouted.has("Dispatch")
 	dispatch_delivered = admitted and (dispatch.done or state.get("dispatch_delivered") == true)
 	saw_courier = dispatch.done
@@ -551,7 +554,9 @@ func _end_card_text() -> String:
 	for target in scout_targets():
 		count += int(scouted.has(target.name))
 	var line := str(briefing.get("scouted_line", "%d / %d")) % [count, scout_targets().size()]
-	if scouted.has("MillRadio"):
+	if scouted.has("Intercept"):
+		line += "\n" + str(briefing.intercept_found)
+	elif scouted.has("MillRadio"):
 		line += "\n" + str(briefing.mill_found)
 	elif scouted.has("Route"):
 		line += "\n" + str(briefing.route_found)

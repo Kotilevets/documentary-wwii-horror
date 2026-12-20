@@ -846,6 +846,36 @@
     "fixed_pitch": true,
     "source_hint": "Немецкая радиопередача, «Am Nordtor. Ende.». Локальный синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "intercept_call": {
+    "files": [
+      "res://assets/audio/sfx/intercept_call.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -1.0,
+    "max_distance": 12,
+    "fixed_pitch": true,
+    "source_hint": "Связист на лесопилке, «Hier Amsel». Локальный синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "intercept_grid": {
+    "files": [
+      "res://assets/audio/sfx/intercept_grid.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -3.5,
+    "max_distance": 12,
+    "fixed_pitch": true,
+    "source_hint": "Связист на лесопилке, «Planquadrat Dora». Локальный синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "intercept_digits": {
+    "files": [
+      "res://assets/audio/sfx/intercept_digits.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -4.0,
+    "max_distance": 12,
+    "fixed_pitch": true,
+    "source_hint": "Связист на лесопилке, «Vier. Eins». Локальный синтез для проекта, см. ASSETS_AND_REFS."
+  },
   "north_halt": {
     "files": [
       "res://assets/audio/sfx/north_halt.ogg"

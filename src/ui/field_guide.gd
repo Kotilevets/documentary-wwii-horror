@@ -459,10 +459,22 @@ func _garrison(aimed: Interactable) -> void:
 
 func _mill_guide(mill: Node) -> void:
 	var cargo := mill.cargo as GazeTarget
-	if cargo.done or boy.global_position.z > mill.TRAIL.z - 2.1:
+	var heard: bool = level.scouted.has("Intercept")
+	if (cargo.done and heard) or boy.global_position.z > mill.TRAIL.z - 1.0:
 		_say("Вернитесь в отряд", "За штабелями уходит тропа в лес.")
 		if level.subtitle.text.is_empty() or not boy.camera.is_position_behind(mill.TRAIL):
 			_mark(mill.TRAIL, "К своим")
+	elif not heard and mill.clock >= mill.READY and (cargo.done or mill.clock >= 41.35):
+		var radio = mill.transmission
+		if not radio.in_range(boy,mill.delivery.mouth()):
+			_say("Голос за пилой", "Подойдите ближе к столу. Уйти можно по тропе за спиной.")
+			_mark(mill.delivery.focus(), "Связист")
+		elif radio.missed:
+			_say("Не расслышал", "Останьтесь у брёвен. Связист повторит передачу.")
+		else:
+			_say("Перехват", "Запомните позывной и квадрат. Расслышано   ·   %d / 3" % radio.parts)
+	elif cargo.done:
+		_say("У рации", "Связист настраивается. Прислушайтесь, прежде чем уйти.")
 	elif cargo.active:
 		_reticle = true
 		var detail := "Задержите взгляд на открытом ящике."

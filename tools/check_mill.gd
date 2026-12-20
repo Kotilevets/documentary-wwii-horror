@@ -194,7 +194,7 @@ func _routes() -> void:
 	var hz := Engine.physics_ticks_per_second
 	for i in 3*hz:
 		await get_tree().physics_frame
-	_check(visit.visiting and not visit.changing and visit.clock==Mill.FINAL and _cues.is_empty(),
+	_check(visit.visiting and not visit.changing and visit.clock>=Mill.READY and _cues.is_empty(),
 			"reduced motion, open case, silent machinery")
 	_check(not scene.scouted.has("MillRadio"),"arrival gives no automatic credit")
 	boy.global_position = VANTAGE+Vector3(-4.7,0.04,7.95)
@@ -207,8 +207,8 @@ func _routes() -> void:
 	GameState.settings["reduce_motion"] = false
 	scene.free()
 	scene = _resume_disk()
-	_check(scene.mill==null and scene.scouted.has("MillRadio") and scene.interview_note=="seal_kept",
-			"resume with the receiver, no repeat delivery")
+	_check(scene.mill!=null and scene.scouted.has("MillRadio") and scene.interview_note=="seal_kept",
+			"resume with the receiver and a chance to hear the call")
 	PauseMenu.open()
 	PauseMenu._recall_button.pressed.emit()
 	await get_tree().process_frame

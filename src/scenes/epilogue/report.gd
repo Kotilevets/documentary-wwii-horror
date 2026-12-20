@@ -4,6 +4,7 @@ signal closed
 
 const Table := preload("res://src/scenes/epilogue/report_table.gd")
 const Map := preload("res://src/scenes/epilogue/report_route.gd")
+const Slip := preload("res://src/scenes/epilogue/report_intercept.gd")
 const FRAME := Vector2(1920, 1080)
 const INK := Color(0.13, 0.11, 0.09)
 const PAPER := Color(0.99, 0.94, 0.82)
@@ -32,6 +33,9 @@ var _done := false
 var _seconds := 0.0
 var _route: Map
 var route_solved := false
+var _slip: Slip
+var intercept_step := 0
+var intercept_solved := false
 
 
 func _ready() -> void:
@@ -136,6 +140,36 @@ func route_pending() -> bool:
 	return not _done and not route_solved and remaining.is_empty() and observations.has("Route")
 
 
+func intercept_pending() -> bool:
+	return not _done and route_solved and observations.has("Intercept") and not intercept_solved
+
+
+func intercept_point(id: String) -> Vector2:
+	if not intercept_pending() or not _sites().has(id):
+		return Vector2.INF
+	return _slip.get_transform() * Slip.option_box(_sites().find(id)).get_center()
+
+
+func choose_intercept(id: String) -> bool:
+	if not intercept_pending() or not _sites().has(id):
+		return false
+	_slip.settle()
+	_route.sound(&"tap")
+	if id != Slip.ANSWERS[intercept_step]:
+		_selected = id
+		_slip.crossed = id
+		_slip.select(id)
+		_voice.text = Slip.HINTS[intercept_step]
+		return false
+	intercept_step += 1
+	intercept_solved = intercept_step == Slip.ANSWERS.size()
+	_slip.enter(intercept_step)
+	if intercept_solved:
+		_lead.text = "— Дрозд, D-41. Записал."
+	_next()
+	return true
+
+
 func choose_route(id: String) -> bool:
 	if not route_pending() or not Map.SITES.has(id):
 		return false
@@ -156,7 +190,7 @@ func _next() -> void:
 	_dragging = false
 	_selected = ""
 	_marks.queue_redraw()
-	_cup.visible = remaining.is_empty() and not route_pending()
+	_cup.visible = remaining.is_empty() and not route_pending() and not intercept_pending()
 	_help.visible = GameState.flag("act1_hints")
 	var key := Controls.key_name(Controls.key_of("interact"))
 	var pad := not Input.get_connected_joypads().is_empty()
@@ -168,6 +202,16 @@ func _next() -> void:
 		_subject.text = copy.order.heading
 		_voice.text = copy.order.memory
 		_help.text = copy.order.pick + "\n\n" + (copy.pad if pad else copy.keys % key)
+		return
+	if intercept_pending():
+		if not _slip:
+			_slip = Slip.new()
+			_stage.add_child(_slip)
+			_slip.lay_down(_still)
+		_lead.text = Slip.QUESTIONS[intercept_step]
+		_subject.text = Slip.FIELDS[intercept_step]
+		_voice.text = Slip.RECALL[intercept_step]
+		_help.text = "Выберите ответ на бланке.\n\n" + (copy.pad if pad else copy.keys % key)
 		return
 	if remaining.is_empty():
 		_voice.text = copy.empty if placed.is_empty() else copy.done
@@ -198,6 +242,8 @@ func _next() -> void:
 func _sites() -> Array:
 	if route_pending():
 		return Map.SITES.keys()
+	if intercept_pending():
+		return Slip.OPTIONS[intercept_step]
 	return Table.SITES.keys().filter(func(id: String) -> bool: return not placed.has(id))
 
 
@@ -227,6 +273,9 @@ func _draw_route() -> void:
 
 
 func _draw_sites() -> void:
+	if _slip != null:
+		_slip.select(_selected)
+		return
 	if _route != null and not drinking:
 		_draw_route()
 		return
@@ -274,6 +323,12 @@ func place(site: String) -> bool:
 
 
 func _hit(at: Vector2) -> String:
+	if intercept_pending():
+		var local := _slip.get_transform().affine_inverse() * at
+		for i in _sites().size():
+			if Slip.option_box(i).has_point(local):
+				return _sites()[i]
+		return ""
 	if route_pending():
 		for id in Map.SITES:
 			var p := _project(Map.SITES[id])
@@ -291,12 +346,15 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var point := ((event as InputEventMouse).position - _stage.position) / _stage.scale
 	var down: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
-	if route_pending():
+	if route_pending() or intercept_pending():
 		if event is InputEventMouseMotion:
 			_selected = _hit(point)
 			_marks.queue_redraw()
 		elif down:
-			choose_route(_hit(point))
+			if intercept_pending():
+				choose_intercept(_hit(point))
+			else:
+				choose_route(_hit(point))
 		return
 	if remaining.is_empty():
 		if down and point.distance_to(_project(Table.CUP)) < HIT:
@@ -338,8 +396,10 @@ func _input(event: InputEvent) -> void:
 		finish()
 		return
 	if back or forward:
-		if remaining.is_empty() and not route_pending():
+		if remaining.is_empty() and not route_pending() and not intercept_pending():
 			return
+		if intercept_pending():
+			_slip.settle()
 		if _skip.has_focus():
 			_skip.release_focus()
 		var sites := _sites()
@@ -351,10 +411,14 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
 		if drinking or (_skip.has_focus() and event.is_action_pressed("ui_accept")):
 			finish()
-		elif route_pending():
+		elif route_pending() or intercept_pending():
 			if _selected == "":
+				if intercept_pending():
+					_slip.settle()
 				_selected = _sites()[0]
 				_marks.queue_redraw()
+			elif intercept_pending():
+				choose_intercept(_selected)
 			else:
 				choose_route(_selected)
 		elif remaining.is_empty():
@@ -371,9 +435,11 @@ func _input(event: InputEvent) -> void:
 
 
 func take_cup() -> void:
-	if drinking or _done or not remaining.is_empty() or route_pending():
+	if drinking or _done or not remaining.is_empty() or route_pending() or intercept_pending():
 		return
 	drinking = true
+	if _slip:
+		_slip.hide()
 	_marks.queue_redraw()
 	_voice.add_theme_font_size_override("font_size", 30)
 	_lead.hide()

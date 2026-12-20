@@ -61,7 +61,10 @@ func advance(before: float, t: float, saw_clock: float, works: Works, delivery: 
 		_spindle = Sfx.play_stream_at("mill_blade",_tone,drive,-9.5,28.0,self,1.0,true)
 		_teeth = Sfx.play_stream_at("mill_cut",_cut,drive,-15.0,25.0,self,1.0,true)
 	_spindle.pitch_scale = 1.0-0.051*load_factor+0.006*sin(3.6*saw_clock)
-	_teeth.volume_db = -14.0+linear_to_db(maxf(load_factor,0.0001))
+	# Pull the saw back as he picks out the signalman's words.
+	var duck := 10.0*smoothstep(41.1,41.9,t)*(1.0-smoothstep(48.3,49.7,t))
+	_spindle.volume_db = -9.5-duck
+	_teeth.volume_db = -14.0-duck+linear_to_db(maxf(load_factor,0.0001))
 	_teeth.pitch_scale = _spindle.pitch_scale+0.015*sin(16.2*saw_clock)
 	var truck := delivery.truck
 	var hood := truck.to_global(Vector3(0,0.86,-1.89))
@@ -78,6 +81,9 @@ func advance(before: float, t: float, saw_clock: float, works: Works, delivery: 
 		_motor = null
 	if before>=t:
 		return
+	# On transmit, the microphone switch cuts the receiver hiss.
+	if before < 41.85 and t >= 41.85:
+		_radio.silence()
 	for at: float in TRUCK:
 		if before<at and at<=t:
 			var back := at>=11.23 and at<=12.96

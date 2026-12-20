@@ -8,13 +8,17 @@ const Sound := preload("res://src/rendering/mill_sound.gd")
 const FORK := Vector3(2.55,0,-112.7)
 const ORIGIN := Vector3(0,0,-210)
 const TRAIL := ORIGIN + Vector3(0,1,10.25)
+const READY := 40.0
 const FINAL := Delivery.END
+const Intercept := preload("res://src/act3/mill_intercept.gd")
 var level: LevelBase
 var signpost := Node3D.new()
 var yard: Yard
 var works: Works
 var delivery: Delivery
 var sound: Sound
+var transmission: Intercept
+var _wait := 0.0
 var cargo: GazeTarget
 var visiting := false
 var changing := false
@@ -32,7 +36,7 @@ func _ready() -> void:
 	signpost.rotation.y = -0.53
 	Marker.new().build(signpost)
 	_light(signpost, Vector3(-0.38,2.31,0.78),0.74,3.65)
-	visible = not level.scouted.has("MillRadio")
+	visible = not (level.scouted.has("MillRadio") and level.scouted.has("Intercept"))
 
 
 func near_sign() -> bool:
@@ -81,6 +85,8 @@ func _arrive() -> void:
 	add_child(delivery)
 	sound = Sound.new()
 	add_child(sound)
+	transmission = Intercept.new()
+	add_child(transmission)
 	# The boy watches from the timber stacks on the near side of the road.
 	for side: float in [-1,1]:
 		_fence(Vector3(5.38*side,1,7.52),Vector3(0.42,3.5,7.6))
@@ -91,6 +97,7 @@ func _arrive() -> void:
 	cargo = GazeTarget.new()
 	cargo.name = "MillRadio"
 	cargo.active = false
+	cargo.done = level.scouted.has("MillRadio")
 	cargo.radius = 0.22
 	cargo.max_distance = 9.5
 	cargo.dwell = 1.1
@@ -103,9 +110,11 @@ func _arrive() -> void:
 	boy.reset_physics_interpolation()
 	level._reset_ground()
 	_still = _reduced()
-	if _still:
+	if level.scouted.has("Intercept"):
 		clock = FINAL
-		_saw_time = FINAL
+	elif _still or cargo.done:
+		clock = READY
+	_saw_time = clock
 	delivery.sample(clock,0.0)
 	works.sample(clock,0.0)
 	cargo.global_position = delivery.focus()
@@ -133,12 +142,14 @@ func _physics_process(delta: float) -> void:
 	if boy.global_position.z >= TRAIL.z and not boy.is_input_locked():
 		cargo.active = false
 		sound.silence()
+		transmission.cancel()
 		delivery.silence()
 		level._on_reached_forest()
 		return
 	if not level.echo_allowed() or TraumaEcho.showing_in(get_tree()):
 		cargo.active = false
 		sound.silence()
+		transmission.cancel()
 		delivery.silence()
 		return
 	var quiet := _reduced()
@@ -147,22 +158,39 @@ func _physics_process(delta: float) -> void:
 		if _still:
 			sound.silence()
 			delivery.silence()
-			clock = FINAL
-			delivery.sample(clock,0.0)
-			works.sample(clock,0.0)
-			_saw_time = FINAL
+			clock = maxf(READY,clock)
+			delivery.sample(FINAL,0.0)
+			works.sample(READY,0.0)
+			_saw_time = READY
+	var before := clock
+	clock = minf(clock+delta,FINAL)
 	if not _still:
-		var before := clock
-		clock = minf(clock+delta,FINAL)
 		_saw_time += delta
 		if before < FINAL:
 			delivery.sample(clock,delta)
 		works.sample(_saw_time,delta)
 		sound.advance(before,clock,_saw_time,works,delivery)
+	if clock >= READY and not level.scouted.has("Intercept"):
+		if transmission.advance(before,clock,level,delivery.mouth()):
+			level.scouted.append("Intercept")
+			level.remember_place("Released")
+			# Leave time for the final digit in the translation.
+			get_tree().create_timer(0.72,false).timeout.connect(_repeat_to_self)
+		elif clock >= FINAL:
+			_wait += delta
+			if _wait >= 2.0:
+				_wait = 0.0
+				clock = READY
+				transmission.cancel()
 	cargo.global_position = delivery.focus()
 	cargo.active = not cargo.done and clock>=Delivery.REVEAL and _clear_view()
 	if not cargo.active:
 		cargo.held = 0.0
+
+
+func _repeat_to_self() -> void:
+	if visiting and not level._ending and level.echo_allowed() and not TraumaEcho.showing_in(get_tree()):
+		level._say(str(level.briefing.intercept_saved),3.9)
 
 
 # The porters are visual actors, without physics bodies. Don't let the
@@ -183,7 +211,8 @@ func _remember(target: GazeTarget) -> void:
 		return
 	cargo.active = false
 	level.scouted.append("MillRadio")
-	level._say(str(level.briefing.mill_again if level.scouted.has("Radio") else level.briefing.mill_radio),4.5)
+	if clock < Intercept.ONSETS[0] or clock >= FINAL:
+		level._say(str(level.briefing.mill_again if level.scouted.has("Radio") else level.briefing.mill_radio),4.5)
 	# Resume at the existing safe gate marker, never in mid-animation.
 	level.remember_place("Released")
 

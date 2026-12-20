@@ -96,7 +96,10 @@ func _remembered_rows() -> Array:
 	var rows := TARGETS.duplicate()
 	for id in ["Radio", "Seven", "Dispatch", "Waybill", "Route"]:
 		if _known.has(id):
-			rows.append("MillRadio" if id == "Route" and _known.has("MillRadio") else id)
+			if id == "Route" and _known.has("Intercept"):
+				rows.append("Intercept")
+			else:
+				rows.append("MillRadio" if id == "Route" and _known.has("MillRadio") else id)
 	return rows
 
 
@@ -212,6 +215,13 @@ func _silhouette(id: String, paint: Color) -> void:
 			draw_rect(Rect2(34, -9, 32, 27), INK)
 			draw_polyline(PackedVector2Array([Vector2(42, -4), Vector2(57, -4),
 					Vector2(47, 13)]), paint, 4.0, true)
+		"Intercept":
+			draw_line(Vector2(46, 24), Vector2(46, -9), paint, 4)
+			draw_line(Vector2(27, 24), Vector2(65, 24), paint, 4)
+			draw_circle(Vector2(46, -9), 5, paint)
+			for side: float in [0, PI]:
+				for radius: float in [14, 24, 34]:
+					draw_arc(Vector2(46,-9), radius, side-0.69, side+0.69, 20, paint, 3, true)
 		"Waybill", "Route", "MillRadio":
 			draw_rect(Rect2(24, -31, 51, 60), paint)
 			draw_rect(Rect2(32, -23, 35, 3), INK)
