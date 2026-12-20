@@ -846,6 +846,36 @@
     "fixed_pitch": true,
     "source_hint": "Немецкая радиопередача, «Am Nordtor. Ende.». Локальный синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "north_halt": {
+    "files": [
+      "res://assets/audio/sfx/north_halt.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2,
+    "max_distance": 25,
+    "fixed_pitch": true,
+    "source_hint": "Часовой северных ворот, «Halt!». Локальный синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "north_papers": {
+    "files": [
+      "res://assets/audio/sfx/north_papers.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -3,
+    "max_distance": 19,
+    "fixed_pitch": true,
+    "source_hint": "Часовой северных ворот, «Papiere, bitte!». Локальный синтез для проекта, см. ASSETS_AND_REFS."
+  },
+  "north_forward": {
+    "files": [
+      "res://assets/audio/sfx/north_forward.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2,
+    "max_distance": 24,
+    "fixed_pitch": true,
+    "source_hint": "Часовой северных ворот, «Weiter!». Локальный синтез для проекта, см. ASSETS_AND_REFS."
+  },
   "wind": {
     "files": [
       "res://assets/audio/sfx/wind_01.ogg"

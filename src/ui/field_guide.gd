@@ -441,23 +441,27 @@ func _scouting(in_yard: bool) -> void:
 	var found := level.get("scouted") as Array
 	var names: Dictionary = (level.get("briefing") as Dictionary).get("scout_names", {})
 	var left := PackedStringArray()
-	var title := "Осмотрите гарнизон   ·   %d из 3" % (found.size() - int(found.has("Radio")))
+	var looking: GazeTarget
+	var orders: Array = level.call("scout_targets")
 	_reticle = true
-	var radio := level.get_node_or_null("Radio") as GazeTarget
-	if radio and radio.active and radio.looking and not radio.done:
-		_say(title, "Продолжайте смотреть   ·   %s   ·   %d %%" % [
-				names.get("Radio", "деталь"), int(100 * radio.held / radio.dwell)])
-		return
-	for node in level.get_node("Scout").get_children():
-		var detail := node as GazeTarget
-		if detail == null or found.has(str(detail.name)):
+	for detail: GazeTarget in orders:
+		if found.has(str(detail.name)):
 			continue
-		var subject := str(names.get(str(detail.name), "деталь"))
+		left.append(str(names.get(str(detail.name), "деталь")))
 		if detail.looking and not detail.done:
-			_say(title, "Продолжайте смотреть   ·   %s   ·   %d %%" % [
-					subject, int(100 * detail.held / detail.dwell)])
-			return
-		left.append(subject)
+			looking = detail
+	# Optional clues appear only during an actual observation. They never
+	# enter the commander's list of outstanding orders.
+	for id in ["Radio", "Seven"]:
+		var extra := level.get_node_or_null(id) as GazeTarget
+		if extra and extra.active and extra.looking and not extra.done:
+			looking = extra
+			break
+	var title := "Осмотрите гарнизон   ·   %d из %d" % [orders.size() - left.size(), orders.size()]
+	if looking:
+		_say(title, "Продолжайте смотреть   ·   %s   ·   %d %%" % [
+				names.get(str(looking.name), "деталь"), int(100 * looking.held / looking.dwell)])
+		return
 	var gate := (level.get_node("ExitZone") as Node3D).global_position
 	if left.is_empty():
 		_say("Вы запомнили все три детали", "Вернитесь на дорогу и пройдите через дальние ворота.")

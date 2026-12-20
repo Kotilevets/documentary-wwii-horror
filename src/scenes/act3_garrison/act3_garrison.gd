@@ -47,6 +47,8 @@ var chosen_pass := ""
 var scouted: Array[String] = []
 # An incidental observation stays outside the commander's three objectives.
 var radio := GazeTarget.new()
+var seven := GazeTarget.new()
+var heard_seven := false
 var interview_note := ""
 var briefing: Dictionary = {}
 var pass_data: Dictionary = {}
@@ -57,6 +59,13 @@ func _start_story(full: bool) -> void:
 	street.name = "GarrisonStreet"
 	add_child(street)
 	street.struck.connect(_on_street_struck)
+	seven.name = "Seven"
+	seven.active = false
+	seven.radius = 0.32
+	seven.dwell = 1.05
+	seven.max_distance = 15.0
+	add_child(seven)
+	seven.fixed.connect(_on_scouted)
 	var life := preload("res://src/rendering/garrison_life.gd").new()
 	life.name = "GarrisonLife"
 	add_child(life)
@@ -182,11 +191,21 @@ func _checkpoint_verdict() -> void:
 		_detain(SUSPICION_NO_PASS if p.is_empty() else SUSPICION_BAD_PASS)
 
 
+func on_north_message() -> void:
+	if stage==Stage.GARRISON and not heard_seven and not _ending and player.is_physics_processing():
+		heard_seven = true
+		remember_place("Garrison")
+
+
 func _on_scouted(t: GazeTarget) -> void:
+	if t==seven and not heard_seven:
+		return
 	if stage == Stage.GARRISON and not scouted.has(t.name):
 		scouted.append(t.name)
 		if t == radio:
 			_say(str(briefing.get("radio_found","")),3.0)
+		elif t == seven:
+			_say(str(briefing.get("seven_found","")),3.5)
 		remember_place("Garrison")
 
 
@@ -195,6 +214,8 @@ func _physics_process(delta: float) -> void:
 	var staring := false
 	if stage == Stage.GARRISON:
 		staring = radio.active and not radio.done and radio.looking and radio.held>0.25
+		if seven.active and not seven.done and seven.looking and seven.held>0.25:
+			staring = true
 		for t in scout_targets():
 			# Looking at it now, and not just a glance: looking away stops it.
 			if not t.done and t.looking and t.held > 0.25:
@@ -238,6 +259,7 @@ func _detain(suspicion: float, delay: float = 1.0) -> void:
 		return
 	stage = Stage.INTERROGATION
 	radio.active = false
+	seven.active = false
 	_saved = {"suspicion": suspicion, "pass": chosen_pass}
 	for t in scout_targets():
 		t.active = false
@@ -338,6 +360,8 @@ func _story_state() -> Dictionary:
 		"revealed": stage == Stage.RELEASED and interrogation.is_revealed,
 		"suspicion": float(_saved.get("suspicion", 0.0)),
 	}
+	if heard_seven:
+		state["heard_seven"] = true
 	var street := get_node_or_null("GarrisonStreet")
 	if street and street.damaged:
 		state["street_damage"] = true
@@ -364,12 +388,17 @@ func _apply_story_state(state: Dictionary) -> void:
 	# A rejected or missing pass leads directly to the office. Even a damaged
 	# save must not give him observations from inside the garrison in that case.
 	var admitted := stage >= Stage.GARRISON and PassRules.is_valid(chosen_pass_data(), pass_data)
+	heard_seven = admitted and state.get("heard_seven",false) == true
 	if admitted:
 		if state.get("street_damage") == true:
 			get_node("GarrisonStreet").restore_damage()
 		for id in state.get("scouted", []):
-			if typeof(id) == TYPE_STRING and not scouted.has(id) and id in ["Trucks", "Drums", "GunNest", "Radio"]:
+			if typeof(id) == TYPE_STRING and not scouted.has(id) and (id in ["Trucks", "Drums", "GunNest", "Radio"]
+					or (id=="Seven" and heard_seven)):
 				scouted.append(id)
+	seven.done = scouted.has("Seven")
+	seven.held = 0.0
+	seven.active = false
 	radio.done = scouted.has("Radio")
 	radio.held = 0.0
 	if chosen_pass != "" and not Inventory.has_item(PASS_ITEM.id):
@@ -427,8 +456,10 @@ func _on_reached_forest() -> void:
 
 
 func _end_card_text() -> String:
-	var count := scouted.size() - int(scouted.has("Radio"))
+	var count := scouted.size() - int(scouted.has("Radio")) - int(scouted.has("Seven"))
 	var line := str(briefing.get("scouted_line", "%d / %d")) % [count, scout_targets().size()]
-	if scouted.has("Radio"):
+	if scouted.has("Seven"):
+		line += "\n" + str(briefing.get("seven_found",""))
+	elif scouted.has("Radio"):
 		line += "\n" + str(briefing.get("radio_found",""))
 	return super._end_card_text() + "\n" + line

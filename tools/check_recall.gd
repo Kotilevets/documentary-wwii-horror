@@ -52,6 +52,19 @@ func _texts() -> Array[String]:
 	return result
 
 
+func _fits() -> bool:
+	var edge := 200.0
+	var lines := 0
+	for label: Label in PauseMenu._recall._content.get_children():
+		if label.position.x<1100 or label.position.y<=200:
+			continue
+		if label.position.y<edge:
+			return false
+		edge = label.position.y + label.get_minimum_size().y + 3.0
+		lines += 1
+	return lines==10 and edge<756.0
+
+
 func _run() -> void:
 	var level := ACT.instantiate() as LevelBase
 	level.play_intro = false
@@ -68,7 +81,7 @@ func _run() -> void:
 			"before departure all three tasks remain and the spoken briefing can be recalled")
 	var notes: Dictionary = level.get("briefing").observations
 	_check(not _texts().has(notes.Trucks) and not _texts().has(notes.Drums) and not _texts().has(notes.GunNest)
-			and not _texts().has(notes.Radio),
+			and not _texts().has(notes.Radio) and not _texts().has(notes.Seven),
 			"the bare mission never gives the report away")
 	PauseMenu._recall._back.pressed.emit()
 	_check(PauseMenu._recall_button.has_focus() and get_tree().paused, "return leaves pause in control")
@@ -151,9 +164,45 @@ func _run() -> void:
 	_check(_texts().count(notes.Radio) == 1 and _texts().count("Не разглядел") == 3
 			and level._end_card_text().contains("0 из 3"), "one separate note, still three orders")
 	PauseMenu.close()
+	after.scouted = ["Seven"]
+	level._apply_story_state(after)
+	_check(level.scouted.is_empty(), "the number alone cannot restore the link")
+	after.heard_seven = true
+	after.scouted = ["Radio"]
+	var restored := GameState._clean_story(after, [])
+	level._apply_story_state(restored)
+	var guide := level.get_node("ActGuide/Hints")
+	var seven := level.get_node("Seven") as GazeTarget
+	var label: String = level.get("briefing").scout_names.Seven
+	seven.active = true
+	guide._scouting(false)
+	_check(level.heard_seven and not seven.done and not guide._detail.contains(label),
+			"hearing survives a save without revealing the truck")
+	seven.looking = true
+	seven.held = 0.5 * seven.dwell
+	guide._scouting(false)
+	_check(guide._heading.contains("0 из 3") and guide._detail.contains(label)
+			and guide._detail.contains("50 %"), "glance at number seven has its own progress")
+	seven.looking = false
+	after.scouted = ["Seven", "Seven"]
+	level._apply_story_state(after)
+	PauseMenu.open()
+	PauseMenu._recall_button.pressed.emit()
+	_check(_texts().count(notes.Seven)==1 and not _texts().has(notes.Radio) and seven.done
+			and level._end_card_text().contains("0 из 3"), "truck remembered independently of the radio")
+	PauseMenu.close()
+	after.scouted = ["Seven", "Trucks", "GunNest", "Radio", "Drums"]
+	level._apply_story_state(after)
+	PauseMenu.open()
+	PauseMenu._recall_button.pressed.emit()
+	await get_tree().process_frame
+	_check(_texts().has(notes.Radio) and _texts().has(notes.Seven) and _fits()
+			and level._end_card_text().contains("3 из 3"), "five clear rows, three orders")
+	PauseMenu.close()
 	after["pass"] = ""
 	level._apply_story_state(after)
-	_check(level.scouted.is_empty() and not level.radio.done, "missing pass cannot unlock the radio")
+	_check(level.scouted.is_empty() and not level.radio.done and not seven.done and not level.heard_seven,
+			"missing pass cannot unlock optional observations")
 	level.queue_free()
 	await get_tree().process_frame
 	# Allow spatial sounds from the closing scene to finish before shutdown.

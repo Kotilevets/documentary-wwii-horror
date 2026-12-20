@@ -41,6 +41,10 @@ func _ready() -> void:
 		_lights.back().name = "HandLamp"
 		_bounce(Vector3(15.61,2.50,-72.84),Color.WHITE,0.57,4.59)
 		_lights.back().name = "TailboardFill"
+		_bounce(Vector3(0,0.87,-104),Color(1.0,0.93,0.77),0,4.0)
+		_lights.back().name = "NorthLights"
+		_bounce(Vector3(1.55,2.77,-105.4),Color(1.0,0.93,0.84),0.7,5.5)
+		_lights.back().name = "NorthLamp"
 		# Reflected sky at the open barrier, separate from stealth lights.
 		_bounce(Vector3(0,3.05,-47.34),Color(0.90,0.94,1.0),0.89,5.6)
 		_lights.back().name = "GateFill"
@@ -117,4 +121,4 @@ func _refresh() -> void:
 		_moon.directional_shadow_max_distance = [32.0, 65.0, 96.0][quality]
 		_moon.shadow_blur = [1.0, 1.1, 1.35][quality]
 	for glow in _lights:
-		glow.visible = quality != 0 and (glow.name not in [&"CookLamp",&"GateFill",&"DoorFill",&"LoadingLamp",&"HandLamp",&"TailboardFill"] or dressed)
+		glow.visible = quality != 0 and (glow.name not in [&"CookLamp",&"GateFill",&"DoorFill",&"LoadingLamp",&"HandLamp",&"TailboardFill",&"NorthLights",&"NorthLamp"] or dressed)

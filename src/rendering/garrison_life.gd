@@ -12,6 +12,7 @@ const Studies := preload("res://src/rendering/study_props.gd")
 const Yard := preload("res://src/rendering/yard.gd")
 const Supplies := preload("res://src/rendering/gate_supplies.gd")
 const Runner := preload("res://src/rendering/supply_runner.gd")
+const North := preload("res://src/rendering/north_gate.gd")
 const LANE := -18.85
 const START := -126.0
 const DISTANCE := 88.0
@@ -19,6 +20,7 @@ const SPEED := 7.1
 var rooms: Array[Room] = []
 var plumes: Array[Vapour] = []
 var rear: Supplies
+var north: North
 var runners: Array[Runner] = []
 var _responding := false
 var kitchen: Wagon
@@ -95,6 +97,10 @@ func _build() -> void:
 		man.name = "Orderly%d" % (i+1)
 		rear.add_child(man)
 		runners.append(man)
+	north = North.new()
+	north.name = "NorthGate"
+	rear.add_child(north)
+	north.build(_level,runners[0])
 	lorry = Truck.new()
 	lorry.name = "PassingLorry"
 	lorry.position = Vector3(LANE, 0.015, START)
@@ -176,6 +182,7 @@ func refresh() -> void:
 				man.reset()
 			mess.reset()
 			relief.reset()
+			north.reset()
 			kitchen.pose(0.0)
 			lorry.hide()
 	set_process(visible)
@@ -191,6 +198,7 @@ func silence() -> void:
 	if _built:
 		mess.silence()
 		relief.silence()
+		north.silence()
 	_release(motor)
 	_release(bubbling)
 	motor = null
@@ -226,6 +234,8 @@ func _process(dt: float) -> void:
 		if not rear.visible:
 			_stand_down()
 	if not rear.visible:
+		if north.visible:
+			north.reset()
 		if mess.visible:
 			mess.reset()
 		if relief.started:
@@ -258,6 +268,8 @@ func advance(dt: float, ear: Vector3) -> void:
 		var age: float = _street.alert_time()
 		relief.advance(dt,ear,age)
 		if age >= 0.0:
+			if north.started:
+				north.advance(dt,ear,age,false)
 			_responding = true
 			for room in rooms:
 				room.alert(age,room == rooms[0] and relief.owns_door() and relief.clock >= 3.5)
@@ -266,7 +278,10 @@ func advance(dt: float, ear: Vector3) -> void:
 		else:
 			_stand_down()
 			if rear.visible:
+				var busy := north.advance(dt,ear,age,_street.finished or GunfireAmbience.muted)
 				for man in runners:
+					if busy and man == runners[0]:
+						continue
 					if man.position.distance_squared_to(ear) < 32.0 * 32.0:
 						man.on_duty(dt)
 			for room in rooms:

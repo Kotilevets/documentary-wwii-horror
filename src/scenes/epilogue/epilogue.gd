@@ -140,11 +140,10 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 	var key := "+".join(seen)
 	if reports.has(key):
 		text[0] = reports[key]
-	# The radio is a detail in the report, independent of the three sites
-	# on the commander's map. The boy can remember it even on its own.
-	var radio := str(source.get("table", {}).get("radio", ""))
-	if scouted.has("Radio") and not radio.is_empty():
-		text[0] = radio if seen.is_empty() else str(text[0]) + "\n" + radio
+	# These two details belong to the same account, even with no map pieces.
+	var extra := Report.extra_line(source.get("table", {}), scouted)
+	if not extra.is_empty():
+		text[0] = extra if seen.is_empty() else str(text[0]) + "\n" + extra
 	if finds.is_empty() and not album.is_empty() and source.has("past_archive"):
 		text[-1] = source.past_archive
 	# Prepend the three acts in reverse order, between the scout's report

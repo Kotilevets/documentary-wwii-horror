@@ -1,6 +1,11 @@
 extends Node3D
 ## A short sweep across the carrier followed by three distinct, clipped
 ## fragments. Like the gate voices, the set is a world source, not AI noise.
+signal message_heard
+var _number_heard := false
+var _word := -1
+var _heard_time := 0.0
+
 const Bay := preload("res://src/rendering/depot_load.gd")
 const PCM := preload("res://src/rendering/mess_sounds.gd")
 const WORDS := ["signal_call","signal_wagon","signal_gate"]
@@ -22,6 +27,7 @@ func _ready() -> void:
 
 
 func silence() -> void:
+	_word = -1
 	for child in get_children():
 		if child is AudioStreamPlayer3D:
 			child.stop()
@@ -38,6 +44,8 @@ func _cue(key: StringName, p: Vector3) -> void:
 func advance(old: float, t: float, bay: Bay, crate: Node3D, rig: Node3D) -> void:
 	if t<=old or not is_visible_in_tree() or Perception.is_suppressed():
 		return
+	if old==0.0:
+		_number_heard = false
 	var position_on_set := Bay.Cases.dial(crate)
 	var threshold := Vector3(15.96,1,-77)
 	if old<0.21 and t>=0.21:
@@ -61,9 +69,30 @@ func advance(old: float, t: float, bay: Bay, crate: Node3D, rig: Node3D) -> void
 		if old<ONSETS[i] and t>=ONSETS[i]:
 			var camera := get_viewport().get_camera_3d()
 			if camera and camera.global_position.distance_to(position_on_set)<12.0:
-				Sfx.play_at(WORDS[i],position_on_set,1.0,self,true)
+				var source := Sfx.play_at(WORDS[i],position_on_set,1.0,self,true)
+				if i>0 and source and source.bus==Sfx.WORLD_BUS:
+					_word = i
+					_heard_time = 0.0
+	if _word>0:
+		_listen(t-old,position_on_set)
 	if old<30.89 and t>=30.89:
 		_cue(&"cut",position_on_set)
+
+
+# Hearing only the call sign, the number or the destination is
+# insufficient. Count time in range, independent of audio output volume.
+func _listen(dt: float, point: Vector3) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if not camera or camera.global_position.distance_to(point)>=12.0 or Sfx.is_occluded(point):
+		_word = -1
+		return
+	_heard_time += dt
+	if _heard_time>=0.95:
+		if _word==1:
+			_number_heard = true
+		elif _number_heard:
+			message_heard.emit()
+		_word = -1
 
 
 static func tune_at(t: float) -> float:

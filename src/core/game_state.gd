@@ -291,7 +291,7 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 		return {}
 	var documents := VILLAGE_FINDS + [ROAD_FIND]
 	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, TOY_SEEN, CROSSROADS_SEEN],
-			"scouted": ["Trucks", "Drums", "GunNest", "Radio"]}
+			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven"]}
 	var result := {}
 	for field in allowed:
 		var values: Variant = raw.get(field)
@@ -1027,7 +1027,7 @@ static func _clean_story(story: Dictionary, dropped: Array) -> Dictionary:
 	elif story.has("suspicion"):
 		dropped.append("run.story.suspicion")
 	out["scouted"] = _string_list(story.get("scouted", []), "run.story.scouted", dropped)
-	for field in ["saw_return", "saw_crossroads", "saw_toy", "revealed", "street_damage"]:
+	for field in ["saw_return", "saw_crossroads", "saw_toy", "revealed", "street_damage", "heard_seven"]:
 		if _is_bool(story.get(field)):
 			out[field] = story[field]
 	return out

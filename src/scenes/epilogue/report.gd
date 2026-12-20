@@ -114,6 +114,12 @@ func current() -> String:
 	return remaining[0] if not remaining.is_empty() else ""
 
 
+static func extra_line(words: Dictionary, seen: Array) -> String:
+	if seen.has("Seven"):
+		return str(words.get("radio_seven" if seen.has("Radio") else "seven", ""))
+	return str(words.get("radio", "")) if seen.has("Radio") else ""
+
+
 func _next() -> void:
 	_dragging = false
 	_selected = ""
@@ -124,8 +130,9 @@ func _next() -> void:
 	var pad := not Input.get_connected_joypads().is_empty()
 	if remaining.is_empty():
 		_voice.text = copy.empty if placed.is_empty() else copy.done
-		if observations.has("Radio") and copy.has("radio"):
-			_voice.text = copy.radio
+		var extra := extra_line(copy, observations)
+		if not extra.is_empty():
+			_voice.text = extra
 		_subject.hide()
 		_help.hide()
 		_cup.grab_focus()

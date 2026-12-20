@@ -58,6 +58,7 @@ func build(field: Node3D, road: ShaderMaterial) -> void:
 	detail.name = "Depot"
 	add_child(detail)
 	detail.build(level)
+	detail.post.air.message_heard.connect(level.on_north_message)
 	Perception.suppression_changed.connect(_quiet)
 	add_child(steps)
 	var terrain := preload("res://src/rendering/garrison_soil.gd").new()

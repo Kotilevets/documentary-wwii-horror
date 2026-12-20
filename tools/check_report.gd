@@ -24,6 +24,16 @@ func _check(ok: bool, what: String) -> void:
 	print("PASS " if ok else "FAIL ", what)
 
 
+func _optional(words: Dictionary, observations: Array) -> String:
+	if observations.has("Seven") and observations.has("Radio"):
+		return words.radio_seven
+	if observations.has("Seven"):
+		return words.seven
+	if observations.has("Radio"):
+		return words.radio
+	return ""
+
+
 func _run() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/epilogue.json"))
 	var words: Dictionary = data.table
@@ -36,15 +46,26 @@ func _run() -> void:
 			if (mask & (1 << i)) != 0:
 				observations.append(SITES[i])
 		GameState.settings["reduce_motion"] = mask % 2 == 0
-		_exercise(words, observations, observations.duplicate(), "route %d" % mask)
-		await get_tree().process_frame
-		var extra := observations + ["Radio"]
-		_exercise(words, extra, observations, "radio %d" % mask)
 		var base: String = EPILOGUE.testimony(data, [], observations, [])[0]
-		var line: String = EPILOGUE.testimony(data, [], extra, [])[0]
-		var expected := str(words.radio) if observations.is_empty() else base + "\n" + str(words.radio)
-		_check(line == expected and not base.contains(words.radio), "optional detail in account %d" % mask)
-		await get_tree().process_frame
+		for variant in [[], ["Radio"], ["Seven"], ["Seven", "Radio"]]:
+			var route: Array = observations + variant
+			var label := "route %d %s" % [mask, str(variant)]
+			_exercise(words, route, observations, label)
+			var line: String = EPILOGUE.testimony(data, [], route, [])[0]
+			var extra := _optional(words, variant)
+			var expected := base if extra.is_empty() else (extra if observations.is_empty() else base + "\n" + extra)
+			_check(line == expected and not base.contains(words.seven) and not base.contains(words.radio)
+					and not base.contains(words.radio_seven), label + ": only the details he observed")
+			if variant.size()==2:
+				var replay := EPILOGUE.new()
+				replay.replay_facts = GameState._clean_epilogue({"scouted":route,"memories":[],"album":[]}, [])
+				_check(not replay.replay_facts.is_empty(), label + ": the save can be read back")
+				if not replay.replay_facts.is_empty():
+					add_child(replay)
+					_check(replay._line.text == expected and replay._line.get_minimum_size().y<=200,
+							label + ": the whole first page fits above the controls")
+				replay.free()
+			await get_tree().process_frame
 	_exercise(words, ["GunNest", "other", "Trucks", "GunNest", ""], ["GunNest", "Trucks"], "repeated or unknown")
 	await get_tree().process_frame
 	_exercise(words, ["unknown"], [], "no known sights")
@@ -113,10 +134,11 @@ func _exercise(words: Dictionary, observations: Array, expected: Array, context:
 		if table._table.has_node(NodePath(site)) != expected.has(site):
 			accurate = false
 	var last_line: String = words.empty if expected.is_empty() else words.done
-	if observations.has("Radio"):
-		last_line = words.radio
+	if not _optional(words, observations).is_empty():
+		last_line = _optional(words, observations)
 	_check(accurate and table._piece == null and not table._subject.visible and table._cup.visible
-			and table._voice.text == last_line,
+			and table._voice.text == last_line
+			and table._voice.position.y + table._voice.get_minimum_size().y < table._cup.position.y,
 			context + ": the final map and line match the account, even with no observations")
 	table.take_cup()
 	_check(table.drinking and closed[0] == 0 and not table._cup.visible and table._voice.text == words.quiet,

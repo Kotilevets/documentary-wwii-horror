@@ -90,8 +90,18 @@ func _heading(title: String, context: String) -> void:
 
 
 func _remembered_rows() -> Array:
-	# Keep the original three slots until the boy actually saw the radio.
-	return TARGETS + ["Radio"] if _known.has("Radio") else TARGETS
+	var rows := TARGETS.duplicate()
+	for id in ["Radio", "Seven"]:
+		if _known.has(id):
+			rows.append(id)
+	return rows
+
+
+func _row_step(count: int) -> int:
+	match count:
+		3: return 164
+		4: return 129
+		_: return 100
 
 
 func _briefing(data: Dictionary, released: bool) -> void:
@@ -104,7 +114,7 @@ func _briefing(data: Dictionary, released: bool) -> void:
 	var names: Dictionary = data.get("scout_names", {})
 	var observations: Dictionary = data.get("observations", {})
 	var rows := _remembered_rows()
-	var step := 129 if rows.size() > 3 else 164
+	var step := _row_step(rows.size())
 	for i in rows.size():
 		var seen := _known.has(rows[i])
 		var label := str(names.get(rows[i], ""))
@@ -139,17 +149,17 @@ func _draw() -> void:
 		return
 	draw_line(Vector2(910, 167), Vector2(910, 706), RULE, 1.0)
 	var rows := _remembered_rows()
-	var step := 129 if rows.size() > 3 else 164
+	var step := _row_step(rows.size())
 	for i in rows.size():
 		var pos := Vector2(980, 286 + step * i)
 		draw_set_transform(pos)
-		_silhouette(i, PAPER if _known.has(rows[i]) else Color("737674"))
+		_silhouette(rows[i], PAPER if _known.has(rows[i]) else Color("737674"))
 		draw_set_transform(Vector2.ZERO)
 
 
-func _silhouette(index: int, paint: Color) -> void:
-	match index:
-		0:
+func _silhouette(id: String, paint: Color) -> void:
+	match id:
+		"Trucks":
 			draw_rect(Rect2(3, -18, 58, 31), paint)
 			draw_rect(Rect2(65, -12, 21, 25), paint)
 			draw_rect(Rect2(69, -8, 13, 9), INK)
@@ -158,13 +168,13 @@ func _silhouette(index: int, paint: Color) -> void:
 				draw_circle(Vector2(x, 16), 10, INK)
 				draw_circle(Vector2(x, 16), 8, paint)
 				draw_circle(Vector2(x, 16), 3, INK)
-		1:
+		"Drums":
 			for x in [10, 52]:
 				var y := -28 if x == 10 else -18
 				draw_rect(Rect2(x, y, 35, 51), paint)
 				for dy in [5, 18, 33, 45]:
 					draw_line(Vector2(x, y + dy), Vector2(x + 35, y + dy), INK, 3.0)
-		2:
+		"GunNest":
 			for i in 3:
 				draw_rect(Rect2(7 + 31 * i, 12, 28, 12), paint)
 			draw_rect(Rect2(13, -2, 34, 11), paint)
@@ -172,7 +182,7 @@ func _silhouette(index: int, paint: Color) -> void:
 			draw_rect(Rect2(30, -19, 39, 13), paint)
 			draw_rect(Rect2(66, -17, 35, 5), paint)
 			draw_line(Vector2(48, -11), Vector2(55, 10), paint, 5.0)
-		3:
+		"Radio":
 			draw_rect(Rect2(7, -21, 86, 47), paint)
 			draw_rect(Rect2(27, -32, 45, 11), paint, false, 5.0)
 			draw_rect(Rect2(16, -12, 47, 13), INK)
@@ -180,3 +190,14 @@ func _silhouette(index: int, paint: Color) -> void:
 			draw_circle(Vector2(77, 3), 9, INK)
 			for x in [20, 36, 52]:
 				draw_circle(Vector2(x, 13), 4, INK)
+		"Seven":
+			draw_rect(Rect2(18, -30, 64, 40), paint)
+			draw_rect(Rect2(9, -9, 82, 30), paint)
+			for x in [22, 53]:
+				draw_rect(Rect2(x, -25, 25, 13), INK)
+			for x in [22, 78]:
+				draw_circle(Vector2(x, 5), 6, INK)
+				draw_rect(Rect2(x - 7, 21, 14, 9), paint)
+			draw_rect(Rect2(34, -9, 32, 27), INK)
+			draw_polyline(PackedVector2Array([Vector2(42, -4), Vector2(57, -4),
+					Vector2(47, 13)]), paint, 4.0, true)
