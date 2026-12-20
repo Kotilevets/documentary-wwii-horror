@@ -36,6 +36,9 @@ var brace := Vector4.ZERO
 var brace_look := Vector3.ZERO
 var pace := 1.0
 var _braced := false
+const PatrolIdle := preload("res://src/ai/patrol_idle.gd")
+var idle := PatrolIdle.new()
+var _rubbing := false
 
 ## Footfalls farther than this from the boy are not played (saves players;
 ## they would be inaudible anyway).
@@ -155,16 +158,38 @@ func look_towards(yaw: float, pitch: float) -> void:
 
 ## Both the ordinary uniform and the alternate rig use the same timed turn.
 func look_angles() -> Vector2:
-	return _look.lerp(Vector2(brace_look.x, brace_look.y), brace_look.z)
+	return _with_gesture(_look)
+
+
+func _with_gesture(angles: Vector2) -> Vector2:
+	var turn := idle.look
+	var head := angles.lerp(Vector2(turn.x, turn.y), turn.z)
+	return head.lerp(Vector2(brace_look.x, brace_look.y), brace_look.z)
+
+
+func at_rest(for_talk := false) -> bool:
+	var man := _host as Enemy
+	# The fear rig shares the head turn and the world voice. Only the
+	# human rig has the contact surfaces for the other four actions.
+	return man and expression and (expression._head.is_visible_in_tree() \
+			or (for_talk and expression._head in man._covered and man.visual.is_visible_in_tree())) \
+			and man.free_to_brace() \
+			and man._greet_left <= 0.0 and not man.dog_team and speed < 0.02 and swing == 0.0 \
+			and brace == Vector4.ZERO and brace_look.z == 0.0 and pace == 1.0 \
+			and (not rifle or rifle.readiness == 0.0)
 
 
 ## The underlying look keeps tracking throughout the response. Restore
 ## even an idle guard on the exact frame that an inspection takes over.
 func relax() -> void:
+	if idle.action != &"":
+		idle.stop()
 	pace = 1.0
 	brace = Vector4.ZERO
 	brace_look = Vector3.ZERO
-	if _braced and is_instance_valid(_visual) and _visual.is_inside_tree():
+	# An unarmed rig can skip _pose indefinitely at rest. Recover the
+	# sleeves here too if a warp ends a gesture between physics ticks.
+	if (_braced or _rubbing) and is_instance_valid(_visual) and _visual.is_inside_tree():
 		_pose(HUMAN, clampf(inverse_lerp(walk_speed, run_speed, speed), 0.0, 1.0))
 		_patrol.face(_look)
 		if rifle:
@@ -191,9 +216,10 @@ func _hold(delta: float, reset := false) -> void:
 		raised = 0.0
 	var free := maxf(brace.y, hand_pose.w)
 	var motion := clampf(swing / HUMAN.swing[0], 0.0, 1.0)
-	var grip := rifle.advance(delta, raised, cycle_fraction(), motion, free, _patrol._carry, reset)
+	var grip := rifle.advance(delta, raised, cycle_fraction(), motion, maxf(free, idle.reach),
+			_patrol._carry, reset, idle.check)
 	rifle.transform = _visual.transform * grip
-	_patrol.grasp(grip, free)
+	_patrol.grasp(grip, free, idle)
 	kit.advance(delta, cycle_fraction(), motion, speed, reset)
 
 
@@ -217,6 +243,8 @@ func signal_hand(cue: StringName, strength: float, progress := 1.0) -> void:
 				# Reach out, then draw the glove back alongside the knee.
 				next = Vector4(0.51, 0.08, 0.72, weight).lerp(Vector4(-0.56, 0.84, 0.23, weight), progress)
 	if next != hand_pose:
+		if weight > 0.0 and idle.action != &"":
+			idle.stop()
 		hand_pose = next
 		_patrol.signal_hand(next)
 		if rifle:
@@ -236,12 +264,19 @@ func _turn_head(delta: float, reset := false) -> void:
 		if _look.distance_squared_to(_look_goal) < 0.0000001:
 			_look = _look_goal
 	var angles := look_angles()
-	_patrol.face(angles)
+	_patrol.face(angles, idle.tilt)
 	if expression:
-		var goal := _look_goal.lerp(Vector2(brace_look.x, brace_look.y), brace_look.z)
+		var goal := _with_gesture(_look_goal)
 		expression.advance(delta, _host as Enemy, goal, angles, sin(_patrol._breath), quiet)
 	if rifle:
 		_hold(delta, reset)
+	elif idle.reach > 0.0:
+		_patrol.grasp(Transform3D.IDENTITY, 0.0, idle)
+		_rubbing = true
+	elif _rubbing:
+		for arm in _patrol._arms:
+			arm.set_instance_shader_parameter(&"grasp", Vector4.ZERO)
+		_rubbing = false
 
 
 ## Move the neutral height without accumulating the stride's vertical bob.
@@ -286,6 +321,11 @@ func _physics_process(delta: float) -> void:
 	_phase += d / lerpf(p["stride"][0], p["stride"][1], run_k)
 	if walking and floori(_phase) != before:
 		_footfall(pos, run_k)
+	if idle.action != &"":
+		if d > 0.001 or not at_rest(idle.action == &"talk"):
+			idle.stop()
+		else:
+			idle.advance(_host as Enemy, delta)
 	_pose(p, run_k)
 	if _patrol != null:
 		_patrol.breathe(delta, _rested and not _braced, run_k)
@@ -295,7 +335,8 @@ func _physics_process(delta: float) -> void:
 ## Legs apart at each footfall, passing each other between them; the body
 ## lowest on the footfall.
 func _pose(p: Dictionary, run_k := 0.0) -> void:
-	if not rifle and swing == 0.0 and _rested and not _braced and brace == Vector4.ZERO:
+	if not rifle and not _rubbing and idle.reach == 0.0 and swing == 0.0 and _rested \
+			and not _braced and brace == Vector4.ZERO:
 		return
 	_braced = brace != Vector4.ZERO
 	_rested = swing == 0.0

@@ -48,7 +48,7 @@ func switch_form(on: bool) -> void:
 
 
 func advance(delta: float, target: float, phase: float, walking: float,
-		released: float, chest: Transform3D, reset: bool) -> Transform3D:
+		released: float, chest: Transform3D, reset: bool, check := Vector2.ZERO) -> Transform3D:
 	_quiet = GameState.flag("reduce_motion")
 	# Take the weight promptly, let it down slowly. A command or a raised
 	# forearm is supported on the left instead of tugging the signal down.
@@ -69,6 +69,10 @@ func advance(delta: float, target: float, phase: float, walking: float,
 	var grip := Vector3(0.156, 1.112, -0.245).lerp(Vector3(0.137, 1.310, -0.259), up)
 	grip += Vector3(-0.094, -0.081, -0.024) * released
 	grip += Vector3(0.015 * bob * cos(beat), rise - 0.019 * bob * sin(2.0 * beat), 0.012 * bob * sin(beat))
+	grip += Vector3(0.024, 0.205, -0.073) * check.x
+	yaw += 0.23 * check.x
+	pitch -= 0.23 * check.x
+	roll += 0.16 * check.x - 0.72 * check.y
 	var basis_held := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)
 	var frame := chest * Transform3D(basis_held, grip)
 	_swing(dt, frame, beat, bob, reset)

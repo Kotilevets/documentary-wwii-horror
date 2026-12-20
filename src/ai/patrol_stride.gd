@@ -71,11 +71,15 @@ func bind(visual: Node3D) -> void:
 ## Rotate about the skull centre. All fittings, including the reversed
 ## police mask, retain their rest offset from the face. Always compose from
 ## the current stride or breathing pose so a held gaze cannot accumulate.
-func face(angles: Vector2) -> void:
+func face(angles: Vector2, tilt := 0.0) -> void:
 	var turn := Basis(Vector3.UP, angles.x) * Basis(Vector3.RIGHT, angles.y)
 	var frame := _carry * Transform3D(turn, _pivot - turn * _pivot)
 	for i in _head.size():
 		_head[i].transform = frame * _fittings[i]
+		if tilt > 0.0 and _head[i].name == &"Helmet":
+			_head[i].rotate_object_local(Vector3.RIGHT, 0.080 * tilt)
+			_head[i].rotate_object_local(Vector3.BACK, 0.044 * tilt)
+			_head[i].translate_object_local(Vector3(0, 0.004, 0.006) * tilt)
 	if _shield > 0.0 and _hand.w == 0.0:
 		_cover(frame * (_pivot + Vector3(-0.006, 0.064, -0.212)))
 
@@ -102,7 +106,7 @@ const WRIST := Vector3(0, -0.246, -0.097)
 
 ## Both arms follow one rigid object. Solve to the wrist first. A short
 ## cuff blend then seats each glove around the wood in the sleeve shader.
-func grasp(frame: Transform3D, free: float) -> void:
+func grasp(frame: Transform3D, free: float, idle: Gait.PatrolIdle = null) -> void:
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var sleeve := _arms[i]
@@ -112,7 +116,14 @@ func grasp(frame: Transform3D, free: float) -> void:
 			continue
 		var hand := frame.translated_local(Vector3(0, 0, -0.355) if i == 0 else Vector3.ZERO)
 		hand.basis *= Basis(Vector3.BACK, 1.13 if i == 0 else 0.065) * Basis(Vector3.RIGHT, 0.50 if i == 0 else 0.72)
-		var wrist := hand * Vector3(0.037 * side, 0.054, 0.030)
+		var spread := 0.0
+		if idle and idle.reach > 0.0 and (i == 1 or not equipped):
+			if not equipped:
+				hand = sleeve.transform.translated_local(Vector3(0, -0.300, -0.120))
+			hand = idle.palm(side, hand, _head[0].transform)
+			spread = idle.reach if equipped else 1.0
+		var offset := Vector3(0.037 * side, 0.054, 0.030).lerp(Vector3(0, 0.054, 0.023), spread)
+		var wrist := hand * offset
 		var joint := SHOULDER * Vector3(side, 1.0, 1.0)
 		var source := _right_base if i == 1 else _left_base
 		var shoulder := source * joint
@@ -132,7 +143,7 @@ func grasp(frame: Transform3D, free: float) -> void:
 		var rot := local.basis.get_rotation_quaternion()
 		sleeve.set_instance_shader_parameter(&"joint", Vector4(flex, local.origin.x, local.origin.y, local.origin.z))
 		sleeve.set_instance_shader_parameter(&"glove_basis", Vector4(rot.x, rot.y, rot.z, rot.w))
-		sleeve.set_instance_shader_parameter(&"grasp", Vector4(side, smoothstep(0.72, 1.0, weight), 0, 0))
+		sleeve.set_instance_shader_parameter(&"grasp", Vector4(side, smoothstep(0.72, 1.0, weight), spread, 0))
 
 
 static func _solve(above: Vector3, below: Vector3, shoulder: Vector3, target: Vector3, pole: Vector3) -> Array:

@@ -13,6 +13,7 @@ var _fixation := 0.0
 var _seen := false
 var _age := 1.0
 var _glance := 1.0
+var _mouth := 0.0
 
 
 func _init(head: MeshInstance3D, guard: Enemy, glance := 1.0) -> void:
@@ -50,6 +51,11 @@ func _blink(delta: float, focused: bool) -> float:
 
 
 func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: float, reset: bool) -> void:
+	var mouth := guard.gait.idle.mouth
+	if mouth != _mouth:
+		_mouth = mouth
+		# The head has no sleeve joint, so use its first component for lip travel.
+		_head.set_instance_shader_parameter(&"joint", Vector4(mouth, 0, 0, 0))
 	if reset or guard.passive or guard._caught:
 		if effort.w > 0.0:
 			_rest()
@@ -60,7 +66,7 @@ func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: f
 	_age = 0.0 if contact and not _seen else _age + delta
 	_seen = contact
 	var lift := smoothstep(0.0, 0.098, _age) * (1.0 - smoothstep(0.125, 0.39, _age))
-	var blink := _blink(delta, focused)
+	var blink := maxf(_blink(delta, focused), guard.gait.idle.squint)
 	# Short, held glances, suppressed while following evidence. A rapid
 	# movement takes up the angular error before the neck finishes turning.
 	_fixation -= delta

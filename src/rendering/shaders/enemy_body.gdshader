@@ -123,6 +123,11 @@ void vertex() {
 				curled = centre + rest_normal * thick;
 				bend = 0.0;
 			}
+			// The idle pose seats a relaxed glove by its palm, fingers out.
+			vec3 open_hand = p + vec3(0.,0.300,0.120);
+			open_hand.x += side * 0.018 * smoothstep(0.044, 0.086, finger);
+			curled = mix(curled, open_hand, grasp.z);
+			bend *= 1.0 - grasp.z;
 			vec4 q = glove_basis;
 			vec3 goal = curled + 2.0 * cross(q.xyz, cross(q.xyz, curled) + q.w * curled);
 			vec3 normal = rest_normal;
@@ -282,6 +287,13 @@ void fragment() {
 			if (grooming.x > 0.0) {
 				base *= 1.0 - 0.26*growth;
 				base = person_surface(base, p, detail, fleck, pores);
+			}
+			if (joint.x > 0.0 && lip > 0.0) {
+				float x = p.x * 1000.0;
+				float seam = cheek.y + 42.0 + 0.036*x + 0.003*x*x;
+				float opening = 1.0 - smoothstep(0.65, 1.35, abs(seam));
+				opening *= (1.0 - smoothstep(12.0, 26.0, cheek.x)) * front;
+				base = mix(base, 0.012 * albedo, opening * smoothstep(0.0,0.21,joint.x));
 			}
 			finish = 0.75 + beard * 0.09;
 			SPECULAR = 0.20;

@@ -41,6 +41,14 @@ void expression_pose(inout vec3 pos, inout vec3 normal, inout vec2 uv, vec2 seam
 	pos.x += 0.001 * sign(p.x) * (3.8*muscle + 1.65*corner*lip) * jaw;
 	pos.y += 0.001 * (chin*(1.9*jaw+1.24*air) - lip*jaw*(2.9*corner + 0.41*line));
 	pos.z -= 0.001 * (chin*(2.7*jaw + 0.53*air) - lip*jaw*0.68);
+	// Lower jaw rotates down and back. Stretch the recessed seam while
+	// keeping both lip corners attached and preserving the upper lip.
+	float gap = 1.0 - smoothstep(7.0, 30.0, u);
+	float bottom = mix(chin, 1.0 - smoothstep(-1.3, 1.2, line), gap * lip);
+	float drop = joint.x * front * bottom;
+	pos.y -= 0.023 * drop;
+	pos.z += 0.0042 * drop;
+	pos.x *= 1.0 - 0.16 * joint.x * lip;
 	normal.x += sign(p.x) * muscle * jaw * 0.22;
 	normal = normalize(normal);
 }

@@ -281,7 +281,8 @@ func play_at(id: String, position: Vector3, volume_scale: float = 1.0,
 	p.volume_db = float(entry.get("volume_db", 0.0)) + linear_to_db(maxf(volume_scale, 0.01))
 	p.max_distance = float(entry.get("max_distance", 40.0))
 	# Preserve the actors' voices. Variations come from actual takes.
-	p.pitch_scale = 1.0 if id in VOICE_IDS else _rng.randf_range(0.93, 1.07)
+	var fixed := id in VOICE_IDS or bool(entry.get("fixed_pitch", false))
+	p.pitch_scale = 1.0 if fixed else _rng.randf_range(0.93, 1.07)
 	p.bus = WORLD_BUS if world_source else bus_of(id)
 	if parent == null:
 		parent = get_tree().current_scene if get_tree().current_scene != null else get_tree().root
@@ -298,6 +299,10 @@ func play_at(id: String, position: Vector3, volume_scale: float = 1.0,
 	p.play()
 	played.emit(id, p)
 	return p
+
+
+func has_local_voice(id: String) -> bool:
+	return _local_voices.has(id)
 
 
 func is_loop(id: String) -> bool:

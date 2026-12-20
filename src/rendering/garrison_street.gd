@@ -33,11 +33,13 @@ var _next_round := VOLLEY
 var _spacing := 0.075
 var _moving := true
 var guards := preload("res://src/ai/garrison_response.gd").new()
+var posts := preload("res://src/ai/garrison_posts.gd").new()
 
 
 func _ready() -> void:
 	_level = get_parent() as LevelBase
 	guards.bind(_level)
+	posts.bind(_level)
 	# Resolve sight lines before Enemy advances the patrol and Gait.
 	process_physics_priority = -5
 	Perception.suppression_changed.connect(_refresh)
@@ -61,7 +63,8 @@ func _refresh() -> void:
 			detail.reset()
 
 
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt: float) -> void:
+	posts.sample(_level, running, dt)
 	if not running:
 		return
 	if GunfireAmbience.muted or _level.guide_stage() != "GARRISON" or Perception.is_suppressed() \

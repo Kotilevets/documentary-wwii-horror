@@ -595,6 +595,66 @@
     "max_distance": 90.0,
     "source_hint": "Sonniss GDC bundle / Freesound: горящая сигнальная ракета — ровное шипение с потрескиванием, запись без начала и конца — зациклить; ASSETS_AND_REFS № 32–33"
   },
+  "patrol_yawn": {
+    "files": [
+      "res://assets/audio/sfx/patrol_yawn.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -11,
+    "max_distance": 10,
+    "fixed_pitch": true,
+    "source_hint": "Синтез для проекта. Зевок на посту. См. ASSETS_AND_REFS."
+  },
+  "patrol_gloves": {
+    "files": [
+      "res://assets/audio/sfx/patrol_gloves.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -16,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Синтез для проекта. Трение кожаных перчаток. См. ASSETS_AND_REFS."
+  },
+  "patrol_ask1": {
+    "files": [
+      "res://assets/audio/sfx/patrol_ask1.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -5.5,
+    "max_distance": 14,
+    "fixed_pitch": true,
+    "source_hint": "Черновой синтез для проекта. У шлагбаума, вопрос о кофе. См. ASSETS_AND_REFS."
+  },
+  "patrol_reply1": {
+    "files": [
+      "res://assets/audio/sfx/patrol_reply1.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -5.5,
+    "max_distance": 14,
+    "fixed_pitch": true,
+    "source_hint": "Черновой синтез для проекта. У шлагбаума, ответ о кофе. См. ASSETS_AND_REFS."
+  },
+  "patrol_ask2": {
+    "files": [
+      "res://assets/audio/sfx/patrol_ask2.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -5.5,
+    "max_distance": 14,
+    "fixed_pitch": true,
+    "source_hint": "Черновой синтез для проекта. У шлагбаума, вопрос о холоде. См. ASSETS_AND_REFS."
+  },
+  "patrol_reply2": {
+    "files": [
+      "res://assets/audio/sfx/patrol_reply2.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -5.5,
+    "max_distance": 14,
+    "fixed_pitch": true,
+    "source_hint": "Черновой синтез для проекта. У шлагбаума, ответ о холоде. См. ASSETS_AND_REFS."
+  },
   "step_puddle": {
     "files": [
       "res://assets/audio/sfx/puddle_01.ogg",

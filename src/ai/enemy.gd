@@ -337,7 +337,7 @@ func _speak(delta: float) -> void:
 	_speech_timer -= delta
 	if _speech_timer <= 0.0:
 		_speech_timer = randf_range(12.0, 25.0)
-		if state == State.PATROL:
+		if state == State.PATROL and gait.idle.action == &"":
 			Sfx.play_at(_voice("speech"), global_position + Vector3.UP * 1.6)
 
 

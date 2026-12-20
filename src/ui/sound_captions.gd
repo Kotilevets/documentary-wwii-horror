@@ -7,6 +7,12 @@ const HEIGHT := 44.0
 const FONT_SIZE := 24
 # Caption, family (repeated sounds share a line), range in metres, priority.
 const CUES := {
+	"patrol_yawn": ["Зевок", "patrol", 8, 1],
+	"patrol_gloves": ["Шорох перчаток", "patrol", 6, 0],
+	"patrol_ask1": ["Тихий разговор", "patrol", 11, 2],
+	"patrol_reply1": ["Тихий ответ", "patrol", 11, 2],
+	"patrol_ask2": ["Тихий разговор", "patrol", 11, 2],
+	"patrol_reply2": ["Тихий ответ", "patrol", 11, 2],
 	"step_boot": ["Шаги", "steps", 12, 1],
 	"step_gravel": ["Хруст щебня", "steps", 9, 1],
 	"step_player": ["Шаги", "steps", 12, 1],
