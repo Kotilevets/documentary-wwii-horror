@@ -11,13 +11,19 @@ var wheels: Array[MeshInstance3D] = []
 
 
 func _ready() -> void:
-	var shop := Coachworks.new()
+	_assemble(Coachworks.new())
+
+
+func _assemble(shop: Coachworks) -> void:
+	# The shed lorry has an empty cab and a separate tailboard. Keep the
+	# cached shells distinct, sharing the wheels and canvas on both.
+	var label := "DepotLorry" if shop.unloading else "Lorry"
 	body = Node3D.new()
 	body.name = "Springs"
 	add_child(body)
-	shop.fit(body, "LorrySteel", shop.steel, 0.68)
+	shop.fit(body, label + "Steel", shop.steel, 0.68)
 	shop.fit(body, "LorryHood", shop.canvas, 0.98)
-	var glass := shop.fit(body, "LorryGlass", shop.windows, 0.23)
+	var glass := shop.fit(body, label + "Glass", shop.windows, 0.23)
 	var mat := glass.material_override as StandardMaterial3D
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = Color(1, 1, 1, 0.34)
@@ -55,6 +61,7 @@ class Coachworks extends "res://src/rendering/hamlet.gd":
 	const RIM := 0.159
 	const VOID_TONE := 0.006
 	const RUBBER := 0.021
+	var unloading := false
 
 	func fit(parent: Node3D, label: String, build: Callable, roughness: float) -> MeshInstance3D:
 		_place(parent, label, Vector3.ZERO, 0.0, build)
@@ -176,7 +183,8 @@ class Coachworks extends "res://src/rendering/hamlet.gd":
 			_board(Vector3(x, 0.667, -2.849), Vector3(0.039, 0.04, 0.018), RIM)
 
 	func _cab() -> void:
-		_board(Vector3(0, 1.162, -1.02), Vector3(1.702, 0.878, 1.138), PAINT)
+		if not unloading:
+			_board(Vector3(0, 1.162, -1.02), Vector3(1.702, 0.878, 1.138), PAINT)
 		_board(Vector3(0, 1.876, -0.472), Vector3(1.695, 0.654, 0.064), 0.039)
 		_board(Vector3(0, 2.227, -0.999), Vector3(1.784, 0.073, 1.208), RIM)
 		_board(Vector3(0, 2.264, -0.991), Vector3(1.671, 0.054, 1.124), PAINT)
@@ -185,11 +193,12 @@ class Coachworks extends "res://src/rendering/hamlet.gd":
 		for side: float in [-1.0, 1.0]:
 			var x := side * 0.823
 			_board(Vector3(x, 1.887, -0.559), Vector3(0.074, 0.63, 0.108), PAINT)
-			_board(Vector3(x, 1.886, -1.267), Vector3(0.031, 0.61, 0.028), IRON)
-			_board(Vector3(x, 1.594, -1.029), Vector3(0.112, 0.047, 1.053), RIM)
-			_board(Vector3(side * 0.864, 1.171, -1.001), Vector3(0.028, 0.729, 0.913), IRON)
-			_board(Vector3(side * 0.879, 1.171, -1.001), Vector3(0.018, 0.701, 0.887), 0.101)
-			_board(Vector3(side * 0.911, 1.476, -0.692), Vector3(0.057, 0.025, 0.178), 0.252)
+			if not unloading or side > 0.0:
+				_board(Vector3(x, 1.886, -1.267), Vector3(0.031, 0.61, 0.028), IRON)
+				_board(Vector3(x, 1.594, -1.029), Vector3(0.112, 0.047, 1.053), RIM)
+				_board(Vector3(side * 0.864, 1.171, -1.001), Vector3(0.028, 0.729, 0.913), IRON)
+				_board(Vector3(side * 0.879, 1.171, -1.001), Vector3(0.018, 0.701, 0.887), 0.101)
+				_board(Vector3(side * 0.911, 1.476, -0.692), Vector3(0.057, 0.025, 0.178), 0.252)
 			var mirror := Vector3(side * 1.066, 1.969, -1.669)
 			_rod(Vector3(x, 1.697, -1.534), mirror, 0.019, IRON)
 			_board(mirror, Vector3(0.108, 0.186, 0.035), IRON, Basis(Vector3.UP, side * 0.31))
@@ -197,6 +206,8 @@ class Coachworks extends "res://src/rendering/hamlet.gd":
 			var joint := pivot + Vector3(-0.141, 0.24, 0.049)
 			_rod(pivot, joint, 0.013, CHAR)
 			_rod(joint + Vector3(-0.09, 0.172, 0.029), joint - Vector3(-0.09, 0.172, 0.029), 0.019, CHAR)
+		if unloading:
+			return
 		# A dark seated figure behind the two oblique panes.
 		var chest := Vector3(-0.402, 1.643, -0.827)
 		_turn_profile(chest, PackedVector2Array([Vector2(0.239, -0.109), Vector2(0.224, 0.059),
@@ -215,8 +226,9 @@ class Coachworks extends "res://src/rendering/hamlet.gd":
 			var x := side * 0.821
 			_quad(Vector3(0, 1.598, -1.564), Vector3(0, 2.198, -1.462),
 					Vector3(x, 2.198, -1.462), Vector3(x, 1.598, -1.564), 0.116)
-			_quad(Vector3(x, 1.599, -1.564), Vector3(x, 2.199, -1.462),
-					Vector3(x, 2.199, -0.564), Vector3(x, 1.599, -0.564), 0.103)
+			if not unloading or side > 0.0:
+				_quad(Vector3(x, 1.599, -1.564), Vector3(x, 2.199, -1.462),
+						Vector3(x, 2.199, -0.564), Vector3(x, 1.599, -0.564), 0.103)
 
 
 	func _bed() -> void:
@@ -224,7 +236,8 @@ class Coachworks extends "res://src/rendering/hamlet.gd":
 		for j in 4:
 			var y := 1.157 + 0.148 * j
 			var tone := 0.077 + 0.011 * ((j + 1) % 3)
-			_board(Vector3(0, y, 2.748), Vector3(1.984, 0.14, 0.062), tone)
+			if not unloading:
+				_board(Vector3(0, y, 2.748), Vector3(1.984, 0.14, 0.062), tone)
 			for side: float in [-1.0, 1.0]:
 				_board(Vector3(side * 0.984, y, 1.21), Vector3(0.064, 0.14, 3.119), tone)
 		for side: float in [-1.0, 1.0]:
@@ -237,11 +250,13 @@ class Coachworks extends "res://src/rendering/hamlet.gd":
 					_rod(Vector3(side * 1.043, 1.401, z), Vector3(side * 1.018, 1.664, z + l * 0.083),
 							0.016, 0.292)
 			for x: float in [0.41, 0.91]:
-				_board(Vector3(side * x, 1.35, 2.798), Vector3(0.072, 0.661, 0.052), IRON)
+				if not unloading:
+					_board(Vector3(side * x, 1.35, 2.798), Vector3(0.072, 0.661, 0.052), IRON)
 				_board(Vector3(side * x, 1.06, 2.819), Vector3(0.134, 0.046, 0.062), RIM)
 			_board(Vector3(side * 0.803, 0.884, 2.691), Vector3(0.176, 0.126, 0.122), IRON)
 			_board(Vector3(side * 0.803, 0.884, 2.763), Vector3(0.139, 0.056, 0.026), 0.186)
-		_board(Vector3(0, 1.715, 2.367), Vector3(1.947, 1.113, 0.082), VOID_TONE)
+		if not unloading:
+			_board(Vector3(0, 1.715, 2.367), Vector3(1.947, 1.113, 0.082), VOID_TONE)
 		_board(Vector3(0, 2.318, 2.739), Vector3(1.697, 0.121, 0.105), 0.127)
 		for x: float in [-0.62, 0.58]:
 			_board(Vector3(x, 2.323, 2.746), Vector3(0.059, 0.138, 0.12), IRON)

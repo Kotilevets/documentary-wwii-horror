@@ -58,14 +58,21 @@ func build(field: Node3D, road: ShaderMaterial) -> void:
 	detail.name = "Depot"
 	add_child(detail)
 	detail.build(level)
+	Perception.suppression_changed.connect(_quiet)
 	add_child(steps)
 	var terrain := preload("res://src/rendering/garrison_soil.gd").new()
 	steps.setup_street(level, _road, _mud, terrain, sheltered)
 	for man in detail.men:
 		steps.patrol.register(man)
+	steps.patrol.register(detail.delivery.driver)
 	var life := level.get_node("GarrisonLife")
 	for man in life.runners + life.mess.men + life.relief.men:
 		steps.patrol.register(man)
+
+
+func _quiet() -> void:
+	if Perception.is_suppressed():
+		detail.delivery.silence()
 
 
 func configure(enabled: bool, moving: bool, quality: int) -> void:

@@ -3,11 +3,13 @@ extends Node3D
 ## rig and boots, but are never enemies, obstacles or observation targets.
 const Runner := preload("res://src/rendering/supply_runner.gd")
 const Awning := preload("res://src/rendering/depot_awning.gd")
-const FROM := [Vector3(19.41,0,-71.88), Vector3(21.83,0,-74.41)]
-const TO := [Vector3(13.78,0,-75.65), Vector3(15.85,0,-75.62)]
+const Unload := preload("res://src/rendering/depot_load.gd")
+const FROM := [Vector3(17.80,0,-73.26), Vector3(21.83,0,-74.65)]
+const TO := [Vector3(13.78,0,-75.39), Vector3(16.19,0,-75.40)]
 const INBOUND := [3.78,3.54]
 const OUTBOUND := [5.26,4.87]
 var awning := Awning.new()
+var delivery := Unload.new()
 var men: Array[Runner] = []
 var amount := Vector2.ZERO
 var seeking := false
@@ -27,10 +29,14 @@ func build(level: LevelBase) -> void:
 		skin.set_shader_parameter(&"physique", Vector4(-2,3,4,0) if i == 0 else Vector4(2,-4,-1,4))
 		skin.set_shader_parameter(&"grooming", Vector4(39,0.64,-1,0) if i == 0 else Vector4(22,0.23,1,-1))
 		men.append(man)
+	delivery.name = "Unloading"
+	add_child(delivery)
+	delivery.build(men,TO)
 	reset()
 
 
 func reset() -> void:
+	delivery.reset()
 	amount = Vector2.ZERO
 	_wait = Vector2.ZERO
 	seeking = false
@@ -49,18 +55,25 @@ func visible_on_duty() -> bool:
 
 
 func configure(moving: bool) -> void:
+	delivery.visible = moving and visible_on_duty()
 	for man in men:
 		man.visible = moving and visible_on_duty()
 	if not moving:
 		reset()
 
 
-func advance(dt: float, rain: float, alert: float) -> void:
+func advance(dt: float, rain: float, alert: float, in_street := true) -> void:
 	if not visible_on_duty():
-		if men[0].visible:
+		if men[0].visible or delivery.visible:
 			reset()
 			for man in men:
 				man.hide()
+		return
+	if in_street and delivery.advance(dt,_level.player.global_position,alert):
+		if delivery.done:
+			amount = Vector2.ONE
+			seeking = true
+			_wait = Vector2(2.48,0.85)
 		return
 	# Different thresholds keep the men under the canvas during a lull.
 	if not seeking and rain >= 0.56:
@@ -86,6 +99,9 @@ func _pose(i: int, dt: float, rain: float, alert: float) -> void:
 	var phase := amount[i]
 	var d := Runner._distance(phase,0.0,1.0)
 	man.position = start.lerp(end,d)
+	if i==0:
+		# Step round the open end of the workbench on the way to shelter.
+		man.position.z += 0.48*smoothstep(0.39,0.79,d)*(1.0-smoothstep(0.84,1.0,d))
 	var facing := atan2(start.x-end.x,start.z-end.z)
 	# Turn before stepping off. Wait for the trailing heel to clear the
 	# canvas post before turning to look back towards the road.

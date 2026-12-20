@@ -79,8 +79,8 @@ func _run() -> void:
 	_check(weather.sheltered(Vector3(15,1.58,-75.5)) and not weather.sheltered(Vector3(16,1.54,-73.7)), "canvas boundary")
 	_check(boots.soil.sample(Vector2(16.70,-73.70),1.0).y > 0.5 and boots.soil.sample(Vector2(0,-105.55),1.0).y < 0.5, "depot water and firm earth")
 	var outside := scene.get_children().filter(func(node): return node is Enemy)
-	_check(boots.patrol._actors.size() == outside.size()+11 and outside.all(func(node): return node in boots.patrol._actors)
-			and scene.get_node("OfficeScene/Investigator") not in boots.patrol._actors, "patrol, supply detail, kitchen and relief")
+	_check(boots.patrol._actors.size() == outside.size()+12 and outside.all(func(node): return node in boots.patrol._actors)
+			and scene.get_node("OfficeScene/Investigator") not in boots.patrol._actors, "patrol, supply detail, kitchen, relief and driver")
 	_check(depot.find_children("*","CollisionObject3D",true,false).is_empty() and depot.find_children("*","Light3D",true,false).is_empty(), "no cover or light in AI")
 	Stealth.noise_emitted.connect(_heard)
 	Sfx.played.connect(_listen_boot)
@@ -216,7 +216,7 @@ func _shot(i: int) -> void:
 	if i == 250:
 		yard.gait.idle.start(&"shake")
 	if i >= 351:
-		depot.advance(DT,weather.intensity,-1.0)
+		depot.advance(DT,weather.intensity,-1.0,false)
 	var walking := i >= 519 and i < 776
 	_pose(foot_dt,walking)
 	if yard.gait.idle.rain and yard.gait.idle.rain.spray:

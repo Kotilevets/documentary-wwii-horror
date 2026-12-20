@@ -71,6 +71,12 @@ func _build() -> void:
 	lamp.position = Vector3(11.62,2.26,-79.24)
 	add_child(lamp)
 	kitchen.work_lamp(lamp)
+	var shelf_lamp := Node3D.new()
+	shelf_lamp.name = "LoadingLamp"
+	shelf_lamp.position = Vector3(15,1.98,-75.65)
+	shelf_lamp.rotation.y = PI/2
+	add_child(shelf_lamp)
+	kitchen.work_lamp(shelf_lamp)
 	_column(kitchen, Vapour.Kind.PIPE, Wagon.FLUE)
 	_column(kitchen, Vapour.Kind.STEAM, Wagon.STEAM)
 	_table()
