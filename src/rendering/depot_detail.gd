@@ -11,6 +11,7 @@ const OUTBOUND := [5.26,4.87]
 var awning := Awning.new()
 var delivery := Unload.new()
 var receipt := preload("res://src/rendering/depot_receipt.gd").new()
+var post := preload("res://src/rendering/depot_signal.gd").new()
 var men: Array[Runner] = []
 var amount := Vector2.ZERO
 var seeking := false
@@ -36,10 +37,14 @@ func build(level: LevelBase) -> void:
 	receipt.name = "Receipt"
 	add_child(receipt)
 	receipt.build(level,delivery)
+	post.name = "SignalPost"
+	add_child(post)
+	post.build(receipt,delivery)
 	reset()
 
 
 func reset() -> void:
+	post.reset()
 	receipt.reset()
 	delivery.reset()
 	amount = Vector2.ZERO
@@ -62,6 +67,7 @@ func visible_on_duty() -> bool:
 func configure(moving: bool) -> void:
 	delivery.visible = moving and visible_on_duty()
 	receipt.visible = delivery.visible
+	post.visible = delivery.visible
 	for man in men:
 		man.visible = moving and visible_on_duty()
 	if not moving:
@@ -77,14 +83,22 @@ func advance(dt: float, rain: float, alert: float, in_street := true) -> void:
 		return
 	if in_street:
 		receipt.show()
+		post.show()
 	if in_street and delivery.advance(dt,_level.player.global_position,alert):
 		if delivery.done:
 			amount = Vector2.ONE
 			seeking = true
 			_wait = Vector2(2.48,0.85)
 		return
-	if in_street and receipt.advance(dt,alert,_level.player.global_position):
-		return
+	if in_street and delivery.done:
+		var busy := receipt.advance(dt,alert)
+		if not busy:
+			busy = post.advance(dt,alert)
+		# The instrument is part of the load. Sample its final transform
+		# once, even during the handoff or after the porters have left.
+		receipt.observe(_level.player.global_position)
+		if busy:
+			return
 	# Different thresholds keep the men under the canvas during a lull.
 	if not seeking and rain >= 0.56:
 		seeking = true

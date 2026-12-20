@@ -109,17 +109,16 @@ func _pose(dt: float, alert: float) -> void:
 	_light.light_energy = glow*(0.24+0.011*sin(8.5*t))
 
 
-func _crew(i: int, dt: float, alert: float) -> void:
+func crew(i: int, dt: float, alert: float, t: float, subject: Vector3, back: float) -> void:
 	var man := _bay.men[i]
-	var t := clock
-	var yield_way := smoothstep(0.08,1.94,t)*(1.0-smoothstep(25.95,28.30,t))
+	var yield_way := smoothstep(0.08,1.94,t)*(1.0-smoothstep(back,back+2.35,t))
 	var wait := Vector3(13.71,0,-75.55) if i==0 else Vector3(16.08,0,-73.40)
 	man.position = _bay._home[i].lerp(wait,yield_way)
-	var turn := atan2(man.position.x-clerk.position.x,man.position.z-clerk.position.z)
-	var walk := i==1 and (t<1.63 or t>25.87)
+	var turn := atan2(man.position.x-subject.x,man.position.z-subject.z)
+	var walk := i==1 and ((t>0 and t<1.63) or (t>back-0.08 and t<back+2.35))
 	if walk:
 		turn = PI if t<1.63 else 0.0
-	if not _stopped:
+	if alert<0:
 		man.rotation.y = rotate_toward(man.rotation.y,turn,dt*3.86)
 	var recoil := smoothstep(0.78,1.16,alert)*(1.0-smoothstep(10.3,11.76,alert))
 	var blast := smoothstep(5.14,5.35,alert)*(1.0-smoothstep(6,6.52,alert))
@@ -131,7 +130,17 @@ func _crew(i: int, dt: float, alert: float) -> void:
 	man.gear.advance(dt,man.gait.cycle_fraction(),minf(1,man.gait.speed/1.36),man.gait.speed,false)
 
 
-func advance(dt: float, alert: float, ear: Vector3) -> bool:
+func observe(ear: Vector3) -> void:
+	# The label alone is insufficient. His line of sight must reach the
+	# exposed scale from the front of the case, outside the office.
+	if lid>=0.985 and not _stopped and crate.to_local(ear).z>0.23 and not radio.done:
+		radio.global_position = Cases.dial(crate)
+		radio.active = true
+	else:
+		_disable_view()
+
+
+func advance(dt: float, alert: float) -> bool:
 	show()
 	if not _bay.done:
 		return false
@@ -140,13 +149,6 @@ func advance(dt: float, alert: float, ear: Vector3) -> bool:
 	clock = minf(FINISH,_bay.clock-_bay.FINISH)
 	lid = smoothstep(11.12,12.73,clock)
 	Cases.open(crate,lid)
-	# The label alone is insufficient. His line of sight must reach the
-	# exposed scale from the front of the case, outside the office.
-	if lid>=0.985 and not _stopped and ear.z>Cases.BENCH.z+0.23 and not radio.done:
-		radio.global_position = Cases.dial(crate)
-		radio.active = true
-	else:
-		_disable_view()
 	if _last>=FINISH:
 		return false
 	hinge.rotation.y = 1.56*(smoothstep(0.18,1.30,clock)*(1-smoothstep(2.98,4.04,clock))+
@@ -154,7 +156,7 @@ func advance(dt: float, alert: float, ear: Vector3) -> bool:
 	clerk.visible = clock>0.67 and clock<27.36
 	_pose(dt,alert)
 	for i in 2:
-		_crew(i,dt,alert)
+		crew(i,dt,alert,clock,clerk.position,25.95)
 	if not _stopped:
 		_sound()
 	return true

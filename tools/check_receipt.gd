@@ -72,6 +72,7 @@ func _run() -> void:
 	bay.started = true
 	bay.clock = bay.FINISH-0.01
 	weather.detail.advance(0.01,0.2,-1)
+	var take := _prepare()
 	Sfx.played.connect(_listen)
 	Stealth.noise_emitted.connect(_noise)
 	var record := not Engine.get_write_movie_path().is_empty()
@@ -81,7 +82,7 @@ func _run() -> void:
 		# Advance the actors once per movie tick, including on the first frame.
 		await get_tree().process_frame
 		print("TAKE START ",Engine.get_process_frames())
-	for i in 900:
+	for i in take.frames:
 		weather._process(DT)
 		life.advance(DT,boy.global_position)
 		guard.gait._physics_process(DT)
@@ -89,16 +90,12 @@ func _run() -> void:
 		_measure()
 		if roll:
 			await get_tree().process_frame
-		elif record and VIEWS.has(i):
+		elif record and take.views.has(i):
 			await _frames(3)
-			_still(VIEWS[i])
+			_still(take.views[i])
 	if roll:
 		print("TAKE END ",Engine.get_process_frames()-1)
-	print("RECEIPT gap ",_gap," ink ",_written," error ",error," cues ",_sounds)
-	_check(bay.done and receipt.lid==1 and receipt.radio.active and not receipt.clerk.visible
-			and receipt.hinge.rotation.y==0 and receipt._light.light_energy==0,"left open after his return")
-	_check(_gap>0.54 and _written>=45 and error<0.0001 and receipt.clerk.ink==1.0,
-			"clear aisle and pencil touching the sheet")
+	_result()
 	_check(noise==0 and scene.scouted.is_empty() and not Stealth.staring,"no free evidence")
 	_sfx()
 	Sfx.played.disconnect(_listen)
@@ -111,8 +108,20 @@ func _run() -> void:
 	scene.queue_free()
 	await get_tree().create_timer(3.2,true,false,true).timeout
 	_check(not is_instance_valid(bay),"all parts and voices released")
-	print("RECEIPT failures ",failures)
+	print(take.name," failures ",failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func _prepare() -> Dictionary:
+	return {"name":"RECEIPT","frames":900,"views":VIEWS}
+
+
+func _result() -> void:
+	print("RECEIPT gap ",_gap," ink ",_written," error ",error," cues ",_sounds)
+	_check(bay.done and receipt.lid==1 and receipt.radio.active and not receipt.clerk.visible
+			and receipt.hinge.rotation.y==0 and receipt._light.light_energy==0,"left open after his return")
+	_check(_gap>0.54 and _written>=45 and error<0.0001 and receipt.clerk.ink==1.0,
+			"clear aisle and pencil touching the sheet")
 
 
 func _listen(key: String, audio: AudioStreamPlayer3D) -> void:
@@ -234,6 +243,26 @@ func _shot(i: int) -> void:
 	_bounce(lamp,power)
 
 
+func _walk_start() -> Dictionary:
+	# Start the recorded excerpt just before the second case is set down.
+	# Headless runs exercise both trips in real time before following the clerk.
+	var record := not Engine.get_write_movie_path().is_empty()
+	var lead := 0 if record else 33
+	if record:
+		bay.started = true
+		bay.clock = 27.0
+	return {"name":"RECEIPT","duration":33,"lead":lead}
+
+
+func _look(t: float) -> Vector3:
+	var target := Vector3(16.32,1.62,-71.77)
+	target = target.lerp(Vector3(15.8,1.86,-75.77),smoothstep(0.7,4.7,t))
+	target = target.lerp(Vector3(15.0,2.1,-74.94),smoothstep(6.5,9.7,t))
+	target = target.lerp(Receipt.Cases.dial(receipt.crate),smoothstep(14.88,16.3,t))
+	target = target.lerp(Vector3(15.98,1.82,-76.45),smoothstep(25.5,29.3,t))
+	return target
+
+
 func _walk() -> void:
 	scene = load(str(GameState.ACTS[2].scene)).instantiate()
 	scene.play_intro = false
@@ -248,27 +277,18 @@ func _walk() -> void:
 	scene.remember_place("Garrison")
 	weather.sample(52.2)
 	receipt = weather.detail.receipt
-	# Start the recorded excerpt just before the second case is set down.
-	# Headless runs exercise both trips in real time before following the clerk.
-	var record := not Engine.get_write_movie_path().is_empty()
-	var lead := 0 if record else 33
-	if record:
-		bay.started = true
-		bay.clock = 27.0
+	var take := _walk_start()
+	var lead: int = take.lead
 	var hz := Engine.physics_ticks_per_second
 	var suspicion := 0.0
 	var old := boy.global_position
 	Sfx.played.connect(_listen)
 	print("WALK START ",Engine.get_process_frames())
 	var watching := false
-	for tick in (33+lead)*hz:
+	for tick in (take.duration+lead)*hz:
 		await get_tree().physics_frame
 		var t := float(tick)/hz-lead
-		var target := Vector3(16.32,1.62,-71.77)
-		target = target.lerp(Vector3(15.8,1.86,-75.77),smoothstep(0.7,4.7,t))
-		target = target.lerp(Vector3(15.0,2.1,-74.94),smoothstep(6.5,9.7,t))
-		target = target.lerp(Receipt.Cases.dial(receipt.crate),smoothstep(14.88,16.3,t))
-		target = target.lerp(Vector3(15.98,1.82,-76.45),smoothstep(25.5,29.3,t))
+		var target := _look(t)
 		boy.look_towards(target)
 		if tick==hz:
 			Input.action_press("move_forward")
@@ -298,5 +318,12 @@ func _walk() -> void:
 	life.silence()
 	scene.queue_free()
 	await get_tree().create_timer(3.2,true,false,true).timeout
-	print("RECEIPT WALK failures ",failures)
+	# Fixed-step headless simulation can run much faster than the mixer.
+	# Let its last boot and gear voices release in real time before quit.
+	if DisplayServer.get_name()=="headless":
+		var stop := Time.get_ticks_msec()+1200
+		while Time.get_ticks_msec()<stop:
+			OS.delay_msec(10)
+			await get_tree().process_frame
+	print(take.name," WALK failures ",failures)
 	get_tree().quit(1 if failures else 0)
