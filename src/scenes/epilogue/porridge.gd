@@ -19,6 +19,9 @@ var step := Step.FREE
 var ready_at := 0.
 var answered := -1
 var buttons: Array[Button] = []
+var _question: Label
+var _cast: Array = meal.lines
+var _line_base := 100
 var _queue: Array = []
 var _from := Transform3D()
 var _start_fov := 62.
@@ -52,10 +55,10 @@ func _ready() -> void:
 
 
 func _menu() -> void:
-	var question := _text(_actions,Vector2(160,792),30,Color("fff3dc"))
-	question.size.x = 1600
-	question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	question.text = meal.lines[10].text
+	_question = _text(_actions,Vector2(160,792),30,Color("fff3dc"))
+	_question.size.x = 1600
+	_question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_question.text = meal.lines[10].text
 	for i in 2:
 		var b := MenuStyle.button(meal.answers[i],34)
 		b.size = Vector2(740,63)
@@ -84,7 +87,7 @@ func answer(i: int) -> void:
 func _input(event: InputEvent) -> void:
 	if ended or not is_visible_in_tree():
 		return
-	if step==Step.CHOICE:
+	if _actions.visible:
 		if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_right") or (
 				event.is_action_pressed("ui_up") or event.is_action_pressed("ui_left")):
 			buttons[1 if buttons[0].has_focus() else 0].grab_focus()
@@ -153,12 +156,11 @@ func interact() -> void:
 
 func _say(index: int, pause := .44) -> void:
 	var begin := ready_at+pause
-	ready_at = begin+float(meal.lines[index-1].seconds)
+	ready_at = begin+float(_cast[index-1].seconds)
 	_queue.append([index,begin,ready_at])
 
 
-func _start(to: Step) -> void:
-	step = to
+func _reset_beat() -> void:
 	_from = world.camera.transform
 	_start_fov = world.camera.fov
 	_carried = bowl.global_transform
@@ -174,6 +176,11 @@ func _start(to: Step) -> void:
 	_role.text = ""
 	elapsed = 0.
 	ready_at = 0.
+
+
+func _start(to: Step) -> void:
+	step = to
+	_reset_beat()
 	match step:
 		Step.OFFER:
 			_say(1,1.3 if by_stove else .8)
@@ -264,17 +271,17 @@ func _dialogue() -> void:
 		return
 	speech = elapsed-float(item[1])
 	if line==0:
-		line = 100+int(item[0])
-		var row: Dictionary = meal.lines[line-101]
+		line = _line_base+int(item[0])
+		var row: Dictionary = _cast[line-_line_base-1]
 		_role.text = row.speaker.to_upper()
 		_caption.text = row.text
 		sound.say(line,row.clip)
 
 
 func _voice() -> float:
-	if line<101 or still:
+	if line<=_line_base or still:
 		return 0.
-	var levels: Array = meal.lines[line-101].get("levels",[])
+	var levels: Array = _cast[line-_line_base-1].get("levels",[])
 	var frame := maxf(0.,speech*20.-.5)
 	var i := floori(frame)
 	if i+1>=levels.size():
@@ -378,7 +385,7 @@ func _dish() -> void:
 		var quiet := step==Step.CHOICE or (step==Step.SIT and _next>=2) or (step==Step.SILENCE and t<5.4)
 		var who := "quiet" if quiet else ""
 		if line>=101:
-			var role: String = meal.lines[line-101].role
+			var role: String = _cast[line-_line_base-1].role
 			if role in ["mother","girl","boy"]:
 				who = role+"_sad" if quiet else role
 		world.family.serve(_hold,_taste,who,_voice(),still,_sharing)

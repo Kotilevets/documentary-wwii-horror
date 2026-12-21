@@ -4,6 +4,7 @@ const River := preload("res://src/rendering/ferry_world.gd")
 const Family := preload("res://src/rendering/camp_family.gd")
 const Stations := preload("res://src/rendering/camp_stations.gd")
 const Props := preload("res://src/rendering/study_props.gd")
+const BEDS := [Vector3(2.07,0.,4.22),Vector3(-2.87,0.,4.11)]
 const FAMILY := Vector3(0,0,-5.15)
 var camera := Camera3D.new()
 var family := Family.new()
@@ -161,6 +162,13 @@ func _trees() -> void:
 	_place("Pines")
 
 
+func _at_bed(x: float, z: float) -> bool:
+	for p: Vector3 in BEDS:
+		if Vector2(x-p.x,z-p.z).length_squared()<.45:
+			return true
+	return false
+
+
 func _meadow() -> void:
 	var grass := []
 	var stones := []
@@ -171,12 +179,14 @@ func _meadow() -> void:
 		var edge := smoothstep(.5,1.3,_trail(x,z))
 		if i%4==0:
 			var g := _r(.017,.07)*(.29+edge)
-			stones.append(Transform3D(turn.scaled(Vector3(g,g*.74,g)),Vector3(x,_land(x,z)-.015,z)))
+			if not _at_bed(x,z):
+				stones.append(Transform3D(turn.scaled(Vector3(g,g*.74,g)),Vector3(x,_land(x,z)-.015,z)))
 		if edge<.2 or (absf(x)<1.36 and z< -3.4 and z> -5.8):
 			continue
 		var s := edge*_r(.34,1.38)
 		s *= .6+smoothstep(4.4,8.,Vector2(x,z).length())*.9
-		grass.append(Transform3D(turn.scaled(Vector3(1.,s,1.)),Vector3(x,_land(x,z)-.034,z)))
+		if not _at_bed(x,z):
+			grass.append(Transform3D(turn.scaled(Vector3(1.,s,1.)),Vector3(x,_land(x,z)-.034,z)))
 	_group("BentGrass",_tuft(false),grass)
 	_group("Scree",_stone(),stones)
 	_begin()
@@ -186,6 +196,8 @@ func _meadow() -> void:
 		var p := Vector3(x,_land(x,z)+.011,z)
 		var d := _dir(_r(0.,TAU))
 		var tip := p+d*_r(.05,.17)+Vector3.UP*_r(.0,.017)
+		if _at_bed(x,z):
+			continue
 		var mid := p.lerp(tip,.43)
 		_tri(p,mid+d.cross(Vector3.UP)*.018,tip,.11)
 		_tri(p,tip,mid-d.cross(Vector3.UP)*.02,.054)
@@ -213,6 +225,8 @@ func _shelter() -> void:
 			_bough(start,start+Vector3(.1,.04,-1.27),.083,.076,_r(.085,.18))
 	for z in [6.02,4.84]:
 		_bough(Vector3(-1.51,2.14,z),Vector3(1.51,2.14,z),.139,.11,.088,12)
+	_bough(Vector3(2.12,1.68,6.26),Vector3(2.12,1.68,5.87),.026,.018,.04,7)
+	_bough(Vector3(2.12,1.68,5.91),Vector3(2.12,1.59,5.91),.007,.007,.04,6)
 	_place("LogWalls")
 	_begin(Surfaces.material("planks"))
 	for i in 8:
@@ -238,6 +252,14 @@ func _shelter() -> void:
 		lamp.light_color = Color("ffdba1")
 		lamp.omni_range = 1.92
 		add_child(lamp)
+	# The second lamp hangs above the planting place, clear of the steps.
+	if Props.place(self,"lantern",Vector3(2.12,1.19,5.91),.44):
+		var marker := OmniLight3D.new()
+		marker.position = Vector3(2.12,1.42,5.86)
+		marker.light_color = Color("ffc885")
+		marker.light_energy = 1.41
+		marker.omni_range = 2.34
+		add_child(marker)
 	Props.rest(self,"can",Vector3(1.39,.01,5.29),-.62)
 	Props.rest(self,"case",Vector3(-1.63,.02,5.19),.19)
 	Props.rest(self,"flask",Vector3(-1.63,.184,5.19),.19)

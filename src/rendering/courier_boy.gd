@@ -93,6 +93,8 @@ const LINING := Color(.086,.069,.049,.17)
 const HAIR := Color(.104,.052,.021,.91)
 const MITTEN := Color(.334,.259,.157,.39)
 const BOOT := Color(.059,.046,.039,.53)
+var hips: Array[Node3D] = []
+var knees: Array[Node3D] = []
 var _head := Node3D.new()
 var _body := Node3D.new()
 var _upper: Array[Node3D] = []
@@ -234,16 +236,29 @@ func _portrait() -> void:
 
 
 func _coat() -> void:
-	_begin()
+	# Two joint pivots let the same pair of boots leave the bench.
 	for s: float in [-1,1]:
-		var boot := Vector3(.076*s,.005,.026-.031*s)
+		var hip := Node3D.new()
+		var knee := Node3D.new()
+		hips.append(hip)
+		knees.append(knee)
+		add_child(hip)
+		hip.position = Vector3(.076*s,.603,.026-.031*s)
+		hip.add_child(knee)
+		knee.position = Vector3(0,-.259,.022)
+		var boot := Vector3(0,-.339,-.022)
+		_begin()
 		_form([[-.005,.038,.097,.042],[.013,.046,.106,.041],[.037,.049,.099,.036],
 				[.066,.046,.069,.015],[.103,.049,.051,0],[.173,.058,.062,0],
 				[.243,.061,.066,0],[.25,.059,.064,0]],BOOT,.68,24,boot,Basis(Vector3.UP,.11*s))
 		_form([[.226,.067,.069,0],[.239,.064,.064,0],[.316,.059,.063,.026],
-				[.339,.076,.067,.022],[.41,.064,.071,.018],[.61,.083,.087,0]],
+				[.339,.076,.067,.022],[.363,.065,.063,.021],[.383,.022,.021,.019]],
 				LINING,1.26,27,boot)
-	_end(self)
+		_end(knee)
+		_begin()
+		_form([[-.288,.057,.055,.023],[-.256,.076,.067,.022],[-.188,.064,.071,.018],
+				[.012,.083,.087,0]],LINING,1.26,27)
+		_end(hip)
 	_begin()
 	_form([[-.166,.159,.129,0],[-.156,.157,.132,0],[-.105,.154,.125,0],
 			[.027,.138,.107,0],[.118,.124,.101,0],[.177,.127,.116,0],
