@@ -1,4 +1,4 @@
-extends "res://src/scenes/epilogue/camp.gd"
+extends "res://src/scenes/epilogue/camp_choices.gd"
 ## Only after choosing to keep the new print may this visit touch the album.
 const Plate := preload("res://src/rendering/album_plate.gd")
 const Sheet := preload("res://src/scenes/epilogue/photo_reader.gd")
@@ -19,6 +19,8 @@ var plate := Plate.new()
 var reader := Sheet.new()
 var field := Field.new()
 var added := false
+var resume_pose := false
+var next_memory := false
 var _voice: Dictionary
 var _start_line := .0
 var _white := ColorRect.new()
@@ -45,7 +47,10 @@ func _ready() -> void:
 	_white.mouse_filter = MOUSE_FILTER_IGNORE
 	_stage.add_child(_white)
 	field.begin(sound)
-	_enter(Beat.LOG)
+	_offer_pair(words.prompts[Beat.MISSING],words.remember)
+	if resume_pose:
+		clock = 5.
+	_enter(Beat.POSE if resume_pose else Beat.LOG)
 	advance(.0,Vector2.ZERO)
 
 
@@ -102,8 +107,19 @@ func _choose(direction: int) -> void:
 		reader.select(posmod(reader.cursor+direction,Sheet.NEXT+1))
 
 
+func answer(index: int) -> void:
+	if ended or not _actions.visible:
+		return
+	_actions.hide()
+	if index==1:
+		next_memory = true
+		finish()
+	else:
+		_enter(Beat.POSE)
+
+
 func interact() -> void:
-	if ended or elapsed<ready_at or line:
+	if ended or elapsed<ready_at or line or _actions.visible:
 		return
 	if part==Beat.FACES and _advance_story:
 		reader.next_unheard()
@@ -125,7 +141,7 @@ func interact() -> void:
 
 
 func look(turn: Vector2) -> void:
-	if ended or part not in [Beat.LOG,Beat.OLD,Beat.MISSING] or turn.is_zero_approx():
+	if ended or _actions.visible or part not in [Beat.LOG,Beat.OLD,Beat.MISSING] or turn.is_zero_approx():
 		return
 	if GameState.flag("invert_y"):
 		turn.y *= -1.
@@ -174,7 +190,7 @@ func advance(delta: float, movement: Vector2) -> void:
 	for cue: Array in SOUNDS.get(part,[]):
 		if prev<cue[0] and elapsed>=cue[0]:
 			if cue[1]=="camera":
-				_shutter()
+				field.shutter()
 			else:
 				field.cue(cue[1])
 	_conversation(prev)
@@ -198,6 +214,13 @@ func _present() -> void:
 		reader.modulate.a = 1. if still or part==Beat.ALBUM else smoothstep(.0,.47,elapsed)
 	_cue.visible = elapsed>=ready_at and not line
 	_cue.text = words.prompts[part]
+	if part==Beat.MISSING and _cue.visible:
+		_cue.hide()
+		if not _actions.visible:
+			_actions.show()
+			if _previous_mouse>=0:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			buttons[0].grab_focus()
 	if part==Beat.FACES and _advance_story:
 		_cue.text = words.another if reader.visited.size()<Sheet.NEXT else words.leave_print
 	if part==Beat.NEW and GameState.has_reunion_photo():
@@ -245,31 +268,3 @@ func _shot(t: float) -> void:
 			plate.frame(eye,aim,23.5,t,.121)
 		_:
 			plate.portrait(t)
-
-
-func _shutter() -> void:
-	# Two short curtain movements and the spring winding down.
-	const RATE := 22050
-	var data := PackedByteArray()
-	data.resize(int(.49*RATE)*2)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 626
-	var air := .0
-	for i in data.size()/2:
-		var s := float(i)/RATE
-		var white := rng.randf_range(-1.,1.)
-		air = lerpf(air,white,.47)
-		var pulse := exp(-48.*s)+.72*exp(-86.*absf(s-.079))+.35*exp(-38.*absf(s-.153))
-		var note := .4*air+.23*sin(3814.*s)+.097*sin(9821.*s)
-		var wind := .061*air*(.56+.44*sin(436.*s))*(1.-smoothstep(.19,.42,s))
-		data.encode_s16(i*2,roundi((pulse*note+wind)*32767.))
-	var clip := AudioStreamWAV.new()
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate = RATE
-	clip.data = data
-	sound.foley.stream = clip
-	sound.foley.pitch_scale = 1.
-	sound.foley.volume_db = -6.5
-	sound.foley.play()
-	sound.left = .91
-	sound.caption = "camera"

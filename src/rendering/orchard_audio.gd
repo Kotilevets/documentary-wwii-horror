@@ -119,3 +119,31 @@ static func _pluck() -> AudioStreamWAV:
 	clip.mix_rate = RATE
 	clip.data = data
 	return clip
+
+
+func shutter() -> void:
+	# Two short curtain movements and the spring winding down.
+	const RATE := 22050
+	var data := PackedByteArray()
+	data.resize(int(.49*RATE)*2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 626
+	var air := .0
+	for i in data.size()/2:
+		var s := float(i)/RATE
+		var white := rng.randf_range(-1.,1.)
+		air = lerpf(air,white,.47)
+		var pulse := exp(-48.*s)+.72*exp(-86.*absf(s-.079))+.35*exp(-38.*absf(s-.153))
+		var note := .4*air+.23*sin(3814.*s)+.097*sin(9821.*s)
+		var wind := .061*air*(.56+.44*sin(436.*s))*(1.-smoothstep(.19,.42,s))
+		data.encode_s16(i*2,roundi((pulse*note+wind)*32767.))
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = RATE
+	clip.data = data
+	audio.foley.stream = clip
+	audio.foley.pitch_scale = 1.
+	audio.foley.volume_db = -6.5
+	audio.foley.play()
+	audio.left = .91
+	audio.caption = "camera"

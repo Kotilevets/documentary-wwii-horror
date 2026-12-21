@@ -91,7 +91,7 @@ func _play(walk: bool) -> void:
 
 func _step_photo(f: Photo) -> void:
 	_move(f,maxf(f.ready_at-f.elapsed,.0)+.16)
-	_check(f._cue.visible and not f.line,"wait for action "+str(f.part))
+	_check((f._cue.visible or (f.part==F.MISSING and f._actions.visible and f.buttons[0].has_focus())) and not f.line,"wait for action "+str(f.part))
 	_action(f)
 
 

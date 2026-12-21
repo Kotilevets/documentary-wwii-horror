@@ -10,6 +10,7 @@ const Report := preload("res://src/scenes/epilogue/report.gd")
 const Ferry := preload("res://src/scenes/epilogue/ferry.gd")
 const Fishing := preload("res://src/scenes/epilogue/fishing.gd")
 const Camp := preload("res://src/scenes/epilogue/seeds.gd")
+const Behind := preload("res://src/scenes/epilogue/behind.gd")
 const Photograph := preload("res://src/scenes/epilogue/photograph.gd")
 const Apples := preload("res://src/scenes/epilogue/apples.gd")
 const Years := preload("res://src/scenes/epilogue/years.gd")
@@ -67,6 +68,8 @@ var _apples_button: Button
 var _apples: Apples
 var _photo_button: Button
 var _photo: Photograph
+var _behind: Behind
+var _behind_button: Button
 var _last_postscript := -1
 var _reading_controls: Control
 var _camp_text: Dictionary = {}
@@ -116,13 +119,13 @@ func _ready() -> void:
 
 
 func _occupied() -> bool:
-	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null
+	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null or _behind != null
 
 
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button, _behind_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -370,21 +373,48 @@ func _apples_closed() -> void:
 		_resume_reading(true)
 
 
-func _open_photo() -> void:
+func _open_photo(resume_pose := false) -> void:
 	if _occupied() or not _has_camp():
 		return
 	if _page>=0:
 		_page_visible(false)
 	_photo = Photograph.new()
+	_photo.resume_pose = resume_pose
 	_photo.plot = _last_plot
 	_photo.closed.connect(_photo_closed)
 	add_child(_photo)
 
 
 func _photo_closed() -> void:
+	var remember := _photo.next_memory
 	_photo.queue_free()
 	_photo = null
-	_resume_reading(true)
+	if remember:
+		_open_behind(true)
+	else:
+		_resume_reading(true)
+
+
+func _open_behind(from_photo := false) -> void:
+	if _occupied() or not _has_camp():
+		return
+	if _page>=0:
+		_page_visible(false)
+	_behind = Behind.new()
+	_behind.plot = _last_plot
+	_behind.from_photo = from_photo
+	_behind.closed.connect(_behind_closed)
+	add_child(_behind)
+
+
+func _behind_closed() -> void:
+	var pose := _behind.resume_pose
+	_behind.queue_free()
+	_behind = null
+	if pose:
+		_open_photo(true)
+	else:
+		_resume_reading(true)
 
 
 func _resume_reading(told: bool) -> void:
@@ -525,6 +555,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_camp(false,false,true)
 			elif _rain_button != null and _rain_button.has_focus():
 				_open_camp(false,false,false,true)
+			elif _behind_button != null and _behind_button.has_focus():
+				_open_behind()
 			elif _photo_button != null and _photo_button.has_focus():
 				_open_photo()
 			elif _apples_button != null and _apples_button.has_focus():
@@ -614,6 +646,7 @@ func _build_advance() -> void:
 			_years_button = _entry(Years.story().entry,_open_years)
 			_apples_button = _entry(Apples.story().entry,_open_apples)
 			_photo_button = _entry(Photograph.story().entry,_open_photo)
+			_behind_button = _entry(Behind.story().entry,_open_behind)
 	# Keep the final entry above the bottom margin even if all chapters
 	# are available. Shorter lists stay closer to the centre.
 	var entries := _reading_controls.get_child_count()-1

@@ -5,6 +5,8 @@ const PAPER := """
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D negative:source_color,filter_linear_mipmap_anisotropic;
+uniform sampler2D inscription:source_color,filter_linear_mipmap_anisotropic;
+uniform bool written=false;
 void vertex(){
 	VERTEX.z+=.0031*sin(UV.x*3.14159)*(.67+.33*UV.y);
 	VERTEX.z+=.00095*sin(UV.y*4.4+.22);
@@ -20,7 +22,18 @@ void fragment(){
 		vec3 photo=texture(negative,(UV-.5)*vec2(1.058,1.089)+.5).rgb;
 		paper=paper*(photo*.944+.022);
 	}
-	if(!FRONT_FACING) NORMAL=-NORMAL;
+	if(!FRONT_FACING){
+		NORMAL=-NORMAL;
+		if(written){
+			vec2 st=vec2(UV.x,1.-UV.y);
+			vec4 marks=texture(inscription,st);
+			float edge_age=1.-smoothstep(0.,14.,margin);
+			float stain=exp(-length((st-vec2(.12,1.08))*vec2(8.,6.)));
+			float fiber=.5+.5*sin(st.y*1763.+12.*st.x+5.*grain);
+			paper*=vec3(1.,.972,.942)*(.96+.039*fiber-.17*edge_age-.4*stain);
+			paper=mix(paper,marks.rgb,marks.a);
+		}
+	}
 	ALBEDO=paper*(.86+.069*grain);
 	EMISSION=paper*.22;
 	ROUGHNESS=.72;
@@ -40,3 +53,9 @@ func _ready() -> void:
 	surface.material = stock
 	mesh = surface
 	name = "SilverPrint"
+
+
+func inscribe(ink: Texture2D) -> void:
+	var stock := mesh.surface_get_material(0) as ShaderMaterial
+	stock.set_shader_parameter("inscription",ink)
+	stock.set_shader_parameter("written",true)

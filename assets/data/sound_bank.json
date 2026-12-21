@@ -2525,5 +2525,75 @@
     "max_distance": 8,
     "fixed_pitch": true,
     "source_hint": "Фотография на память. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "behind_01": {
+    "files": [
+      "res://assets/audio/sfx/behind_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "За кадром. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "behind_02": {
+    "files": [
+      "res://assets/audio/sfx/behind_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "За кадром. Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "behind_03": {
+    "files": [
+      "res://assets/audio/sfx/behind_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "За кадром. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "behind_04": {
+    "files": [
+      "res://assets/audio/sfx/behind_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "За кадром. Павел Иванович. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "behind_05": {
+    "files": [
+      "res://assets/audio/sfx/behind_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "За кадром. Павел Иванович. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "behind_06": {
+    "files": [
+      "res://assets/audio/sfx/behind_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "За кадром. Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "behind_07": {
+    "files": [
+      "res://assets/audio/sfx/behind_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "За кадром. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
   }
 }

@@ -25,6 +25,19 @@ func card_pose() -> Transform3D:
 	return _card
 
 
+# Hold the short side throughout a half turn. The thumb and the paper
+# move around the same point instead of sliding across one another.
+func turn_print(amount: float) -> void:
+	var pin := Vector3(.075,.017,.0)
+	var spin := Basis(Vector3.RIGHT,-PI*amount)
+	var lift := sin(amount*PI)
+	var raised := Vector3(.0,.017,.016)*lift
+	var hold := _card*pin
+	_card.basis = _card.basis*spin
+	_card.origin = hold-_card.basis*pin+raised+_card.basis.y*.033*amount
+	friend.draw_card(_card,1.,smoothstep(.0,.69,amount))
+
+
 func sample(t: float, sit: float, reach: float, together: float, voice: float, still: bool) -> void:
 	if still:
 		t = .0
@@ -425,12 +438,13 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 
 	# Inside hand. The right thumb passes over the paper, the four fingers
 	# stay on the back of the print. Solve the thumb in print coordinates.
-	func draw_card(card: Transform3D, progress: float) -> void:
+	func draw_card(card: Transform3D, progress: float, corner := .0) -> void:
 		var paper := transform.affine_inverse()*card
 		var grip := smoothstep(.0,.29,progress)
-		var edge := Vector3(.075,.017,.0)
+		var edge := Vector3(.075,.017+.024*corner,.0)
 		var frame := Basis(Vector3(-.6,-.8,0.),Vector3.FORWARD,Vector3(.8,-.6,0.))
-		var offset := edge+Vector3(.073,-.067,-.024)
+		frame = Basis(Vector3.BACK,-.244*corner)*frame
+		var offset := edge+Vector3(.073-.003*corner,-.067-.006*corner,-.024)
 		var grasp := paper*Transform3D(frame,offset)
 		var at := _idle.interpolate_with(grasp,grip)
 		at.origin += Vector3(-.026,.022,.087)*sin(grip*PI)
