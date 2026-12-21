@@ -72,7 +72,7 @@ func _farewell(f: Seeds, walk: bool) -> void:
 				_action(f,&"ui_down")
 			if f.elapsed>=2.61:
 				_action(f)
-		elif f._cue.visible and f.elapsed>=f.ready_at+1.12:
+		elif (f._cue.visible or f._actions.visible) and f.elapsed>=f.ready_at+1.12:
 			if a.beat==B.MARKER:
 				break
 			_action(f)
@@ -92,7 +92,8 @@ func _farewell(f: Seeds, walk: bool) -> void:
 	print("WALK END " if walk else "TAKE END ",Engine.get_process_frames()-1)
 	var expected := range(301,313)+(range(316,318) if walk else range(313,316))+range(318,324)
 	_check(f.sound.played==expected,"all lines in order for one path")
-	_check(a.decision==int(walk) and a.beat==B.MARKER and f._cue.text==a.text.finish,"return when ready")
+	_check(a.decision==int(walk) and a.beat==B.MARKER and f._actions.visible
+			and f.buttons[0].text.ends_with(a.text.finish),"return when ready")
 	_check(a.gift.satchel.count("feather_float")==int(walk) and a.delivered!=walk,"one owner of the quill")
 	_check(not a.actor.child.visible and not a.pack.visible and a.bed.visible,"only the marked bed remains")
 	_action(f)
@@ -100,8 +101,9 @@ func _farewell(f: Seeds, walk: bool) -> void:
 
 func _wait_at(f: Seeds, beat: int) -> void:
 	_move(f,maxf(0.,f.ready_at-f.elapsed)+.17)
-	_check(f.goodbye.beat==beat and f._cue.visible and not f._cue.text.is_empty()
-			and f._caption.text.is_empty(),"hold until action "+str(beat))
+	var prompt := f._actions.visible and f.buttons[0].has_focus() if beat==B.MARKER else (
+			f._cue.visible and not f._cue.text.is_empty())
+	_check(f.goodbye.beat==beat and prompt and f._caption.text.is_empty(),"hold until action "+str(beat))
 
 
 func _finish_beat(f: Seeds, beat: int) -> void:

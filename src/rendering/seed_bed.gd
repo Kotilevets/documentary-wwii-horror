@@ -12,10 +12,22 @@ render_mode cull_disabled;
 uniform sampler2D dirt : source_color, repeat_enable, filter_linear_mipmap;
 uniform vec3 work;
 uniform float water;
+// Rain only. The tip of each stroke cuts a new reach of the channel,
+// leaving the loose earth on its inner side for the palm to bank up.
+uniform vec3 repair;
 void vertex() {
 	// UV2 carries the profiles of the hole and the swept earth.
 	VERTEX.y += UV2.x*work.x+UV2.y*work.y;
 	VERTEX.y += work.z*.011*(1.-smoothstep(.0,.118,length(UV)));
+	if (repair.z>0.) {
+		float reach = clamp((UV.y+.185)/.575,0.,1.);
+		float cut = smoothstep(reach-.08,reach+.04,repair.x)*smoothstep(0.,.04,repair.x);
+		float across = UV.x+.154+.20*UV.y+.014*sin(11.*UV.y);
+		float lip = .072+.051*repair.y;
+		float bank = (1.-smoothstep(.0,.075,abs(across-lip)))*(1.-smoothstep(.104,.223,abs(UV.y)));
+		float ditch = 1.-smoothstep(.008,.064,abs(across));
+		VERTEX.y += cut*(bank*(.023+.026*repair.y)-ditch*.033);
+	}
 }
 void fragment() {
 	vec3 slope = cross(dFdx(VERTEX),dFdy(VERTEX));
@@ -33,6 +45,7 @@ void fragment() {
 	float q = clamp((water-.38)/.43,0.,1.);
 	float front = .148*sqrt(q)-.022+soil*.097+vein*.069+grit*.034;
 	float wet = smoothstep(0.,.04,q)*(1.-smoothstep(front-.027,front,r));
+	wet = mix(wet,.65+.28*wet,repair.z);
 	float stream = smoothstep(.38,.47,water)*(1.-smoothstep(.68,.81,water));
 	float ripple = sin(364.*r-125.*water+soil*7.)*.5+.5;
 	float glint = stream*(1.-smoothstep(.01,.065,r))*(.15+.85*ripple);
@@ -302,6 +315,9 @@ func _marker() -> void:
 		var low := joint-Vector3.UP*(.002+i*.009)
 		var high := low+Vector3.UP*.011
 		_twig(s,low,high,.0135+i*.0004,.014+i*.0004,cloth*(1.-.13*i))
+	_finish(s,"Binding",_stake)
+	s = SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Two tails hanging from a knot. The light edge follows the creases.
 	var knot := joint+Vector3(-.012,-.009,.008)
 	for j in 2:

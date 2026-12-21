@@ -1,6 +1,7 @@
 extends "res://src/scenes/epilogue/porridge.gd"
 ## A second errand on the same walk. No extra record in the evidence or save file.
 const Farewell := preload("res://src/scenes/epilogue/farewell.gd")
+const Rain := preload("res://src/scenes/epilogue/first_rain.gd")
 const Boy := preload("res://src/rendering/seed_walk.gd")
 const Bed := preload("res://src/rendering/seed_bed.gd")
 const Hands := preload("res://src/rendering/plant_hands.gd")
@@ -21,6 +22,8 @@ const RUSTLE := {
 var by_bench := false
 var send_off := false
 var goodbye: Farewell
+var night_plot := -1
+var rain: Rain
 var invitation: String = Farewell.copy().invite
 var tale := story()
 var part := Part.CAMP
@@ -38,8 +41,8 @@ static func story() -> Dictionary:
 
 
 func _ready() -> void:
-	if send_off:
-		var caption := Farewell.copy()
+	if send_off or night_plot>=0:
+		var caption := Rain.copy() if night_plot>=0 else Farewell.copy()
 		words = words.duplicate()
 		words.where = caption.where
 		words.entry = caption.entry
@@ -48,16 +51,19 @@ func _ready() -> void:
 		words.where = tale.where
 		words.entry = tale.entry
 	super()
-	if send_off:
+	if send_off or night_plot>=0:
 		_start(Step.DONE)
 		planted = true
-		plot = 0
+		plot = maxi(0,night_plot)
 		bed = Bed.new()
 		world.add_child(bed)
 		bed.position = Clearing.BEDS[plot]
 		bed.rotation.y = PI
 		bed.sample(1.,1.,1.,1.,1.,still)
-		_depart()
+		if night_plot>=0:
+			_night()
+		else:
+			_depart()
 	elif by_bench:
 		_start(Step.DONE)
 		_lifted = -35.
@@ -100,8 +106,25 @@ func _depart() -> void:
 	goodbye.begin(self,bed,bundle)
 
 
+func _night() -> void:
+	_actions.hide()
+	if _previous_mouse>=0:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	goodbye = null
+	rain = Rain.new()
+	rain.begin(self,bed)
+
+
+func finish() -> void:
+	if rain and not ended:
+		rain.audio.stop()
+	super()
+
+
 func look(turn: Vector2) -> void:
-	if part==Part.CAMP and not goodbye:
+	if rain:
+		rain.look(turn)
+	elif part==Part.CAMP and not goodbye:
 		super(turn)
 
 
@@ -118,6 +141,9 @@ func _limit(p: Vector2) -> Vector2:
 
 func interact() -> void:
 	if ended:
+		return
+	if rain:
+		rain.interact()
 		return
 	if goodbye:
 		goodbye.interact()
@@ -149,8 +175,16 @@ func interact() -> void:
 
 
 func answer(i: int) -> void:
+	if ended or rain:
+		return
 	if goodbye:
-		goodbye.choose(i)
+		if goodbye.beat==Farewell.Beat.MARKER and _actions.visible:
+			if i==1:
+				_night()
+			elif i==0:
+				finish()
+		else:
+			goodbye.choose(i)
 	elif part==Part.CAMP:
 		super(i)
 	elif part==Part.PICK and not ended and i in [0,1]:
@@ -235,8 +269,21 @@ func _release(leave: bool) -> void:
 func advance(delta: float, movement: Vector2) -> void:
 	if ended:
 		return
+	if rain:
+		rain.advance(delta,movement)
+		return
 	if goodbye:
 		goodbye.advance(delta)
+		if goodbye.beat==Farewell.Beat.MARKER and elapsed>=ready_at:
+			_cue.hide()
+			if not _actions.visible:
+				_question.text = ""
+				MenuStyle.set_text(buttons[0],goodbye.text.finish)
+				MenuStyle.set_text(buttons[1],Rain.copy().invite)
+				_actions.show()
+				if _previous_mouse>=0:
+					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				buttons[0].grab_focus()
 		return
 	if part==Part.CAMP:
 		super(delta,movement)
