@@ -67,18 +67,20 @@ func pour(age: float, end_y: float) -> void:
 	var fall := sqrt(maxf(0.001,lip.y-end_y)/4.905)
 	var start := clampf(age-0.64,0,fall)
 	var end := minf(age,fall)
-	if end <= start:
+	# At the first or last instant a segment can round to a point in yard
+	# coordinates. Hide the sub-millimetre tail and build the rest locally.
+	if end - start < 0.0001:
 		flow.visible_instance_count = 0
 		return
 	flow.visible_instance_count = PARTS
-	var last := lip + Vector3(-0.26*start,-4.905*start*start,0)
+	var last := Vector3(-0.26*start,-4.905*start*start,0.004*sin(36.0*start))
 	for i in PARTS:
 		var t := lerpf(start,end,float(i+1)/PARTS)
-		var point := lip + Vector3(-0.26*t,-4.905*t*t,0.004*sin(36.0*t))
+		var point := Vector3(-0.26*t,-4.905*t*t,0.004*sin(36.0*t))
 		var radius := (0.012+0.0025*sin(37.0*(age-t))) * (1.0-1.58*t)
 		var axes := Basis(Quaternion(Vector3.UP, last.direction_to(point)))
 		axes = axes.scaled_local(Vector3(radius,point.distance_to(last)+0.002,radius))
-		flow.set_instance_transform(i,Transform3D(axes, (last+point)*0.5))
+		flow.set_instance_transform(i,Transform3D(axes, lip+(last+point)*0.5))
 		last = point
 
 

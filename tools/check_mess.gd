@@ -96,6 +96,7 @@ func _run() -> void:
 	_check(cues.count("kitchen_talk")>=4 and cues.count("kitchen_spoon")>=4,"voices and spoons")
 	_check(stopped == 0 and street.finished and street.alert_time() < 0, "quiet through alarm")
 	_check(noise == 0 and scene.scouted.is_empty() and not Stealth.staring,"no evidence")
+	_check_stream_edges()
 	_modes()
 	Stealth.noise_emitted.disconnect(_noise)
 	Sfx.played.disconnect(_monitor)
@@ -108,6 +109,20 @@ func _run() -> void:
 	_check(not is_instance_valid(mess),"kitchen released")
 	print("MESS failures ",failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func _check_stream_edges() -> void:
+	var ware := mess.ware
+	var lip := ware.cup.position - ware.cup.basis.x * 0.079
+	var end_y := lip.y - 0.0981
+	var fall := sqrt((lip.y - end_y)/4.905)
+	for age in [0.000001, 0.64+fall-0.000001]:
+		ware.pour(age, end_y)
+		_check(ware.flow.visible_instance_count == 0,"sub-millimetre stream hidden at "+str(age))
+	for age in [0.001, 0.64+fall-0.001]:
+		ware.pour(age, end_y)
+		_check(ware.flow.visible_instance_count == ware.PARTS,"visible stream at "+str(age))
+	ware.pour(0.0, end_y)
 
 
 func _monitor(key: String, audio: AudioStreamPlayer3D) -> void:
