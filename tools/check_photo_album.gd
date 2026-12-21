@@ -53,11 +53,13 @@ func _run() -> void:
 	GameState.load_progress()
 	await _test_book()
 	await _test_first()
+	_test_note_storage()
 	GameState.save_path = previous
-	for suffix in ["", ".bak", ".tmp", ".first.png", ".first.png.bak", ".first.png.tmp",
-			".solo", ".solo.first.png", ".solo.first.png.bak", ".solo.first.png.tmp"]:
-		if FileAccess.file_exists(path+suffix):
-			DirAccess.remove_absolute(path+suffix)
+	for slot in [path, path + ".solo", path + ".notes"]:
+		for suffix in ["", ".bak", ".tmp", ".first.png", ".first.png.bak", ".first.png.tmp",
+				".first.png.note", ".first.png.note.tmp", ".first.png.bak.note", ".first.png.bak.note.tmp"]:
+			if FileAccess.file_exists(slot + suffix):
+				DirAccess.remove_absolute(slot + suffix)
 	_guard.end("family photo")
 	print("PHOTO ALBUM failures ",failures+_guard.errors())
 	_guard.finish(passes,failures)
@@ -94,6 +96,7 @@ func _test_book() -> void:
 	check(book.is_open and book._photo_page.is_visible_in_tree() and book._photo_back.has_focus()
 			and book._total.text.contains("0 из") and book._journal.item_count==0, "no fictitious document")
 	check(book._print.texture!=null and book._print.texture.resource_path==ArchiveUI.MEADOW,"the saved tree after restarting")
+	check(not book._photo_flip.visible, "the reunion print has no inscription")
 	check(book._print.texture!=null and book._print.texture.get_width()>book._print.texture.get_height(),
 			"load the landscape print")
 	_joy(book,JOY_BUTTON_B)
@@ -182,6 +185,9 @@ func _test_first() -> void:
 	GameState.load_progress()
 	check(GameState.has_first_print() and not GameState.has_reunion_photo() and
 			not FileAccess.file_exists(GameState.save_path), "a print can exist before a checkpoint")
+	check(GameState.keep_first_inscription(2, false, plate) and GameState.first_inscription() == 2 and
+			not FileAccess.file_exists(GameState.save_path), "a single signed photo needs no progress file")
+	GameState.load_progress()
 	var menu := preload("res://src/ui/main_menu.tscn").instantiate()
 	add_child(menu)
 	var book: ArchiveUI = menu._archive
@@ -193,6 +199,11 @@ func _test_first() -> void:
 			and not book._photo_keys.visible and book._photo_back.has_focus() and
 			book._print.texture.get_size() == Vector2(1200, 800) and book._journal_ids.is_empty(),
 			"single page with no unreachable photograph")
+	_joy(book, JOY_BUTTON_Y)
+	check(book._showing_back and not book._photo_switch.visible and book._photo_flip.visible and
+			book._photo_caption.text == ArchiveUI.KeepsakeInk.TEXT[2], "Y shows the note and transcription")
+	_joy(book, JOY_BUTTON_Y)
+	check(not book._showing_back and book._photo_back.has_focus(), "Y returns to the front without moving focus")
 	_joy(book, JOY_BUTTON_X)
 	check(not book._photo_page.visible and book._photo_button.has_focus(), "X returns to the empty index")
 	book.close()
@@ -201,8 +212,10 @@ func _test_first() -> void:
 	future.close()
 	GameState.load_progress()
 	check(GameState.has_first_print() and not GameState.keep_first_print(preview, true) and
+			not GameState.keep_first_inscription(1, true) and GameState.first_inscription() == 2 and
 			GameState.first_print().get_data() == plate.get_data(), "a newer profile stays read-only")
 	GameState.save_path = profile
+	check(GameState.first_inscription() == -1, "profile changes immediately hide the previous note")
 	GameState.load_progress()
 	check(GameState.has_first_print() and GameState.has_reunion_photo() and GameState.first_print().get_data() == pixels,
 			"both pages in the original profile")
@@ -221,6 +234,13 @@ func _test_first() -> void:
 			shown.clear_mipmaps()
 			shown.convert(Image.FORMAT_RGB8)
 		check(shown != null and shown.get_data() == pixels, "GPU texture matches the stored image")
+	_joy(book, JOY_BUTTON_Y)
+	check(not book._showing_back and not book._photo_flip.visible, "v65 prints have no phantom signature")
+	book._photo_back.pressed.emit()
+	check(GameState.keep_first_inscription(0) and FileAccess.get_file_as_bytes(profile) == before,
+			"signing does not change the progress file")
+	book._photo_button.pressed.emit()
+	await _test_turns(book)
 	_joy(book, JOY_BUTTON_LEFT_SHOULDER)
 	check(not book._showing_first and book._print.texture.resource_path == ArchiveUI.MEADOW, "LB opens the earlier print")
 	_joy(book, JOY_BUTTON_RIGHT_SHOULDER)
@@ -247,21 +267,27 @@ func _test_first() -> void:
 	GameState.save()
 	GameState.load_progress()
 	check(GameState.has_first_print() and GameState.first_print().get_data() == plate.get_data()
-			and GameState.has_reunion_photo(), "replacement survives a fresh playthrough")
+			and GameState.first_inscription() == -1 and GameState.has_reunion_photo(),
+			"replacement blank on the back survives a fresh playthrough")
 	var damaged := FileAccess.open(path, FileAccess.WRITE)
 	damaged.store_string("incomplete")
 	damaged.close()
 	GameState.load_progress()
 	check(GameState.has_first_print() and GameState.first_print().get_data() == pixels,
 			"a broken print leaves the last good exposure readable")
+	check(GameState.first_inscription() == 0 and GameState.keep_first_inscription(1, true),
+			"recovered backup has its own inscription and can be signed again")
 	var restored := GameState.keep_first_print(plate, true)
 	var backup := GameState._read_print(path + ".bak")
 	check(restored and backup != null and backup.get_data() == pixels,
 			"repair never rotates a broken file over a valid one")
+	check(GameState.first_inscription() == -1 and GameState._read_inscription(path + ".bak") == 1,
+			"repair preserves the inscription on the backup only")
 	var replaced := GameState.keep_first_print(preview, true)
 	backup = GameState._read_print(path + ".bak")
 	check(replaced and backup != null and backup.get_data() == plate.get_data() and
 			not FileAccess.file_exists(path + ".tmp"), "multiple replacements retain the preceding print")
+	check(not FileAccess.file_exists(path + ".bak.note"), "the backup of an unsigned exposure has no old note")
 	GameState.save_path = profile + "/missing"
 	GameState.load_progress()
 	check(not GameState.keep_first_print(plate) and not GameState.has_first_print(), "denied write never awards a photo")
@@ -272,3 +298,105 @@ func _test_first() -> void:
 		var until := Time.get_ticks_msec() + 220
 		while Time.get_ticks_msec() < until:
 			await get_tree().process_frame
+
+
+func _test_turns(book: ArchiveUI) -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_R
+	key.pressed = true
+	book._unhandled_input(key)
+	for i in 3:
+		await get_tree().process_frame
+	check(book._showing_back and book._photo_flip.is_visible_in_tree() and
+			book._photo_caption.text == ArchiveUI.KeepsakeInk.TEXT[0] and
+			book._print.texture == ArchiveUI.KeepsakeInk.texture(0), "R reveals the matching hand and text")
+	check(book._spread.get_global_rect().encloses(book._photo_page.get_global_rect())
+			and book._print.size == Vector2(792, 528) and book._photo_page.size.x <= 822 and
+			book._photo_page.size.y <= 836, "the transcription and four buttons fit the right leaf")
+	await _still("album_back")
+	key.echo = true
+	book._unhandled_input(key)
+	check(book._showing_back, "holding R does not repeatedly flip")
+	book._order.pressed.emit()
+	check(book._showing_back, "sorting the journal keeps the back open")
+	book._order.pressed.emit()
+	book._photo_flip.pressed.emit()
+	check(not book._showing_back and book._showing_first, "button turns the same photograph over")
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_LEFT
+	book._print.gui_input.emit(click)
+	check(book._showing_back, "clicking the photograph turns it over")
+	book._photo_flip.grab_focus()
+	_joy(book, JOY_BUTTON_RIGHT_SHOULDER)
+	check(not book._showing_first and not book._showing_back and not book._photo_flip.visible and
+			book._photo_switch.has_focus(), "turning a leaf cannot strand focus on the flip button")
+	_joy(book, JOY_BUTTON_LEFT_SHOULDER)
+	check(book._showing_first and not book._showing_back and book._photo_flip.visible,
+			"the player print reopens on its front")
+	_joy(book, JOY_BUTTON_Y)
+	_joy(book, JOY_BUTTON_B)
+	check(not book._photo_page.visible and book.current_document == GameState.archive_bookmark and
+			book._tabs.get_tab_bar().has_focus(), "B from the back restores the original document")
+	book._photo_button.pressed.emit()
+
+
+func _test_note_storage() -> void:
+	var profile := GameState.save_path
+	GameState.save_path = profile + ".notes"
+	GameState.load_progress()
+	var photo := GameState.save_path + GameState.PRINT_SUFFIX
+	var note := photo + GameState.INSCRIPTION_SUFFIX
+	check(ArchiveUI.KeepsakeInk.TEXT.size() == GameState.INSCRIPTION_COUNT,
+			"every inscription id has a printable caption")
+	check(not GameState.keep_first_inscription(0) and not FileAccess.file_exists(note), "no orphan signature")
+	var a := Image.create_empty(1200, 800, false, Image.FORMAT_RGB8)
+	a.fill(Color.CORAL)
+	var b := a.duplicate() as Image
+	b.set_pixel(50, 42, Color.WHITE)
+	check(GameState.keep_first_print(a) and not GameState.keep_first_inscription(-1)
+			and not GameState.keep_first_inscription(3) and not GameState.keep_first_inscription(0, false, b)
+			and not FileAccess.file_exists(note), "reject unknown choices and a stale image")
+	var png := FileAccess.get_file_as_bytes(photo)
+	check(GameState.keep_first_inscription(1, false, a) and not GameState.keep_first_inscription(2)
+			and GameState.first_inscription() == 1, "replay cannot replace a note without confirmation")
+	var text := FileAccess.get_file_as_string(note)
+	var preview := GameState.first_print()
+	preview.generate_mipmaps()
+	check(GameState.keep_first_inscription(1, true, preview) and preview.has_mipmaps(),
+			"mipmaps on the displayed print are not a change of exposure")
+	var blocked := note + ".tmp"
+	if DirAccess.make_dir_absolute(blocked) == OK:
+		check(not GameState.keep_first_inscription(0, true, a) and GameState.first_inscription() == 1
+				and FileAccess.get_file_as_string(note) == text, "failed writes keep the previous inscription")
+		DirAccess.remove_absolute(blocked)
+	else:
+		check(false, "temporary directory for a refused write")
+	GameState.start_fresh(0)
+	GameState.save()
+	GameState.load_progress()
+	check(GameState.first_inscription() == 1 and FileAccess.get_file_as_bytes(photo) == png,
+			"a new playthrough preserves both ink and unmodified pixels")
+	check(GameState.keep_first_inscription(2, true, a) and GameState.first_inscription() == 2
+			and not FileAccess.file_exists(note + ".tmp"), "confirmed change commits a whole note")
+	GameState.load_progress()
+	check(GameState.first_inscription() == 2, "confirmed replacement survives restart")
+	check(GameState.keep_first_print(a, true) and GameState.first_inscription() == -1,
+			"even a pixel-identical retake starts unsigned")
+	GameState.load_progress()
+	check(GameState.first_inscription() == -1 and GameState._read_inscription(photo + ".bak") == 2,
+			"identical backup and retake do not share writing")
+	check(GameState.keep_first_print(b, true) and not GameState.keep_first_inscription(2, true, a),
+			"a late confirmation cannot sign the replacement")
+	for damaged in [text, "bad", text.left(65) + "9", "x".repeat(900)]:
+		var file := FileAccess.open(note, FileAccess.WRITE)
+		file.store_string(damaged)
+		file.close()
+		GameState.load_progress()
+		check(GameState.has_first_print() and GameState.first_inscription() == -1,
+				"mismatched or damaged inscription hidden independently of the photo")
+	check(GameState.keep_first_inscription(0, false, b), "an unreadable note can be repaired")
+	check(a.save_png(photo) == OK and not GameState.keep_first_inscription(1, true, b),
+			"reject a signature if the on-disk photograph changed under the viewer")
+	GameState.save_path = profile
+	GameState.load_progress()

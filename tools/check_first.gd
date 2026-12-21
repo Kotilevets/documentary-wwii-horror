@@ -154,7 +154,7 @@ func _play(walk: bool) -> void:
 				_save = tag
 		if not proof:
 			await get_tree().process_frame
-	_check(f.part==B.ALBUM and f._cue.visible and f.saved,"save the chosen frame")
+	_check(f.part==B.ALBUM and f._actions.visible and f.buttons[0].has_focus() and f.saved,"save the chosen frame")
 	_check(f.sound.played==[651,652,653,654,655,656,657,658],"eight voices in order")
 	_check(f.exposures==(2 if walk else 1),"exposure count")
 	var content := f.frame_image.get_data() if f.frame_image else PackedByteArray()

@@ -17,6 +17,8 @@ const SAVE_PATH := "user://progress.json"
 ## change or recovery of an older checkpoint never rewrites the photograph.
 const PRINT_SIZE := Vector2i(1200, 800)
 const PRINT_SUFFIX := ".first.png"
+const INSCRIPTION_SUFFIX := ".note"
+const INSCRIPTION_COUNT := 3
 ## The format of progress.json (its "version"; migrate()). 0 - the files before
 ## 27.11.2026, without the key. 2 - a mid-act checkpoint (`run`) and the
 ## checks that a bad value cannot change the type of a field (sanitize()).
@@ -80,6 +82,7 @@ var _reunion_photo := false
 var _reunion_meadow := false
 var _first_print: Image
 var _first_print_profile := ""
+var _first_inscription := -1
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 ## The mid-act checkpoint on disk (scene, schema, checkpoint, story, echo).
 ## Empty: «Продолжить» starts the act from its beginning.
@@ -468,6 +471,69 @@ func has_family_album() -> bool:
 	return has_reunion_photo() or has_first_print()
 
 
+func first_inscription() -> int:
+	return _first_inscription if has_first_print() else -1
+
+
+## A note only names a choice from the game and the exact PNG it belongs to.
+## Do not accept arbitrary text or a note copied beside a different exposure.
+static func _read_inscription(path: String) -> int:
+	var file := FileAccess.open(path + INSCRIPTION_SUFFIX, FileAccess.READ)
+	# 64 ASCII characters of PNG digest, a colon and one decimal digit.
+	if file == null or file.get_length() != 66:
+		return -1
+	var record := file.get_buffer(66).get_string_from_ascii()
+	var digest := FileAccess.get_sha256(path)
+	for i in INSCRIPTION_COUNT:
+		if record == "%s:%d" % [digest, i]:
+			return i
+	return -1
+
+
+func _matches_print(image: Image) -> bool:
+	if image == null or image.get_size() != PRINT_SIZE or image.get_format() != _first_print.get_format():
+		return false
+	# A preview may add mipmaps. Only the original exposure is in the PNG.
+	if image.has_mipmaps():
+		image = image.duplicate()
+		image.clear_mipmaps()
+	return image.get_data() == _first_print.get_data()
+
+
+## If the camera was used again between choosing a caption and placing
+## the print, never attach the earlier handwriting to the new picture.
+func keep_first_inscription(index: int, replace := false, expected: Image = null) -> bool:
+	if _real_file_kept() or _no_save != "" or not has_first_print() or index < 0 or index >= INSCRIPTION_COUNT:
+		return false
+	if (_first_inscription >= 0 and not replace) or (expected != null and not _matches_print(expected)):
+		return false
+	var photo := save_path + PRINT_SUFFIX
+	var disk := _read_print(photo)
+	if disk == null:
+		photo += ".bak"
+		disk = _read_print(photo)
+	if not _matches_print(disk) or _read_inscription(photo) != _first_inscription:
+		return false
+	if _first_inscription == index:
+		return true
+	var digest := FileAccess.get_sha256(photo)
+	if digest.is_empty():
+		return false
+	var path := photo + INSCRIPTION_SUFFIX
+	var tmp := path + ".tmp"
+	var file := FileAccess.open(tmp, FileAccess.WRITE)
+	if file == null:
+		return false
+	var record := "%s:%d" % [digest, index]
+	file.store_string(record)
+	file.close()
+	if FileAccess.get_file_as_string(tmp) != record or DirAccess.rename_absolute(tmp, path) != OK:
+		DirAccess.remove_absolute(tmp)
+		return false
+	_first_inscription = index
+	return true
+
+
 ## Only the explicit replacement action in the viewfinder passes replace=true.
 ## Do not publish a result to the album until the complete file is in place.
 func keep_first_print(image: Image, replace := false) -> bool:
@@ -494,13 +560,29 @@ func keep_first_print(image: Image, replace := false) -> bool:
 	if previous != null and DirAccess.rename_absolute(path, path + ".bak") != OK:
 		DirAccess.remove_absolute(tmp)
 		return false
-	if DirAccess.rename_absolute(tmp, path) != OK:
+	# Rotate the corresponding note, even if a retake has identical pixels.
+	# When the active PNG was unreadable its backup and note stay together.
+	var note := path + INSCRIPTION_SUFFIX
+	var backup_note := path + ".bak" + INSCRIPTION_SUFFIX
+	var moved_note := previous != null and FileAccess.file_exists(note)
+	var err := OK
+	if moved_note:
+		err = DirAccess.rename_absolute(note, backup_note)
+	else:
+		var obsolete := backup_note if previous != null else note
+		if FileAccess.file_exists(obsolete):
+			err = DirAccess.remove_absolute(obsolete)
+	if err != OK or DirAccess.rename_absolute(tmp, path) != OK:
 		if previous != null:
 			DirAccess.rename_absolute(path + ".bak", path)
+			if moved_note and err == OK:
+				DirAccess.rename_absolute(backup_note, note)
 		DirAccess.remove_absolute(tmp)
 		return false
 	_first_print = image.duplicate()
+	_first_print.clear_mipmaps()
 	_first_print_profile = save_path
+	_first_inscription = -1
 	return true
 
 
@@ -748,9 +830,13 @@ func load_progress() -> void:
 	_write_failed = false
 	if not _real_file_kept():
 		_first_print_profile = save_path
-		_first_print = _read_print(save_path + PRINT_SUFFIX)
+		var photo := save_path + PRINT_SUFFIX
+		_first_print = _read_print(photo)
 		if _first_print == null:
-			_first_print = _read_print(save_path + PRINT_SUFFIX + ".bak")
+			photo += ".bak"
+			_first_print = _read_print(photo)
+		if _first_print != null:
+			_first_inscription = _read_inscription(photo)
 	var from := save_path
 	var d = read_progress(save_path)
 	if d == null and FileAccess.file_exists(save_path) and not _real_file_kept():
@@ -826,6 +912,7 @@ func reset() -> void:
 	_reunion_meadow = false
 	_first_print = null
 	_first_print_profile = ""
+	_first_inscription = -1
 	settings = DEFAULT_SETTINGS.duplicate(true)
 	run = {}
 	_other_runs.clear()

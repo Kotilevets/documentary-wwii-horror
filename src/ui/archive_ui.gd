@@ -14,6 +14,7 @@ const INK := Color(0.08, 0.08, 0.08)
 const INK_FAINT := Color(0.35, 0.35, 0.35)
 
 const MARK := Color("345650")
+const KeepsakeInk := preload("res://src/rendering/keepsake_ink.gd")
 const MEADOW := "res://assets/textures/ui/reunion_meadow.png"
 const REUNION := "res://assets/textures/ui/reunion_print.png"
 
@@ -56,7 +57,9 @@ var _photo_title: Label
 var _photo_caption: Label
 var _photo_keys: Label
 var _photo_switch: Button
+var _photo_flip: Button
 var _showing_first := false
+var _showing_back := false
 
 
 func _ready() -> void:
@@ -68,6 +71,12 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_open:
+		return
+	if _photo_flip.is_visible_in_tree() and ((event is InputEventKey and event.pressed and not event.echo
+			and (event.keycode == KEY_R or event.physical_keycode == KEY_R)) or
+			(event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y)):
+		_flip_photo()
+		get_viewport().set_input_as_handled()
 		return
 	if GameState.has_family_album() and event is InputEventJoypadButton and event.pressed \
 			and event.button_index == JOY_BUTTON_X:
@@ -211,6 +220,7 @@ func _order_changed() -> void:
 	if _journal_ids.size() < 2:
 		return
 	var viewing_photo := _photo_page.visible
+	var reverse := _showing_back
 	var id := _selected_id()
 	var mark := _bookmark()
 	GameState.save_archive_view(mark, not GameState.archive_by_date, GameState.archive_tab)
@@ -220,7 +230,7 @@ func _order_changed() -> void:
 	else:
 		_preview_leaf(_journal_ids.find(id))
 	if viewing_photo:
-		_open_photo(_showing_first)
+		_open_photo(_showing_first, reverse)
 
 
 func _bookmark() -> String:
@@ -691,8 +701,8 @@ func _toggle_photo() -> void:
 	_open_photo(GameState.has_first_print())
 
 
-func _open_photo(first: bool) -> void:
-	_display_print(first)
+func _open_photo(first: bool, reverse := false) -> void:
+	_display_print(first, reverse)
 	_document_page.hide()
 	_ribbon.hide()
 	_photo_page.show()
@@ -701,19 +711,44 @@ func _open_photo(first: bool) -> void:
 
 func _switch_photo() -> void:
 	if _photo_switch.is_visible_in_tree():
+		if _photo_flip.has_focus():
+			_photo_switch.grab_focus()
 		_display_print(not _showing_first)
 
 
-func _display_print(first: bool) -> void:
+func _flip_photo() -> void:
+	if _photo_flip.is_visible_in_tree():
+		_display_print(true, not _showing_back)
+
+
+func _print_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_print.accept_event()
+		_flip_photo()
+
+
+func _display_print(first: bool, reverse := false) -> void:
 	_showing_first = first
+	var note := GameState.first_inscription() if first else -1
+	_showing_back = reverse and note >= 0
+	_photo_flip.visible = note >= 0
+	_photo_flip.text = "К снимку · R / Y" if _showing_back else "Оборот · R / Y"
+	_print.mouse_filter = Control.MOUSE_FILTER_STOP if note >= 0 else Control.MOUSE_FILTER_IGNORE
+	_print.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if note >= 0 else Control.CURSOR_ARROW
 	var pair := GameState.has_first_print() and GameState.has_reunion_photo()
 	_photo_switch.visible = pair
 	_photo_keys.visible = pair
 	var number := "2 / 2" if first else "1 / 2"
 	var title := "Первый снимок" if first else "Под яблоней"
+	if _showing_back:
+		title = "Обратная сторона"
 	_photo_title.text = (number if pair else "Семейный альбом") + "     ·     " + title
 	_photo_switch.text = "Под яблоней" if first else "Первый снимок"
-	if first:
+	if _showing_back:
+		# The transparent graphite strokes sit on the ivory mount.
+		_print.texture = KeepsakeInk.texture(note)
+		_photo_caption.text = KeepsakeInk.TEXT[note]
+	elif first:
 		var exposure := GameState.first_print()
 		exposure.generate_mipmaps()
 		_print.texture = ImageTexture.create_from_image(exposure)
@@ -728,6 +763,7 @@ func _leave_photo() -> void:
 	if not _photo_page.visible:
 		return
 	_photo_page.hide()
+	_showing_back = false
 	_print.texture = null
 	_document_page.show()
 	_update_ribbon()
@@ -768,6 +804,7 @@ func _build_photo_page() -> void:
 	_print.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_print.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_print.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_print.gui_input.connect(_print_input)
 	mount.add_child(_print)
 	for x in [-1, 1]:
 		for y in [-1, 1]:
@@ -777,6 +814,7 @@ func _build_photo_page() -> void:
 			corner.color = Color("514939")
 			_print.add_child(corner)
 	_photo_caption = _label(page, "", 23)
+	_photo_caption.add_theme_constant_override("line_spacing", 4)
 	_photo_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_photo_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_photo_caption.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -784,6 +822,8 @@ func _build_photo_page() -> void:
 	var actions := HBoxContainer.new()
 	page.add_child(actions)
 	_photo_switch = _button(actions, "", _switch_photo)
+	_photo_flip = _button(actions, "", _flip_photo)
+	_photo_flip.hide()
 	_photo_back = _button(actions, "Вернуться к записям", _return_from_photo)
 	_button(actions, "Закрыть архив", close)
 

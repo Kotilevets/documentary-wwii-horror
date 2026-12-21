@@ -20,6 +20,8 @@ var part := Beat.ARRIVE
 var ready_at := .0
 var from_photo := false
 var resume_pose := false
+var sign_after := false
+var next_keepsake := false
 var stage := Stage.new()
 var finder := Finder.new()
 var field := Field.new()
@@ -90,6 +92,9 @@ func _enter(beat: Beat) -> void:
 			ready_at = .53
 		if _previous_mouse>=0:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if part==Beat.ALBUM:
+		var leave: String = words.pose if from_photo else words.prompts[Beat.ALBUM]
+		_choices(words.later if sign_after else leave,leave if sign_after else words.later)
 	if part==Beat.PROOF:
 		field.shutter()
 		exposures += 1
@@ -121,8 +126,7 @@ func interact() -> void:
 		Beat.PROOF:
 			answer(0)
 		Beat.ALBUM:
-			resume_pose = from_photo
-			finish()
+			answer(0)
 		_:
 			_enter((part+1) as Beat)
 
@@ -133,6 +137,11 @@ func _review(shot: Image) -> void:
 
 
 func answer(index: int) -> void:
+	if part==Beat.ALBUM and _actions.visible and _available():
+		resume_pose = from_photo
+		next_keepsake = (index==0)==sign_after
+		finish()
+		return
 	if part!=Beat.PROOF or not _actions.visible or not _available():
 		return
 	if comparing:
@@ -151,7 +160,7 @@ func answer(index: int) -> void:
 		if old!=null:
 			comparing = true
 			finder.previous = ImageTexture.create_from_image(old)
-			_notice = words.compare
+			_notice = words.signed if GameState.first_inscription()>=0 else words.compare
 			_choices(words.keep,words.replace)
 			return
 	saved = GameState.keep_first_print(frame_image,comparing)
@@ -313,6 +322,9 @@ func _present() -> void:
 	var display := Finder.Mode.NONE
 	var lift := 1.
 	match part:
+		Beat.ARRIVE:
+			if sign_after and ready:
+				_role.text = words.need_print
 		Beat.PRINT,Beat.ASK:
 			display = Finder.Mode.OLD_PRINT
 			lift = smoothstep(.07,1.38,elapsed) if part==Beat.PRINT else 1.-smoothstep(.0,1.13,elapsed)
@@ -325,11 +337,6 @@ func _present() -> void:
 			display = Finder.Mode.COMPARE if comparing else Finder.Mode.PROOF
 			_black.modulate.a = 1.-smoothstep(.13,.74,elapsed)
 			lift = smoothstep(.27,1.96,elapsed)
-			if ready and not _actions.visible:
-				_actions.show()
-				if _previous_mouse>=0:
-					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-				buttons[0].grab_focus()
 			_tag.text = _notice
 			_tag.visible = not _notice.is_empty()
 		Beat.ALBUM:
@@ -337,6 +344,15 @@ func _present() -> void:
 			_role.text = words.saved if saved else words.kept
 			if line:
 				_role.text = str(_voice.speaker).to_upper()
+	if ready and part in [Beat.PROOF,Beat.ALBUM]:
+		_cue.hide()
+		if part==Beat.ALBUM:
+			_role.text = ""
+		if not _actions.visible:
+			_actions.show()
+			if _previous_mouse>=0:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			buttons[0].grab_focus()
 	if lift<=.001 and display==Finder.Mode.OLD_PRINT:
 		display = Finder.Mode.NONE
 	if still:

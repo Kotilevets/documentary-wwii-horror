@@ -123,6 +123,17 @@ func _modes() -> void:
 	scene.stage = scene.Stage.RELEASED
 	detail.advance(DT,0.9,-1)
 	_check(not post.visible and not receipt.radio.active,"leaving the yard ends the transmission")
+	if DisplayServer.get_name()=="headless":
+		scene.tree_exited.connect(_drain_audio)
+
+
+func _drain_audio() -> void:
+	# The receipt test leaves 3.2 simulated seconds after freeing the yard.
+	# Pace those frames so the wall-clock mixer can release the last voices.
+	var until := Time.get_ticks_msec()+600
+	while Time.get_ticks_msec()<until:
+		await get_tree().process_frame
+		OS.delay_msec(10)
 
 
 func _shot(i: int) -> void:

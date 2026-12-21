@@ -12,6 +12,7 @@ const Fishing := preload("res://src/scenes/epilogue/fishing.gd")
 const Camp := preload("res://src/scenes/epilogue/seeds.gd")
 const Lida := preload("res://src/scenes/epilogue/lida.gd")
 const First := preload("res://src/scenes/epilogue/first.gd")
+const Keepsake := preload("res://src/scenes/epilogue/keepsake.gd")
 const Behind := preload("res://src/scenes/epilogue/behind.gd")
 const Photograph := preload("res://src/scenes/epilogue/photograph.gd")
 const Apples := preload("res://src/scenes/epilogue/apples.gd")
@@ -74,6 +75,8 @@ var _lida: Lida
 var _lida_button: Button
 var _first: First
 var _first_button: Button
+var _keepsake: Keepsake
+var _keepsake_button: Button
 var _behind: Behind
 var _behind_button: Button
 var _last_postscript := -1
@@ -125,13 +128,13 @@ func _ready() -> void:
 
 
 func _occupied() -> bool:
-	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null or _behind != null or _lida != null or _first != null
+	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null or _behind != null or _lida != null or _first != null or _keepsake != null
 
 
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button, _behind_button, _lida_button, _first_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button, _behind_button, _lida_button, _first_button, _keepsake_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -450,21 +453,49 @@ func _lida_closed() -> void:
 		_resume_reading(true)
 
 
-func _open_first(from_photo := false) -> void:
+func _open_first(from_photo := false, sign_after := false) -> void:
 	if _occupied() or not _has_camp():
 		return
 	if _page>=0:
 		_page_visible(false)
 	_first = First.new()
 	_first.from_photo = from_photo
+	_first.sign_after = sign_after
 	_first.closed.connect(_first_closed)
 	add_child(_first)
 
 
 func _first_closed() -> void:
 	var pose := _first.resume_pose
+	var sign_it := _first.next_keepsake
 	_first.queue_free()
 	_first = null
+	if sign_it:
+		_open_keepsake(pose)
+	elif pose:
+		_open_photo(true)
+	else:
+		_resume_reading(true)
+
+
+func _open_keepsake(from_photo := false) -> void:
+	if _occupied() or not _has_camp():
+		return
+	if not GameState.has_first_print():
+		_open_first(from_photo,true)
+		return
+	if _page>=0:
+		_page_visible(false)
+	_keepsake = Keepsake.new()
+	_keepsake.from_photo = from_photo
+	_keepsake.closed.connect(_keepsake_closed)
+	add_child(_keepsake)
+
+
+func _keepsake_closed() -> void:
+	var pose := _keepsake.resume_pose
+	_keepsake.queue_free()
+	_keepsake = null
 	if pose:
 		_open_photo(true)
 	else:
@@ -609,6 +640,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_camp(false,false,true)
 			elif _rain_button != null and _rain_button.has_focus():
 				_open_camp(false,false,false,true)
+			elif _keepsake_button != null and _keepsake_button.has_focus():
+				_open_keepsake()
 			elif _first_button != null and _first_button.has_focus():
 				_open_first()
 			elif _lida_button != null and _lida_button.has_focus():
@@ -707,11 +740,12 @@ func _build_advance() -> void:
 			_behind_button = _entry(Behind.story().entry,_open_behind)
 			_lida_button = _entry(Lida.story().entry,_open_lida)
 			_first_button = _entry(First.story().entry,_open_first)
+			_keepsake_button = _entry(Keepsake.story().entry,_open_keepsake)
 	# Keep the final entry above the bottom margin even if all chapters
 	# are available. Shorter lists stay closer to the centre.
 	var entries := _reading_controls.get_child_count()-1
-	var spacing := 42 if entries>=18 else 44 if entries>=17 else 46
-	var top := mini(515,1015-spacing*entries)
+	var spacing := 40 if entries>=19 else 42 if entries>=18 else 44 if entries>=17 else 46
+	var top := mini(515,(1026 if entries>=19 else 1015)-spacing*entries)
 	for i in entries+1:
 		var control := _reading_controls.get_child(i) as Button
 		if entries>=18:
