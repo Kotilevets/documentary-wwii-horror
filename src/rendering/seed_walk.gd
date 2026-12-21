@@ -89,6 +89,19 @@ func travel(u: float) -> void:
 
 func pose(t: float, voice: float, show_pips: float, gait: float, down: float, smile: float) -> void:
 	child.toy.visible = false
+	stride(t,voice,gait,down,smile)
+	visible = carrying
+	position = child._body.transform*Vector3(.002,.191+.062*show_pips,.207+.095*show_pips)
+	rotation = Vector3(.11+.21*show_pips,.07+.031*sin(distance*PI/.452)*gait,-.034+.018*sin(3.*t))
+	for i in 2:
+		if carrying:
+			var point := transform*Vector3(float(2*i-1)*.061,-.036,.001)
+			_support(i,point)
+		else:
+			child._pose_arm(i,0.)
+
+
+func stride(t: float, voice: float, gait: float, down: float, smile: float) -> void:
 	var swing := distance*PI/.452
 	var sway := sin(swing)*gait
 	# Plant the supporting sole, including the toe as the heel rolls over.
@@ -113,16 +126,6 @@ func pose(t: float, voice: float, show_pips: float, gait: float, down: float, sm
 	child._skin.set_shader_parameter("speech",voice)
 	child._skin.set_shader_parameter("smile",smile)
 	child._skin.set_shader_parameter("look",Vector2(.32,-2.3*down+.61))
-	visible = carrying
-	position = child._body.transform*Vector3(.002,.191+.062*show_pips,.207+.095*show_pips)
-	rotation = Vector3(.11+.21*show_pips,.07+.031*sway,-.034+.018*sin(3.*t))
-	for i in 2:
-		var sign_x := float(2*i-1)
-		if carrying:
-			var point := transform*Vector3(sign_x*.061,-.036,.001)
-			_support(i,point)
-		else:
-			child._pose_arm(i,0.)
 
 
 func _support(i: int, point: Vector3) -> void:

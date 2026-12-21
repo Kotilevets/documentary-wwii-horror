@@ -1,6 +1,6 @@
 extends "res://src/rendering/courier_boy.gd"
-## A seated figure. Use the same wool lofts, closed rings and portrait rig
-## as the boy. All non-moving layers of clothing share one draw surface.
+## Mother and daughter share a torso frame. The bench stays in the clearing
+## when the mother lifts the girl and leaves with her.
 const JACKET := Color(.161,.126,.094,.23)
 const SEAM := Color(.082,.059,.045,.28)
 const SHAWL := Color(.503,.396,.269,.56)
@@ -100,6 +100,10 @@ void fragment(){
 const BOWL := Vector3(.035,.726,.505)
 const SHOULDER := Vector3(-.225,.958,-.036)
 const REST := Vector3(.022,.975,.419)
+const WALK_LENGTH := 8.35
+const STEPS := 15.
+const FACES := Vector3(-.06,0.,.25)
+const BOOTS := [Vector3(-.157,.004,.275),Vector3(.001,.004,.221)]
 var _upper_sleeve := Node3D.new()
 var _forearm := Node3D.new()
 var _spoon := Node3D.new()
@@ -108,17 +112,25 @@ var _cuff := Node3D.new()
 var _little := Node3D.new()
 var _eyes := ShaderMaterial.new()
 var _hand := Node3D.new()
+var _travellers := Node3D.new()
+var _wave := Node3D.new()
+var _skirt := Node3D.new()
+var _feet: Array[Node3D] = []
+var _wool := ShaderMaterial.new()
+var _jacket := ShaderMaterial.new()
 
 
 func build(quality: int) -> void:
 	_fine = quality>0
 	_thread.shader = Shader.new()
 	_thread.shader.code = WEAVE
-	add_child(_body)
+	add_child(_travellers)
+	_travellers.add_child(_body)
 	_body.add_child(_head)
 	_body.add_child(_little)
-	for part in [_upper_sleeve,_forearm,_hand,_spoon,_cuff]:
+	for part in [_upper_sleeve,_forearm,_hand,_spoon,_cuff,_wave]:
 		_body.add_child(part)
+	_wave.hide()
 	_spoon.add_child(_food)
 	_face_mesh(_head,_skin,FACE_ADULT,0)
 	_face_mesh(_little,_eyes,FACE,3)
@@ -172,6 +184,7 @@ func _kerchief() -> void:
 		if j>0:
 			_skin_ring(steps)
 		_first += steps
+	_oval(Vector3(0,-.055,.128),Vector3(.055,.041,.023),SHAWL)
 	_oval(Vector3(.008,-.114,-.116),Vector3(.031,.026,.025),SHAWL)
 	for side: float in [-1.,1.]:
 		var end := Vector3(.069*side,-.212-.031*side,-.115)
@@ -215,19 +228,69 @@ func _seat() -> void:
 		for side: float in [-1.,1.]:
 			_oval(Vector3(.84*side,y+.041,z),Vector3(.009,.003,.009),SEAM)
 	_rod(Vector3(-.89,.181,-.119),Vector3(.903,.18,-.119),.038,TIMBER)
-	# Felt boots and skirt read as one silhouette from a distance.
-	for side: float in [-1.,1.]:
-		var foot := Vector3(-.078+.079*side,.004,.248-.027*side)
+	_end(self)
+	# The ankles are separate pivots. A foot can stay planted as the
+	# other passes it, and each boot still has its original seated pose.
+	for i in 2:
+		var foot := Node3D.new()
+		_feet.append(foot)
+		_travellers.add_child(foot)
+		foot.position = BOOTS[i]
+		foot.rotation.y = .068*(2*i-1)
+		_begin()
 		_form([[-.004,.051,.127,.053],[.012,.058,.131,.048],[.038,.063,.123,.047],
 				[.061,.063,.118,.051],[.093,.061,.085,.029],[.122,.059,.069,.009],
 				[.184,.064,.069,.018],[.257,.079,.077,.027],[.34,.071,.066,.029]],
-				BOOT,.91,26,foot,Basis(Vector3.UP,.068*side))
-		_rod(foot+Vector3(.001,.297,.015),foot+Vector3(0,.482,.047),.071,SEAM,.087)
-	_form([[.18,.182,.138,.275],[.201,.184,.146,.276],[.237,.18,.135,.283],
+				BOOT,.91,26)
+		_rod(Vector3(.001,.297,.015),Vector3(0,.482,.047),.071,SEAM,.087)
+		_end(foot)
+	_travellers.add_child(_skirt)
+	_hem()
+
+
+func _hem() -> void:
+	# The second profile is the standing cut. UV holds the final height
+	# and depth of every pleat, including the cloth falling over the knees.
+	var seated := [[.18,.182,.138,.275],[.201,.184,.146,.276],[.237,.18,.135,.283],
 			[.327,.152,.121,.297],[.398,.155,.17,.223],[.465,.182,.247,.125],
-			[.502,.189,.254,.123],[.539,.167,.217,.107],[.588,.155,.162,.088]],
-			SKIRT,1.91,52,Vector3(-.065,0,0))
-	_end(self)
+			[.502,.189,.254,.123],[.539,.167,.217,.107],[.588,.155,.162,.088]]
+	var up := [[.202,.163],[.222,.172],[.272,.165],[.404,.166],[.515,.164],
+			[.644,.164],[.786,.168],[.902,.163],[.986,.128]]
+	var count := 52 if _fine else 37
+	_begin()
+	for j in seated.size():
+		var row: Array = seated[j]
+		_st.set_color(SKIRT)
+		for i in count:
+			var a := TAU*i/count
+			var fold := .0071*sin(a*13.+j*.48)+.0036*cos(a*8.-j*.54)+.0021*sin(31.*a-.37*j)
+			var raise := .005*sin(5.*a+j)
+			_st.set_uv(Vector2(up[j][0]+raise,.25+(up[j][1]+fold)*cos(a)))
+			_st.add_vertex(Vector3(-.065+(row[1]+fold)*sin(a),row[0]+raise,row[3]+(row[2]+fold)*cos(a)))
+		if j>0:
+			_skin_ring(count)
+		_first += count
+	_end(_skirt)
+	var mesh := _skirt.get_child(0) as MeshInstance3D
+	mesh.extra_cull_margin = .79
+	_wool.shader = Shader.new()
+	_wool.shader.code = WEAVE.replace("void vertex(){ p = VERTEX*1000.; }","""
+uniform float rise;
+uniform vec2 boots;
+uniform vec2 hips;
+void vertex(){
+	p=VERTEX*1000.;
+	float waist=smoothstep(.22,.58,VERTEX.y);
+	float side=VERTEX.x+.065;
+	float leg=mix(boots.x,boots.y,smoothstep(-.116,.116,side));
+	VERTEX.yz=mix(VERTEX.yz,UV,rise);
+	VERTEX.z+=leg*(1.-waist)*.84;
+	VERTEX.x+=side*(.21-.115*waist)*rise+hips.x*waist;
+	VERTEX.y+=hips.y*waist+abs(leg)*.116*(1.-waist);
+}""").replace("void fragment(){","""void fragment(){
+	vec3 n=cross(dFdx(VERTEX),dFdy(VERTEX));
+	NORMAL=normalize(mix(NORMAL,normalize(n*sign(dot(n,NORMAL))),rise*.58));""")
+	mesh.material_override = _wool
 
 
 func _sleeve(a: Vector3, b: Vector3, cuff: bool) -> void:
@@ -253,6 +316,16 @@ func _winter_coat() -> void:
 			[.928,.171,.144,.006],[.992,.186,.117,.008],[1.023,.154,.111,.012],
 			[1.059,.067,.053,.012]],JACKET,1.1,56,base)
 	_form([[.67,.158,.147,.004],[.711,.159,.146,.004]],SEAM,.72,42,base)
+	# Vertical quilting and the folded tab across the back of the waist.
+	for i in 9:
+		var x := .029*(i-4)
+		var edge := sqrt(1.-pow(x/.169,2.))
+		_curved(base+Vector3(x,.713,-.135*edge),base+Vector3(x,.988,-.115*edge),
+				Vector3(0.,-.01,-.018),.0025,SEAM,.002)
+	_curved(base+Vector3(-.13,.69,-.087),base+Vector3(.13,.69,-.087),
+			Vector3(0.,-.013,-.065),.016,JACKET,.016)
+	for s: float in [-1.,1.]:
+		_oval(base+Vector3(s*.088,.681,-.143),Vector3(.013,.013,.005),BOOT)
 	# Quilted panels and loops, staggered at the buttonholes.
 	for i in 11:
 		var a := -.137+i*.028
@@ -272,6 +345,15 @@ func _winter_coat() -> void:
 	_oval(Vector3(.208,.737,.398),Vector3(.095,.043,.039),GLOVE,Vector3(0,.43,-.132))
 	_oval(Vector3(.205,.774,.386),Vector3(.056,.02,.024),GLOVE,Vector3(.08,.33,-.51))
 	_end(_body)
+	# The jacket no longer rests across her lap when she stands up.
+	_jacket.shader = Shader.new()
+	_jacket.shader.code = WEAVE.replace("void vertex(){ p = VERTEX*1000.; }","""
+uniform float rise;
+void vertex(){
+	p=VERTEX*1000.;
+	VERTEX.z-=max(0.,VERTEX.z-.10)*.75*rise*(1.-smoothstep(.525,.66,VERTEX.y));
+}""")
+	(_body.get_child(-1) as MeshInstance3D).material_override = _jacket
 	_begin()
 	_sleeve(Vector3.ZERO,Vector3.UP*.32,false)
 	_end(_upper_sleeve)
@@ -314,6 +396,11 @@ func _sister() -> void:
 	_form([[0,.033,.033,0],[.047,.034,.035,0],[.078,.028,.028,0],[.086,.033,.032,0],
 			[.1,.03,.03,0]],FRINGE,.54,22)
 	_end(_cuff)
+	_begin()
+	_oval(Vector3(0.,.022,.0),Vector3(.032,.054,.027),KNITTING)
+	_oval(Vector3(.026,.015,.008),Vector3(.014,.028,.017),KNITTING,Vector3(.02,.45,-.58))
+	_form([[-.02,.032,.029,0.],[-.008,.034,.031,0.],[.001,.032,.029,0.]],BINDING,.23,18)
+	_end(_wave)
 	_begin()
 	var wood := Color(.244,.128,.063,.97)
 	var grip := Vector3(0.,0.,.125)
@@ -441,3 +528,140 @@ func serve(holding: float, taste: float, who: String, voice: float, still: bool,
 		_little.scale = Vector3(.79,.785,.783)
 		_eyes.set_shader_parameter("look",Vector2(.36+1.27*tilt,.23-2.85*tilt).lerp(Vector2(.18,.67),ask))
 	_taste(phase,sharing)
+
+
+# Travel in local family space. Parameterise by distance so the escort and
+# the camera can use exactly the same acceleration on their own tracks.
+static func _path(u: float) -> Vector3:
+	return FACES+Vector3(.58*smoothstep(0.,.40,u),0.,WALK_LENGTH*u)
+
+
+static func trail(depart: float) -> Vector3:
+	var t := clampf((depart-2.)/9.,0.,1.)
+	const A := .047
+	var u := t-.5*A
+	if t<A:
+		u = t*t/(2.*A)
+	elif t>1.-A:
+		u = 1.-A-(1.-t)*(1.-t)/(2.*A)
+	return _path(u/(1.-A))
+
+
+# A quarter circle from the straight path to the side of the waiting cart.
+# Keep the bench fixed in the clearing as the travellers turn.
+static func toward_cart(feet: Vector3) -> Transform3D:
+	const START := 5.25
+	const RADIUS := 2.10
+	var turn := maxf(0.,feet.z-FACES.z-START)/RADIUS
+	if turn==0.:
+		return Transform3D.IDENTITY
+	var facing := Basis(Vector3.UP,-turn)
+	var stop := Vector3(feet.x-RADIUS*(1.-cos(turn)),0.,FACES.z+START+RADIUS*sin(turn))
+	return Transform3D(facing,stop-facing*feet)
+
+
+static func _contact(i: int, step: float) -> Vector3:
+	if step<=0.:
+		return BOOTS[i]
+	var side := float(i*2-1)
+	return _path(minf(1.,step/STEPS))+Vector3(.087*side,.004,0.)
+
+
+func _step_foot(i: int, stride: float, still: bool) -> void:
+	# A boot stays fixed for half a cycle. Only the free foot swings.
+	var offset := 1.5 if i==0 else .5
+	var start := floorf((stride-offset)*.5)*2.+offset
+	var landing := start+1.
+	var phase := smoothstep(maxf(0.,start),minf(STEPS,landing),stride) if landing>0. else 1.
+	var ankle := _contact(i,start-.5).lerp(_contact(i,landing+.5),phase)
+	var lift := sin(PI*phase)
+	var tip := .18*lift*cos(PI*phase)
+	if not still:
+		ankle.y += .093*lift
+	_feet[i].position = ankle
+	_feet[i].rotation.x = 0. if still else tip
+
+
+func _carry() -> void:
+	# Right forearm takes the weight under the girl's knees, not in front
+	# of the blanket. The left arm is already built around her back.
+	var wrist := Vector3(-.171,.568,.239)
+	var axis := SHOULDER.direction_to(wrist)
+	var span := SHOULDER.distance_to(wrist)
+	var along := (.32*.32-.29*.29+span*span)/(2.*span)
+	var pole := Vector3(-.49,-1.,-.14).slide(axis).normalized()
+	var joint := SHOULDER+axis*along+pole*sqrt(maxf(0.,.32*.32-along*along))
+	_link(_upper_sleeve,SHOULDER,joint,.32)
+	_link(_forearm,joint,wrist,.29)
+	_hand.transform = Transform3D(Basis(Vector3.UP,.97)*Basis(Vector3.RIGHT,.15),wrist)
+
+
+func _goodbye(t: float, depart: float, still: bool) -> void:
+	var lift := smoothstep(1.69,2.38,depart)*(1.-smoothstep(3.97,4.69,depart))
+	var arc := 0. if still else .34*sin((depart-2.36)*7.41)
+	var elbow := Vector3(.069,.808,.327)+Vector3(-.045,.047,.01)*lift
+	var arm := Vector3(-.27,.56+.013*sin(2.92*t),.78).normalized()
+	var axis := arm.slerp(Vector3(-.56+arc*.36,.84,.19).normalized(),lift)
+	var wrist := elbow+axis*.15
+	_link(_cuff,elbow,wrist,.1)
+	_wave.transform = Transform3D(Basis(Quaternion(Vector3.UP,axis))*Basis(Vector3.BACK,arc*lift),wrist)
+
+
+# Applied after the usual live camp poses. A negative time is the quiet
+# conversation at the bench. Only the bench survives the final cut.
+func farewell(t: float, who: String, voice: float, still: bool, depart: float, hide_family: bool) -> void:
+	_body.visible = not hide_family
+	_skirt.visible = not hide_family
+	for foot in _feet:
+		foot.visible = not hide_family
+	if hide_family:
+		return
+	_spoon.hide()
+	_wave.show()
+	if still:
+		t = 0.
+		voice = 0.
+	var feet := trail(depart)
+	_travellers.transform = toward_cart(feet)
+	var stride := STEPS*(feet.z-FACES.z)/WALK_LENGTH
+	var u := clampf(stride,0.,STEPS)
+	var moving := 0. if still else smoothstep(0.,.55,u)*(1.-smoothstep(STEPS-.55,STEPS,u))
+	var sway := .029*cos(PI*u)*moving
+	var step_height := (.013+.016*cos(TAU*u))*moving
+	var rise := smoothstep(.33,1.79,depart)
+	var pitch := smoothstep(.0,.63,depart)*(1.-smoothstep(.77,1.79,depart))
+	var breath := .004*sin(t*2.28)
+	var offset := feet-FACES
+	for i in 2:
+		_step_foot(i,u,still)
+	var step_depth := Vector2(_feet[0].position.z-feet.z,_feet[1].position.z-feet.z)
+	_skirt.position = offset
+	_wool.set_shader_parameter("rise",rise)
+	_wool.set_shader_parameter("hips",Vector2(sway,step_height))
+	_wool.set_shader_parameter("boots",step_depth*rise)
+	_jacket.set_shader_parameter("rise",rise)
+	# Lean from the pelvis before pushing up. All limbs and both heads
+	# share this rotation, so the girl's weight stays on the forearms.
+	var pivot := Vector3(-.061,.554,-.019)
+	var tilt := .232*pitch+.04*moving
+	var turn := .049*sin(PI*u)*moving
+	_body.rotation = Vector3(tilt,turn,-.59*sway)
+	_body.position = offset+Vector3(sway,.426*rise+step_height+breath,.28*rise+.068*pitch)
+	_body.position += pivot-_body.basis*pivot
+	_carry()
+	_goodbye(t,depart,still)
+	var glance := .42*smoothstep(2.1,2.82,depart)*(1.-smoothstep(3.7,4.49,depart))
+	var smile := smoothstep(1.69,2.48,depart)*(1.-smoothstep(4.21,5.25,depart))
+	var line_m := voice if who=="mother" else 0.
+	var line_g := voice if who=="girl" else 0.
+	_head.rotation = Vector3(-.064+.019*line_m-.15*glance+.092*rise,
+			PI+.45*glance,-.072+.019*sin(2.28*t))
+	_skin.set_shader_parameter("speech",line_m)
+	_skin.set_shader_parameter("smile",.14+.145*smile)
+	_skin.set_shader_parameter("look",Vector2(.12-2.3*glance,.37-2.8*glance))
+	_little.basis = Basis(Vector3.UP,-.14+.085*smile)*Basis(Vector3.RIGHT,-.074+.15*rise)
+	_little.basis *= Basis(Vector3.BACK,.099+.031*sin(2.28*t))*Basis(Vector3.UP,PI)
+	_little.scale = Vector3(.79,.785,.783)
+	_eyes.set_shader_parameter("speech",line_g)
+	_eyes.set_shader_parameter("smile",.47+.31*smile)
+	_eyes.set_shader_parameter("look",Vector2(.67-.36*smile,.28+.44*smile))

@@ -53,6 +53,8 @@ var _camp: Camp
 var _camp_button: Button
 var _porridge_button: Button
 var _seeds_button: Button
+var _farewell_button: Button
+var _reading_controls: Control
 var _camp_text: Dictionary = {}
 var _courier: Courier
 var _courier_button: Button
@@ -106,7 +108,7 @@ func _occupied() -> bool:
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -257,7 +259,7 @@ func _has_camp() -> bool:
 	return _camp_text.has("entry")
 
 
-func _open_camp(by_stove := false, by_bench := false) -> void:
+func _open_camp(by_stove := false, by_bench := false, send_off := false) -> void:
 	if _occupied() or not _has_camp():
 		return
 	if _page>=0:
@@ -265,6 +267,7 @@ func _open_camp(by_stove := false, by_bench := false) -> void:
 	_camp = Camp.new()
 	_camp.by_stove = by_stove
 	_camp.by_bench = by_bench
+	_camp.send_off = send_off
 	_camp.words = _camp_text
 	_camp.observations = _observations.duplicate()
 	_camp.closed.connect(_camp_closed)
@@ -411,6 +414,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_camp(true)
 			elif _seeds_button != null and _seeds_button.has_focus():
 				_open_camp(false,true)
+			elif _farewell_button != null and _farewell_button.has_focus():
+				_open_camp(false,false,true)
 			else:
 				_next_page()
 		else:
@@ -456,26 +461,34 @@ func show_summary() -> void:
 
 
 func _build_advance() -> void:
+	# Keep the passage and its controls on the same centre at every aspect ratio.
+	_reading_controls = Control.new()
+	_reading_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_reading_controls)
+	_reading_controls.set_anchors_preset(Control.PRESET_CENTER)
+	_reading_controls.size = Vector2(1920,1080)
+	_reading_controls.position = (size-_reading_controls.size)*.5
 	_advance = MenuStyle.button("", 27)
-	_advance.position = Vector2(700, 608)
+	_advance.position = Vector2(700, 557)
 	_advance.pressed.connect(_next_page)
 	_advance.hide()
-	add_child(_advance)
+	_reading_controls.add_child(_advance)
 	if data.has("table"):
-		_table_button = _entry(data.table["return"],659,_open_table)
+		_table_button = _entry(data.table["return"],608,_open_table)
 		if _can_cross():
-			_ferry_button = _entry(_river_text.entry,710,_open_ferry)
+			_ferry_button = _entry(_river_text.entry,659,_open_ferry)
 			if _summer_text.has("entry"):
-				_summer_button = _entry(_summer_text.entry,761,_open_fishing)
+				_summer_button = _entry(_summer_text.entry,710,_open_fishing)
 			if _morning_text.has("entry"):
-				_morning_button = _entry(_morning_text.entry,812,_open_morning)
+				_morning_button = _entry(_morning_text.entry,761,_open_morning)
 		if _has_news():
-			var y := 863. if _morning_button else 710.
+			var y := 812. if _morning_button else 659.
 			_courier_button = _entry(_courier_text.entry,y,_open_courier)
 			if _has_camp():
 				_camp_button = _entry(_camp_text.entry,y+51.,_open_camp)
 				_porridge_button = _entry(Camp.copy().entry,y+102.,_open_camp.bind(true))
 				_seeds_button = _entry(Camp.story().entry,y+153.,_open_camp.bind(false,true))
+				_farewell_button = _entry(Camp.Farewell.copy().entry,y+204.,_open_camp.bind(false,false,true))
 
 
 func _entry(title: String, y: float, open: Callable) -> Button:
@@ -483,7 +496,7 @@ func _entry(title: String, y: float, open: Callable) -> Button:
 	button.position = Vector2(700,y)
 	button.pressed.connect(open)
 	button.hide()
-	add_child(button)
+	_reading_controls.add_child(button)
 	return button
 
 
@@ -542,6 +555,10 @@ func _set_line(text: String, index: int) -> void:
 	var half_width := 720.0 if index == 0 and text.count("\n") >= 2 else 600.0
 	if index == 0 and text.count("\n") >= 3:
 		half_width = 786.0
+	# The reader lists the optional memories below the first passage.
+	var shift := -122 if _page>=0 and _reading_controls!=null else 0
+	_line.offset_top = -100+shift
+	_line.offset_bottom = 100+shift
 	_line.offset_left = -half_width
 	_line.offset_right = half_width
 	_fiction_note.size.x = 2.0 * half_width

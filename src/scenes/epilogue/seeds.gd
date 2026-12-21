@@ -1,5 +1,6 @@
 extends "res://src/scenes/epilogue/porridge.gd"
 ## A second errand on the same walk. No extra record in the evidence or save file.
+const Farewell := preload("res://src/scenes/epilogue/farewell.gd")
 const Boy := preload("res://src/rendering/seed_walk.gd")
 const Bed := preload("res://src/rendering/seed_bed.gd")
 const Hands := preload("res://src/rendering/plant_hands.gd")
@@ -18,6 +19,9 @@ const RUSTLE := {
 	Part.MARK:[[1.53,"stick"]]
 }
 var by_bench := false
+var send_off := false
+var goodbye: Farewell
+var invitation: String = Farewell.copy().invite
 var tale := story()
 var part := Part.CAMP
 var plot := -1
@@ -34,12 +38,27 @@ static func story() -> Dictionary:
 
 
 func _ready() -> void:
-	if by_bench:
+	if send_off:
+		var caption := Farewell.copy()
+		words = words.duplicate()
+		words.where = caption.where
+		words.entry = caption.entry
+	elif by_bench:
 		words = words.duplicate()
 		words.where = tale.where
 		words.entry = tale.entry
 	super()
-	if by_bench:
+	if send_off:
+		_start(Step.DONE)
+		planted = true
+		plot = 0
+		bed = Bed.new()
+		world.add_child(bed)
+		bed.position = Clearing.BEDS[plot]
+		bed.rotation.y = PI
+		bed.sample(1.,1.,1.,1.,1.,still)
+		_depart()
+	elif by_bench:
 		_start(Step.DONE)
 		_lifted = -35.
 		_invite()
@@ -72,8 +91,17 @@ func _invite() -> void:
 	_begin(Part.POCKET)
 
 
+func _send_off_here() -> bool:
+	return planted and talking<0 and guided<0 and near(Place.FAMILY) and target()==Place.FAMILY
+
+
+func _depart() -> void:
+	goodbye = Farewell.new()
+	goodbye.begin(self,bed,bundle)
+
+
 func look(turn: Vector2) -> void:
-	if part==Part.CAMP:
+	if part==Part.CAMP and not goodbye:
 		super(turn)
 
 
@@ -91,8 +119,13 @@ func _limit(p: Vector2) -> Vector2:
 func interact() -> void:
 	if ended:
 		return
+	if goodbye:
+		goodbye.interact()
+		return
 	if part==Part.CAMP:
-		if _at_bench():
+		if _send_off_here():
+			_depart()
+		elif _at_bench():
 			_invite()
 		elif _at_marker():
 			_before = Vector2(yaw,pitch)
@@ -116,7 +149,9 @@ func interact() -> void:
 
 
 func answer(i: int) -> void:
-	if part==Part.CAMP:
+	if goodbye:
+		goodbye.choose(i)
+	elif part==Part.CAMP:
 		super(i)
 	elif part==Part.PICK and not ended and i in [0,1]:
 		plot = i
@@ -194,13 +229,14 @@ func _release(leave: bool) -> void:
 	_line_base = 100
 	part = Part.CAMP
 	_reset_beat()
-	if leave:
-		_skip = Place.FAMILY
 	_present()
 
 
 func advance(delta: float, movement: Vector2) -> void:
 	if ended:
+		return
+	if goodbye:
+		goodbye.advance(delta)
 		return
 	if part==Part.CAMP:
 		super(delta,movement)
@@ -226,7 +262,9 @@ func _present() -> void:
 	if part==Part.CAMP:
 		super()
 		if _cue.visible:
-			if _at_bench():
+			if _send_off_here():
+				_cue.text = invitation
+			elif _at_bench():
 				_cue.text = tale.invite
 			elif _at_marker():
 				_cue.text = tale.visit

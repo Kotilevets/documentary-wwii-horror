@@ -846,6 +846,236 @@
     "fixed_pitch": true,
     "source_hint": "Немецкая радиопередача, «Am Nordtor. Ende.». Локальный синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "farewell_01": {
+    "files": [
+      "res://assets/audio/sfx/farewell_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_02": {
+    "files": [
+      "res://assets/audio/sfx/farewell_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Мать. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_03": {
+    "files": [
+      "res://assets/audio/sfx/farewell_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_04": {
+    "files": [
+      "res://assets/audio/sfx/farewell_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_05": {
+    "files": [
+      "res://assets/audio/sfx/farewell_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Мать. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_06": {
+    "files": [
+      "res://assets/audio/sfx/farewell_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Девочка. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_07": {
+    "files": [
+      "res://assets/audio/sfx/farewell_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_08": {
+    "files": [
+      "res://assets/audio/sfx/farewell_08.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Мать. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_09": {
+    "files": [
+      "res://assets/audio/sfx/farewell_09.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Мальчик. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_10": {
+    "files": [
+      "res://assets/audio/sfx/farewell_10.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_11": {
+    "files": [
+      "res://assets/audio/sfx/farewell_11.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Мальчик. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_12": {
+    "files": [
+      "res://assets/audio/sfx/farewell_12.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_13": {
+    "files": [
+      "res://assets/audio/sfx/farewell_13.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_14": {
+    "files": [
+      "res://assets/audio/sfx/farewell_14.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Мальчик. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_15": {
+    "files": [
+      "res://assets/audio/sfx/farewell_15.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_16": {
+    "files": [
+      "res://assets/audio/sfx/farewell_16.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_17": {
+    "files": [
+      "res://assets/audio/sfx/farewell_17.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Мальчик. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_18": {
+    "files": [
+      "res://assets/audio/sfx/farewell_18.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Мальчик. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_19": {
+    "files": [
+      "res://assets/audio/sfx/farewell_19.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_20": {
+    "files": [
+      "res://assets/audio/sfx/farewell_20.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Мальчик. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_21": {
+    "files": [
+      "res://assets/audio/sfx/farewell_21.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_22": {
+    "files": [
+      "res://assets/audio/sfx/farewell_22.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Мать. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "farewell_23": {
+    "files": [
+      "res://assets/audio/sfx/farewell_23.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Перед расставанием. Девочка. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
   "seeds_01": {
     "files": [
       "res://assets/audio/sfx/seeds_01.ogg"
