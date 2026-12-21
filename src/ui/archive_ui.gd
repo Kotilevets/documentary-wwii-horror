@@ -14,6 +14,8 @@ const INK := Color(0.08, 0.08, 0.08)
 const INK_FAINT := Color(0.35, 0.35, 0.35)
 
 const MARK := Color("345650")
+const MEADOW := "res://assets/textures/ui/reunion_meadow.png"
+const REUNION := "res://assets/textures/ui/reunion_print.png"
 
 var _spread: Control
 var _total: Label
@@ -45,6 +47,11 @@ var _note_text: RichTextLabel
 var _scan: TextureRect
 var _journal_ids: Array[String] = []
 var _journal_by_date := false
+var _document_page: VBoxContainer
+var _photo_page: VBoxContainer
+var _photo_button: Button
+var _photo_back: Button
+var _print: TextureRect
 
 
 func _ready() -> void:
@@ -57,7 +64,17 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_open:
 		return
-	if _tabs.visible and _tabs.current_tab < 2:
+	if GameState.has_reunion_photo() and event is InputEventJoypadButton and event.pressed \
+			and event.button_index == JOY_BUTTON_X:
+		_toggle_photo()
+		get_viewport().set_input_as_handled()
+		return
+	if _photo_page.visible and (event.is_action_pressed("ui_cancel") or
+			(event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B)):
+		_return_from_photo()
+		get_viewport().set_input_as_handled()
+		return
+	if _tabs.is_visible_in_tree() and _tabs.current_tab < 2:
 		var step := 0
 		if event.is_action_pressed("ui_page_up"):
 			step = -1
@@ -107,6 +124,7 @@ func open_document(document_id: String) -> void:
 
 
 func _collect() -> void:
+	(_photo_button.get_parent() as HBoxContainer).visible = GameState.has_reunion_photo()
 	var ids: Array[String] = []
 	for id in GameState.archive:
 		var doc := ArchiveDB.get_document(id)
@@ -179,6 +197,7 @@ func _selected_id() -> String:
 func _order_changed() -> void:
 	if _journal_ids.size() < 2:
 		return
+	var viewing_photo := _photo_page.visible
 	var id := _selected_id()
 	var mark := _bookmark()
 	GameState.save_archive_view(mark, not GameState.archive_by_date, GameState.archive_tab)
@@ -187,6 +206,8 @@ func _order_changed() -> void:
 		_show_leaf(current_document)
 	else:
 		_preview_leaf(_journal_ids.find(id))
+	if viewing_photo:
+		_toggle_photo()
 
 
 func _bookmark() -> String:
@@ -242,6 +263,7 @@ func _select_row(i: int) -> void:
 
 
 func _show_leaf(id: String) -> void:
+	_leave_photo()
 	var i := _journal_ids.find(id)
 	_select_row(i)
 	_caption.text = "Документ"
@@ -273,11 +295,14 @@ func _show_index() -> void:
 		_show()
 	if not _journal_ids.is_empty():
 		_journal.grab_focus()
+	elif GameState.has_reunion_photo():
+		_toggle_photo()
 	else:
 		_close_button.grab_focus()
 
 
 func _preview_leaf(i: int) -> void:
+	_leave_photo()
 	current_document = ""
 	_tabs.hide()
 	_prev.hide()
@@ -323,6 +348,7 @@ func _turn(step: int) -> void:
 func close() -> void:
 	if not is_open:
 		return
+	_leave_photo()
 	is_open = false
 	_root.visible = false
 	Perception.pop_suppression()
@@ -551,6 +577,8 @@ func _build() -> void:
 	_build_spread()
 	_build_index()
 	var box := _column(Vector2(789, 44), 822)
+	_document_page = box
+	_build_photo_page()
 	_caption = _label(box, "", 25)
 	_rule(box)
 	_preview = _make_text("Карточка")
@@ -629,10 +657,88 @@ func _build_index() -> void:
 			_preview_leaf(i))
 	left.add_child(_journal)
 	_rule(left)
+	var family := HBoxContainer.new()
+	left.add_child(family)
+	_photo_button = _button(family, "Семейный альбом     ·     Под яблоней     ·     X на геймпаде", _toggle_photo)
+	family.hide()
 	_label(left, "Закладка запоминает лист и открытую вкладку.", 19, INK_FAINT)
 	var row := HBoxContainer.new()
 	left.add_child(row)
 	_jump = _button(row, "К закладке", _jump_to_bookmark)
+
+
+## Keep the document live underneath. Returning preserves its tab, scroll
+## position, bookmark and chronological index without adding a source.
+func _toggle_photo() -> void:
+	if not is_open or not GameState.has_reunion_photo():
+		return
+	if _photo_page.visible:
+		_return_from_photo()
+		return
+	var source := MEADOW if GameState.reunion_in_meadow() else REUNION
+	_print.texture = load(source) as Texture2D
+	_document_page.hide()
+	_ribbon.hide()
+	_photo_page.show()
+	_photo_back.grab_focus()
+
+
+func _leave_photo() -> void:
+	if not _photo_page.visible:
+		return
+	_photo_page.hide()
+	_document_page.show()
+	_update_ribbon()
+
+
+func _return_from_photo() -> void:
+	_leave_photo()
+	if _tabs.visible:
+		_tabs.get_tab_bar().grab_focus()
+	elif _journal_ids.is_empty():
+		_photo_button.grab_focus()
+	else:
+		_journal.grab_focus()
+
+
+func _build_photo_page() -> void:
+	var page := _column(Vector2(789, 44), 822)
+	_photo_page = page
+	page.hide()
+	_label(page, "Семейный альбом     ·     Под яблоней", 25, MARK)
+	_rule(page)
+	var mount := PanelContainer.new()
+	var border := StyleBoxFlat.new()
+	border.bg_color = Color("fffaf0")
+	border.set_content_margin_all(15)
+	border.shadow_color = Color(0.13, 0.09, 0.05, 0.28)
+	border.shadow_size = 6
+	border.shadow_offset = Vector2(2, 4)
+	mount.add_theme_stylebox_override("panel", border)
+	mount.custom_minimum_size = Vector2(822, 558)
+	page.add_child(mount)
+	_print = TextureRect.new()
+	_print.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_print.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_print.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_print.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mount.add_child(_print)
+	for x in [-1, 1]:
+		for y in [-1, 1]:
+			var corner := Polygon2D.new()
+			corner.position = Vector2(396 + 412*x, 264 + 280*y)
+			corner.polygon = PackedVector2Array([Vector2.ZERO, Vector2(-48*x, 0), Vector2(0, -48*y)])
+			corner.color = Color("514939")
+			_print.add_child(corner)
+	var caption := _label(page, "Николай с другом на месте старого лагеря.\nКогда-то они посадили здесь яблочные семечки.", 23)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_rule(page)
+	var actions := HBoxContainer.new()
+	page.add_child(actions)
+	_photo_back = _button(actions, "Вернуться к записям", _return_from_photo)
+	_button(actions, "Закрыть архив", close)
 
 
 func _button(row: HBoxContainer, title: String, action: Callable) -> Button:

@@ -230,7 +230,6 @@ func _build() -> void:
 	acts.pressed.connect(func() -> void: _show(_acts))
 	_main.add_child(acts)
 	archive_button = MenuStyle.button("Архив свидетеля")
-	archive_button.disabled = GameState.archive.is_empty()
 	archive_button.pressed.connect(func() -> void: _archive.open_journal())
 	_main.add_child(archive_button)
 	epilogue_button = MenuStyle.button("Перечитать эпилог")
@@ -310,6 +309,7 @@ func _build() -> void:
 
 	_archive = ARCHIVE_UI.new()
 	_archive.recapture_mouse = false
+	_archive.closed.connect(archive_button.grab_focus)
 	add_child(_archive)
 
 
@@ -334,6 +334,8 @@ func _column() -> VBoxContainer:
 
 
 func _show(panel: Control) -> void:
+	# Finishing a replay can add the first family photo without reloading the menu.
+	archive_button.disabled = GameState.archive.is_empty() and not GameState.has_reunion_photo()
 	_save_notice.text = GameState.save_warning()
 	_save_notice.visible = panel == _main and not _save_notice.text.is_empty()
 	_film.set_shader_parameter("show_still", panel == _main or panel == _acts)

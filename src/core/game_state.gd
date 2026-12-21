@@ -72,6 +72,8 @@ var archive: Array[String] = []
 var archive_bookmark := ""
 var archive_by_date := false
 var archive_tab := 0
+var _reunion_photo := false
+var _reunion_meadow := false
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 ## The mid-act checkpoint on disk (scene, schema, checkpoint, story, echo).
 ## Empty: «Продолжить» starts the act from its beginning.
@@ -429,6 +431,25 @@ func save_archive_view(id: String, by_date: bool, tab: int) -> void:
 	save()
 
 
+## A family keepsake, independent of evidence, story flags and the bookmark.
+## Returns true only on first placement. save_warning() reports write failures.
+func keep_reunion_photo(plot := 0) -> bool:
+	if _reunion_photo:
+		return false
+	_reunion_photo = true
+	_reunion_meadow = plot==1
+	save()
+	return true
+
+
+func has_reunion_photo() -> bool:
+	return _reunion_photo
+
+
+func reunion_in_meadow() -> bool:
+	return _reunion_meadow
+
+
 func apply_settings() -> void:
 	var keys = settings.get("keys", {})
 	Controls.apply_keys(keys if typeof(keys) == TYPE_DICTIONARY else {})
@@ -577,7 +598,8 @@ func save() -> void:
 		"other_runs": _other_runs,
 		"epilogue": last_epilogue,
 		"at_entrance": at_entrance, "entrances": _entrances,
-		"album": {"bookmark": archive_bookmark, "by_date": archive_by_date, "tab": archive_tab},
+		"album": {"bookmark": archive_bookmark, "by_date": archive_by_date, "tab": archive_tab,
+				"reunion_photo": _reunion_photo, "reunion_meadow": _reunion_meadow},
 	}, "  ")
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -690,6 +712,8 @@ func load_progress() -> void:
 	archive_bookmark = clean.album.bookmark
 	archive_by_date = clean.album.by_date
 	archive_tab = clean.album.tab
+	_reunion_photo = clean.album.reunion_photo
+	_reunion_meadow = clean.album.reunion_meadow
 	settings = clean["settings"]
 	run = clean["run"]
 	_other_runs = clean["other_runs"]
@@ -719,6 +743,8 @@ func reset() -> void:
 	archive_bookmark = ""
 	archive_by_date = false
 	archive_tab = 0
+	_reunion_photo = false
+	_reunion_meadow = false
 	settings = DEFAULT_SETTINGS.duplicate(true)
 	run = {}
 	_other_runs.clear()
@@ -768,9 +794,11 @@ static func sanitize(d: Dictionary, dropped: Array) -> Dictionary:
 
 
 static func _clean_album(raw: Variant, found: Array) -> Dictionary:
-	var clean := {"bookmark": "", "by_date": false, "tab": 0}
+	var clean := {"bookmark": "", "by_date": false, "tab": 0, "reunion_photo": false, "reunion_meadow": false}
 	if typeof(raw) != TYPE_DICTIONARY:
 		return clean
+	clean.reunion_photo = is_same(raw.get("reunion_photo"), true)
+	clean.reunion_meadow = clean.reunion_photo and is_same(raw.get("reunion_meadow"), true)
 	if _is_bool(raw.get("by_date")):
 		clean.by_date = raw.by_date
 	var id: Variant = raw.get("bookmark")

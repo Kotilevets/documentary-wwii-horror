@@ -1,4 +1,4 @@
-extends "res://src/scenes/epilogue/camp.gd"
+extends "res://src/scenes/epilogue/camp_choices.gd"
 ## A second visit, with two real apples, no quest items and no save writes.
 const Former := preload("res://src/rendering/old_camp.gd")
 const Orchard := preload("res://src/rendering/orchard_tree.gd")
@@ -16,6 +16,7 @@ const CUES := {
 	Beat.SECOND:[[.27,"cloth"],[3.74,"snap"]],Beat.PAIR:[[.15,"song"]],
 	Beat.GIVE:[[.66,"cloth"],[4.095,"touch"]],Beat.END:[[.42,"cloth"],[3.08,"song"]]
 }
+var next_photo := false
 var part := Beat.BRANCH
 var plot := 0
 var gift := 0
@@ -54,6 +55,7 @@ func _ready() -> void:
 	tree.add_child(visit)
 	visit.build(tree,world.camera,quality,gift,still)
 	field.begin(sound)
+	_offer_pair(words.prompts[Beat.END],words.later)
 	ready_at = WAIT[part]
 	advance(.0,Vector2.ZERO)
 
@@ -80,6 +82,12 @@ func remember() -> void:
 	ready_at = maxf(ready_at,elapsed+float(row.seconds)+.37)
 
 
+func answer(index: int) -> void:
+	if not ended and _actions.visible:
+		next_photo = index==1
+		finish()
+
+
 func interact() -> void:
 	if ended or elapsed<ready_at:
 		return
@@ -95,7 +103,7 @@ func interact() -> void:
 
 
 func look(turn: Vector2) -> void:
-	if ended or turn.is_zero_approx() or part==Beat.GIVE:
+	if ended or turn.is_zero_approx() or part==Beat.GIVE or _actions.visible:
 		return
 	if GameState.flag("invert_y"):
 		turn.y *= -1.
@@ -166,6 +174,13 @@ func _present() -> void:
 		_black.modulate.a = smoothstep(.64,1.1,elapsed)*(1.-smoothstep(1.13,1.56,elapsed))
 	_cue.visible = elapsed>=ready_at
 	_cue.text = words.prompts[part]
+	if part==Beat.END and _cue.visible:
+		_cue.hide()
+		if not _actions.visible:
+			_actions.show()
+			if _previous_mouse>=0:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			buttons[0].grab_focus()
 	var detail := part==Beat.TOKEN and elapsed>=2.8 and not line
 	_hint.visible = detail and not remembered
 	_hint.text = words.remember

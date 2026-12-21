@@ -10,6 +10,7 @@ const Report := preload("res://src/scenes/epilogue/report.gd")
 const Ferry := preload("res://src/scenes/epilogue/ferry.gd")
 const Fishing := preload("res://src/scenes/epilogue/fishing.gd")
 const Camp := preload("res://src/scenes/epilogue/seeds.gd")
+const Photograph := preload("res://src/scenes/epilogue/photograph.gd")
 const Apples := preload("res://src/scenes/epilogue/apples.gd")
 const Years := preload("res://src/scenes/epilogue/years.gd")
 const CAMP_COPY := "res://assets/data/camp.json"
@@ -64,6 +65,8 @@ var _years_button: Button
 var _years: Years
 var _apples_button: Button
 var _apples: Apples
+var _photo_button: Button
+var _photo: Photograph
 var _last_postscript := -1
 var _reading_controls: Control
 var _camp_text: Dictionary = {}
@@ -113,13 +116,13 @@ func _ready() -> void:
 
 
 func _occupied() -> bool:
-	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null
+	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null
 
 
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -358,8 +361,29 @@ func _open_apples() -> void:
 
 
 func _apples_closed() -> void:
+	var more := _apples.next_photo
 	_apples.queue_free()
 	_apples = null
+	if more:
+		_open_photo()
+	else:
+		_resume_reading(true)
+
+
+func _open_photo() -> void:
+	if _occupied() or not _has_camp():
+		return
+	if _page>=0:
+		_page_visible(false)
+	_photo = Photograph.new()
+	_photo.plot = _last_plot
+	_photo.closed.connect(_photo_closed)
+	add_child(_photo)
+
+
+func _photo_closed() -> void:
+	_photo.queue_free()
+	_photo = null
 	_resume_reading(true)
 
 
@@ -501,6 +525,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_camp(false,false,true)
 			elif _rain_button != null and _rain_button.has_focus():
 				_open_camp(false,false,false,true)
+			elif _photo_button != null and _photo_button.has_focus():
+				_open_photo()
 			elif _apples_button != null and _apples_button.has_focus():
 				_open_apples()
 			elif _years_button != null and _years_button.has_focus():
@@ -587,6 +613,7 @@ func _build_advance() -> void:
 			_reply_button = _entry(Camp.Reply.story().entry,_open_letter.bind(true))
 			_years_button = _entry(Years.story().entry,_open_years)
 			_apples_button = _entry(Apples.story().entry,_open_apples)
+			_photo_button = _entry(Photograph.story().entry,_open_photo)
 	# Keep the final entry above the bottom margin even if all chapters
 	# are available. Shorter lists stay closer to the centre.
 	var entries := _reading_controls.get_child_count()-1

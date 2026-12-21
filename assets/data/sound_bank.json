@@ -2435,5 +2435,95 @@
     "max_distance": 8,
     "fixed_pitch": true,
     "source_hint": "Два яблока. Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "photo_01": {
+    "files": [
+      "res://assets/audio/sfx/photo_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Фотография на память. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "photo_02": {
+    "files": [
+      "res://assets/audio/sfx/photo_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Фотография на память. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "photo_03": {
+    "files": [
+      "res://assets/audio/sfx/photo_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Фотография на память. Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "photo_04": {
+    "files": [
+      "res://assets/audio/sfx/photo_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Фотография на память. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "photo_05": {
+    "files": [
+      "res://assets/audio/sfx/photo_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Фотография на память. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "photo_06": {
+    "files": [
+      "res://assets/audio/sfx/photo_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Фотография на память. Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "photo_07": {
+    "files": [
+      "res://assets/audio/sfx/photo_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Фотография на память. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "photo_08": {
+    "files": [
+      "res://assets/audio/sfx/photo_08.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Фотография на память. Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "photo_09": {
+    "files": [
+      "res://assets/audio/sfx/photo_09.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Фотография на память. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
   }
 }

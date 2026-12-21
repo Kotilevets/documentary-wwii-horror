@@ -63,7 +63,7 @@ func _play(walk: bool) -> void:
 		if not proof:
 			await get_tree().process_frame
 	print("WALK END " if walk else "TAKE END ",Engine.get_process_frames()-1)
-	_check(f.part==A.END and f._cue.visible,"finish together")
+	_check(f.part==A.END and f._actions.visible and f.buttons[0].has_focus(),"finish together")
 	var expected := [611,614,612] if walk else [611,612]
 	_check(f.sound.played==expected,"two voices and optional memory")
 	_check(f.plot==int(walk) and f.gift==int(walk),"right tree and object")
@@ -87,7 +87,8 @@ func _recall(f: Apples) -> void:
 
 func _go(f: Apples) -> void:
 	_move(f,maxf(f.ready_at-f.elapsed,.0)+.16)
-	_check(f._cue.visible and f._cue.text==f.words.prompts[f.part] and not f.line,"wait for action "+str(f.part))
+	var waiting: bool = f._actions.visible if f.part==A.END else f._cue.visible and f._cue.text==f.words.prompts[f.part]
+	_check(waiting and not f.line,"wait for action "+str(f.part))
 	_action(f)
 
 
