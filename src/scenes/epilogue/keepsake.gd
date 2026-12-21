@@ -19,6 +19,7 @@ var part := Beat.HOME
 var ready_at := .0
 var from_photo := false
 var resume_pose := false
+var next_tape := false
 var room := Room.new()
 var scratch := Scratch.new()
 var snapshot: Image
@@ -161,6 +162,7 @@ func answer(index: int) -> void:
 				_back = false
 				_enter(Beat.CHOOSE)
 			else:
+				next_tape = index==2
 				resume_pose = from_photo
 				finish()
 
@@ -385,13 +387,13 @@ func _present() -> void:
 						keep = words.same if selected==previous else words.replace
 					_menu([keep,words.again])
 				Beat.BOTH:
-					_menu([words.pose if from_photo else words.prompts[part],words.edit])
+					_menu([words.pose if from_photo else words.prompts[part],words.edit,words.tape])
 		if part==Beat.CHOOSE and ready:
 			_read.text = words.choose
 			_read.position.y = 727
 			_read.visible = true
 		else:
-			_read.position.y = 784
+			_read.position.y = 727 if part==Beat.BOTH else 784
 	if _noise.visible:
 		_noise.text = words.lead if scratch.player.volume_linear>.03 else (
 				words.get(sound.caption,words.air) if sound.left>0. else words.air)

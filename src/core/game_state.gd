@@ -19,6 +19,9 @@ const PRINT_SIZE := Vector2i(1200, 800)
 const PRINT_SUFFIX := ".first.png"
 const INSCRIPTION_SUFFIX := ".note"
 const INSCRIPTION_COUNT := 3
+const TAPE_SUFFIX := ".tape"
+const TAPE_QUESTIONS := 3
+const TAPE_VERSION := 1
 ## The format of progress.json (its "version"; migrate()). 0 - the files before
 ## 27.11.2026, without the key. 2 - a mid-act checkpoint (`run`) and the
 ## checks that a bad value cannot change the type of a field (sanitize()).
@@ -83,6 +86,8 @@ var _reunion_meadow := false
 var _first_print: Image
 var _first_print_profile := ""
 var _first_inscription := -1
+var _tape_order: Array[int] = []
+var _tape_profile := ""
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 ## The mid-act checkpoint on disk (scene, schema, checkpoint, story, echo).
 ## Empty: «Продолжить» starts the act from its beginning.
@@ -468,7 +473,84 @@ func first_print() -> Image:
 
 
 func has_family_album() -> bool:
-	return has_reunion_photo() or has_first_print()
+	return has_reunion_photo() or has_first_print() or not family_tape().is_empty()
+
+
+func family_tape() -> Array[int]:
+	if _tape_profile != save_path:
+		return []
+	return _tape_order.duplicate()
+
+
+## Only the order of the pre-recorded exchanges. A count byte prevents a
+## truncated tape from becoming a shorter, apparently valid one.
+static func _tape_record(order: Array[int]) -> PackedByteArray:
+	if order.is_empty() or order.size() > TAPE_QUESTIONS:
+		return PackedByteArray()
+	var data := PackedByteArray([TAPE_VERSION, order.size()])
+	for n in order:
+		if n < 0 or n >= TAPE_QUESTIONS or order.count(n) != 1:
+			return PackedByteArray()
+		data.append(n)
+	return data
+
+
+static func _read_tape(path: String) -> Array[int]:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() < 3 or file.get_length() > TAPE_QUESTIONS + 2:
+		return []
+	var data := file.get_buffer(file.get_length())
+	var order: Array[int] = []
+	for i in range(2, data.size()):
+		order.append(data[i])
+	if data != _tape_record(order):
+		return []
+	return order
+
+
+static func _tape_protected(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var file := FileAccess.open(path, FileAccess.READ)
+	return file == null or (file.get_length() > 0 and file.get_8() > TAPE_VERSION)
+
+
+func keep_family_tape(order: Array[int], replace := false) -> bool:
+	if _real_file_kept() or _no_save != "" or _tape_profile != save_path:
+		return false
+	var data := _tape_record(order)
+	if data.is_empty() or (not replace and not _tape_order.is_empty()):
+		return false
+	var path := save_path + TAPE_SUFFIX
+	var previous := _read_tape(path)
+	# Don't replace a different selection made since opening this profile.
+	var active := previous if not previous.is_empty() else _read_tape(path + ".bak")
+	if active != _tape_order:
+		return false
+	if previous == order:
+		return true
+	if _tape_protected(path) or (not previous.is_empty() and _tape_protected(path + ".bak")):
+		return false
+	var tmp := path + ".tmp"
+	var file := FileAccess.open(tmp, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_buffer(data)
+	file.close()
+	if _read_tape(tmp) != order:
+		DirAccess.remove_absolute(tmp)
+		return false
+	# An unreadable primary must never displace a usable backup.
+	if not previous.is_empty() and DirAccess.rename_absolute(path, path + ".bak") != OK:
+		DirAccess.remove_absolute(tmp)
+		return false
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		if not previous.is_empty():
+			DirAccess.rename_absolute(path + ".bak", path)
+		DirAccess.remove_absolute(tmp)
+		return false
+	_tape_order = order.duplicate()
+	return true
 
 
 func first_inscription() -> int:
@@ -829,6 +911,10 @@ func load_progress() -> void:
 	_no_save = ""
 	_write_failed = false
 	if not _real_file_kept():
+		_tape_profile = save_path
+		_tape_order = _read_tape(save_path + TAPE_SUFFIX)
+		if _tape_order.is_empty():
+			_tape_order = _read_tape(save_path + TAPE_SUFFIX + ".bak")
 		_first_print_profile = save_path
 		var photo := save_path + PRINT_SUFFIX
 		_first_print = _read_print(photo)
@@ -913,6 +999,8 @@ func reset() -> void:
 	_first_print = null
 	_first_print_profile = ""
 	_first_inscription = -1
+	_tape_order.clear()
+	_tape_profile = ""
 	settings = DEFAULT_SETTINGS.duplicate(true)
 	run = {}
 	_other_runs.clear()

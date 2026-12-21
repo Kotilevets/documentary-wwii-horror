@@ -12,6 +12,7 @@ const Fishing := preload("res://src/scenes/epilogue/fishing.gd")
 const Camp := preload("res://src/scenes/epilogue/seeds.gd")
 const Lida := preload("res://src/scenes/epilogue/lida.gd")
 const First := preload("res://src/scenes/epilogue/first.gd")
+const Tape := preload("res://src/scenes/epilogue/tape.gd")
 const Keepsake := preload("res://src/scenes/epilogue/keepsake.gd")
 const Behind := preload("res://src/scenes/epilogue/behind.gd")
 const Photograph := preload("res://src/scenes/epilogue/photograph.gd")
@@ -75,6 +76,8 @@ var _lida: Lida
 var _lida_button: Button
 var _first: First
 var _first_button: Button
+var _tape: Tape
+var _tape_button: Button
 var _keepsake: Keepsake
 var _keepsake_button: Button
 var _behind: Behind
@@ -128,13 +131,13 @@ func _ready() -> void:
 
 
 func _occupied() -> bool:
-	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null or _behind != null or _lida != null or _first != null or _keepsake != null
+	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null or _behind != null or _lida != null or _first != null or _keepsake != null or _tape != null
 
 
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button, _behind_button, _lida_button, _first_button, _keepsake_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button, _behind_button, _lida_button, _first_button, _keepsake_button, _tape_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -494,8 +497,32 @@ func _open_keepsake(from_photo := false) -> void:
 
 func _keepsake_closed() -> void:
 	var pose := _keepsake.resume_pose
+	var record := _keepsake.next_tape
 	_keepsake.queue_free()
 	_keepsake = null
+	if record:
+		_open_tape(pose)
+	elif pose:
+		_open_photo(true)
+	else:
+		_resume_reading(true)
+
+
+func _open_tape(from_photo := false) -> void:
+	if _occupied() or not _has_camp():
+		return
+	if _page>=0:
+		_page_visible(false)
+	_tape = Tape.new()
+	_tape.from_photo = from_photo
+	_tape.closed.connect(_tape_closed)
+	add_child(_tape)
+
+
+func _tape_closed() -> void:
+	var pose := _tape.resume_pose
+	_tape.queue_free()
+	_tape = null
 	if pose:
 		_open_photo(true)
 	else:
@@ -640,6 +667,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_camp(false,false,true)
 			elif _rain_button != null and _rain_button.has_focus():
 				_open_camp(false,false,false,true)
+			elif _tape_button != null and _tape_button.has_focus():
+				_open_tape()
 			elif _keepsake_button != null and _keepsake_button.has_focus():
 				_open_keepsake()
 			elif _first_button != null and _first_button.has_focus():
@@ -741,10 +770,11 @@ func _build_advance() -> void:
 			_lida_button = _entry(Lida.story().entry,_open_lida)
 			_first_button = _entry(First.story().entry,_open_first)
 			_keepsake_button = _entry(Keepsake.story().entry,_open_keepsake)
+			_tape_button = _entry(Tape.story().entry,_open_tape)
 	# Keep the final entry above the bottom margin even if all chapters
 	# are available. Shorter lists stay closer to the centre.
 	var entries := _reading_controls.get_child_count()-1
-	var spacing := 40 if entries>=19 else 42 if entries>=18 else 44 if entries>=17 else 46
+	var spacing := 38 if entries>=20 else 40 if entries>=19 else 42 if entries>=18 else 44 if entries>=17 else 46
 	var top := mini(515,(1026 if entries>=19 else 1015)-spacing*entries)
 	for i in entries+1:
 		var control := _reading_controls.get_child(i) as Button
@@ -753,7 +783,7 @@ func _build_advance() -> void:
 			for state in ["normal","pressed","hover","hover_pressed","disabled"]:
 				control.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		if entries>=17:
-			control.add_theme_font_size_override("font_size",24 if entries>=18 else 25)
+			control.add_theme_font_size_override("font_size",23 if entries>=20 else 24 if entries>=18 else 25)
 			control.reset_size()
 		control.position = Vector2(700,top+spacing*i)
 

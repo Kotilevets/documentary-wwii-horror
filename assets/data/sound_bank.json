@@ -2835,5 +2835,245 @@
     "max_distance": 8,
     "fixed_pitch": true,
     "source_hint": "Обратная сторона. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_01": {
+    "files": [
+      "res://assets/audio/sfx/tape_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Внук. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_02": {
+    "files": [
+      "res://assets/audio/sfx/tape_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_03": {
+    "files": [
+      "res://assets/audio/sfx/tape_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Внук. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_04": {
+    "files": [
+      "res://assets/audio/sfx/tape_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_05": {
+    "files": [
+      "res://assets/audio/sfx/tape_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Внук. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reel_05": {
+    "files": [
+      "res://assets/audio/sfx/reel_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Внук. Воспроизведение с ленты. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_06": {
+    "files": [
+      "res://assets/audio/sfx/tape_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reel_06": {
+    "files": [
+      "res://assets/audio/sfx/reel_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Воспроизведение с ленты. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_07": {
+    "files": [
+      "res://assets/audio/sfx/tape_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reel_07": {
+    "files": [
+      "res://assets/audio/sfx/reel_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Воспроизведение с ленты. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_08": {
+    "files": [
+      "res://assets/audio/sfx/tape_08.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Внук. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reel_08": {
+    "files": [
+      "res://assets/audio/sfx/reel_08.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Внук. Воспроизведение с ленты. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_09": {
+    "files": [
+      "res://assets/audio/sfx/tape_09.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reel_09": {
+    "files": [
+      "res://assets/audio/sfx/reel_09.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Воспроизведение с ленты. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_10": {
+    "files": [
+      "res://assets/audio/sfx/tape_10.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reel_10": {
+    "files": [
+      "res://assets/audio/sfx/reel_10.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Воспроизведение с ленты. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_11": {
+    "files": [
+      "res://assets/audio/sfx/tape_11.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Внук. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reel_11": {
+    "files": [
+      "res://assets/audio/sfx/reel_11.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Внук. Воспроизведение с ленты. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_12": {
+    "files": [
+      "res://assets/audio/sfx/tape_12.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reel_12": {
+    "files": [
+      "res://assets/audio/sfx/reel_12.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Воспроизведение с ленты. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_13": {
+    "files": [
+      "res://assets/audio/sfx/tape_13.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reel_13": {
+    "files": [
+      "res://assets/audio/sfx/reel_13.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Воспроизведение с ленты. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_14": {
+    "files": [
+      "res://assets/audio/sfx/tape_14.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Внук. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "tape_15": {
+    "files": [
+      "res://assets/audio/sfx/tape_15.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Голос на память. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
   }
 }

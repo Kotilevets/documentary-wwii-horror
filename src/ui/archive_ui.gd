@@ -15,6 +15,7 @@ const INK_FAINT := Color(0.35, 0.35, 0.35)
 
 const MARK := Color("345650")
 const KeepsakeInk := preload("res://src/rendering/keepsake_ink.gd")
+const ArchiveTape := preload("res://src/ui/archive_tape.gd")
 const MEADOW := "res://assets/textures/ui/reunion_meadow.png"
 const REUNION := "res://assets/textures/ui/reunion_print.png"
 
@@ -51,6 +52,8 @@ var _journal_by_date := false
 var _document_page: VBoxContainer
 var _photo_page: VBoxContainer
 var _photo_button: Button
+var _tape_button: Button
+var _tape: ArchiveTape
 var _photo_back: Button
 var _print: TextureRect
 var _photo_title: Label
@@ -69,8 +72,39 @@ func _ready() -> void:
 	_root.visible = false
 
 
+func _input(event: InputEvent) -> void:
+	if not is_open or not _tape_button.is_visible_in_tree():
+		return
+	# ItemList consumes printable keys for incremental search.
+	if _tape_shortcut(event):
+		_toggle_tape()
+		get_viewport().set_input_as_handled()
+		return
+	# A is also "interact" in the level, which would close the archive.
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
+		var focus := get_viewport().gui_get_focus_owner() as Button
+		if focus and (focus == _tape_button or _tape.is_ancestor_of(focus)):
+			get_viewport().set_input_as_handled()
+			focus.pressed.emit()
+
+
+static func _tape_shortcut(event: InputEvent) -> bool:
+	return (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_RIGHT_STICK) \
+			or (event is InputEventKey and event.pressed and not event.echo \
+			and (event.keycode == KEY_T or event.physical_keycode == KEY_T))
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_open:
+		return
+	if _tape_button.visible and _tape_shortcut(event):
+		_toggle_tape()
+		get_viewport().set_input_as_handled()
+		return
+	if _tape.visible and event is InputEventKey and event.pressed and not event.echo \
+			and (event.keycode == KEY_P or event.physical_keycode == KEY_P):
+		_tape.toggle_play()
+		get_viewport().set_input_as_handled()
 		return
 	if _photo_flip.is_visible_in_tree() and ((event is InputEventKey and event.pressed and not event.echo
 			and (event.keycode == KEY_R or event.physical_keycode == KEY_R)) or
@@ -78,18 +112,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		_flip_photo()
 		get_viewport().set_input_as_handled()
 		return
-	if GameState.has_family_album() and event is InputEventJoypadButton and event.pressed \
+	if _photo_button.visible and event is InputEventJoypadButton and event.pressed \
 			and event.button_index == JOY_BUTTON_X:
 		_toggle_photo()
 		get_viewport().set_input_as_handled()
 		return
-	if _photo_page.visible and (event.is_action_pressed("ui_cancel") or
+	if (_photo_page.visible or _tape.visible) and (event.is_action_pressed("ui_cancel") or
 			(event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B)):
 		_return_from_photo()
 		get_viewport().set_input_as_handled()
 		return
 	var turning_print := _photo_switch.is_visible_in_tree()
-	if turning_print or (_tabs.is_visible_in_tree() and _tabs.current_tab < 2):
+	if _tape.visible or turning_print or (_tabs.is_visible_in_tree() and _tabs.current_tab < 2):
 		var step := 0
 		if event.is_action_pressed("ui_page_up"):
 			step = -1
@@ -101,7 +135,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 				step = 1
 		if step != 0:
-			if turning_print:
+			if _tape.visible:
+				_tape.step(step)
+			elif turning_print:
 				_switch_photo()
 			else:
 				var page := _doc_text if _tabs.current_tab == 0 else _note_text
@@ -143,10 +179,14 @@ func open_document(document_id: String) -> void:
 
 func _collect() -> void:
 	(_photo_button.get_parent() as HBoxContainer).visible = GameState.has_family_album()
+	_photo_button.visible = GameState.has_first_print() or GameState.has_reunion_photo()
+	_tape_button.visible = not GameState.family_tape().is_empty()
 	var family := "Первый снимок" if GameState.has_first_print() else "Под яблоней"
 	if GameState.has_first_print() and GameState.has_reunion_photo():
 		family = "Два снимка"
 	_photo_button.text = "Семейный альбом     ·     %s     ·     X на геймпаде" % family
+	if _tape_button.visible:
+		_photo_button.text = "Семейный альбом   ·   X"
 	var ids: Array[String] = []
 	for id in GameState.archive:
 		var doc := ArchiveDB.get_document(id)
@@ -226,9 +266,11 @@ func _order_changed() -> void:
 	GameState.save_archive_view(mark, not GameState.archive_by_date, GameState.archive_tab)
 	_collect()
 	if not current_document.is_empty():
-		_show_leaf(current_document)
+		_show_leaf(current_document, _tape.visible)
 	else:
-		_preview_leaf(_journal_ids.find(id))
+		_preview_leaf(_journal_ids.find(id), _tape.visible)
+	if _tape.visible:
+		_ribbon.hide()
 	if viewing_photo:
 		_open_photo(_showing_first, reverse)
 
@@ -285,8 +327,9 @@ func _select_row(i: int) -> void:
 	_journal.ensure_current_is_visible()
 
 
-func _show_leaf(id: String) -> void:
-	_leave_photo()
+func _show_leaf(id: String, keep_tape := false) -> void:
+	if not keep_tape:
+		_leave_photo()
 	var i := _journal_ids.find(id)
 	_select_row(i)
 	_caption.text = "Документ"
@@ -318,14 +361,17 @@ func _show_index() -> void:
 		_show()
 	if not _journal_ids.is_empty():
 		_journal.grab_focus()
-	elif GameState.has_family_album():
+	elif _photo_button.visible:
 		_toggle_photo()
+	elif _tape_button.visible:
+		_toggle_tape()
 	else:
 		_close_button.grab_focus()
 
 
-func _preview_leaf(i: int) -> void:
-	_leave_photo()
+func _preview_leaf(i: int, keep_tape := false) -> void:
+	if not keep_tape:
+		_leave_photo()
 	current_document = ""
 	_tabs.hide()
 	_prev.hide()
@@ -602,6 +648,9 @@ func _build() -> void:
 	var box := _column(Vector2(789, 44), 822)
 	_document_page = box
 	_build_photo_page()
+	_tape = ArchiveTape.new()
+	_spread.add_child(_tape)
+	_tape.build(self)
 	_caption = _label(box, "", 25)
 	_rule(box)
 	_preview = _make_text("Карточка")
@@ -683,6 +732,7 @@ func _build_index() -> void:
 	var family := HBoxContainer.new()
 	left.add_child(family)
 	_photo_button = _button(family, "Семейный альбом", _toggle_photo)
+	_tape_button = _button(family, "Голос на память   ·   T / RS", _toggle_tape)
 	family.hide()
 	_label(left, "Закладка запоминает лист и открытую вкладку.", 19, INK_FAINT)
 	var row := HBoxContainer.new()
@@ -692,8 +742,20 @@ func _build_index() -> void:
 
 ## Keep the document live underneath. Returning preserves its tab, scroll
 ## position, bookmark and chronological index without adding a source.
+func _toggle_tape() -> void:
+	if not is_open or not _tape_button.visible:
+		return
+	if _tape.visible:
+		_return_from_photo()
+		return
+	_leave_photo()
+	_document_page.hide()
+	_ribbon.hide()
+	_tape.listen(GameState.family_tape())
+
+
 func _toggle_photo() -> void:
-	if not is_open or not GameState.has_family_album():
+	if not is_open or not _photo_button.visible:
 		return
 	if _photo_page.visible:
 		_return_from_photo()
@@ -702,6 +764,8 @@ func _toggle_photo() -> void:
 
 
 func _open_photo(first: bool, reverse := false) -> void:
+	if _tape.visible:
+		_tape.leave()
 	_display_print(first, reverse)
 	_document_page.hide()
 	_ribbon.hide()
@@ -760,7 +824,9 @@ func _display_print(first: bool, reverse := false) -> void:
 
 
 func _leave_photo() -> void:
-	if not _photo_page.visible:
+	if _tape.visible:
+		_tape.leave()
+	elif not _photo_page.visible:
 		return
 	_photo_page.hide()
 	_showing_back = false
@@ -770,11 +836,12 @@ func _leave_photo() -> void:
 
 
 func _return_from_photo() -> void:
+	var from_tape := _tape.visible
 	_leave_photo()
 	if _tabs.visible:
 		_tabs.get_tab_bar().grab_focus()
 	elif _journal_ids.is_empty():
-		_photo_button.grab_focus()
+		(_tape_button if from_tape else _photo_button).grab_focus()
 	else:
 		_journal.grab_focus()
 
