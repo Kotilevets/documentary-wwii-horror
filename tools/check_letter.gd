@@ -74,7 +74,7 @@ func _play(walk: bool) -> void:
 		if not proof:
 			await get_tree().process_frame
 	print("WALK END " if walk else "TAKE END ",Engine.get_process_frames()-1)
-	_check(a.beat==B.BUD and f._cue.visible,"finish by the apple seedling")
+	_check(a.beat==B.BUD and f._actions.visible and f.buttons[0].has_focus(),"finish by the apple seedling")
 	_check(f.sound.played==range(401,410),"nine voices, reading the note only once")
 	_check(f.plot==int(walk) and a.bed==f.bed and a.postscript==int(walk),"remember the plot and the gift")
 	_action(f)
@@ -83,7 +83,7 @@ func _play(walk: bool) -> void:
 
 func _ready_for(f: Seeds, beat: int) -> void:
 	_move(f,maxf(0.,f.ready_at-f.elapsed)+.17)
-	var prompt: bool = f._actions.visible if beat==B.NOTE else (
+	var prompt: bool = f._actions.visible if beat in [B.NOTE,B.BUD] else (
 			f._cue.visible and f._cue.text==f.mail.info.prompts[beat])
 	_check(f.mail.beat==beat and prompt,"wait for action "+str(beat))
 

@@ -15,6 +15,9 @@ uniform vec3 offset;
 uniform float time_air;
 uniform float unfolded;
 uniform float addressed;
+uniform float flatness;
+uniform vec3 margin;
+uniform vec3 pencil;
 vec2 hinge(vec2 q,vec2 turn,float r) {
 	if (q.x<=0.) return q;
 	// Offset the underside by the thickness of the enclosed sheets.
@@ -34,6 +37,7 @@ vec3 point(vec2 p) {
 	q.z+=.0004*cos(11.*b-7.*a)+unfolded*(.0016*crease+.0011*b*b);
 	q.z+=.0017*pow(abs(b),8.)*cos(6.*a+.57*sin(time_air*3.));
 	q.xy+=.00029*vec2(sin(107.*q.y+cos(375.*q.y)),sin(82.*q.x+sin(284.*q.x)));
+	q.z*=1.-flatness;
 	return q;
 }
 void vertex() {
@@ -69,6 +73,26 @@ void fragment() {
 		float name=texture(graphite,vec2(UV.x, .5-UV.y)*2.).r;
 		sheet=mix(stock,vec3(.056,.048,.039),name*addressed);
 	}
+	// Contact shadows are too small for the clearing's cascaded map.
+	if (flatness>0.) {
+		vec2 mm=p*1000.;
+		vec2 v=mm-pencil.xy;
+		float pressure=1.-smoothstep(0.,34.,pencil.z);
+		float point=length(v-vec2(1.3,2.2)*max(.4,pencil.z*.4));
+		float nib=(1.-smoothstep(.3,4.4+pencil.z,point))*.37;
+		float thumb=length((v-vec2(16.,30.))*vec2(1.,.62));
+		float palm=length((v-vec2(61.,42.))*vec2(.74,1.));
+		float shade=nib+.23*(1.-smoothstep(0.,16.,thumb))+.28*(1.-smoothstep(7.,67.,palm));
+		sheet*=1.-shade*pressure;
+		sheet*=1.-.26*(1.-smoothstep(0.,16.,length(mm-vec2(9.,162.))));
+	}
+	if (margin.z>0.) {
+		vec2 mm=p*1000.;
+		vec2 bounds=abs(mm-vec2(247.,54.))-vec2(34.,35.);
+		float frame=ink(max(bounds.x,bounds.y),.17)*step(.43,fract((mm.x+mm.y)*.17));
+		float ring=ink(length(mm-margin.xy)-2.45,.28);
+		sheet=mix(sheet,vec3(.023,.117,.141),max(.43*frame,.81*ring));
+	}
 	sheet*=1.-worn+.057*age+.061*fibre+.044*dust-.15*ridge+.07*shine;
 	sheet*=1.-.25*ink(d,.00033);
 	ALBEDO=sheet*.86;
@@ -85,7 +109,7 @@ var _paper := ShaderMaterial.new()
 static var _name_texture: Texture2D
 
 
-func setup(front: Texture2D, back: Texture2D) -> void:
+func setup(front: Texture2D, back: Texture2D, address: Texture2D = null) -> void:
 	add_child(_body)
 	_body.name = "Letter"
 	_body.add_child(sheet)
@@ -97,7 +121,7 @@ func setup(front: Texture2D, back: Texture2D) -> void:
 	_paper.set_shader_parameter("picture",front)
 	_paper.set_shader_parameter("message",back)
 	_paper.set_shader_parameter("grain",Wear.noise_tile())
-	_paper.set_shader_parameter("graphite",_name_tag())
+	_paper.set_shader_parameter("graphite",address if address else _name_tag())
 	sheet.material_override = _paper
 	_body.add_child(hands)
 	hands.name = "Hands"

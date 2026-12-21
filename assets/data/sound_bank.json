@@ -785,6 +785,86 @@
     "max_distance": 8.0,
     "source_hint": "Отрыв подошвы от мокрой земли. Синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "reply_01": {
+    "files": [
+      "res://assets/audio/sfx/reply_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Ответ. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reply_02": {
+    "files": [
+      "res://assets/audio/sfx/reply_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Ответ. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reply_03": {
+    "files": [
+      "res://assets/audio/sfx/reply_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Ответ. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reply_04": {
+    "files": [
+      "res://assets/audio/sfx/reply_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Ответ. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reply_05": {
+    "files": [
+      "res://assets/audio/sfx/reply_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Ответ. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reply_06": {
+    "files": [
+      "res://assets/audio/sfx/reply_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Ответ. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reply_07": {
+    "files": [
+      "res://assets/audio/sfx/reply_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Ответ. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "reply_08": {
+    "files": [
+      "res://assets/audio/sfx/reply_08.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Ответ. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
   "roof_trickle": {
     "files": [
       "res://assets/audio/sfx/roof_trickle_01.ogg"

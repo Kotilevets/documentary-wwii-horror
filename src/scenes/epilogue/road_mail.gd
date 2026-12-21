@@ -61,9 +61,19 @@ static func copy() -> Dictionary:
 
 
 func begin(camp: Camp, patch: Node3D, choice: int) -> void:
+	postscript = choice if choice in [0,1] else -1
+	_day(camp,patch)
+	page.setup(DRAWING,NOTES[postscript+1])
+	page.hands.hide()
+	f._cast = info.lines
+	f._line_base = 400
+	_next(Beat.CALL)
+	advance(0.,Vector2.ZERO)
+
+
+func _day(camp: Camp, patch: Node3D) -> void:
 	f = camp
 	bed = patch
-	postscript = choice if choice in [0,1] else -1
 	f.bowl.hide()
 	f.world.family.boy.hide()
 	f.world.family.mother.farewell(0.,"",0.,true,0.,true)
@@ -75,8 +85,6 @@ func begin(camp: Camp, patch: Node3D, choice: int) -> void:
 	bed.add_child(plant)
 	f.world.add_child(runner)
 	f.world.add_child(page)
-	page.setup(DRAWING,NOTES[postscript+1])
-	page.hands.hide()
 	_grade.shader = Shader.new()
 	_grade.shader.code = DAY
 	f._stage.get_child(0).material = _grade
@@ -92,10 +100,6 @@ func begin(camp: Camp, patch: Node3D, choice: int) -> void:
 		_focus.dof_blur_far_enabled = true
 		_focus.dof_blur_far_transition = .49
 	_birds = Summer._song()
-	f._cast = info.lines
-	f._line_base = 400
-	_next(Beat.CALL)
-	advance(0.,Vector2.ZERO)
 
 
 func _next(to: Beat) -> void:

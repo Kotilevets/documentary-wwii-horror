@@ -57,6 +57,7 @@ var _farewell_button: Button
 var _rain_button: Button
 var _last_plot := 0
 var _letter_button: Button
+var _reply_button: Button
 var _last_postscript := -1
 var _reading_controls: Control
 var _camp_text: Dictionary = {}
@@ -112,7 +113,7 @@ func _occupied() -> bool:
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -277,11 +278,12 @@ func _open_camp(by_stove := false, by_bench := false, send_off := false, night :
 	_enter_camp(visit)
 
 
-func _open_letter() -> void:
+func _open_letter(write := false) -> void:
 	if _occupied() or not _has_camp():
 		return
 	var visit := Camp.new()
 	visit.letter_plot = _last_plot
+	visit.write_reply = write
 	visit.postscript = _last_postscript
 	_enter_camp(visit)
 
@@ -303,10 +305,11 @@ func _camp_closed() -> void:
 	if _camp.postscript>=0:
 		_last_postscript = _camp.postscript
 	var more := _camp.next_letter
+	var write := _camp.next_reply
 	_camp.queue_free()
 	_camp = null
-	if more:
-		_open_letter()
+	if more or write:
+		_open_letter(write)
 	else:
 		_resume_reading(true)
 
@@ -449,6 +452,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_camp(false,false,true)
 			elif _rain_button != null and _rain_button.has_focus():
 				_open_camp(false,false,false,true)
+			elif _reply_button != null and _reply_button.has_focus():
+				_open_letter(true)
 			elif _letter_button != null and _letter_button.has_focus():
 				_open_letter()
 			else:
@@ -504,7 +509,7 @@ func _build_advance() -> void:
 	_reading_controls.size = Vector2(1920,1080)
 	_reading_controls.position = (size-_reading_controls.size)*.5
 	_advance = MenuStyle.button("", 27)
-	_advance.position = Vector2(700, 515)
+	_advance.position = Vector2(700, 463)
 	_advance.pressed.connect(_next_page)
 	_advance.hide()
 	_reading_controls.add_child(_advance)
@@ -526,6 +531,7 @@ func _build_advance() -> void:
 			_farewell_button = _entry(Camp.Farewell.copy().entry,_open_camp.bind(false,false,true))
 			_rain_button = _entry(Camp.Rain.copy().entry,_open_camp.bind(false,false,false,true))
 			_letter_button = _entry(Camp.Mail.copy().entry,_open_letter)
+			_reply_button = _entry(Camp.Reply.story().entry,_open_letter.bind(true))
 
 
 func _entry(title: String, open: Callable) -> Button:
@@ -593,7 +599,7 @@ func _set_line(text: String, index: int) -> void:
 	if index == 0 and text.count("\n") >= 3:
 		half_width = 786.0
 	# The reader lists the optional memories below the first passage.
-	var shift := -146 if _page>=0 and _reading_controls!=null else 0
+	var shift := -196 if _page>=0 and _reading_controls!=null else 0
 	_line.offset_top = -100+shift
 	_line.offset_bottom = 100+shift
 	_line.offset_left = -half_width

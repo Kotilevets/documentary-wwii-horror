@@ -3,6 +3,7 @@ extends "res://src/scenes/epilogue/porridge.gd"
 const Farewell := preload("res://src/scenes/epilogue/farewell.gd")
 const Rain := preload("res://src/scenes/epilogue/first_rain.gd")
 const Mail := preload("res://src/scenes/epilogue/road_mail.gd")
+const Reply := preload("res://src/scenes/epilogue/reply.gd")
 const Boy := preload("res://src/rendering/seed_walk.gd")
 const Bed := preload("res://src/rendering/seed_bed.gd")
 const Hands := preload("res://src/rendering/plant_hands.gd")
@@ -29,6 +30,9 @@ var mail: Mail
 var letter_plot := -1
 var postscript := -1
 var next_letter := false
+var write_reply := false
+var next_reply := false
+var reply: Reply
 var invitation: String = Farewell.copy().invite
 var tale := story()
 var part := Part.CAMP
@@ -47,7 +51,7 @@ static func story() -> Dictionary:
 
 func _ready() -> void:
 	if send_off or night_plot>=0 or letter_plot>=0:
-		var caption := Mail.copy() if letter_plot>=0 else (
+		var caption := Reply.story() if write_reply else Mail.copy() if letter_plot>=0 else (
 				Rain.copy() if night_plot>=0 else Farewell.copy())
 		words = words.duplicate()
 		words.where = caption.where
@@ -66,7 +70,10 @@ func _ready() -> void:
 		bed.position = Clearing.BEDS[plot]
 		bed.rotation.y = PI
 		bed.sample(1.,1.,1.,1.,1.,still)
-		if letter_plot>=0:
+		if write_reply:
+			reply = Reply.new()
+			reply.begin_reply(self,bed)
+		elif letter_plot>=0:
 			mail = Mail.new()
 			mail.begin(self,bed,postscript)
 		elif night_plot>=0:
@@ -125,13 +132,24 @@ func _night() -> void:
 
 
 func finish() -> void:
+	if reply and not ended:
+		reply.sound.player.stop()
 	if rain and not ended:
 		rain.audio.stop()
 	super()
 
 
+func _input(event: InputEvent) -> void:
+	if reply and not ended and is_visible_in_tree() and reply.draw_event(event):
+		get_viewport().set_input_as_handled()
+		return
+	super(event)
+
+
 func look(turn: Vector2) -> void:
-	if mail:
+	if reply:
+		reply.look(turn)
+	elif mail:
 		mail.look(turn)
 	elif rain:
 		rain.look(turn)
@@ -152,6 +170,9 @@ func _limit(p: Vector2) -> Vector2:
 
 func interact() -> void:
 	if ended:
+		return
+	if reply:
+		reply.interact()
 		return
 	if mail:
 		mail.interact()
@@ -191,8 +212,14 @@ func interact() -> void:
 func answer(i: int) -> void:
 	if ended or i not in [0,1]:
 		return
-	if mail:
-		mail.choose(i)
+	if reply:
+		reply.choose(i)
+	elif mail:
+		if mail.beat==Mail.Beat.BUD and _actions.visible:
+			next_reply = i==1
+			finish()
+		else:
+			mail.choose(i)
 	elif rain:
 		if rain.beat==Rain.Beat.ECHO and _actions.visible:
 			next_letter = i==1
@@ -286,13 +313,14 @@ func _release(leave: bool) -> void:
 	_present()
 
 
-func _follow_up(back: String, after_rain: bool) -> void:
+func _follow_up(back: String) -> void:
 	_cue.hide()
 	if _actions.visible:
 		return
 	_question.text = ""
 	MenuStyle.set_text(buttons[0],back)
-	MenuStyle.set_text(buttons[1],Mail.copy().invite if after_rain else Rain.copy().invite)
+	var invite: String = Reply.story().invite if mail else (Mail.copy().invite if rain else Rain.copy().invite)
+	MenuStyle.set_text(buttons[1],invite)
 	_actions.show()
 	if _previous_mouse>=0:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -302,19 +330,24 @@ func _follow_up(back: String, after_rain: bool) -> void:
 func advance(delta: float, movement: Vector2) -> void:
 	if ended:
 		return
+	if reply:
+		reply.advance(delta,movement)
+		return
 	if mail:
 		mail.advance(delta,movement)
+		if mail.beat==Mail.Beat.BUD and elapsed>=ready_at:
+			_follow_up(mail.info.prompts[Mail.Beat.BUD])
 		return
 	if rain:
 		rain.advance(delta,movement)
 		if rain.beat==Rain.Beat.ECHO and elapsed>=ready_at:
-			_follow_up(rain.text.prompts[Rain.Beat.ECHO],true)
+			_follow_up(rain.text.prompts[Rain.Beat.ECHO])
 		return
 	if goodbye:
 		goodbye.advance(delta)
 		if goodbye.beat==Farewell.Beat.MARKER and elapsed>=ready_at:
 			postscript = goodbye.decision
-			_follow_up(goodbye.text.finish,false)
+			_follow_up(goodbye.text.finish)
 		return
 	if part==Part.CAMP:
 		super(delta,movement)
