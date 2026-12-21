@@ -7,6 +7,7 @@ const CREAM := Color(.73,.681,.59,.31)
 const RUBBER := Color(.029,.022,.018,.55)
 const METAL := Color(.15,.144,.14,.88)
 var job: Job
+var invitation_voice := 0.
 var _prop := Node3D.new()
 
 
@@ -119,13 +120,16 @@ func cord_tip() -> Vector3:
 
 
 func work(t: float, line: int, elapsed: float, still: bool) -> void:
-	var active := line==8+3*job or line==10+3*job
+	var offering := job==Job.COOK and line in [101,102]
+	var active := line==8+3*job or line==10+3*job or offering
 	if still:
 		t = 0.
 		active = false
 	var talk := 0.
 	if active:
 		talk = smoothstep(.04,.13,elapsed)*clampf(.41+.28*sin(elapsed*21.)+.29*sin(elapsed*37.),.03,.92)
+	if offering and not still:
+		talk = invitation_voice
 	var time := t+job*2.3
 	var breath := sin(2.03*time+.3*cos(time*.72))
 	var gesture := sin(1.32*time)*.5+.5

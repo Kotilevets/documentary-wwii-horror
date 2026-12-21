@@ -97,6 +97,14 @@ void fragment(){
 	}
 	ALBEDO=max(vec3(.005),c);
 }"""
+const BOWL := Vector3(.035,.726,.505)
+const SHOULDER := Vector3(-.225,.958,-.036)
+const REST := Vector3(.022,.975,.419)
+var _upper_sleeve := Node3D.new()
+var _forearm := Node3D.new()
+var _spoon := Node3D.new()
+var _food := Node3D.new()
+var _cuff := Node3D.new()
 var _little := Node3D.new()
 var _eyes := ShaderMaterial.new()
 var _hand := Node3D.new()
@@ -109,7 +117,9 @@ func build(quality: int) -> void:
 	add_child(_body)
 	_body.add_child(_head)
 	_body.add_child(_little)
-	_body.add_child(_hand)
+	for part in [_upper_sleeve,_forearm,_hand,_spoon,_cuff]:
+		_body.add_child(part)
+	_spoon.add_child(_food)
 	_face_mesh(_head,_skin,FACE_ADULT,0)
 	_face_mesh(_little,_eyes,FACE,3)
 	_kerchief()
@@ -256,9 +266,6 @@ func _winter_coat() -> void:
 	for side: float in [-1.,1.]:
 		_oval(Vector3(-.061+.093*side,1.019,.023),Vector3(.061,.043,.12),
 				SEAM,Vector3(.32,.21*side,.29*side))
-	var right := Vector3(-.442,.818,-.013)
-	_sleeve(Vector3(-.225,.958,-.036),right,false)
-	_sleeve(right,Vector3(-.39,.916,.195),true)
 	var left := Vector3(.34,.772,.07)
 	_sleeve(Vector3(.097,.957,-.028),left,false)
 	_sleeve(left,Vector3(.255,.726,.364),true)
@@ -266,9 +273,20 @@ func _winter_coat() -> void:
 	_oval(Vector3(.205,.774,.386),Vector3(.056,.02,.024),GLOVE,Vector3(.08,.33,-.51))
 	_end(_body)
 	_begin()
-	# The mother's free hand rests on the shoulder of his coat.
+	_sleeve(Vector3.ZERO,Vector3.UP*.32,false)
+	_end(_upper_sleeve)
+	_begin()
+	_sleeve(Vector3.ZERO,Vector3.UP*.29,true)
+	_end(_forearm)
+	_begin()
+	# Right mitten. The palm turns up to take the weight of the bowl.
 	_oval(Vector3(-.009,.003,.04),Vector3(.047,.028,.063),GLOVE,Vector3(-.04,-.19,0))
 	_oval(Vector3(.018,-.009,.04),Vector3(.016,.019,.041),GLOVE,Vector3(.18,.33,0))
+	_oval(Vector3(-.049,.028,.039),Vector3(.018,.021,.037),GLOVE,Vector3(-.32,-.4,0))
+	_oval(Vector3(-.008,.005,.094),Vector3(.044,.024,.034),GLOVE,Vector3(0.,-.2,0.))
+	for i in 3:
+		_form([[-.003,.045,.03,0],[.002,.045,.03,0]],SEAM,0.,24,
+				Vector3(0.,.003,.014+i*.007),Basis(Vector3.RIGHT,PI*.5))
 	_end(_hand)
 
 
@@ -290,22 +308,83 @@ func _sister() -> void:
 		var x := i*.016
 		_curved(Vector3(.257,.85-x,.224),Vector3(-.102,.595-x,.343),
 				Vector3(.009,-.036,.086),.013,FRINGE,.012)
-	_oval(Vector3(.095,.882,.38),Vector3(.029,.042,.031),KNITTING,Vector3(0,.11,.5))
-	_oval(Vector3(.111,.887,.399),Vector3(.015,.021,.019),KNITTING)
-	# Her fingers still close round the spoon her mother mentions.
-	var wood := Color(.244,.128,.063,.97)
-	var tip := Vector3(.022,.975,.419)
-	_rod(Vector3(.156,.815,.362),tip,.007,wood,.005,11)
-	_oval(tip,Vector3(.021,.034,.008),wood,Vector3(.18,.14,.68),24)
-	_oval(tip+Vector3(.001,0,.004),Vector3(.016,.027,.005),wood.darkened(.45),Vector3(.18,.14,.68),20)
 	_end(_body)
+	# The cuff emerges from the blanket. The hand and spoon share a rigid grip.
+	_begin()
+	_form([[0,.033,.033,0],[.047,.034,.035,0],[.078,.028,.028,0],[.086,.033,.032,0],
+			[.1,.03,.03,0]],FRINGE,.54,22)
+	_end(_cuff)
+	_begin()
+	var wood := Color(.244,.128,.063,.97)
+	var grip := Vector3(0.,0.,.125)
+	_oval(grip,Vector3(.032,.031,.037),KNITTING,Vector3(0,.11,.12))
+	_oval(grip+Vector3(.017,.015,-.004),Vector3(.015,.021,.017),KNITTING)
+	_rod(Vector3(0,0,.192),Vector3(0,0,.021),.007,wood,.005,11)
+	_oval(Vector3.ZERO,Vector3(.017,.007,.027),wood,Vector3.ZERO,24)
+	_oval(Vector3(0,.003,0),Vector3(.014,.005,.024),wood.darkened(.45),Vector3.ZERO,20)
+	_end(_spoon)
+	_begin()
+	_oval(Vector3(0,.009,.001),Vector3(.013,.007,.019),Color(.78,.581,.281,.18))
+	_end(_food)
+
+
+func _link(part: Node3D, a: Vector3, b: Vector3, reach: float) -> void:
+	var axes := Basis(Quaternion(Vector3.UP,a.direction_to(b)))
+	part.transform = Transform3D(axes.scaled_local(Vector3(1,a.distance_to(b)/reach,1)),a)
+
+
+func _support(t: float, grip: float) -> void:
+	var wrist := Vector3(-.394,.944+.006*sin(t*2.71),.193)
+	var joint := Vector3(-.442,.818,-.013)
+	var turn := Basis(Vector3.UP,1.304)
+	var contact := BOWL-_body.position-turn*Vector3(-.008,.031,.087)
+	# Pass in front of the blanket instead of through it.
+	wrist = wrist.lerp(contact,grip)+Vector3(-.065,.012,.094)*sin(grip*PI)
+	var axis := SHOULDER.direction_to(wrist)
+	var span := SHOULDER.distance_to(wrist)
+	var along := (.32*.32-.29*.29+span*span)/(2.*span)
+	var hinge := Vector3(-.56,-1.,-.07).slide(axis).normalized()
+	var bend := SHOULDER+axis*along+hinge*sqrt(maxf(0.,.32*.32-along*along))
+	joint = joint.lerp(bend,smoothstep(0.,.42,grip))
+	_link(_upper_sleeve,SHOULDER,joint,.32)
+	_link(_forearm,joint,wrist,.29)
+	_hand.transform = Transform3D(Basis.IDENTITY.slerp(turn,grip),wrist)
+
+
+func _taste(phase: float, sharing := false) -> void:
+	var scoop := smoothstep(.01,.32,phase)
+	var lift := smoothstep(.33,.54 if sharing else .73,phase)
+	var withdraw := smoothstep(.78,1.,phase)
+	var table := BOWL-_body.position+Vector3(.013,.06,.007)
+	var lips := _little.transform*Vector3(-.007,-.04,-.109)
+	var mouth := lips+Vector3(-.018,.001,.013)
+	if sharing:
+		mouth = Vector3(.211,.972,.643)
+	var tip := REST.lerp(table,scoop).lerp(mouth,lift).lerp(REST,withdraw)
+	tip.y += .038*sin(PI*lift)
+	tip.z += .073*sin(PI*scoop)+.041*sin(PI*lift)+.03*sin(PI*withdraw)
+	var idle := Vector3(-.073,.093,.039).normalized()
+	var down := Vector3(.085,-.09,.003).normalized()
+	var up := Vector3(.095,.015,-.08).normalized()
+	if sharing:
+		up = Vector3(.45,.24,.86).normalized()
+	var dir := idle.slerp(down,scoop).slerp(up,lift).slerp(idle,withdraw)
+	var axes := Basis.looking_at(dir,Vector3.UP)
+	_spoon.transform = Transform3D(axes*Basis(Vector3.BACK,-.72*(1.-scoop+withdraw)),tip)
+	var grip := _spoon.transform*Vector3(0,0,.125)
+	_link(_cuff,Vector3(.069,.808,.327),grip,.1)
+	var bite := smoothstep(.305,.36,phase)*(1.-smoothstep(.695,.765,phase))
+	if sharing:
+		bite = smoothstep(.30,.37,phase)*(1.-smoothstep(.78,.97,phase))
+	_food.visible = bite>.001
+	_food.scale = Vector3.ONE*maxf(.001,bite)
 
 
 func _blink(t: float, cycle: float) -> float:
 	return 1.-smoothstep(.013,.116,absf(fposmod(t,cycle)-cycle*.5))
 
 
-func pose(t: float, line: int, voice: float, still: bool) -> void:
+func pose(t: float, line: int, voice: float, still: bool, holding := false) -> void:
 	var mother_talking := line in [1,3,5,6]
 	var reply := voice if mother_talking else 0.
 	var breath := sin(t*2.28)
@@ -313,7 +392,7 @@ func pose(t: float, line: int, voice: float, still: bool) -> void:
 	if mother_talking or line==4 or still:
 		watch = 0.
 	_body.position = Vector3(.002*sin(t*1.63),.004*breath,0)
-	_hand.position = Vector3(-.394,.944+.006*sin(t*2.71),.193)
+	_support(t,1. if holding else 0.)
 	_head.position = Vector3(-.056,1.172+.001*breath,.013)
 	_head.rotation = Vector3(-.067+.153*watch+.037*reply,.01+watch*.28+PI,-.069+.027*breath)
 	_skin.set_shader_parameter("blink",_blink(t+1.04,4.1))
@@ -328,3 +407,37 @@ func pose(t: float, line: int, voice: float, still: bool) -> void:
 	_eyes.set_shader_parameter("speech",voice if line==7 else 0.)
 	_eyes.set_shader_parameter("smile",.61+.23*watch)
 	_eyes.set_shader_parameter("look",Vector2(1.68*watch,.44-1.84*watch))
+	_taste(0.)
+
+
+func serve(holding: float, taste: float, who: String, voice: float, still: bool, sharing: bool) -> void:
+	var grip := smoothstep(0.,1.,holding)
+	if grip==0. and who.is_empty():
+		return
+	_support(0.,grip)
+	var phase := 0. if still else taste
+	var talking := who in ["mother","mother_sad"]
+	var sad := who in ["quiet","mother_sad","boy_sad"]
+	var eating := smoothstep(.0,.24,phase)*(1.-smoothstep(.85,1.,phase))
+	var attention := 0. if still or talking else (.32+eating*.62)*grip
+	var reply := voice if not still and talking else 0.
+	_head.rotation = Vector3(.03-.37*attention-.16*float(sad)-reply*.033,.38*attention+PI,-.078-.048*attention)
+	_skin.set_shader_parameter("speech",reply)
+	_skin.set_shader_parameter("smile",.036 if sad else .34+.21*eating)
+	_skin.set_shader_parameter("look",Vector2(-1.26*attention,.12-2.34*attention-1.42*float(sad)))
+	var tilt := eating*(1.-.46*smoothstep(.39,.75,phase))
+	_little.position += Vector3(-.009,-.019,.035)*eating
+	_little.basis = Basis(Vector3.UP,-.171-.28*tilt)*Basis(Vector3.RIGHT,.076+.34*tilt)
+	_little.basis *= Basis(Vector3.BACK,.11-.077*eating)*Basis(Vector3.UP,PI)
+	_little.scale = Vector3(.79,.785,.783)
+	var sip := 0. if sharing else smoothstep(.62,.718,phase)*(1.-smoothstep(.756,.82,phase))
+	var speech := voice if who=="girl" and not still else 0.
+	_eyes.set_shader_parameter("speech",maxf(speech,sip*.81))
+	_eyes.set_shader_parameter("smile",.59-.46*eating)
+	_eyes.set_shader_parameter("look",Vector2(.36+1.27*tilt,.23-2.85*tilt))
+	if sharing and not still:
+		var ask := smoothstep(.31,.53,phase)*(1.-smoothstep(.78,1.,phase))
+		_little.basis = _little.basis.orthonormalized().slerp(Basis(Vector3.UP,PI+.28)*Basis(Vector3.RIGHT,.095)*Basis(Vector3.BACK,.08),ask)
+		_little.scale = Vector3(.79,.785,.783)
+		_eyes.set_shader_parameter("look",Vector2(.36+1.27*tilt,.23-2.85*tilt).lerp(Vector2(.18,.67),ask))
+	_taste(phase,sharing)

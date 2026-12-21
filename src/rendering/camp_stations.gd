@@ -8,6 +8,9 @@ const DIAL_PLATE := Vector3(-.688,.998,.734)
 const RECEIVER := Vector3(.462,.818,.51)
 const LEAD := Vector3(.311,.926,.561)
 const LINKS := 22
+const DISH := Vector3(-.825,.778,1.083)
+var plate := Transform3D()
+var contact: Decal
 var _workers: Array[Worker] = []
 var _kettle := FieldKitchen.new()
 var _wire := MultiMesh.new()
@@ -23,7 +26,8 @@ func _ready() -> void:
 	_kettle.get_node("CookWagon").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_steam()
 	Props.rest(kitchen,"mug",Vector3(-1.22,.778,.788),.17)
-	Props.rest(kitchen,"bowl",Vector3(-.825,.778,1.083),1.04)
+	plate = kitchen.global_transform*Transform3D(Basis.IDENTITY,DISH)
+	contact = Props.contact(kitchen,"BowlContact",DISH,Vector2(.23,.23))
 	Props.rest(kitchen,"messkit",Vector3(-.41,.778,.975),.37)
 	Props.rest(kitchen,"can",Vector3(-1.67,0,.82),.21)
 	_person(kitchen,Worker.Job.COOK,Vector3(-.78,0,.31),.27,1.041)

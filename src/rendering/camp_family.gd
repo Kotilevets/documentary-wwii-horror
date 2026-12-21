@@ -12,6 +12,7 @@ const ENVELOPE := {
 	7:[21,78,99,100,29,12,33,83,79,69,40,11,2,0,0,0,0,0,0]
 }
 var mother := Mother.new()
+var served := false
 var boy := Whistler.new()
 
 
@@ -36,8 +37,24 @@ func sample(clock: float, line: int, speech: float, still: bool) -> void:
 		var i := floori(frame)
 		if i+1<levels.size():
 			voice = lerpf(levels[i],levels[i+1],frame-i)*.01
-	mother.pose(t,line,voice,still)
+	mother.pose(t,line,voice,still,served)
 	boy.pose(t,voice if line==2 else 0.,age if line==17 else 0.)
+
+
+func serving_place() -> Vector3:
+	return mother.to_global(Mother.BOWL)
+
+
+# Applied after the ordinary camp pose, including idle breathing and blinks.
+func serve(holding: float, taste: float, who: String, voice: float, still: bool, sharing := false) -> void:
+	mother.serve(holding,taste,who,voice,still,sharing)
+	var solemn := who in ["quiet","mother_sad","boy_sad"]
+	if who in ["boy","boy_sad"] and not still:
+		boy._skin.set_shader_parameter("speech",voice)
+	if solemn:
+		boy._head.rotate_x(.21)
+		boy._skin.set_shader_parameter("look",Vector2(.19,-1.52))
+		boy._skin.set_shader_parameter("smile",.036)
 
 
 class Whistler extends "res://src/rendering/courier_boy.gd":

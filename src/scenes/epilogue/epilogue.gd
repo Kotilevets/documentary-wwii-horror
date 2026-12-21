@@ -9,7 +9,7 @@ const Report := preload("res://src/scenes/epilogue/report.gd")
 
 const Ferry := preload("res://src/scenes/epilogue/ferry.gd")
 const Fishing := preload("res://src/scenes/epilogue/fishing.gd")
-const Camp := preload("res://src/scenes/epilogue/camp.gd")
+const Camp := preload("res://src/scenes/epilogue/porridge.gd")
 const CAMP_COPY := "res://assets/data/camp.json"
 const Courier := preload("res://src/scenes/epilogue/courier.gd")
 const COURIER_COPY := "res://assets/data/courier.json"
@@ -51,6 +51,7 @@ var _ferry_button: Button
 var _fishing: Fishing
 var _camp: Camp
 var _camp_button: Button
+var _porridge_button: Button
 var _camp_text: Dictionary = {}
 var _courier: Courier
 var _courier_button: Button
@@ -104,7 +105,7 @@ func _occupied() -> bool:
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -255,12 +256,13 @@ func _has_camp() -> bool:
 	return _camp_text.has("entry")
 
 
-func _open_camp() -> void:
+func _open_camp(by_stove := false) -> void:
 	if _occupied() or not _has_camp():
 		return
 	if _page>=0:
 		_page_visible(false)
 	_camp = Camp.new()
+	_camp.by_stove = by_stove
 	_camp.words = _camp_text
 	_camp.observations = _observations.duplicate()
 	_camp.closed.connect(_camp_closed)
@@ -403,6 +405,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_courier()
 			elif _camp_button != null and _camp_button.has_focus():
 				_open_camp()
+			elif _porridge_button != null and _porridge_button.has_focus():
+				_open_camp(true)
 			else:
 				_next_page()
 		else:
@@ -449,23 +453,24 @@ func show_summary() -> void:
 
 func _build_advance() -> void:
 	_advance = MenuStyle.button("", 27)
-	_advance.position = Vector2(700, 662)
+	_advance.position = Vector2(700, 654)
 	_advance.pressed.connect(_next_page)
 	_advance.hide()
 	add_child(_advance)
 	if data.has("table"):
-		_table_button = _entry(data.table["return"],720,_open_table)
+		_table_button = _entry(data.table["return"],705,_open_table)
 		if _can_cross():
-			_ferry_button = _entry(_river_text.entry,778,_open_ferry)
+			_ferry_button = _entry(_river_text.entry,756,_open_ferry)
 			if _summer_text.has("entry"):
-				_summer_button = _entry(_summer_text.entry,836,_open_fishing)
+				_summer_button = _entry(_summer_text.entry,807,_open_fishing)
 			if _morning_text.has("entry"):
-				_morning_button = _entry(_morning_text.entry,894,_open_morning)
+				_morning_button = _entry(_morning_text.entry,858,_open_morning)
 		if _has_news():
-			var y := 952. if _morning_button else 778.
+			var y := 909. if _morning_button else 756.
 			_courier_button = _entry(_courier_text.entry,y,_open_courier)
 			if _has_camp():
-				_camp_button = _entry(_camp_text.entry,y+58.,_open_camp)
+				_camp_button = _entry(_camp_text.entry,y+51.,_open_camp)
+				_porridge_button = _entry(Camp.copy().entry,y+102.,_open_camp.bind(true))
 
 
 func _entry(title: String, y: float, open: Callable) -> Button:
