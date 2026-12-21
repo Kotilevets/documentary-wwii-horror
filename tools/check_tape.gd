@@ -180,7 +180,7 @@ func _routes() -> void:
 	_check(f.part==S.RESULT and not FileAccess.file_exists(path),"repeat without recording or saving again")
 	_action(f)
 	_tape_prompt(f)
-	_check(f.part==S.PRIOR and f.saved and f.buttons[2].has_focus() and GameState.family_tape()==full,
+	_check(f.part==S.PRIOR and f.saved and f.buttons[3].has_focus() and GameState.family_tape()==full,
 			"accept all three exchanges in the chosen order")
 	_action(f)
 	_check(not ep._tape and ep._advance.has_focus(),"return to the reader")
@@ -253,6 +253,42 @@ func _routes() -> void:
 			"reload the replacement and retain the previous take as backup")
 	_check(GameState.first_inscription()==2 and GameState.reunion_in_meadow() and FileAccess.get_file_as_bytes(png)==photo,
 			"both photographs and the dedication survive unchanged")
+	_clean()
+	await get_tree().process_frame
+	_record_for_return()
+
+
+func _record_for_return() -> void:
+	_isolate()
+	GameState.load_progress()
+	_check(GameState.keep_reunion_photo(1) and not GameState.has_first_print(),"only the meadow portrait")
+	var ep := _reader(KNOWN)
+	ep._visit_button.pressed.emit()
+	var f := ep._tape
+	if not f:
+		_check(false,"record a conversation from the future visit")
+		ep.free()
+		_clean()
+		return
+	f.set_process(false)
+	_record_tape(f,[2])
+	_hear_tape(f,[2],true)
+	_check(GameState.family_tape().is_empty(),"the return never saves an unconfirmed recording")
+	_action(f)
+	_tape_prompt(f)
+	_check(f.for_visit and f.saved and f.buttons[2].has_focus(),"offer to return after saving the first take")
+	_action(f)
+	var later := ep._visit
+	_check(f.ended and not ep._tape and later!=null and later.order==[2],"play the newly confirmed question")
+	if later:
+		var photo := later.room.photo
+		_check(photo!=null and not later.room.inscribed and photo.mesh.material.get_shader_parameter("face")
+				==load("res://assets/textures/ui/reunion_meadow.png"),"show the meadow portrait when there is no print")
+		_action(later,&"ui_cancel")
+	ep.free()
+	GameState.load_progress()
+	_check(GameState.family_tape()==[2] and GameState.reunion_in_meadow() and not GameState.has_first_print(),
+			"the new tape and original meadow photo survive a cancelled visit")
 	_clean()
 
 

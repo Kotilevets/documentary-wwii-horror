@@ -107,6 +107,10 @@ func seek(position: int) -> void:
 	_motor.play()
 
 
+func topic_elapsed() -> float:
+	return elapsed-_starts[index] if playing else .0
+
+
 func advance(dt: float) -> void:
 	if not playing or paused:
 		return

@@ -100,8 +100,45 @@ func assemble(screen: SubViewportContainer, still: bool, quality: int) -> void:
 	Props.rest(self,"mug",Vector3(.659,.76,.213),-.38)
 	Props.rest(self,"spool",Vector3(-.642,.76,.425),.38)
 	Props.rest(self,"bottle",Vector3(1.102,1.034,-1.34),.75)
-	Props.rest(self,"kettle",Vector3(.862,.761,-1.358),.48)
+	_shelf_kettle()
 	sample(.0)
+
+
+func _shelf_kettle() -> void:
+	# The kettle has its own validated parts and enamel tones. The full-size
+	# study is for a hearth, with its spout along -Z. Face it along the shelf.
+	var p := Vector3(.854,.761,-1.329)
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if preload("res://src/rendering/kettle_study.gd").append(surface,Vector3.ZERO):
+		var enamel := ShaderMaterial.new()
+		enamel.shader = Props._finish()
+		enamel.set_shader_parameter("bounce",.085)
+		surface.set_material(enamel)
+		surface.index()
+		var pot := MeshInstance3D.new()
+		pot.name = "Kettle"
+		pot.mesh = surface.commit()
+		pot.position = p
+		pot.rotation.y = -1.42
+		pot.scale = Vector3.ONE*.51
+		pot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(pot)
+	else:
+		var c := _carve
+		c.begin()
+		c.tube(p,p+Vector3.UP*.071,.071,CREAM,.093,24)
+		c.tube(p+Vector3.UP*.071,p+Vector3.UP*.121,.093,CREAM,.061,24)
+		c.tube(p+Vector3.UP*.121,p+Vector3.UP*.131,.066,JADE,.043,24)
+		c.egg(p+Vector3.UP*.138,Vector3(.017,.014,.017),DARK)
+		c.tube(p+Vector3(.071,.061,.0),p+Vector3(.172,.139,.0),.032,CREAM,.016)
+		for i in 16:
+			var a := PI*i/16.
+			var b := PI*(i+1)/16.
+			c.tube(p+Vector3(.077*cos(a),.101+.093*sin(a),.0),
+					p+Vector3(.077*cos(b),.101+.093*sin(b),.0),.006,DARK)
+		c.end(self,"StockKettle")
+	Props.contact(self,"KettleContact",p,Vector2(.192,.192))
 
 
 func _lighting() -> void:

@@ -10,6 +10,8 @@ var part := Beat.HOME
 var ready_at := .0
 var from_photo := false
 var resume_pose := false
+var for_visit := false
+var next_visit := false
 var room := Room.new()
 var monitor := PlayerTape.new()
 var order: Array[int] = []
@@ -77,7 +79,7 @@ void fragment() {
 		_stage.move_child(label,_black.get_index())
 		label.size.x = 1780
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for i in 3:
+	for i in 4:
 		var b := MenuStyle.button("",32)
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_color_override("font_color",Color("e4dbcb"))
@@ -141,10 +143,10 @@ func _menu(labels: Array, focus := 0) -> void:
 		var b := buttons[i]
 		b.visible = i<_rows
 		if b.visible:
-			var wide := _rows==3
+			var top := 742 if _rows==4 else 795 if _rows==3 else 867
 			MenuStyle.set_text(b,labels[i])
 			b.size = Vector2(1140,60)
-			b.position = Vector2(390,(795 if wide else 867)+i*65)
+			b.position = Vector2(390,top+i*63)
 	_actions.show()
 	if _previous_mouse>=0:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -180,6 +182,7 @@ func answer(index: int) -> void:
 			elif index==1:
 				_enter(Beat.HOME)
 			else:
+				next_visit = index==2
 				_leave()
 
 
@@ -452,10 +455,13 @@ func _present() -> void:
 	_hint.visible = part==Beat.PLAY and ready
 	if _hint.visible:
 		_hint.text = (words.resume if monitor.paused else words.control)+"       ·       "+words.skip
+	if for_visit and part==Beat.HOME and ready:
+		_hint.text = words.need_tape
+		_hint.show()
 	_read.visible = ready and part in [Beat.ASK,Beat.RESULT,Beat.PRIOR]
 	_shade.visible = _read.visible
 	if _read.visible:
-		_read.position.y = 721
+		_read.position.y = 680 if part==Beat.PRIOR else 721
 		var note := words.done as String
 		if part==Beat.ASK:
 			note = words.prompts[part]
@@ -481,7 +487,8 @@ func _present() -> void:
 					_menu([words.save if prior.is_empty() else words.replace,words.again,
 							words.leave if prior.is_empty() else words.keep])
 				Beat.PRIOR:
-					_menu([words.listen,words.fresh,words.pose if from_photo else words.leave],2 if saved else 0)
+					var focus := (2 if for_visit else 3) if saved else 0
+					_menu([words.listen,words.fresh,words.visit,words.pose if from_photo else words.leave],focus)
 	if _noise.visible:
 		_noise.text = words.get(sound.caption,words.air) if sound.left>0. else (
 				words.wind if mode==2 else words.song if monitor.playing and not monitor.paused else words.air)

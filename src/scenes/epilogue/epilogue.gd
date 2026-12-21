@@ -12,6 +12,7 @@ const Fishing := preload("res://src/scenes/epilogue/fishing.gd")
 const Camp := preload("res://src/scenes/epilogue/seeds.gd")
 const Lida := preload("res://src/scenes/epilogue/lida.gd")
 const First := preload("res://src/scenes/epilogue/first.gd")
+const Visit := preload("res://src/scenes/epilogue/return_visit.gd")
 const Tape := preload("res://src/scenes/epilogue/tape.gd")
 const Keepsake := preload("res://src/scenes/epilogue/keepsake.gd")
 const Behind := preload("res://src/scenes/epilogue/behind.gd")
@@ -76,6 +77,8 @@ var _lida: Lida
 var _lida_button: Button
 var _first: First
 var _first_button: Button
+var _visit: Visit
+var _visit_button: Button
 var _tape: Tape
 var _tape_button: Button
 var _keepsake: Keepsake
@@ -131,13 +134,13 @@ func _ready() -> void:
 
 
 func _occupied() -> bool:
-	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null or _behind != null or _lida != null or _first != null or _keepsake != null or _tape != null
+	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null or _behind != null or _lida != null or _first != null or _keepsake != null or _tape != null or _visit != null
 
 
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button, _behind_button, _lida_button, _first_button, _keepsake_button, _tape_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button, _behind_button, _lida_button, _first_button, _keepsake_button, _tape_button, _visit_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -508,21 +511,49 @@ func _keepsake_closed() -> void:
 		_resume_reading(true)
 
 
-func _open_tape(from_photo := false) -> void:
+func _open_tape(from_photo := false, for_visit := false) -> void:
 	if _occupied() or not _has_camp():
 		return
 	if _page>=0:
 		_page_visible(false)
 	_tape = Tape.new()
 	_tape.from_photo = from_photo
+	_tape.for_visit = for_visit
 	_tape.closed.connect(_tape_closed)
 	add_child(_tape)
 
 
 func _tape_closed() -> void:
 	var pose := _tape.resume_pose
+	var visit := _tape.next_visit
 	_tape.queue_free()
 	_tape = null
+	if visit:
+		_open_visit(pose)
+	elif pose:
+		_open_photo(true)
+	else:
+		_resume_reading(true)
+
+
+func _open_visit(from_photo := false) -> void:
+	if _occupied() or not _has_camp():
+		return
+	if GameState.family_tape().is_empty():
+		_open_tape(from_photo,true)
+		return
+	if _page>=0:
+		_page_visible(false)
+	_visit = Visit.new()
+	_visit.from_photo = from_photo
+	_visit.closed.connect(_visit_closed)
+	add_child(_visit)
+
+
+func _visit_closed() -> void:
+	var pose := _visit.resume_pose
+	_visit.queue_free()
+	_visit = null
 	if pose:
 		_open_photo(true)
 	else:
@@ -667,6 +698,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_camp(false,false,true)
 			elif _rain_button != null and _rain_button.has_focus():
 				_open_camp(false,false,false,true)
+			elif _visit_button != null and _visit_button.has_focus():
+				_open_visit()
 			elif _tape_button != null and _tape_button.has_focus():
 				_open_tape()
 			elif _keepsake_button != null and _keepsake_button.has_focus():
@@ -771,10 +804,11 @@ func _build_advance() -> void:
 			_first_button = _entry(First.story().entry,_open_first)
 			_keepsake_button = _entry(Keepsake.story().entry,_open_keepsake)
 			_tape_button = _entry(Tape.story().entry,_open_tape)
+			_visit_button = _entry(Visit.story().entry,_open_visit)
 	# Keep the final entry above the bottom margin even if all chapters
 	# are available. Shorter lists stay closer to the centre.
 	var entries := _reading_controls.get_child_count()-1
-	var spacing := 38 if entries>=20 else 40 if entries>=19 else 42 if entries>=18 else 44 if entries>=17 else 46
+	var spacing := 36 if entries>=21 else 38 if entries>=20 else 40 if entries>=19 else 42 if entries>=18 else 44 if entries>=17 else 46
 	var top := mini(515,(1026 if entries>=19 else 1015)-spacing*entries)
 	for i in entries+1:
 		var control := _reading_controls.get_child(i) as Button
@@ -783,7 +817,7 @@ func _build_advance() -> void:
 			for state in ["normal","pressed","hover","hover_pressed","disabled"]:
 				control.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		if entries>=17:
-			control.add_theme_font_size_override("font_size",23 if entries>=20 else 24 if entries>=18 else 25)
+			control.add_theme_font_size_override("font_size",22 if entries>=21 else 23 if entries>=20 else 24 if entries>=18 else 25)
 			control.reset_size()
 		control.position = Vector2(700,top+spacing*i)
 
