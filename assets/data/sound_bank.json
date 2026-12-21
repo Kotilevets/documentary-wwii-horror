@@ -846,6 +846,96 @@
     "fixed_pitch": true,
     "source_hint": "Немецкая радиопередача, «Am Nordtor. Ende.». Локальный синтез для проекта, см. ASSETS_AND_REFS."
   },
+  "letter_01": {
+    "files": [
+      "res://assets/audio/sfx/letter_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Письмо с дороги. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "letter_02": {
+    "files": [
+      "res://assets/audio/sfx/letter_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Письмо с дороги. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "letter_03": {
+    "files": [
+      "res://assets/audio/sfx/letter_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Письмо с дороги. Связной. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "letter_04": {
+    "files": [
+      "res://assets/audio/sfx/letter_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Письмо с дороги. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "letter_05": {
+    "files": [
+      "res://assets/audio/sfx/letter_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Письмо с дороги. Мать. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "letter_06": {
+    "files": [
+      "res://assets/audio/sfx/letter_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Письмо с дороги. Мать. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "letter_07": {
+    "files": [
+      "res://assets/audio/sfx/letter_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Письмо с дороги. Мать. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "letter_08": {
+    "files": [
+      "res://assets/audio/sfx/letter_08.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Письмо с дороги. Мальчик. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "letter_09": {
+    "files": [
+      "res://assets/audio/sfx/letter_09.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Письмо с дороги. Коля. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
   "farewell_01": {
     "files": [
       "res://assets/audio/sfx/farewell_01.ogg"

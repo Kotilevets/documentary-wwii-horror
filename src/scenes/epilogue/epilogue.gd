@@ -56,6 +56,8 @@ var _seeds_button: Button
 var _farewell_button: Button
 var _rain_button: Button
 var _last_plot := 0
+var _letter_button: Button
+var _last_postscript := -1
 var _reading_controls: Control
 var _camp_text: Dictionary = {}
 var _courier: Courier
@@ -110,7 +112,7 @@ func _occupied() -> bool:
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -264,14 +266,30 @@ func _has_camp() -> bool:
 func _open_camp(by_stove := false, by_bench := false, send_off := false, night := false) -> void:
 	if _occupied() or not _has_camp():
 		return
+	var visit := Camp.new()
+	visit.by_stove = by_stove
+	visit.by_bench = by_bench
+	visit.send_off = send_off
+	if send_off:
+		visit.plot = _last_plot
+	if night:
+		visit.night_plot = _last_plot
+	_enter_camp(visit)
+
+
+func _open_letter() -> void:
+	if _occupied() or not _has_camp():
+		return
+	var visit := Camp.new()
+	visit.letter_plot = _last_plot
+	visit.postscript = _last_postscript
+	_enter_camp(visit)
+
+
+func _enter_camp(visit: Camp) -> void:
 	if _page>=0:
 		_page_visible(false)
-	_camp = Camp.new()
-	_camp.by_stove = by_stove
-	_camp.by_bench = by_bench
-	_camp.send_off = send_off
-	if night:
-		_camp.night_plot = _last_plot
+	_camp = visit
 	_camp.words = _camp_text
 	_camp.observations = _observations.duplicate()
 	_camp.closed.connect(_camp_closed)
@@ -282,9 +300,15 @@ func _camp_closed() -> void:
 	# Only this reading remembers the plot, never write into the campaign.
 	if _camp.planted:
 		_last_plot = _camp.plot
+	if _camp.postscript>=0:
+		_last_postscript = _camp.postscript
+	var more := _camp.next_letter
 	_camp.queue_free()
 	_camp = null
-	_resume_reading(true)
+	if more:
+		_open_letter()
+	else:
+		_resume_reading(true)
 
 
 func _resume_reading(told: bool) -> void:
@@ -425,6 +449,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_camp(false,false,true)
 			elif _rain_button != null and _rain_button.has_focus():
 				_open_camp(false,false,false,true)
+			elif _letter_button != null and _letter_button.has_focus():
+				_open_letter()
 			else:
 				_next_page()
 		else:
@@ -478,32 +504,33 @@ func _build_advance() -> void:
 	_reading_controls.size = Vector2(1920,1080)
 	_reading_controls.position = (size-_reading_controls.size)*.5
 	_advance = MenuStyle.button("", 27)
-	_advance.position = Vector2(700, 538)
+	_advance.position = Vector2(700, 515)
 	_advance.pressed.connect(_next_page)
 	_advance.hide()
 	_reading_controls.add_child(_advance)
-	if data.has("table"):
-		_table_button = _entry(data.table["return"],586,_open_table)
-		if _can_cross():
-			_ferry_button = _entry(_river_text.entry,634,_open_ferry)
-			if _summer_text.has("entry"):
-				_summer_button = _entry(_summer_text.entry,682,_open_fishing)
-			if _morning_text.has("entry"):
-				_morning_button = _entry(_morning_text.entry,730,_open_morning)
-		if _has_news():
-			var y := 778. if _morning_button else 634.
-			_courier_button = _entry(_courier_text.entry,y,_open_courier)
-			if _has_camp():
-				_camp_button = _entry(_camp_text.entry,y+48.,_open_camp)
-				_porridge_button = _entry(Camp.copy().entry,y+96.,_open_camp.bind(true))
-				_seeds_button = _entry(Camp.story().entry,y+144.,_open_camp.bind(false,true))
-				_farewell_button = _entry(Camp.Farewell.copy().entry,y+192.,_open_camp.bind(false,false,true))
-				_rain_button = _entry(Camp.Rain.copy().entry,y+240.,_open_camp.bind(false,false,false,true))
+	if not data.has("table"):
+		return
+	_table_button = _entry(data.table["return"],_open_table)
+	if _can_cross():
+		_ferry_button = _entry(_river_text.entry,_open_ferry)
+		if _summer_text.has("entry"):
+			_summer_button = _entry(_summer_text.entry,_open_fishing)
+		if _morning_text.has("entry"):
+			_morning_button = _entry(_morning_text.entry,_open_morning)
+	if _has_news():
+		_courier_button = _entry(_courier_text.entry,_open_courier)
+		if _has_camp():
+			_camp_button = _entry(_camp_text.entry,_open_camp)
+			_porridge_button = _entry(Camp.copy().entry,_open_camp.bind(true))
+			_seeds_button = _entry(Camp.story().entry,_open_camp.bind(false,true))
+			_farewell_button = _entry(Camp.Farewell.copy().entry,_open_camp.bind(false,false,true))
+			_rain_button = _entry(Camp.Rain.copy().entry,_open_camp.bind(false,false,false,true))
+			_letter_button = _entry(Camp.Mail.copy().entry,_open_letter)
 
 
-func _entry(title: String, y: float, open: Callable) -> Button:
+func _entry(title: String, open: Callable) -> Button:
 	var button := MenuStyle.button(title,27)
-	button.position = Vector2(700,y)
+	button.position = _advance.position+Vector2.DOWN*(46*_reading_controls.get_child_count())
 	button.pressed.connect(open)
 	button.hide()
 	_reading_controls.add_child(button)
@@ -566,7 +593,7 @@ func _set_line(text: String, index: int) -> void:
 	if index == 0 and text.count("\n") >= 3:
 		half_width = 786.0
 	# The reader lists the optional memories below the first passage.
-	var shift := -122 if _page>=0 and _reading_controls!=null else 0
+	var shift := -146 if _page>=0 and _reading_controls!=null else 0
 	_line.offset_top = -100+shift
 	_line.offset_bottom = 100+shift
 	_line.offset_left = -half_width

@@ -64,7 +64,7 @@ func _play(walk: bool) -> void:
 		if not proof:
 			await get_tree().process_frame
 	print("WALK END " if walk else "TAKE END ",Engine.get_process_frames()-1)
-	_check(a.beat==B.ECHO and f._cue.visible,"the night ends at the marker")
+	_check(a.beat==B.ECHO and f._actions.visible and f.buttons[0].has_focus(),"the night ends at the marker")
 	_check(f.sound.played==[320,321],"the two voices are remembered")
 	_check(f.plot==int(walk) and a.bed==f.bed,"same patch")
 	_action(f)
@@ -74,8 +74,9 @@ func _play(walk: bool) -> void:
 
 func _wait_prompt(f: Seeds, beat: int) -> void:
 	_move(f,maxf(0.,f.ready_at-f.elapsed)+.23)
-	_check(f.rain.beat==beat and f._cue.visible and f._cue.text==f.rain.text.prompts[beat]
-			and f._caption.text.is_empty(),"wait for action "+str(beat))
+	var prompt: bool = f._actions.visible and f.buttons[0].text.ends_with(f.rain.text.prompts[beat]) if beat==B.ECHO else (
+			f._cue.visible and f._cue.text==f.rain.text.prompts[beat])
+	_check(f.rain.beat==beat and prompt and f._caption.text.is_empty(),"wait for action "+str(beat))
 
 
 func _journey(f: Seeds, first: bool) -> void:

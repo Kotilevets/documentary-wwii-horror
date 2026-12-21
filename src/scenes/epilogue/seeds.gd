@@ -2,6 +2,7 @@ extends "res://src/scenes/epilogue/porridge.gd"
 ## A second errand on the same walk. No extra record in the evidence or save file.
 const Farewell := preload("res://src/scenes/epilogue/farewell.gd")
 const Rain := preload("res://src/scenes/epilogue/first_rain.gd")
+const Mail := preload("res://src/scenes/epilogue/road_mail.gd")
 const Boy := preload("res://src/rendering/seed_walk.gd")
 const Bed := preload("res://src/rendering/seed_bed.gd")
 const Hands := preload("res://src/rendering/plant_hands.gd")
@@ -24,6 +25,10 @@ var send_off := false
 var goodbye: Farewell
 var night_plot := -1
 var rain: Rain
+var mail: Mail
+var letter_plot := -1
+var postscript := -1
+var next_letter := false
 var invitation: String = Farewell.copy().invite
 var tale := story()
 var part := Part.CAMP
@@ -41,8 +46,9 @@ static func story() -> Dictionary:
 
 
 func _ready() -> void:
-	if send_off or night_plot>=0:
-		var caption := Rain.copy() if night_plot>=0 else Farewell.copy()
+	if send_off or night_plot>=0 or letter_plot>=0:
+		var caption := Mail.copy() if letter_plot>=0 else (
+				Rain.copy() if night_plot>=0 else Farewell.copy())
 		words = words.duplicate()
 		words.where = caption.where
 		words.entry = caption.entry
@@ -51,16 +57,19 @@ func _ready() -> void:
 		words.where = tale.where
 		words.entry = tale.entry
 	super()
-	if send_off or night_plot>=0:
+	if send_off or night_plot>=0 or letter_plot>=0:
 		_start(Step.DONE)
 		planted = true
-		plot = maxi(0,night_plot)
+		plot = maxi(0,plot) if send_off else maxi(letter_plot,night_plot)
 		bed = Bed.new()
 		world.add_child(bed)
 		bed.position = Clearing.BEDS[plot]
 		bed.rotation.y = PI
 		bed.sample(1.,1.,1.,1.,1.,still)
-		if night_plot>=0:
+		if letter_plot>=0:
+			mail = Mail.new()
+			mail.begin(self,bed,postscript)
+		elif night_plot>=0:
 			_night()
 		else:
 			_depart()
@@ -122,7 +131,9 @@ func finish() -> void:
 
 
 func look(turn: Vector2) -> void:
-	if rain:
+	if mail:
+		mail.look(turn)
+	elif rain:
 		rain.look(turn)
 	elif part==Part.CAMP and not goodbye:
 		super(turn)
@@ -141,6 +152,9 @@ func _limit(p: Vector2) -> Vector2:
 
 func interact() -> void:
 	if ended:
+		return
+	if mail:
+		mail.interact()
 		return
 	if rain:
 		rain.interact()
@@ -175,9 +189,15 @@ func interact() -> void:
 
 
 func answer(i: int) -> void:
-	if ended or rain:
+	if ended or i not in [0,1]:
 		return
-	if goodbye:
+	if mail:
+		mail.choose(i)
+	elif rain:
+		if rain.beat==Rain.Beat.ECHO and _actions.visible:
+			next_letter = i==1
+			finish()
+	elif goodbye:
 		if goodbye.beat==Farewell.Beat.MARKER and _actions.visible:
 			if i==1:
 				_night()
@@ -266,24 +286,35 @@ func _release(leave: bool) -> void:
 	_present()
 
 
+func _follow_up(back: String, after_rain: bool) -> void:
+	_cue.hide()
+	if _actions.visible:
+		return
+	_question.text = ""
+	MenuStyle.set_text(buttons[0],back)
+	MenuStyle.set_text(buttons[1],Mail.copy().invite if after_rain else Rain.copy().invite)
+	_actions.show()
+	if _previous_mouse>=0:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	buttons[0].grab_focus()
+
+
 func advance(delta: float, movement: Vector2) -> void:
 	if ended:
 		return
+	if mail:
+		mail.advance(delta,movement)
+		return
 	if rain:
 		rain.advance(delta,movement)
+		if rain.beat==Rain.Beat.ECHO and elapsed>=ready_at:
+			_follow_up(rain.text.prompts[Rain.Beat.ECHO],true)
 		return
 	if goodbye:
 		goodbye.advance(delta)
 		if goodbye.beat==Farewell.Beat.MARKER and elapsed>=ready_at:
-			_cue.hide()
-			if not _actions.visible:
-				_question.text = ""
-				MenuStyle.set_text(buttons[0],goodbye.text.finish)
-				MenuStyle.set_text(buttons[1],Rain.copy().invite)
-				_actions.show()
-				if _previous_mouse>=0:
-					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-				buttons[0].grab_focus()
+			postscript = goodbye.decision
+			_follow_up(goodbye.text.finish,false)
 		return
 	if part==Part.CAMP:
 		super(delta,movement)
