@@ -1,4 +1,4 @@
-extends "res://src/scenes/epilogue/camp.gd"
+extends "res://src/scenes/epilogue/camp_choices.gd"
 ## The meal lives for one walk only. Reaching the kitchen, carrying the
 ## dish and sitting down share one viewport and one set of people.
 const Bowl := preload("res://src/rendering/porridge_bowl.gd")
@@ -18,7 +18,6 @@ var bowl := Bowl.new()
 var step := Step.FREE
 var ready_at := 0.
 var answered := -1
-var buttons: Array[Button] = []
 var _question: Label
 var _cast: Array = meal.lines
 var _line_base := 100
@@ -59,19 +58,7 @@ func _menu() -> void:
 	_question.size.x = 1600
 	_question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_question.text = meal.lines[10].text
-	for i in 2:
-		var b := MenuStyle.button(meal.answers[i],34)
-		b.size = Vector2(740,63)
-		b.position = Vector2(590,854+i*71)
-		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_color_override("font_color",Color("eee3cf"))
-		b.add_theme_color_override("font_focus_color",Color("ffda9d"))
-		b.add_theme_color_override("font_hover_color",Color("ffda9d"))
-		b.add_theme_color_override("font_outline_color",Color("181410"))
-		b.add_theme_constant_override("outline_size",6)
-		b.pressed.connect(answer.bind(i))
-		_actions.add_child(b)
-		buttons.append(b)
+	_offer_pair(meal.answers[0],meal.answers[1])
 
 
 func answer(i: int) -> void:
@@ -82,26 +69,6 @@ func answer(i: int) -> void:
 	if _previous_mouse>=0:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_start(Step.SHARE if i==0 else Step.SILENCE)
-
-
-func _input(event: InputEvent) -> void:
-	if ended or not is_visible_in_tree():
-		return
-	if _actions.visible:
-		if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_right") or (
-				event.is_action_pressed("ui_up") or event.is_action_pressed("ui_left")):
-			buttons[1 if buttons[0].has_focus() else 0].grab_focus()
-		elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
-			answer(1 if buttons[1].has_focus() else 0)
-		elif event is InputEventMouse:
-			# Godot routes the pointer to the actual hovered answer.
-			return
-		else:
-			super(event)
-			return
-		get_viewport().set_input_as_handled()
-		return
-	super(event)
 
 
 func look(turn: Vector2) -> void:

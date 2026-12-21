@@ -86,3 +86,36 @@ static func _field() -> AudioStreamWAV:
 	clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	clip.loop_end = n
 	return clip
+
+
+func snap(first: bool) -> void:
+	var p := audio.foley
+	p.stream = _pluck()
+	p.pitch_scale = .98 if first else 1.12
+	p.volume_db = -6.5
+	p.play()
+	audio.caption = "snap"
+	audio.left = .86
+
+
+# Brief high crack against the slower rustle of the spur springing back.
+static func _pluck() -> AudioStreamWAV:
+	const RATE := 22050
+	var data := PackedByteArray()
+	data.resize(2*int(.67*RATE))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 611
+	var low := .0
+	for i in data.size()/2:
+		var sec := float(i)/RATE
+		var noise := rng.randf_range(-1.,1.)
+		low = lerpf(low,noise,.39)
+		var rub := .19*exp(-7.*sec)*sin(77.*sec)*sin(39.*sec)
+		var bite := exp(-90.*sec)+.73*exp(-146.*absf(sec-.041))
+		var sound := low*rub+(.37*noise+.23*sin(3814.*sec)+.24*sin(7776.*sec))*bite
+		data.encode_s16(i*2,roundi(clampf(sound,-1.,1.)*32767.))
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = RATE
+	clip.data = data
+	return clip

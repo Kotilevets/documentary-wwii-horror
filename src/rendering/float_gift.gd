@@ -11,16 +11,20 @@ const SEAM := Color("594a35")
 const STRAP := Color("5b3920")
 const THREAD := Color("d3c09d")
 const RING := Color("bc8f55")
-var satchel := Bag.new()
-var pocket := Node3D.new()
-var quill := MeshInstance3D.new()
-var arm := Node3D.new()
+var satchel: Bag
+var pocket: Node3D
+var quill: MeshInstance3D
+var arm: Node3D
 var hand := Hand.new()
 var _st := SurfaceTool.new()
 var _count := 0
 
 
 func _ready() -> void:
+	satchel = Bag.new()
+	pocket = Node3D.new()
+	quill = MeshInstance3D.new()
+	arm = Node3D.new()
 	add_child(pocket)
 	pocket.position = HOME
 	add_child(satchel)

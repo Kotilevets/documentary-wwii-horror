@@ -92,9 +92,12 @@ void fragment() {
 }"""
 
 const LOW_APPLE := Vector3(.65,1.76,-1.27)
+const SECOND_APPLE := Vector3(.427,1.874,-1.164)
 var fruit := Node3D.new()
+var second := Node3D.new()
 var trunk := Vector3(-.057,1.1,.041)
 var _rng := RandomNumberGenerator.new()
+var _wood_skin := ShaderMaterial.new()
 var _bark := SurfaceTool.new()
 var _vertex := 0
 var _foliage := ShaderMaterial.new()
@@ -107,7 +110,7 @@ var _rich := true
 func build(quality: int) -> void:
 	_rng.seed = 604795
 	_rich = quality>0
-	var wood := ShaderMaterial.new()
+	var wood := _wood_skin
 	wood.shader = Shader.new()
 	wood.shader.code = WOOD
 	wood.set_shader_parameter("bark",BARK)
@@ -353,7 +356,7 @@ func _near_branch() -> void:
 	_wood([hook,Vector3(.501,2.063,-1.149),left],[.008,.005,.0027],6)
 	_wood([hook,Vector3(.809,2.001,-1.16),right],[.008,.005,.0028],6)
 	_pome(spur,LOW_APPLE,.054,-.136,true)
-	_pome(left,Vector3(.427,1.874,-1.164),.045,.227)
+	_pome(left,SECOND_APPLE,.045,.227,true)
 	_pome(right,Vector3(.875,1.836,-1.212),.047,-.169)
 	for p: Vector3 in [elbow,hook,left,right]:
 		for i in 10:
@@ -369,37 +372,54 @@ func _near_branch() -> void:
 
 
 func _pome(branch: Vector3, center: Vector3, r: float, lean: float, feature := false) -> void:
-	var rot := Basis(Vector3.BACK,lean)*Basis(Vector3.UP,.23 if feature else _r(-PI,PI))
+	var rot := Basis(Vector3.BACK,lean)*Basis(Vector3.UP,.23 if center==LOW_APPLE else _r(-PI,PI))
 	var pose := Transform3D(rot.scaled(Vector3.ONE*r),center)
 	var stem := pose*Vector3(.068,1.39,.022)
 	_wood([branch,branch.lerp(stem,.53)+Vector3(.007,.001,-.003),stem],
 			[.0034,.0024,.0019],6 if feature else 4)
-	_stem(pose,feature)
-	if feature:
-		fruit.name = "LowApple"
-		fruit.transform = Transform3D(rot,center)
-		add_child(fruit)
-		var skin := MeshInstance3D.new()
-		skin.name = "Blush"
-		skin.mesh = _apple_mesh(52,36)
-		skin.scale = Vector3.ONE*r
-		fruit.add_child(skin)
+	if not feature:
+		_stem(pose,false)
+		_apples.append(pose)
+		return
+	var apple := fruit if center==LOW_APPLE else second
+	apple.name = "LowApple" if apple==fruit else "SecondApple"
+	apple.transform = Transform3D(rot,center)
+	add_child(apple)
+	var skin := MeshInstance3D.new()
+	skin.name = "Blush"
+	skin.mesh = _apple_mesh(52,36)
+	skin.scale = Vector3.ONE*r
+	apple.add_child(skin)
+	if apple==fruit:
 		var glint := OmniLight3D.new()
 		glint.name = "FilteredSun"
-		glint.position = Vector3(.36,.33,-.39)
+		glint.position = center+rot*Vector3(.36,.33,-.39)
 		glint.omni_range = 1.18
 		glint.light_color = Color("fff0cd")
 		glint.light_energy = .68
 		glint.omni_attenuation = 1.32
 		glint.light_specular = 1.2
-		fruit.add_child(glint)
-		var thorn := pose*Vector3(0,-.726,0)
-		for j in 5:
-			var out := rot*_dir(TAU*j/5.)
-			_wood([thorn,thorn+out*.005-Vector3.UP*.008,thorn+out*.012-Vector3.UP*.01],
-					[.003,.002,.00029],4)
-	else:
-		_apples.append(pose)
+		add_child(glint)
+	# Keep the stem and the dried sepals on the moving fruit. Leave the
+	# upper part of the spur and the patch of sunlight on the branch.
+	var saved := _bark
+	var start := _vertex
+	_bark = SurfaceTool.new()
+	_vertex = 0
+	_bark.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_bark.set_material(_wood_skin)
+	_stem(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*r),Vector3.ZERO),true)
+	var thorn := Vector3.DOWN*r*.726
+	for j in 5:
+		var out := _dir(TAU*j/5.)
+		_wood([thorn,thorn+out*.005-Vector3.UP*.008,thorn+out*.012-Vector3.UP*.01],
+				[.003,.002,.00029],4)
+	var stem_mesh := MeshInstance3D.new()
+	stem_mesh.name = "Stem"
+	stem_mesh.mesh = _bark.commit()
+	apple.add_child(stem_mesh)
+	_bark = saved
+	_vertex = start
 
 
 func _stem(pose: Transform3D, feature: bool) -> void:

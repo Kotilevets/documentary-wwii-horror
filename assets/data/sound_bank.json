@@ -2415,5 +2415,25 @@
     "max_distance": 8,
     "fixed_pitch": true,
     "source_hint": "Спустя годы. Взрослый Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "apples_01": {
+    "files": [
+      "res://assets/audio/sfx/apples_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Два яблока. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "apples_02": {
+    "files": [
+      "res://assets/audio/sfx/apples_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Два яблока. Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
   }
 }

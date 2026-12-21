@@ -70,7 +70,7 @@ func _play(walk: bool) -> void:
 		if not proof:
 			await get_tree().process_frame
 	print("WALK END " if walk else "TAKE END ",Engine.get_process_frames()-1)
-	_check(f.part==Y.END and f._cue.visible,"finish under the tree")
+	_check(f.part==Y.END and f._actions.visible and f.buttons[0].has_focus(),"finish under the tree")
 	_check(f.sound.played==[601,602,603,605,604],"four lines and the boy's question")
 	_check(f.plot==int(walk) and f.progress==Years.LENGTH,"return to the right spot")
 	_check(f.manual==false and not f.page.visible,"picture lowered")
@@ -81,7 +81,8 @@ func _play(walk: bool) -> void:
 
 func _continue_walk(f: Years) -> void:
 	_move(f,maxf(.0,f.ready_at-f.elapsed)+.17)
-	_check(f._cue.visible and f._cue.text==f.words.prompts[f.part],"prompt "+str(f.part))
+	var waiting: bool = f._actions.visible if f.part==Y.END else f._cue.visible and f._cue.text==f.words.prompts[f.part]
+	_check(waiting,"prompt "+str(f.part))
 	_action(f)
 
 

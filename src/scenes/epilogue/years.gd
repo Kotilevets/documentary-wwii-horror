@@ -1,4 +1,4 @@
-extends "res://src/scenes/epilogue/camp.gd"
+extends "res://src/scenes/epilogue/camp_choices.gd"
 ## An optional return to the clearing. Neither the archive nor the current
 ## campaign owns this walk. Only the location of the apple pip is passed in.
 const Former := preload("res://src/rendering/old_camp.gd")
@@ -20,6 +20,7 @@ const CUES := {
 }
 const LENGTH := 10.5
 const OFFSET := Vector3(.0,-.004,-.485)
+var next_apples := false
 var part := Part.RETURN
 var plot := 0
 var postscript := -1
@@ -61,6 +62,7 @@ func _ready() -> void:
 	world.camera.add_child(page)
 	page.prepare(postscript)
 	field.begin(sound)
+	_offer_pair(words.prompts[Part.END],words.later)
 	_next_part(Part.RETURN)
 	advance(.0,Vector2.ZERO)
 
@@ -85,6 +87,12 @@ func _next_part(to: Part) -> void:
 		_stride = .0
 
 
+func answer(index: int) -> void:
+	if not ended and _actions.visible:
+		next_apples = index==1
+		finish()
+
+
 func interact() -> void:
 	if ended:
 		return
@@ -102,7 +110,7 @@ func interact() -> void:
 
 
 func look(turn: Vector2) -> void:
-	if turn.is_zero_approx() or ended:
+	if turn.is_zero_approx() or ended or _actions.visible:
 		return
 	if part==Part.BOTH:
 		_shift = (_shift+turn*Vector2(.22,-.18)).clamp(Vector2(-.041,-.089),Vector2(.29,.041))
@@ -194,6 +202,13 @@ func _present() -> void:
 			_role.text = words.look
 		elif part==Part.BOTH:
 			_role.text = words.compare
+	if part==Part.END and _cue.visible:
+		_cue.hide()
+		if not _actions.visible:
+			_actions.show()
+			if _previous_mouse>=0:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			buttons[0].grab_focus()
 	if _noise.visible:
 		_noise.text = words.get(sound.caption,words.breeze) if sound.left>0. else words.breeze
 	page.visible = part>=Part.POCKET and (part!=Part.END or elapsed<2.62)
