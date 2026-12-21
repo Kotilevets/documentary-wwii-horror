@@ -32,6 +32,7 @@ var postscript := -1
 var next_letter := false
 var write_reply := false
 var next_reply := false
+var next_years := false
 var reply: Reply
 var invitation: String = Farewell.copy().invite
 var tale := story()
@@ -213,7 +214,11 @@ func answer(i: int) -> void:
 	if ended or i not in [0,1]:
 		return
 	if reply:
-		reply.choose(i)
+		if reply.part==Reply.Part.GIVE and _actions.visible:
+			next_years = i==1
+			finish()
+		else:
+			reply.choose(i)
 	elif mail:
 		if mail.beat==Mail.Beat.BUD and _actions.visible:
 			next_reply = i==1
@@ -313,13 +318,14 @@ func _release(leave: bool) -> void:
 	_present()
 
 
-func _follow_up(back: String) -> void:
+func _follow_up(back: String, invite := "") -> void:
 	_cue.hide()
 	if _actions.visible:
 		return
 	_question.text = ""
 	MenuStyle.set_text(buttons[0],back)
-	var invite: String = Reply.story().invite if mail else (Mail.copy().invite if rain else Rain.copy().invite)
+	if invite.is_empty():
+		invite = Reply.story().invite if mail else (Mail.copy().invite if rain else Rain.copy().invite)
 	MenuStyle.set_text(buttons[1],invite)
 	_actions.show()
 	if _previous_mouse>=0:
@@ -332,6 +338,8 @@ func advance(delta: float, movement: Vector2) -> void:
 		return
 	if reply:
 		reply.advance(delta,movement)
+		if reply.part==Reply.Part.GIVE and elapsed>=ready_at:
+			_follow_up(reply.info.prompts[Reply.Part.GIVE],reply.info.later)
 		return
 	if mail:
 		mail.advance(delta,movement)

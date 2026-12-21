@@ -7,13 +7,15 @@ const Props := preload("res://src/rendering/study_props.gd")
 const BEDS := [Vector3(2.07,0.,4.22),Vector3(-2.87,0.,4.11)]
 const FAMILY := Vector3(0,0,-5.15)
 var camera := Camera3D.new()
-var family := Family.new()
-var stations := Stations.new()
+var family: Family
+var stations: Stations
 var _grade: ShaderMaterial
 var _cloth: ShaderMaterial
 
 
 func assemble(screen: SubViewportContainer, still: bool, quality: int) -> void:
+	family = Family.new()
+	stations = Stations.new()
 	_rng.seed = 53187
 	_still = still
 	_rich = quality>0

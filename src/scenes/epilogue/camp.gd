@@ -12,7 +12,7 @@ const ROUTES := [[1,2,3,4,5,6,7,17],[8,9,10],[11,12,13],[14,15,16]]
 const ENTRY := Vector2(0.,3.92)
 const EYE := 1.405
 var observations: Array = []
-var world := Clearing.new()
+var world: Clearing
 var sound := Sounds.new()
 var walking := Vector2(0,5.61)
 var yaw := 0.
@@ -40,6 +40,8 @@ var _previous_mouse := -1
 
 
 func _ready() -> void:
+	if not world:
+		world = Clearing.new()
 	var screen := _screen(world)
 	world.assemble(screen,still,GameState.graphics_quality())
 	add_child(sound)

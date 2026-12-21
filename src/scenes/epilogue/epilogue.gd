@@ -10,6 +10,7 @@ const Report := preload("res://src/scenes/epilogue/report.gd")
 const Ferry := preload("res://src/scenes/epilogue/ferry.gd")
 const Fishing := preload("res://src/scenes/epilogue/fishing.gd")
 const Camp := preload("res://src/scenes/epilogue/seeds.gd")
+const Years := preload("res://src/scenes/epilogue/years.gd")
 const CAMP_COPY := "res://assets/data/camp.json"
 const Courier := preload("res://src/scenes/epilogue/courier.gd")
 const COURIER_COPY := "res://assets/data/courier.json"
@@ -58,6 +59,8 @@ var _rain_button: Button
 var _last_plot := 0
 var _letter_button: Button
 var _reply_button: Button
+var _years_button: Button
+var _years: Years
 var _last_postscript := -1
 var _reading_controls: Control
 var _camp_text: Dictionary = {}
@@ -107,13 +110,13 @@ func _ready() -> void:
 
 
 func _occupied() -> bool:
-	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null
+	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null
 
 
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -306,12 +309,33 @@ func _camp_closed() -> void:
 		_last_postscript = _camp.postscript
 	var more := _camp.next_letter
 	var write := _camp.next_reply
+	var later := _camp.next_years
 	_camp.queue_free()
 	_camp = null
-	if more or write:
+	if later:
+		_open_years()
+	elif more or write:
 		_open_letter(write)
 	else:
 		_resume_reading(true)
+
+
+func _open_years() -> void:
+	if _occupied() or not _has_camp():
+		return
+	if _page>=0:
+		_page_visible(false)
+	_years = Years.new()
+	_years.plot = _last_plot
+	_years.postscript = _last_postscript
+	_years.closed.connect(_years_closed)
+	add_child(_years)
+
+
+func _years_closed() -> void:
+	_years.queue_free()
+	_years = null
+	_resume_reading(true)
 
 
 func _resume_reading(told: bool) -> void:
@@ -452,6 +476,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_camp(false,false,true)
 			elif _rain_button != null and _rain_button.has_focus():
 				_open_camp(false,false,false,true)
+			elif _years_button != null and _years_button.has_focus():
+				_open_years()
 			elif _reply_button != null and _reply_button.has_focus():
 				_open_letter(true)
 			elif _letter_button != null and _letter_button.has_focus():
@@ -509,7 +535,7 @@ func _build_advance() -> void:
 	_reading_controls.size = Vector2(1920,1080)
 	_reading_controls.position = (size-_reading_controls.size)*.5
 	_advance = MenuStyle.button("", 27)
-	_advance.position = Vector2(700, 463)
+	_advance.position = Vector2(700, 515)
 	_advance.pressed.connect(_next_page)
 	_advance.hide()
 	_reading_controls.add_child(_advance)
@@ -532,11 +558,18 @@ func _build_advance() -> void:
 			_rain_button = _entry(Camp.Rain.copy().entry,_open_camp.bind(false,false,false,true))
 			_letter_button = _entry(Camp.Mail.copy().entry,_open_letter)
 			_reply_button = _entry(Camp.Reply.story().entry,_open_letter.bind(true))
+			_years_button = _entry(Years.story().entry,_open_years)
+	# Keep the final entry above the bottom margin even if all chapters
+	# are available. Shorter lists stay closer to the centre.
+	var entries := _reading_controls.get_child_count()-1
+	var top := mini(515,1015-46*entries)
+	for i in entries+1:
+		var control := _reading_controls.get_child(i) as Button
+		control.position = Vector2(700,top+46*i)
 
 
 func _entry(title: String, open: Callable) -> Button:
 	var button := MenuStyle.button(title,27)
-	button.position = _advance.position+Vector2.DOWN*(46*_reading_controls.get_child_count())
 	button.pressed.connect(open)
 	button.hide()
 	_reading_controls.add_child(button)
@@ -599,7 +632,7 @@ func _set_line(text: String, index: int) -> void:
 	if index == 0 and text.count("\n") >= 3:
 		half_width = 786.0
 	# The reader lists the optional memories below the first passage.
-	var shift := -196 if _page>=0 and _reading_controls!=null else 0
+	var shift := int(_advance.position.y)-659 if _page>=0 and _reading_controls!=null else 0
 	_line.offset_top = -100+shift
 	_line.offset_bottom = 100+shift
 	_line.offset_left = -half_width

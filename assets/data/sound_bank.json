@@ -2375,5 +2375,45 @@
     "volume_db": -12.0,
     "max_distance": 0.0,
     "source_hint": "Sonniss GDC bundle / Freesound: ветер над полем ночью, без птиц и транспорта, ASSETS_AND_REFS № 32–33"
+  },
+  "years_01": {
+    "files": [
+      "res://assets/audio/sfx/years_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Спустя годы. Взрослый Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "years_02": {
+    "files": [
+      "res://assets/audio/sfx/years_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Спустя годы. Взрослый Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "years_03": {
+    "files": [
+      "res://assets/audio/sfx/years_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Спустя годы. Взрослый Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "years_04": {
+    "files": [
+      "res://assets/audio/sfx/years_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Спустя годы. Взрослый Николай. Локальный синтез речи, см. ASSETS_AND_REFS."
   }
 }

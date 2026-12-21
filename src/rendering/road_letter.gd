@@ -16,6 +16,7 @@ uniform float time_air;
 uniform float unfolded;
 uniform float addressed;
 uniform float flatness;
+uniform bool weathered = false;
 uniform vec3 margin;
 uniform vec3 pencil;
 vec2 hinge(vec2 q,vec2 turn,float r) {
@@ -95,6 +96,21 @@ void fragment() {
 	}
 	sheet*=1.-worn+.057*age+.061*fibre+.044*dust-.15*ridge+.07*shine;
 	sheet*=1.-.25*ink(d,.00033);
+	if (weathered) {
+		// Faded dye, oxidised edges and two old rain marks. Wear follows
+		// the paper UV on both faces throughout the two folds.
+		vec2 a=(p-vec2(.238,.168))*vec2(1.1,.84);
+		float spot=length(a)+.0018*dust+.00054*fibre;
+		float fade=1.-smoothstep(.0,.066,d-.011*dust);
+		float stain=(1.-smoothstep(.018,.021,spot))*.11+ink(spot-.019,.00047)*.12;
+		stain+=.105*(1.-smoothstep(.005,.006,length(a-vec2(-.023,.013))+.0007*dust));
+		float stress=ink(crease.x+.00066*fibre,.00052)+ink(crease.y+.0006*fibre,.00047);
+		sheet=mix(sheet,stock,.05+.19*stress);
+		sheet*=vec3(.98,.827,.586)-vec3(.12,.21,.22)*fade-stain;
+		sheet*=1.+.135*fibre+.11*dust+.10*age;
+		float nick=.0013*(.54+fibre)*pow(abs(dust)*2.,2.);
+		if (d<nick || edge.x+edge.y<.005+.0028*dust) discard;
+	}
 	ALBEDO=sheet*.86;
 	EMISSION=sheet*.135;
 	SPECULAR=.136;
