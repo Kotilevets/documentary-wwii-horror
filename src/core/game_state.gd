@@ -13,6 +13,10 @@ signal settings_changed
 
 const FrameStats := preload("res://src/core/frame_stats.gd")
 const SAVE_PATH := "user://progress.json"
+## The actual exposure stays beside the profile. A new playthrough, a settings
+## change or recovery of an older checkpoint never rewrites the photograph.
+const PRINT_SIZE := Vector2i(1200, 800)
+const PRINT_SUFFIX := ".first.png"
 ## The format of progress.json (its "version"; migrate()). 0 - the files before
 ## 27.11.2026, without the key. 2 - a mid-act checkpoint (`run`) and the
 ## checks that a bad value cannot change the type of a field (sanitize()).
@@ -74,6 +78,8 @@ var archive_by_date := false
 var archive_tab := 0
 var _reunion_photo := false
 var _reunion_meadow := false
+var _first_print: Image
+var _first_print_profile := ""
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 ## The mid-act checkpoint on disk (scene, schema, checkpoint, story, echo).
 ## Empty: «Продолжить» starts the act from its beginning.
@@ -450,6 +456,74 @@ func reunion_in_meadow() -> bool:
 	return _reunion_meadow
 
 
+func has_first_print() -> bool:
+	return _first_print != null and _first_print_profile == save_path
+
+
+func first_print() -> Image:
+	return _first_print.duplicate() if has_first_print() else null
+
+
+func has_family_album() -> bool:
+	return has_reunion_photo() or has_first_print()
+
+
+## Only the explicit replacement action in the viewfinder passes replace=true.
+## Do not publish a result to the album until the complete file is in place.
+func keep_first_print(image: Image, replace := false) -> bool:
+	if _real_file_kept() or _no_save != "" or image == null or image.is_empty() or image.get_size() != PRINT_SIZE \
+			or image.get_format() not in [Image.FORMAT_RGB8, Image.FORMAT_RGBA8]:
+		return false
+	var path := save_path + PRINT_SUFFIX
+	var previous := _read_print(path)
+	if not replace and (has_first_print() or previous != null or _read_print(path + ".bak") != null):
+		return false
+	var bytes := image.save_png_to_buffer()
+	if bytes.is_empty():
+		return false
+	var tmp := path + ".tmp"
+	var file := FileAccess.open(tmp, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_buffer(bytes)
+	file.close()
+	if FileAccess.get_file_as_bytes(tmp) != bytes:
+		DirAccess.remove_absolute(tmp)
+		return false
+	# Never rotate a damaged image over the last good one.
+	if previous != null and DirAccess.rename_absolute(path, path + ".bak") != OK:
+		DirAccess.remove_absolute(tmp)
+		return false
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		if previous != null:
+			DirAccess.rename_absolute(path + ".bak", path)
+		DirAccess.remove_absolute(tmp)
+		return false
+	_first_print = image.duplicate()
+	_first_print_profile = save_path
+	return true
+
+
+static func _read_print(path: String) -> Image:
+	# Reject a truncated or oversized PNG before asking the codec for memory.
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() < 57 or file.get_length() > PRINT_SIZE.x * PRINT_SIZE.y * 5:
+		return null
+	file.big_endian = true
+	if file.get_buffer(16).hex_encode() != "89504e470d0a1a0a0000000d49484452" \
+			or file.get_32() != PRINT_SIZE.x or file.get_32() != PRINT_SIZE.y \
+			or file.get_8() != 8 or file.get_8() not in [2, 6]:
+		return null
+	file.seek_end(-12)
+	if file.get_buffer(12).hex_encode() != "0000000049454e44ae426082":
+		return null
+	file.seek(0)
+	var image := Image.new()
+	if image.load_png_from_buffer(file.get_buffer(file.get_length())) != OK:
+		return null
+	return image if image.get_size() == PRINT_SIZE else null
+
+
 func apply_settings() -> void:
 	var keys = settings.get("keys", {})
 	Controls.apply_keys(keys if typeof(keys) == TYPE_DICTIONARY else {})
@@ -672,6 +746,11 @@ func load_progress() -> void:
 	loaded_from = ""
 	_no_save = ""
 	_write_failed = false
+	if not _real_file_kept():
+		_first_print_profile = save_path
+		_first_print = _read_print(save_path + PRINT_SUFFIX)
+		if _first_print == null:
+			_first_print = _read_print(save_path + PRINT_SUFFIX + ".bak")
 	var from := save_path
 	var d = read_progress(save_path)
 	if d == null and FileAccess.file_exists(save_path) and not _real_file_kept():
@@ -745,6 +824,8 @@ func reset() -> void:
 	archive_tab = 0
 	_reunion_photo = false
 	_reunion_meadow = false
+	_first_print = null
+	_first_print_profile = ""
 	settings = DEFAULT_SETTINGS.duplicate(true)
 	run = {}
 	_other_runs.clear()

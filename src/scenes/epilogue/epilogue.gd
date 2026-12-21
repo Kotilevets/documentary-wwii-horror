@@ -11,6 +11,7 @@ const Ferry := preload("res://src/scenes/epilogue/ferry.gd")
 const Fishing := preload("res://src/scenes/epilogue/fishing.gd")
 const Camp := preload("res://src/scenes/epilogue/seeds.gd")
 const Lida := preload("res://src/scenes/epilogue/lida.gd")
+const First := preload("res://src/scenes/epilogue/first.gd")
 const Behind := preload("res://src/scenes/epilogue/behind.gd")
 const Photograph := preload("res://src/scenes/epilogue/photograph.gd")
 const Apples := preload("res://src/scenes/epilogue/apples.gd")
@@ -71,6 +72,8 @@ var _photo_button: Button
 var _photo: Photograph
 var _lida: Lida
 var _lida_button: Button
+var _first: First
+var _first_button: Button
 var _behind: Behind
 var _behind_button: Button
 var _last_postscript := -1
@@ -122,13 +125,13 @@ func _ready() -> void:
 
 
 func _occupied() -> bool:
-	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null or _behind != null or _lida != null
+	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null or _behind != null or _lida != null or _first != null
 
 
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button, _behind_button, _lida_button]:
+	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button, _behind_button, _lida_button, _first_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -436,8 +439,32 @@ func _open_lida(from_photo := false) -> void:
 
 func _lida_closed() -> void:
 	var pose := _lida.resume_pose
+	var more := _lida.next_first
 	_lida.queue_free()
 	_lida = null
+	if more:
+		_open_first(pose)
+	elif pose:
+		_open_photo(true)
+	else:
+		_resume_reading(true)
+
+
+func _open_first(from_photo := false) -> void:
+	if _occupied() or not _has_camp():
+		return
+	if _page>=0:
+		_page_visible(false)
+	_first = First.new()
+	_first.from_photo = from_photo
+	_first.closed.connect(_first_closed)
+	add_child(_first)
+
+
+func _first_closed() -> void:
+	var pose := _first.resume_pose
+	_first.queue_free()
+	_first = null
 	if pose:
 		_open_photo(true)
 	else:
@@ -582,6 +609,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_camp(false,false,true)
 			elif _rain_button != null and _rain_button.has_focus():
 				_open_camp(false,false,false,true)
+			elif _first_button != null and _first_button.has_focus():
+				_open_first()
 			elif _lida_button != null and _lida_button.has_focus():
 				_open_lida()
 			elif _behind_button != null and _behind_button.has_focus():
@@ -677,15 +706,20 @@ func _build_advance() -> void:
 			_photo_button = _entry(Photograph.story().entry,_open_photo)
 			_behind_button = _entry(Behind.story().entry,_open_behind)
 			_lida_button = _entry(Lida.story().entry,_open_lida)
+			_first_button = _entry(First.story().entry,_open_first)
 	# Keep the final entry above the bottom margin even if all chapters
 	# are available. Shorter lists stay closer to the centre.
 	var entries := _reading_controls.get_child_count()-1
-	var spacing := 44 if entries>=17 else 46
+	var spacing := 42 if entries>=18 else 44 if entries>=17 else 46
 	var top := mini(515,1015-spacing*entries)
 	for i in entries+1:
 		var control := _reading_controls.get_child(i) as Button
+		if entries>=18:
+			# Flat text buttons need no vertical theme padding.
+			for state in ["normal","pressed","hover","hover_pressed","disabled"]:
+				control.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		if entries>=17:
-			control.add_theme_font_size_override("font_size",25)
+			control.add_theme_font_size_override("font_size",24 if entries>=18 else 25)
 			control.reset_size()
 		control.position = Vector2(700,top+spacing*i)
 

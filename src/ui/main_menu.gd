@@ -335,7 +335,7 @@ func _column() -> VBoxContainer:
 
 func _show(panel: Control) -> void:
 	# Finishing a replay can add the first family photo without reloading the menu.
-	archive_button.disabled = GameState.archive.is_empty() and not GameState.has_reunion_photo()
+	archive_button.disabled = GameState.archive.is_empty() and not GameState.has_family_album()
 	_save_notice.text = GameState.save_warning()
 	_save_notice.visible = panel == _main and not _save_notice.text.is_empty()
 	_film.set_shader_parameter("show_still", panel == _main or panel == _acts)

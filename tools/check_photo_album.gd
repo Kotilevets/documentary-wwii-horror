@@ -52,8 +52,10 @@ func _run() -> void:
 	GameState.save_path = path
 	GameState.load_progress()
 	await _test_book()
+	await _test_first()
 	GameState.save_path = previous
-	for suffix in ["", ".bak", ".tmp"]:
+	for suffix in ["", ".bak", ".tmp", ".first.png", ".first.png.bak", ".first.png.tmp",
+			".solo", ".solo.first.png", ".solo.first.png.bak", ".solo.first.png.tmp"]:
 		if FileAccess.file_exists(path+suffix):
 			DirAccess.remove_absolute(path+suffix)
 	_guard.end("family photo")
@@ -142,3 +144,131 @@ func _test_book() -> void:
 	GameState.save()
 	GameState.load_progress()
 	check(GameState.has_reunion_photo() and GameState.archive.size()==3,"another playthrough keeps the picture")
+
+
+func _test_first() -> void:
+	var profile := GameState.save_path
+	var path := profile + GameState.PRINT_SUFFIX
+	var document := GameState.archive_bookmark
+	var before := FileAccess.get_file_as_bytes(profile)
+	check(not GameState.has_first_print() and GameState.first_print() == null, "older profiles have no player image")
+	var plate := Image.create_empty(1200, 800, false, Image.FORMAT_RGB8)
+	plate.fill(Color("41504a"))
+	plate.fill_rect(Rect2i(12, 21, 95, 120), Color("f5c032"))
+	plate.fill_rect(Rect2i(1137, 690, 47, 91), Color("975c42"))
+	var pixels := plate.get_data()
+	check(not GameState.keep_first_print(null) and not GameState.keep_first_print(Image.new()) and not GameState.keep_first_print(
+			Image.create_empty(16, 16, false, Image.FORMAT_RGB8)) and not FileAccess.file_exists(path),
+			"no miniature or missing picture is accepted")
+	check(GameState.keep_first_print(plate) and GameState.has_first_print(), "store the player's print")
+	plate.fill(Color.RED)
+	var preview := GameState.first_print()
+	if preview == null:
+		check(false, "an image was saved")
+		return
+	preview.fill(Color.BLUE)
+	check(GameState.first_print().get_data() == pixels, "previews and source images cannot alter the print")
+	check(not GameState.keep_first_print(plate) and not FileAccess.file_exists(path + ".bak"),
+			"replay never replaces without consent")
+	GameState.reset()
+	check(not GameState.has_family_album(), "clear only the in-memory album")
+	GameState.load_progress()
+	check(GameState.has_first_print() and GameState.first_print().get_data() == pixels and
+			FileAccess.get_file_as_bytes(profile) == before, "identical pixels and untouched progress after restart")
+	GameState.save_path = profile + ".solo"
+	check(not GameState.has_first_print(), "changing profiles hides the last print immediately")
+	GameState.load_progress()
+	check(not GameState.has_family_album() and GameState.keep_first_print(plate), "independent second album")
+	GameState.load_progress()
+	check(GameState.has_first_print() and not GameState.has_reunion_photo() and
+			not FileAccess.file_exists(GameState.save_path), "a print can exist before a checkpoint")
+	var menu := preload("res://src/ui/main_menu.tscn").instantiate()
+	add_child(menu)
+	var book: ArchiveUI = menu._archive
+	check(not menu.archive_button.disabled, "a single first print enables the archive")
+	menu.archive_button.pressed.emit()
+	for i in 3:
+		await get_tree().process_frame
+	check(book._photo_page.visible and book._showing_first and not book._photo_switch.visible
+			and not book._photo_keys.visible and book._photo_back.has_focus() and
+			book._print.texture.get_size() == Vector2(1200, 800) and book._journal_ids.is_empty(),
+			"single page with no unreachable photograph")
+	_joy(book, JOY_BUTTON_X)
+	check(not book._photo_page.visible and book._photo_button.has_focus(), "X returns to the empty index")
+	book.close()
+	var future := FileAccess.open(GameState.save_path, FileAccess.WRITE)
+	future.store_string(JSON.stringify({"version":GameState.FORMAT_VERSION + 1}))
+	future.close()
+	GameState.load_progress()
+	check(GameState.has_first_print() and not GameState.keep_first_print(preview, true) and
+			GameState.first_print().get_data() == plate.get_data(), "a newer profile stays read-only")
+	GameState.save_path = profile
+	GameState.load_progress()
+	check(GameState.has_first_print() and GameState.has_reunion_photo() and GameState.first_print().get_data() == pixels,
+			"both pages in the original profile")
+	menu.archive_button.pressed.emit()
+	book._jump.pressed.emit()
+	book._photo_button.pressed.emit()
+	for i in 3:
+		await get_tree().process_frame
+	check(book._showing_first and book._photo_switch.is_visible_in_tree() and book._photo_keys.visible
+			and book._photo_title.text.contains("2 / 2") and book._print.size == Vector2(792, 528)
+			and book._spread.get_global_rect().encloses(book._photo_page.get_global_rect())
+			and book._photo_button.size.x <= 632, "both 3:2 prints and their page controls fit")
+	if DisplayServer.get_name() != "headless":
+		var shown := book._print.texture.get_image()
+		if shown != null:
+			shown.clear_mipmaps()
+			shown.convert(Image.FORMAT_RGB8)
+		check(shown != null and shown.get_data() == pixels, "GPU texture matches the stored image")
+	_joy(book, JOY_BUTTON_LEFT_SHOULDER)
+	check(not book._showing_first and book._print.texture.resource_path == ArchiveUI.MEADOW, "LB opens the earlier print")
+	_joy(book, JOY_BUTTON_RIGHT_SHOULDER)
+	check(book._showing_first and book._photo_back.has_focus(), "RB restores the new image and leaves focus intact")
+	book._photo_switch.pressed.emit()
+	check(not book._showing_first and book._photo_title.text.contains("1 / 2"), "mouse opens the reunion")
+	var key := InputEventKey.new()
+	key.keycode = KEY_PAGEDOWN
+	key.pressed = true
+	book._unhandled_input(key)
+	check(book._showing_first, "Page Down opens the player picture")
+	book._order.pressed.emit()
+	check(book._photo_page.visible and book._showing_first and book._journal_ids.size() == 3,
+			"sorting the sources leaves the same picture open")
+	_joy(book, JOY_BUTTON_B)
+	check(book._tabs.get_tab_bar().has_focus() and book.current_document == document and
+			GameState.archive_bookmark == document and book._tabs.current_tab == 1 and
+			GameState.archive.size() == 3, "the reader returns to the bookmarked tab")
+	book.close()
+	menu.free()
+	plate.convert(Image.FORMAT_RGBA8)
+	check(GameState.keep_first_print(plate, true), "explicit replacement")
+	GameState.start_fresh(0)
+	GameState.save()
+	GameState.load_progress()
+	check(GameState.has_first_print() and GameState.first_print().get_data() == plate.get_data()
+			and GameState.has_reunion_photo(), "replacement survives a fresh playthrough")
+	var damaged := FileAccess.open(path, FileAccess.WRITE)
+	damaged.store_string("incomplete")
+	damaged.close()
+	GameState.load_progress()
+	check(GameState.has_first_print() and GameState.first_print().get_data() == pixels,
+			"a broken print leaves the last good exposure readable")
+	var restored := GameState.keep_first_print(plate, true)
+	var backup := GameState._read_print(path + ".bak")
+	check(restored and backup != null and backup.get_data() == pixels,
+			"repair never rotates a broken file over a valid one")
+	var replaced := GameState.keep_first_print(preview, true)
+	backup = GameState._read_print(path + ".bak")
+	check(replaced and backup != null and backup.get_data() == plate.get_data() and
+			not FileAccess.file_exists(path + ".tmp"), "multiple replacements retain the preceding print")
+	GameState.save_path = profile + "/missing"
+	GameState.load_progress()
+	check(not GameState.keep_first_print(plate) and not GameState.has_first_print(), "denied write never awards a photo")
+	GameState.save_path = profile
+	GameState.load_progress()
+	check(GameState.has_first_print() and GameState.has_reunion_photo(), "both prints remain available")
+	if DisplayServer.get_name() == "headless":
+		var until := Time.get_ticks_msec() + 220
+		while Time.get_ticks_msec() < until:
+			await get_tree().process_frame

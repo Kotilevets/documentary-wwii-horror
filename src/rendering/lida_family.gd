@@ -226,10 +226,12 @@ void fragment(){
 	var _fore := .186
 	var _seat_height := .511
 	var _waist := .631
+	var _at_table := true
 
-	func prepare(quality: int, adult: bool) -> void:
+	func prepare(quality: int, adult: bool, seated := true) -> void:
 		_fine = quality>0
 		_adult = adult
+		_at_table = seated
 		if adult:
 			_hand_size = 1.058
 			_seat_height = .433
@@ -246,8 +248,9 @@ void fragment(){
 		_head.name = "Portrait"
 		_body.name = "Cardigan" if _adult else "StripedShirt"
 		_features()
-		_chair()
-		_seated()
+		if _at_table:
+			_chair()
+			_seated()
 		if _adult:
 			_cardigan()
 		else:
@@ -522,11 +525,12 @@ void fragment(){
 		var elbow := start+axis*along+pole*sqrt(maxf(.0,_length*_length-along*along))
 		# The elbow can hang off the table, or rest on it as the arm
 		# straightens. Lift clear before passing the edge of the boards.
-		var rim := smoothstep(-.236,-.173,elbow.z+position.z)
-		var clearance := lerpf(.802,.815,rim) if _adult else lerpf(.795,.801,rim)
-		# A raised wrist clears the near edge even with a dropped elbow.
-		var lift := smoothstep(.026,.06,wrist.y-clearance)*(1.-rim)
-		elbow.y = lerpf(maxf(elbow.y,clearance),elbow.y,.55*lift)
+		if _at_table:
+			var rim := smoothstep(-.236,-.173,elbow.z+position.z)
+			var clearance := lerpf(.802,.815,rim) if _adult else lerpf(.795,.801,rim)
+			# A raised wrist clears the near edge even with a dropped elbow.
+			var lift := smoothstep(.026,.06,wrist.y-clearance)*(1.-rim)
+			elbow.y = lerpf(maxf(elbow.y,clearance),elbow.y,.55*lift)
 		_limb(_upper[i],start,elbow,_length)
 		_limb(_lower[i],elbow,wrist,_fore)
 

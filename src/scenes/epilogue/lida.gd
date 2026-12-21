@@ -1,4 +1,4 @@
-extends "res://src/scenes/epilogue/camp.gd"
+extends "res://src/scenes/epilogue/camp_choices.gd"
 ## A repair at Lida's table. Each action can be finished using interact
 ## alone. There is no timer, and no new item in the wartime inventory.
 const Home := preload("res://src/rendering/lida_home.gd")
@@ -19,6 +19,7 @@ const FOLEY := {
 var part := Beat.HOME
 var ready_at := .0
 var from_photo := false
+var next_first := false
 var resume_pose := false
 var home := Home.new()
 var pair := Pair.new()
@@ -58,6 +59,7 @@ func _ready() -> void:
 	_hint.size.x = 1780
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stage.move_child(_hint,_black.get_index())
+	_offer_pair(words.pose if from_photo else words.prompts[Beat.KEEP],words.later)
 	_enter(Beat.HOME)
 	advance(.0,Vector2.ZERO)
 
@@ -99,6 +101,12 @@ func interact() -> void:
 	_enter((part+1) as Beat)
 
 
+func answer(index: int) -> void:
+	if part==Beat.KEEP and _actions.visible and _available():
+		next_first = index==1
+		interact()
+
+
 func _select(index: int) -> void:
 	slot = posmod(index,3)
 	_aim = Vector2.ZERO
@@ -129,6 +137,7 @@ func _input(event: InputEvent) -> void:
 	var left := event.is_action_pressed("ui_left")
 	if part in [Beat.FLY,Beat.KEEP] and extra:
 		if _available():
+			_actions.hide()
 			_repeat = elapsed
 			_tick = -1
 			ready_at = elapsed+2.01
@@ -243,7 +252,12 @@ func _present() -> void:
 				Beat.GIVE:
 					_cue.text = words.watch
 				Beat.KEEP:
-					_cue.text = words.pose if from_photo else words.prompts[11]
+					_cue.hide()
+					if not _actions.visible:
+						_actions.show()
+						if _previous_mouse>=0:
+							Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+						buttons[0].grab_focus()
 					_hint.text = words.replay
 	if _noise.visible:
 		_noise.text = words.get(sound.caption,words.air) if sound.left>0. else words.air

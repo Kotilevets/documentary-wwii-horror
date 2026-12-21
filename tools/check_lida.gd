@@ -87,7 +87,7 @@ func _play(walk: bool) -> void:
 		if not proof:
 			await get_tree().process_frame
 	print("WALK END " if walk else "TAKE END ",Engine.get_process_frames()-1)
-	_check(f.part==B.KEEP and f._cue.visible and f.gift==1.,"finish in the child's hands")
+	_check(f.part==B.KEEP and f._actions.visible and f.buttons[0].has_focus() and f.gift==1.,"finish in the child's hands")
 	_check(f.sound.played==[641,642,643,644,645,646,647,648],"eight voices in order")
 	_check(f.ticks==8 and f.angle==1. and f._driven==8,"two turns")
 	_check(old==GameState.has_reunion_photo(),"no change to the album")
@@ -98,7 +98,7 @@ func _play(walk: bool) -> void:
 
 func _wait_action(f: Memory) -> void:
 	_move(f,maxf(f.ready_at-f.elapsed,.0)+.17)
-	_check(f._cue.visible and not f.line and f._available(),"prompt in step "+str(f.part))
+	_check((f._cue.visible or (f.part==B.KEEP and f._actions.visible)) and not f.line and f._available(),"prompt in step "+str(f.part))
 
 
 func _go(f: Memory) -> void:

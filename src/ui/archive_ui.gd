@@ -52,6 +52,11 @@ var _photo_page: VBoxContainer
 var _photo_button: Button
 var _photo_back: Button
 var _print: TextureRect
+var _photo_title: Label
+var _photo_caption: Label
+var _photo_keys: Label
+var _photo_switch: Button
+var _showing_first := false
 
 
 func _ready() -> void:
@@ -64,7 +69,7 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_open:
 		return
-	if GameState.has_reunion_photo() and event is InputEventJoypadButton and event.pressed \
+	if GameState.has_family_album() and event is InputEventJoypadButton and event.pressed \
 			and event.button_index == JOY_BUTTON_X:
 		_toggle_photo()
 		get_viewport().set_input_as_handled()
@@ -74,7 +79,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_return_from_photo()
 		get_viewport().set_input_as_handled()
 		return
-	if _tabs.is_visible_in_tree() and _tabs.current_tab < 2:
+	var turning_print := _photo_switch.is_visible_in_tree()
+	if turning_print or (_tabs.is_visible_in_tree() and _tabs.current_tab < 2):
 		var step := 0
 		if event.is_action_pressed("ui_page_up"):
 			step = -1
@@ -86,8 +92,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 				step = 1
 		if step != 0:
-			var page := _doc_text if _tabs.current_tab == 0 else _note_text
-			page.get_v_scroll_bar().value += step * page.size.y * 0.8
+			if turning_print:
+				_switch_photo()
+			else:
+				var page := _doc_text if _tabs.current_tab == 0 else _note_text
+				page.get_v_scroll_bar().value += step * page.size.y * 0.8
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("archive_journal") \
@@ -124,7 +133,11 @@ func open_document(document_id: String) -> void:
 
 
 func _collect() -> void:
-	(_photo_button.get_parent() as HBoxContainer).visible = GameState.has_reunion_photo()
+	(_photo_button.get_parent() as HBoxContainer).visible = GameState.has_family_album()
+	var family := "Первый снимок" if GameState.has_first_print() else "Под яблоней"
+	if GameState.has_first_print() and GameState.has_reunion_photo():
+		family = "Два снимка"
+	_photo_button.text = "Семейный альбом     ·     %s     ·     X на геймпаде" % family
 	var ids: Array[String] = []
 	for id in GameState.archive:
 		var doc := ArchiveDB.get_document(id)
@@ -207,7 +220,7 @@ func _order_changed() -> void:
 	else:
 		_preview_leaf(_journal_ids.find(id))
 	if viewing_photo:
-		_toggle_photo()
+		_open_photo(_showing_first)
 
 
 func _bookmark() -> String:
@@ -295,7 +308,7 @@ func _show_index() -> void:
 		_show()
 	if not _journal_ids.is_empty():
 		_journal.grab_focus()
-	elif GameState.has_reunion_photo():
+	elif GameState.has_family_album():
 		_toggle_photo()
 	else:
 		_close_button.grab_focus()
@@ -659,7 +672,7 @@ func _build_index() -> void:
 	_rule(left)
 	var family := HBoxContainer.new()
 	left.add_child(family)
-	_photo_button = _button(family, "Семейный альбом     ·     Под яблоней     ·     X на геймпаде", _toggle_photo)
+	_photo_button = _button(family, "Семейный альбом", _toggle_photo)
 	family.hide()
 	_label(left, "Закладка запоминает лист и открытую вкладку.", 19, INK_FAINT)
 	var row := HBoxContainer.new()
@@ -670,23 +683,52 @@ func _build_index() -> void:
 ## Keep the document live underneath. Returning preserves its tab, scroll
 ## position, bookmark and chronological index without adding a source.
 func _toggle_photo() -> void:
-	if not is_open or not GameState.has_reunion_photo():
+	if not is_open or not GameState.has_family_album():
 		return
 	if _photo_page.visible:
 		_return_from_photo()
 		return
-	var source := MEADOW if GameState.reunion_in_meadow() else REUNION
-	_print.texture = load(source) as Texture2D
+	_open_photo(GameState.has_first_print())
+
+
+func _open_photo(first: bool) -> void:
+	_display_print(first)
 	_document_page.hide()
 	_ribbon.hide()
 	_photo_page.show()
 	_photo_back.grab_focus()
 
 
+func _switch_photo() -> void:
+	if _photo_switch.is_visible_in_tree():
+		_display_print(not _showing_first)
+
+
+func _display_print(first: bool) -> void:
+	_showing_first = first
+	var pair := GameState.has_first_print() and GameState.has_reunion_photo()
+	_photo_switch.visible = pair
+	_photo_keys.visible = pair
+	var number := "2 / 2" if first else "1 / 2"
+	var title := "Первый снимок" if first else "Под яблоней"
+	_photo_title.text = (number if pair else "Семейный альбом") + "     ·     " + title
+	_photo_switch.text = "Под яблоней" if first else "Первый снимок"
+	if first:
+		var exposure := GameState.first_print()
+		exposure.generate_mipmaps()
+		_print.texture = ImageTexture.create_from_image(exposure)
+		_photo_caption.text = "Внук Лиды впервые сам выбрал, что попадёт в кадр.\nНа ветку он поставил синицу Павла Ивановича."
+	else:
+		var source := MEADOW if GameState.reunion_in_meadow() else REUNION
+		_print.texture = load(source) as Texture2D
+		_photo_caption.text = "Николай с другом на месте старого лагеря.\nКогда-то они посадили здесь яблочные семечки."
+
+
 func _leave_photo() -> void:
 	if not _photo_page.visible:
 		return
 	_photo_page.hide()
+	_print.texture = null
 	_document_page.show()
 	_update_ribbon()
 
@@ -705,7 +747,11 @@ func _build_photo_page() -> void:
 	var page := _column(Vector2(789, 44), 822)
 	_photo_page = page
 	page.hide()
-	_label(page, "Семейный альбом     ·     Под яблоней", 25, MARK)
+	var heading := HBoxContainer.new()
+	page.add_child(heading)
+	_photo_title = _label(heading, "", 25, MARK)
+	_photo_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_photo_keys = _label(heading, "Листать    PgUp / PgDn    ·    LB / RB", 18, INK_FAINT)
 	_rule(page)
 	var mount := PanelContainer.new()
 	var border := StyleBoxFlat.new()
@@ -730,13 +776,14 @@ func _build_photo_page() -> void:
 			corner.polygon = PackedVector2Array([Vector2.ZERO, Vector2(-48*x, 0), Vector2(0, -48*y)])
 			corner.color = Color("514939")
 			_print.add_child(corner)
-	var caption := _label(page, "Николай с другом на месте старого лагеря.\nКогда-то они посадили здесь яблочные семечки.", 23)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_photo_caption = _label(page, "", 23)
+	_photo_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_photo_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_photo_caption.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_rule(page)
 	var actions := HBoxContainer.new()
 	page.add_child(actions)
+	_photo_switch = _button(actions, "", _switch_photo)
 	_photo_back = _button(actions, "Вернуться к записям", _return_from_photo)
 	_button(actions, "Закрыть архив", close)
 
