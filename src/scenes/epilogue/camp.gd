@@ -13,7 +13,7 @@ const ENTRY := Vector2(0.,3.92)
 const EYE := 1.405
 var observations: Array = []
 var world: Clearing
-var sound := Sounds.new()
+var sound: Sounds
 var walking := Vector2(0,5.61)
 var yaw := 0.
 var pitch := -.07
@@ -44,6 +44,8 @@ func _ready() -> void:
 		world = Clearing.new()
 	var screen := _screen(world)
 	world.assemble(screen,still,GameState.graphics_quality())
+	if not sound:
+		sound = Sounds.new()
 	add_child(sound)
 	_titles()
 	if not Player.is_scripted_run():

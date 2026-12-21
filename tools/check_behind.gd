@@ -93,7 +93,7 @@ func _play(walk: bool) -> void:
 		if not proof:
 			await get_tree().process_frame
 	print("WALK END " if walk else "TAKE END ",Engine.get_process_frames()-1)
-	_check(f.part==B.SIGNATURE and f._cue.visible,"finish at the signature")
+	_check(f.part==B.SIGNATURE and f._actions.visible and f.buttons[0].has_focus(),"finish at the signature")
 	_check(f.sound.played==[631,632,633,634,635,636,637],"seven voices in order")
 	_check(f.plot==int(walk) and old==GameState.has_reunion_photo(),"no change to the album")
 	_action(f)
@@ -103,7 +103,7 @@ func _play(walk: bool) -> void:
 
 func _next_memory(f: Memory) -> void:
 	_move(f,maxf(.0,f.ready_at-f.elapsed)+.28)
-	_check(not f.line and f._cue.visible,"visible prompt "+str(f.part))
+	_check(not f.line and (f._cue.visible or (f.part==B.SIGNATURE and f._actions.visible)),"visible prompt "+str(f.part))
 	_action(f)
 
 

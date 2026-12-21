@@ -1,4 +1,4 @@
-extends "res://src/scenes/epilogue/camp.gd"
+extends "res://src/scenes/epilogue/camp_choices.gd"
 ## Leave the choice to keep a portrait in Photograph. This memory, even
 ## when entered directly from the reader, never writes to the profile.
 const SetPiece := preload("res://src/rendering/behind_camera.gd")
@@ -18,6 +18,7 @@ const FOLEY := {
 var part := Beat.FRONT
 var plot := 0
 var ready_at := .0
+var next_lida := false
 var from_photo := false
 var resume_pose := false
 var stage := SetPiece.new()
@@ -49,6 +50,7 @@ func _ready() -> void:
 	_hint.size.x = 1780
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stage.move_child(_hint,_black.get_index())
+	_offer_pair(words.pose if from_photo else words.prompts[Beat.SIGNATURE],words.later)
 	_enter(Beat.FRONT)
 	advance(.0,Vector2.ZERO)
 
@@ -69,6 +71,14 @@ func _enter(beat: Beat) -> void:
 		_flip_at = .26
 
 
+func answer(index: int) -> void:
+	if ended or not _actions.visible:
+		return
+	next_lida = index==1
+	resume_pose = from_photo
+	finish()
+
+
 func interact() -> void:
 	if ended or elapsed<ready_at or line:
 		return
@@ -76,8 +86,7 @@ func interact() -> void:
 		_flip()
 		return
 	if part==Beat.SIGNATURE:
-		resume_pose = from_photo
-		finish()
+		answer(0)
 		return
 	_enter((part+1) as Beat)
 
@@ -207,8 +216,13 @@ func _present() -> void:
 				_role.text = words.message
 		if part==Beat.SIGNATURE:
 			_caption.text = words.message if not _cue.visible else ""
-			if from_photo:
-				_cue.text = words.pose
+			if _cue.visible:
+				_cue.hide()
+				if not _actions.visible:
+					_actions.show()
+					if _previous_mouse>=0:
+						Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+					buttons[0].grab_focus()
 		if part==Beat.WINGS:
 			_hint.text = words.flap
 			if _cue.visible:

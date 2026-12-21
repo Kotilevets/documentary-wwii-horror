@@ -2595,5 +2595,85 @@
     "max_distance": 8,
     "fixed_pitch": true,
     "source_hint": "За кадром. Друг. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "lida_01": {
+    "files": [
+      "res://assets/audio/sfx/lida_01.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Птичка Лиды. Внук. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "lida_02": {
+    "files": [
+      "res://assets/audio/sfx/lida_02.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Птичка Лиды. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "lida_03": {
+    "files": [
+      "res://assets/audio/sfx/lida_03.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Птичка Лиды. Внук. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "lida_04": {
+    "files": [
+      "res://assets/audio/sfx/lida_04.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Птичка Лиды. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "lida_05": {
+    "files": [
+      "res://assets/audio/sfx/lida_05.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Птичка Лиды. Внук. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "lida_06": {
+    "files": [
+      "res://assets/audio/sfx/lida_06.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Птичка Лиды. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "lida_07": {
+    "files": [
+      "res://assets/audio/sfx/lida_07.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Птичка Лиды. Внук. Локальный синтез речи, см. ASSETS_AND_REFS."
+  },
+  "lida_08": {
+    "files": [
+      "res://assets/audio/sfx/lida_08.ogg"
+    ],
+    "placeholder": "",
+    "volume_db": -2.5,
+    "max_distance": 8,
+    "fixed_pitch": true,
+    "source_hint": "Птичка Лиды. Лида. Локальный синтез речи, см. ASSETS_AND_REFS."
   }
 }

@@ -425,45 +425,50 @@ func _bird_toy() -> void:
 	_bench.egg(Vector3(-.188,.005,.0),Vector3(.015,.008,.012),RED)
 	_bench.end(_lever,"Lift")
 	add_child(_bird)
-	_bench.begin()
+	make_tit(_bench,_bird,_wings)
+
+
+# The camera and the wind-up toy share the same carving.
+static func make_tit(bench: Joinery, body: Node3D, wings: Array[Node3D]) -> void:
+	bench.begin()
 	var bottom := Vector3.DOWN*.039
-	_bench.tube(bottom-Vector3.UP*.04,bottom,.0056,GOLD)
-	_bench.tube(bottom-Vector3.UP*.003,bottom+Vector3.UP*.002,.024,MAPLE)
-	_bench.egg(Vector3(.003,.0,.0),Vector3(.052,.031,.029),HONEY,Vector3(.0,.0,-.17),28)
-	_bench.egg(Vector3(.007,.009,.0),Vector3(.05,.024,.027),BLUE,Vector3(.0,.0,-.17),26)
-	_bench.egg(Vector3(-.031,.02,.0),Vector3(.03,.029,.026),DARK,Vector3.ZERO,26)
-	_bench.tube(Vector3(-.057,.018,.0),Vector3(-.08,.016,.0),.0098,MAPLE,.00058)
-	_bench.tube(Vector3(-.056,.016,.0),Vector3(-.077,.011,.0),.0056,CHERRY,.0004)
+	bench.tube(bottom-Vector3.UP*.04,bottom,.0056,GOLD)
+	bench.tube(bottom-Vector3.UP*.003,bottom+Vector3.UP*.002,.024,MAPLE)
+	bench.egg(Vector3(.003,.0,.0),Vector3(.052,.031,.029),HONEY,Vector3(.0,.0,-.17),28)
+	bench.egg(Vector3(.007,.009,.0),Vector3(.05,.024,.027),BLUE,Vector3(.0,.0,-.17),26)
+	bench.egg(Vector3(-.031,.02,.0),Vector3(.03,.029,.026),DARK,Vector3.ZERO,26)
+	bench.tube(Vector3(-.057,.018,.0),Vector3(-.08,.016,.0),.0098,MAPLE,.00058)
+	bench.tube(Vector3(-.056,.016,.0),Vector3(-.077,.011,.0),.0056,CHERRY,.0004)
 	for s: float in [-1,1]:
 		var cheek := Vector3(-.036,.016,.019*s)
-		_bench.egg(cheek,Vector3(.016,.01,.0068),INLAY,Vector3(.0,.24*s,-.11))
+		bench.egg(cheek,Vector3(.016,.01,.0068),INLAY,Vector3(.0,.24*s,-.11))
 		var eye := Vector3(-.043,.026,.021*s)
-		_bench.egg(eye,Vector3.ONE*.0057,MAPLE)
-		_bench.egg(eye+Vector3(-.0006,.0001,.0011*s),Vector3.ONE*.005,BLACK)
-		_bench.egg(eye+Vector3(-.003,.002,.005*s),Vector3.ONE*.0011,INLAY)
+		bench.egg(eye,Vector3.ONE*.0057,MAPLE)
+		bench.egg(eye+Vector3(-.0006,.0001,.0011*s),Vector3.ONE*.005,BLACK)
+		bench.egg(eye+Vector3(-.003,.002,.005*s),Vector3.ONE*.0011,INLAY)
 		var ankle := Vector3(.001,-.038,.009*s)
-		_bench.tube(ankle,ankle+Vector3(-.007,.019,.0),.0025,RUSSET)
-		_bench.tube(ankle,ankle+Vector3(-.016,.0,.003*s),.0022,BRONZE,.0012)
+		bench.tube(ankle,ankle+Vector3(-.007,.019,.0),.0025,RUSSET)
+		bench.tube(ankle,ankle+Vector3(-.016,.0,.003*s),.0022,BRONZE,.0012)
 	for j in 5:
 		var y := (j-2.)*.0062
-		_bench.egg(Vector3(.059,.007,y),Vector3(.043,.0052,.006),DARK if j%2==0 else BLUE,
+		bench.egg(Vector3(.059,.007,y),Vector3(.043,.0052,.006),DARK if j%2==0 else BLUE,
 			Vector3(.0,-y*19.,.244),14)
-	_bench.end(_bird,"CarvedTit")
+	bench.end(body,"CarvedTit")
 	for s: float in [-1.,1.]:
 		var wing := Node3D.new()
-		_bird.add_child(wing)
-		_wings.append(wing)
+		body.add_child(wing)
+		wings.append(wing)
 		wing.position = Vector3(-.009,.013,.021*s)
-		_bench.begin()
-		_bench.egg(Vector3(.018,-.012,.003*s),Vector3(.031,.017,.0078),BLUE,Vector3(0,0,-.34))
+		bench.begin()
+		bench.egg(Vector3(.018,-.012,.003*s),Vector3(.031,.017,.0078),BLUE,Vector3(0,0,-.34))
 		for j in 5:
 			var a := -.25-.212*j
 			var feather := Vector3(cos(a),sin(a),.0)
 			var mid := Vector3(.011,-.008,.004*s)+feather*.025
-			_bench.egg(mid,Vector3(.032-.002*j,.0069,.0046),DARK if j%2==0 else BLUE,Vector3(.0,.0,a),16)
+			bench.egg(mid,Vector3(.032-.002*j,.0069,.0046),DARK if j%2==0 else BLUE,Vector3(.0,.0,a),16)
 			var mark := mid-feather*.006+Vector3(.0,.0,.005*s)
-			_bench.egg(mark,Vector3(.004,.003,.0015),INLAY,Vector3(.0,.0,a),12)
-		_bench.end(wing,"Wing")
+			bench.egg(mark,Vector3(.004,.003,.0015),INLAY,Vector3(.0,.0,a),12)
+		bench.end(wing,"Wing")
 
 
 # The leg rig keeps both feet planted. The wrist positions come from the
