@@ -219,6 +219,8 @@ func _enter() -> void:
 
 
 func _leave() -> void:
+	if soldier.state == Enemy.State.PATROL:
+		Sfx.play_at("izba_leave", soldier.global_position + Vector3.UP * 1.55)
 	soldier.searches_hiding_spots = false
 	_unpark_dog()
 	soldier.script_goto(_away())

@@ -24,11 +24,19 @@
     "source_hint": "Окрик на немецком, когда солдат, жандарм или часовой заметил мальчика; звучит вместе с enemy_break_run, не вместо него; записать с носителем языка, бриф — docs/ARCHITECTURE.md, «Голоса: что записать»"
   },
   "de_door": {
-    "files": [],
+    "files": ["res://assets/audio/sfx/izba_door.ogg"],
     "placeholder": "",
     "volume_db": 3.0,
     "max_distance": 35.0,
-    "source_hint": "Окрик-требование на немецком у запертой двери избы вместе со стуком (мальчика ещё не видели — не «заметил»); записать с носителем языка, бриф — docs/ARCHITECTURE.md, «Голоса: что записать»"
+    "source_hint": "Требование открыть дверь. Игровая реплика, синтез Piper de_DE-thorsten-high. Локальный дубль имеет приоритет."
+  },
+  "izba_leave": {
+    "files": ["res://assets/audio/sfx/izba_leave.ogg"],
+    "placeholder": "",
+    "fixed_pitch": true,
+    "volume_db": -5.0,
+    "max_distance": 17.0,
+    "source_hint": "Солдат зовёт собаку при первом уходе. Игровая реплика, синтез Piper de_DE-thorsten-high."
   },
   "polizei_speech": {
     "files": [],

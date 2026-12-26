@@ -527,6 +527,12 @@ static func render_document(doc: Dictionary) -> String:
 
 static func render_archive_note(doc: Dictionary) -> String:
 	var out := "[font_size=22][b]Архивная справка[/b][/font_size]\n\n"
+	# Present the scene's sources before the separate, comparable artefact.
+	for id in doc.get("related", []):
+		var context := ArchiveDB.get_document(id)
+		if context.get("scene_context", false):
+			out += "[b]%s[/b]\n%s\n\n" % [_loc(context.title, id), _summary(context)]
+			out += _render_sources(context.sources) + "\n"
 	if _verified(doc):
 		out += _source_heading(doc) + "\n"
 	out += "%s\n\n" % _summary(doc)
@@ -535,7 +541,7 @@ static func render_archive_note(doc: Dictionary) -> String:
 	out += "[b]%s[/b]\n" % heading + _render_sources(doc.get("sources", []))
 	for ref_id in doc.get("related", []):
 		var ref := ArchiveDB.get_document(ref_id)
-		if ref.is_empty():
+		if ref.is_empty() or ref.get("scene_context", false):
 			continue
 		out += "\n[b]%s[/b]\n%s\n" % [_loc(ref.get("title", {}), ref_id), _summary(ref)]
 		if _verified(ref):

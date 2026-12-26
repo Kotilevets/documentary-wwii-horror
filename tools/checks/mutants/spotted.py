@@ -55,7 +55,7 @@ MUTANTS = [
     {"name": 'A18 a placeholder for de_shout',
      "edits": [('assets/data/sound_bank.json', '"de_shout": {\n    "files": [],\n    "placeholder": "",', '"de_shout": {\n    "files": [],\n    "placeholder": "hiss",')]},
     {"name": 'A19 a placeholder for de_door',
-     "edits": [('assets/data/sound_bank.json', '"de_door": {\n    "files": [],\n    "placeholder": "",', '"de_door": {\n    "files": [],\n    "placeholder": "hiss",')]},
+     "edits": [('assets/data/sound_bank.json', '"files": ["res://assets/audio/sfx/izba_door.ogg"],\n    "placeholder": "",', '"files": [],\n    "placeholder": "hiss",')]},
     {"name": 'A20 no shout in _on_alerted',
      "edits": [('src/ai/enemy.gd', '\tSfx.play_at(_voice("shout"), global_position + Vector3.UP * 1.6)\n', '')]},
     {"name": 'A21 a run at the knock',

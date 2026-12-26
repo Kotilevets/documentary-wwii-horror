@@ -297,7 +297,8 @@ func _room() -> void:
 	_window(Vector3(-2.8, 1.5, 0), PI * 0.5, false)
 	_window_cloth(Vector3(-1.5, 1.5, -2.3), Basis.IDENTITY)
 	_window_cloth(Vector3(-2.8, 1.5, 0), Basis(Vector3.UP, PI * 0.5))
-	_toy_horse(Vector3(-2.639, 1.203, 0.14), Basis(Vector3.UP, PI * 0.42))
+	# At the left jamb, just clear of the line to the far farm.
+	_toy_horse(Vector3(-2.639, 1.203, 0.31), Basis(Vector3.UP, PI * 0.34))
 	# The floorboards stop at the edge of five courses. Close the exposed
 	# strips of soil around the lid, with the cellar sight line above them.
 	for side in [-1, 1]:
@@ -347,7 +348,7 @@ func _window_cloth(at: Vector3, turn: Basis) -> void:
 
 ## Carved pull toy. A child's possession, deliberately outside the pickup tint.
 func _toy_horse(at: Vector3, turn: Basis) -> void:
-	var wood := 0.235
+	var wood := 0.153
 	_board(at + turn.y * 0.041, Vector3(0.298, 0.022, 0.094), TIMBER, turn)
 	for side in [-1, 1]:
 		var x := 0.084 * float(side)
@@ -362,6 +363,11 @@ func _toy_horse(at: Vector3, turn: Basis) -> void:
 	_board(at + turn * Vector3(0.129, 0.27, 0), Vector3(0.111, 0.051, 0.05), wood, turn * Basis(Vector3.BACK, -0.41))
 	_board(at + turn * Vector3(0.079, 0.297, 0), Vector3(0.02, 0.04, 0.041), EDGE, turn * Basis(Vector3.BACK, 0.38))
 	_board(at + turn * Vector3(-0.134, 0.139, 0), Vector3(0.028, 0.108, 0.035), IRON, turn * Basis(Vector3.BACK, -0.48))
+	for side in [-1, 1]:
+		_board(at + turn * Vector3(0.119, 0.28, 0.026 * side), Vector3(0.011, 0.011, 0.004), IRON, turn)
+		_board(at + turn * Vector3(-0.025, 0.155, 0.034 * side), Vector3(0.108, 0.083, 0.004), TIMBER, turn)
+	_board(at + turn * Vector3(-0.025, 0.2, 0), Vector3(0.113, 0.009, 0.074), TIMBER, turn)
+	_board(at + turn * Vector3(0.152, 0.261, 0), Vector3(0.012, 0.054, 0.055), IRON, turn * Basis(Vector3.BACK, -0.41))
 
 
 func _floorboard(left: float, right: float, z: float, tone: float) -> void:

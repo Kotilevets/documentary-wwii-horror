@@ -99,6 +99,7 @@ var _other_runs: Dictionary = {}
 ## Only completed acts in this playthrough. The album can contain other lives.
 ## A checkpoint owns a copy, so resuming an old act restores its own context.
 const RETURN_SEEN := "cellar_return"
+const FIRE_SEEN := "village_fire"
 const CROSSROADS_SEEN := "road_crossroads"
 const TOY_SEEN := "road_window_toy"
 const VILLAGE_FINDS := ["act1_kommandantur_order", "act1_registration_notice"]
@@ -325,7 +326,7 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 	if not raw is Dictionary:
 		return {}
 	var documents := VILLAGE_FINDS + [ROAD_FIND]
-	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, TOY_SEEN, CROSSROADS_SEEN],
+	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, FIRE_SEEN, TOY_SEEN, CROSSROADS_SEEN],
 			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven", "Dispatch", "Waybill", "Route", "MillRadio", "Intercept"]}
 	var result := {}
 	for field in allowed:
@@ -360,6 +361,8 @@ func carry_forward(act: int, documents: Array, story: Dictionary) -> void:
 		memories.clear()
 		if story.get("saw_return", false):
 			memories.append(RETURN_SEEN)
+		if story.get("saw_fire", false):
+			memories.append(FIRE_SEEN)
 		for id in VILLAGE_FINDS:
 			if documents.has(id):
 				memories.append(id)
@@ -394,7 +397,7 @@ func resume_entrance(i: int) -> void:
 static func _clean_memories(raw: Variant, act: int) -> Array[String]:
 	var result: Array[String] = []
 	if raw is Array and act > 0:
-		for id in VILLAGE_FINDS + [RETURN_SEEN]:
+		for id in VILLAGE_FINDS + [RETURN_SEEN, FIRE_SEEN]:
 			if raw.has(id):
 				result.append(id)
 		if act == 2:
@@ -1347,7 +1350,7 @@ static func _clean_story(story: Dictionary, dropped: Array) -> Dictionary:
 	elif story.has("suspicion"):
 		dropped.append("run.story.suspicion")
 	out["scouted"] = _string_list(story.get("scouted", []), "run.story.scouted", dropped)
-	for field in ["saw_return", "saw_crossroads", "saw_toy", "revealed", "street_damage", "heard_seven",
+	for field in ["saw_return", "saw_fire", "saw_crossroads", "saw_toy", "revealed", "street_damage", "heard_seven",
 			"dispatch_delivered"]:
 		if _is_bool(story.get(field)):
 			out[field] = story[field]

@@ -23,7 +23,7 @@ func attach(field: Node3D, act: int) -> void:
 			_strip(Vector2(-36, -48), Vector2(36, -48), Vector2.UP)
 			_strip(Vector2(-33, 25), Vector2(33, 25), Vector2.DOWN)
 			for side in [-1, 1]:
-				_strip(Vector2(side * 32, -50), Vector2(side * 32, 27), Vector2(side, 0))
+				_strip(Vector2(side * 32, -50), Vector2(side * 32, 27), Vector2(side, 0), side < 0)
 		1:
 			_strip(Vector2(-14, -165), Vector2(32, -165), Vector2.UP)
 			_strip(Vector2(-14, 14), Vector2(32, 14), Vector2.DOWN)
@@ -39,7 +39,7 @@ func attach(field: Node3D, act: int) -> void:
 				_strip(Vector2(x, -137), Vector2(x, -43), Vector2(side, 0))
 
 
-func _strip(start: Vector2, end: Vector2, outward: Vector2) -> void:
+func _strip(start: Vector2, end: Vector2, outward: Vector2, west_yards := false) -> void:
 	var groups := [[], [], [], [], []]
 	var distance := start.distance_to(end)
 	var tangent := start.direction_to(end)
@@ -50,6 +50,10 @@ func _strip(start: Vector2, end: Vector2, outward: Vector2) -> void:
 			var u := (float(i) + _rng.randf()) * step
 			var offset := 1.65 + float(layer) * 5.2 + _rng.randf_range(0.0, 3.8)
 			var point := start + tangent * u + outward * offset
+			# The two western farmsteads in Act I stand beyond the playable
+			# boundary. Keep the same stand of trees but put it behind them.
+			if west_yards:
+				point.x -= 15.0 * (1.0 - smoothstep(13.0, 22.0, absf(point.y + 2.0)))
 			var origin := Vector3(point.x, -0.23, point.y)
 			var turn := Basis(Vector3.UP, _rng.randf() * TAU)
 			var w := _rng.randf_range(0.68, 1.35)

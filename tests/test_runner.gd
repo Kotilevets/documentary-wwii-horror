@@ -71,11 +71,13 @@ func _run() -> void:
 	GameState.reset()
 	GunfireAmbience.muted = true  # random distant shots would jolt panic mid-test
 	# Test actual optional recordings first. The deterministic unit scenarios
-	# below measure the baked waveform, its timing and the original silent lines.
+	# below measure baked waveforms and the unrecorded voices. The two
+	# German cues in the house have no placeholder. Keep their real takes.
 	# Flow and playthrough run unmodified with the installed sound bank.
 	await _group(_test_audio_inputs)
-	for entry in Sfx._bank.values():
-		entry["files"] = []
+	for id in Sfx._bank:
+		if id not in ["de_door", "izba_leave"]:
+			Sfx._bank[id]["files"] = []
 	Sfx._missing.clear()
 	await _group(_test_panic)
 	await _group(_test_heartbeat)
@@ -2016,10 +2018,12 @@ func _test_invasion() -> void:
 			"beats run in order", beats)
 	check(seq.beat == InvasionSequence.Beat.ESCAPE, "the sequence reaches the escape", seq.beat)
 	check(sounds.has("engine_far"), "a truck is heard far off when they come", sounds)
-	check(sounds.has("door_knock") and Sfx.missing_ids().has("de_door") and not Sfx.missing_ids().has("de_shout")
+	check(sounds.has("door_knock") and sounds.count("de_door") == 1
+			and sounds.count("izba_leave") == 1 and not sounds.has("de_shout")
+			and not Sfx.missing_ids().has("de_door") and not Sfx.missing_ids().has("de_shout")
 			and not sounds.has("enemy_break_run")
 			and not sounds.has("breath_startle") and player.startles == 0,
-			"the knock is a demand at the door, not 'I see you': no run, no start (his voice silent until recorded)",
+			"one demand at the door, no sighting, run or startle",
 			[player.startles, Sfx.missing_ids()])
 	Sfx.played.disconnect(on_sound)
 	check(safe_after_invasion, "no sepia after the flare")
@@ -3348,11 +3352,15 @@ func _test_spotted() -> void:
 	Sfx.played.connect(on_sound)
 	Stealth.noise_emitted.connect(on_noise)
 
-	# The voices: silent slots, the policeman's his own.
+	# The two new takes belong to the search of the house alone.
 	var silent := true
-	for id: String in ["de_speech", "de_shout", "de_door", "polizei_speech", "polizei_shout"]:
+	for id: String in ["de_speech", "de_shout", "polizei_speech", "polizei_shout"]:
 		silent = silent and Sfx.stream_for(id) == null
-	check(silent, "the voices stay silent until recorded: no placeholder, nothing like a voice")
+	check(silent, "unrecorded voices stay silent")
+	for id: String in ["de_door", "izba_leave"]:
+		var clip := Sfx.stream_for(id)
+		check(clip is AudioStreamOggVorbis and clip.get_length() > .5 and not Sfx.is_loop(id)
+				and Sfx._bank[id].placeholder == "", "short, non-looping German line " + id)
 	check(Sfx.bus_of("enemy_break_run") == Sfx.WORLD_BUS and Sfx.bus_of("breath_startle") == Sfx.BODY_BUS,
 			"the run is a sound of the world (muffled in hiding, behind walls); the gasp is his own body")
 	var bank = JSON.parse_string(FileAccess.get_file_as_string(Sfx.BANK_PATH))

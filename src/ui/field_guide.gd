@@ -255,6 +255,9 @@ func _village(aimed: Interactable) -> void:
 		elif aimed == story.door.latch and not story.door.is_open:
 			_say("Не открывайте дверь", "Отойдите от двери и найдите люк в полу у стола.")
 			_mark(hatch.global_position + Vector3.UP * 0.12, "Люк")
+		elif quiet and story._timer < story.prologue_time * 0.4 and not level.get("saw_fire"):
+			var sound := "Гул за окном с лошадкой" if GameState.flag("scenery") else "Гул за окном"
+			_say(sound, "Укрыться можно в подполе. Люк у стола.")
 		elif pos.distance_squared_to(hatch.global_position) < 1.4 * 1.4:
 			var look := "Правым стиком" if _pad else "Мышью"
 			_say("Люк у ваших ног", "Посмотрите вниз. %s наведите точку на люк и нажмите %s." % [look, _key("interact")])

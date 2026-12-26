@@ -17,8 +17,7 @@ extends Node
 ## OCCLUDED_BUS (low-passed, quieter) into World (docs/ARCHITECTURE.md,
 ## "Звук сквозь стены"); checked OCCLUSION_INTERVAL times a second.
 
-# Local actor recordings live outside the exported resources. Never fill
-# missing speech with another role or an invented line.
+# Local actor recordings take priority over a supplied take for the same role.
 const VOICE_IDS := ["de_door", "de_speech", "de_shout", "polizei_speech", "polizei_shout"]
 const MAX_VOICE_BYTES := 2 * 1024 * 1024
 const BANK_PATH := "res://assets/data/sound_bank.json"
@@ -320,6 +319,9 @@ func is_loop(id: String) -> bool:
 
 ## Recording if present, else placeholder, else null (and remembered as missing).
 func stream_for(id: String) -> AudioStream:
+	if _local_voices.has(id):
+		var takes: Array = _local_voices[id]
+		return takes[_rng.randi() % takes.size()] as AudioStream
 	var entry: Dictionary = _bank.get(id, {})
 	var files: Array[String] = []
 	for f in entry.get("files", []):
@@ -335,9 +337,6 @@ func stream_for(id: String) -> AudioStream:
 			var stream := _for_event(rec, is_loop(id))
 			if stream != null:
 				return stream
-	if _local_voices.has(id):
-		var takes: Array = _local_voices[id]
-		return takes[_rng.randi() % takes.size()] as AudioStream
 	_missing[id] = true
 	var kind: String = entry.get("placeholder", "")
 	if kind == "":

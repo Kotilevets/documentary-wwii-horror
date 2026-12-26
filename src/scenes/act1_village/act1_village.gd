@@ -9,6 +9,12 @@ extends LevelBase
 @onready var gunfire: GunfireAmbience = $Gunfire
 @onready var hatch: HideSpot = $IzbaA/CellarHatch
 
+@onready var _room: CSGBox3D = $IzbaA/Inner
+@onready var _west: CSGBox3D = $IzbaA/WindowW
+@onready var fire := preload("res://src/rendering/village_fire.gd").new()
+
+var saw_fire := false
+var _fire_watch := 0.0
 var saw_return := false
 var _watch_time := 0.0
 var _opening := 0.0
@@ -26,6 +32,10 @@ func _start_story(full: bool) -> void:
 	preload("res://src/rendering/patrol_brush.gd").attach(self)
 	preload("res://src/audio/patrol_boards.gd").attach(self)
 	preload("res://src/props/looking_glass.gd").hang(self)
+	fire.attach(self)
+	preload("res://src/rendering/izba_alarm.gd").new().attach(self, fire)
+	preload("res://src/audio/village_alarm.gd").new().attach(self)
+	preload("res://src/scenes/act1_village/bryansk.gd").new().attach(self, full and not again)
 	# The village uses materials set directly in the scene, unlike the road.
 	for node in find_children("*", "CSGPrimitive3D", true, false):
 		var primitive := node as CSGPrimitive3D
@@ -65,9 +75,8 @@ func _start_story(full: bool) -> void:
 		gunfire.active = true
 
 
-## Distant shots begin once the squad has gone from the izba: further down
-## the village and beyond it they are still at it. Not before - the
-## prologue is the last quiet evening.
+## Two distant bursts herald the invasion. The continuing gunfire that
+## affects panic only starts once the squad has gone.
 func _on_invasion_beat(b: InvasionSequence.Beat) -> void:
 	if b == InvasionSequence.Beat.ESCAPE:
 		gunfire.active = true
@@ -80,10 +89,12 @@ func _on_invasion_beat(b: InvasionSequence.Beat) -> void:
 func _story_state() -> Dictionary:
 	if invasion == null:
 		return {}
-	return {"beat": InvasionSequence.Beat.keys()[invasion.beat], "saw_return": saw_return}
+	return {"beat": InvasionSequence.Beat.keys()[invasion.beat], "saw_return": saw_return,
+			"saw_fire": saw_fire}
 
 
 func _apply_story_state(state: Dictionary) -> void:
+	saw_fire = state.get("saw_fire", false) == true
 	saw_return = state.get("saw_return", false) == true
 
 
@@ -91,6 +102,8 @@ func _apply_story_state(state: Dictionary) -> void:
 ## No body motion, action noise, camera steering or change in enemy sight.
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	if not saw_fire:
+		_watch_fire(delta)
 	if player.current_hide_spot != hatch or hatch.is_open:
 		_opening = 0.0
 		_watch_time = 0.0
@@ -110,6 +123,48 @@ func _physics_process(delta: float) -> void:
 	if _watch_time >= 0.45:
 		saw_return = true
 		PanicSystem.spike(0.08)
+
+
+## Only a sustained look from the room through the actual cut-out counts.
+## Neither the redirection of a cutscene nor a view from the road can add it.
+func _watch_fire(delta: float) -> void:
+	if _ending or player.is_hidden or player.is_input_locked() or player.busy() \
+			or player.archive_ui.is_open or TraumaEcho.showing_in(get_tree()) or not _sees_fire():
+		_fire_watch = 0.0
+		return
+	_fire_watch += delta
+	if _fire_watch >= 0.65:
+		saw_fire = true
+		if _resume_checkpoint():
+			_persist_run()
+
+
+func _sees_fire() -> bool:
+	if fire.intensity.x < 0.45:
+		return false
+	var view := player.camera.get_camera_transform()
+	var eye := view.origin
+	if not AABB(-_room.size * 0.5, _room.size).has_point(_room.to_local(eye)):
+		return false
+	var points := fire.fire_points()
+	for i in points.size():
+		var target := points[i]
+		if fire.intensity[i] < 0.45 or -view.basis.z.dot(eye.direction_to(target)) < cos(deg_to_rad(13.0)):
+			continue
+		var plane := _west.global_position.x
+		var pane := _west.to_local(eye.lerp(target, (plane - eye.x) / (target.x - eye.x)))
+		if absf(pane.y) > _west.size.y * 0.5 or absf(pane.z) > _west.size.z * 0.5:
+			continue
+		# The wooden horse at the left jamb and the curtains are scenery,
+		# without colliders. Exclude the part of the opening they mask.
+		var sill := _west.to_local(eye.lerp(target, (plane + 0.36 - eye.x) / (target.x - eye.x)))
+		if GameState.flag("scenery") and (absf(sill.z) > 0.36 or (sill.z > 0.15 and sill.y < 0.04)):
+			continue
+		# Include the lane and IzbaB, which can hide the nearer farmhouse.
+		var ray := PhysicsRayQueryParameters3D.create(eye, target, 1 | IzbaDoor.DOOR_LAYER)
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			return true
+	return false
 
 
 ## A projected point must be in the clear part of the central gap, not just
