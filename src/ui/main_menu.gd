@@ -229,6 +229,12 @@ func _build() -> void:
 	var acts := MenuStyle.button("Акты")
 	acts.pressed.connect(func() -> void: _show(_acts))
 	_main.add_child(acts)
+	var before := MenuStyle.button("До войны  ·  Коля")
+	before.name = "BeforeButton"
+	before.pressed.connect(func() -> void:
+		if not get_tree().paused:
+			preload("res://src/ui/before_war.gd").new().open_on(self, 0, true))
+	_main.add_child(before)
 	archive_button = MenuStyle.button("Архив свидетеля")
 	archive_button.pressed.connect(func() -> void: _archive.open_journal())
 	_main.add_child(archive_button)
@@ -236,8 +242,9 @@ func _build() -> void:
 	epilogue_button.visible = not GameState.last_epilogue.is_empty()
 	epilogue_button.pressed.connect(_read_epilogue)
 	_main.add_child(epilogue_button)
+	_main.add_theme_constant_override("separation", 6)
 	if epilogue_button.visible:
-		_main.position.y = 350
+		_main.position.y = 338
 	var settings := MenuStyle.button("Настройки")
 	settings.pressed.connect(func() -> void: _show(_settings))
 	_main.add_child(settings)

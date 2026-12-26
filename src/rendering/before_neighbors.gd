@@ -1,0 +1,379 @@
+extends Node3D
+## A boy listening from above. The stove, cauldron and men's stories are
+## from V. A. Korzanov's account of Semtsy. The men and room are imagined.
+const TIMBER := preload("res://assets/materials/wood.tres")
+const LOG := preload("res://assets/materials/log.tres")
+const CLAY := preload("res://assets/materials/stove.tres")
+const CHAR := preload("res://assets/materials/charred.tres")
+var _eye := Camera3D.new()
+var _hearth := OmniLight3D.new()
+var _men: Array[Neighbor] = []
+var _flame := ShaderMaterial.new()
+var _steam := ShaderMaterial.new()
+var _iron := StandardMaterial3D.new()
+var _coal := StandardMaterial3D.new()
+
+
+func build() -> void:
+	var world := WorldEnvironment.new()
+	var env := Environment.new()
+	world.environment = env
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("372c24")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("b4a596")
+	env.ambient_light_energy = .32
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	add_child(world)
+	add_child(_eye)
+	_eye.current = true
+	_eye.fov = 34.
+	_eye.near = .06
+	var lens := CameraAttributesPractical.new()
+	lens.dof_blur_near_enabled = true
+	lens.dof_blur_near_distance = 1.24
+	lens.dof_blur_near_transition = .55
+	lens.dof_blur_amount = .13
+	_eye.attributes = lens
+	_iron.albedo_color = Color("38312d")
+	_iron.metallic = .55
+	_iron.roughness = .49
+	_coal.albedo_color = Color("24170f")
+	_room()
+	_stove()
+	_seat(0,Vector3(-.84,0,-.18),1.16)
+	_seat(1,Vector3(.93,0,.03),-1.65)
+	_seat(2,Vector3(.26,0,1.08),-2.66)
+	add_child(_hearth)
+	_hearth.light_color = Color("ff9c54")
+	_hearth.omni_range = 3.65
+	_hearth.shadow_enabled = true
+	_hearth.light_size = .078
+	_hearth.position = Vector3(.055,.672,-.145)
+	var winter := OmniLight3D.new()
+	add_child(winter)
+	winter.position = Vector3(-1.28,1.64,-1.02)
+	winter.light_color = Color("a1d1ff")
+	winter.light_energy = 1.56
+	winter.shadow_enabled = true
+	winter.light_size = .26
+	winter.omni_range = 3.7
+	pose(0.)
+
+
+func pose(seconds: float) -> void:
+	var t := seconds
+	_eye.position = Vector3(-.26+.098*sin(.18*t),2.35+.008*sin(1.65*t),2.74-.09*sin(.21*t))
+	_eye.look_at(Vector3(-.015+.025*cos(.47*t),.96,-.065))
+	_hearth.light_energy = 1.69+.07*sin(16.*t)+.086*sin(8.7*t)+.136*cos(4.79*t)
+	_flame.set_shader_parameter("t",t)
+	_steam.set_shader_parameter("t",t)
+	for m in _men:
+		m.listen(t)
+
+
+func _put(shape: Mesh, p: Vector3, mat: Material) -> MeshInstance3D:
+	var item := MeshInstance3D.new()
+	item.mesh = shape
+	item.material_override = mat
+	add_child(item)
+	item.position = p
+	return item
+
+
+func _board(p: Vector3, size: Vector3, mat: Material = TIMBER, angle := 0.) -> MeshInstance3D:
+	var board := BoxMesh.new()
+	board.size = size
+	var item := _put(board,p,mat)
+	item.rotation.y = angle
+	return item
+
+
+func _round(p: Vector3, r: float, top: float, h: float, mat: Material) -> MeshInstance3D:
+	var shape := CylinderMesh.new()
+	shape.bottom_radius = r
+	shape.top_radius = top
+	shape.height = h
+	shape.radial_segments = 24
+	shape.rings = 1
+	return _put(shape,p,mat)
+
+
+func _seat(index: int, p: Vector3, angle: float) -> void:
+	var a := Basis(Vector3.UP,angle)
+	var span := 1.28 if index!=2 else .72
+	_board(p+Vector3.UP*.406,Vector3(span,.071,.335),TIMBER,angle)
+	_board(p+Vector3.UP*.337,Vector3(span-.09,.085,.065),TIMBER,angle)
+	for s: float in [-1,1]:
+		var shift := a*Vector3((span*.5-.119)*s,0,0)
+		_board(p+shift+Vector3.UP*.18,Vector3(.075,.38,.28),TIMBER,angle)
+		for j: float in [-1,1]:
+			_round(p+shift+a*Vector3(0,.443,j*.098),.009,.008,.003,_iron)
+	var actor := Neighbor.new()
+	add_child(actor)
+	actor.position = p
+	actor.rotation.y = angle
+	actor.dress(index)
+	_men.append(actor)
+
+
+func _room() -> void:
+	for i in 23:
+		_board(Vector3((i-11)*.19,-.026,0),Vector3(.187,.052,5.5))
+	_board(Vector3(0,1.45,-1.51),Vector3(4.7,3.,.1),LOG)
+	for j in 17:
+		var y := .086+.174*j
+		_round(Vector3(0,y,-1.5),.107,.11,4.6,LOG).rotation.z = PI/2.
+		for s: float in [-1,1]:
+			_round(Vector3(2.07*s,y,.72),.106,.108,5.,LOG).rotation.x = PI/2.
+	for x: float in [-1.87,1.8]:
+		_board(Vector3(x,1.5,-1.36),Vector3(.17,3.,.133))
+	# A cold pane with uneven rime, lit by the snow beyond the window.
+	var pane := ShaderMaterial.new()
+	pane.shader = Shader.new()
+	pane.shader.code = """
+shader_type spatial;
+render_mode unshaded;
+float noise(vec2 p){
+	vec2 i=floor(p);
+	vec2 u=smoothstep(vec2(0.),vec2(1.),fract(p));
+	vec4 k=fract(sin(dot(i,vec2(12.7,78.2))+vec4(0.,12.7,78.2,90.9))*2371.3);
+	return mix(mix(k.x,k.y,u.x),mix(k.z,k.w,u.x),u.y);
+}
+void fragment(){
+	vec2 p=UV;
+	float m=noise(p*13.)*.55+noise(p*44.)*.24+noise(p*112.)*.14+noise(p*290.)*.10;
+	vec2 d=abs(p-.5)*2.;
+	float edge=smoothstep(.71,1.13,max(d.x,d.y)+.72*(m-.5));
+	vec2 v=p+vec2(.02*m+.08*p.y,0.);
+	float trees=.32*noise(v*vec2(17.,1.))+.18*noise(v*vec2(45.,3.));
+	ALBEDO=mix(vec3(.26,.55,.78)*(.76+m*.14-trees),vec3(.88,1.,1.12),edge*m);
+}"""
+	var w := Vector3(-1.07,1.446,-1.36)
+	_board(w,Vector3(1.,1.12,.025),pane)
+	for i in 3:
+		var width := .094 if i!=1 else .043
+		_board(w+Vector3((i-1)*.477,0,.06),Vector3(width,1.22,.11))
+		_board(w+Vector3(0,(i-1)*.547,.067),Vector3(1.08,width,.103))
+	_board(w+Vector3(0,-.598,.103),Vector3(1.24,.058,.24))
+	for j in 6:
+		var p := Vector3(1.+.118*j,.066,-1.022+.02*sin(j))
+		for k in range(5-j):
+			var q := p+Vector3(k*.058,k*.107,0)
+			_round(q,.063,.064,.48,CHAR).rotation.x = PI/2.
+			_round(q+Vector3.BACK*.241,.059,.058,.009,TIMBER).rotation.x = PI/2.
+	_board(Vector3(1.58,.81,-1.),Vector3(.043,1.63,.045)).rotation.z = -.16
+	_utensils()
+	# A little of the loft on this side of the lens.
+	var loft := TIMBER.duplicate() as StandardMaterial3D
+	loft.albedo_color = Color("695749")
+	_board(Vector3(-.05,1.827,2.185),Vector3(2.,.09,.154),loft,.037)
+	_board(Vector3(-.76,2.26,1.88),Vector3(.13,1.21,.17),TIMBER).rotation.z = .043
+
+
+func _utensils() -> void:
+	# A ladle and a long-handled wooden scoop on pegs above the firewood.
+	var rail := Vector3(1.04,1.73,-1.34)
+	_board(rail,Vector3(.827,.087,.07))
+	for i in 4:
+		var p := rail+Vector3((i-1.5)*.198,0,.074)
+		_round(p,.016,.016,.118,TIMBER).rotation.x = 1.45
+		if i==1 or i==3:
+			continue
+		var material: Material = TIMBER if i==2 else _iron
+		var h := .465+.049*i
+		_board(p-Vector3.UP*(h*.5-.007),Vector3(.031,h,.019),material).rotation.z = .013
+		var bowl := SphereMesh.new()
+		bowl.radius = .084
+		bowl.height = .166
+		bowl.radial_segments = 24
+		bowl.rings = 12
+		var scoop := _put(bowl,p-Vector3(0,h+.047,.014),material)
+		scoop.scale = Vector3(.9,1.17,.54)
+		scoop.rotation.y = .32-i*.19
+
+
+func _fire(c: Vector3) -> void:
+	# Front and rear tongues of flame between split, blackened logs. Use the
+	# memory clock rather than shader TIME so the paused frame stays still.
+	_flame.shader = Shader.new()
+	_flame.shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float t;
+varying float seed;
+void vertex(){seed=MODEL_MATRIX[3].z*31.;}
+void fragment(){
+	vec2 p=vec2(UV.x,1.-UV.y);
+	float h=p.y;
+	float x=p.x*14.+seed;
+	float flow=t*6.-h*8.;
+	float ripple=sin(x*1.1+flow*.47)+.56*sin(x*2.7-flow*.71)+.24*cos(x*6.7+flow*1.47);
+	x+=h*(.56*ripple+.61*cos(1.11*flow+seed));
+	float a=sin(x-t*1.8)+.53*cos(2.42*x+flow)+.41*sin(x*3.67-flow*.49);
+	float f=.48-h+.167*a+.091*ripple-1.62*pow(abs(p.x-.5),3.);
+	vec3 glow=mix(vec3(.49,.026,.002),vec3(3.21,.36,.014),smoothstep(.0,.21,f));
+	ALBEDO=mix(glow,vec3(4.,1.72,.34),smoothstep(.17,.48,f));
+	ALPHA=smoothstep(-.075,.114,f)*(1.-smoothstep(.89,1.,h));
+}"""
+	for j in 2:
+		var sheet := QuadMesh.new()
+		sheet.size = Vector2(.458,.295-.091*j)
+		var fire := _put(sheet,c+Vector3(0,.553-.035*j,.21+.149*j),_flame)
+		fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in 7:
+		var p := c+Vector3((i-3)*.06,.426,.276+.051*sin(i))
+		var wood := _round(p,.044,.043,.273,CHAR)
+		wood.rotation = Vector3(1.46+.085*sin(i),.124*cos(3.*i),.08*sin(i))
+
+
+func _simmer(pot: Vector3) -> void:
+	_steam.shader = Shader.new()
+	_steam.shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float t;
+void fragment(){
+	float y=1.-UV.y;
+	float phase=y*8.-t*1.78;
+	float x=UV.x-.5+y*(.25*sin(phase)+.096*sin(phase*1.95));
+	float puff=sin(phase*2.7+6.*x)+.6*cos(14.*x+phase*1.8);
+	ALPHA=.142*exp(-19.*x*x)*(1.-y)*(.56+.22*puff)*smoothstep(.0,.125,y);
+	ALBEDO=vec3(.87,.75,.66);
+}"""
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2(.42,.54)
+	var vapor := _put(sheet,pot+Vector3.UP*.517,_steam)
+	vapor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _stove() -> void:
+	var c := Vector3(.09,0,-.932)
+	_board(c+Vector3(0,.167,.027),Vector3(1.05,.333,.995),CLAY)
+	_board(c+Vector3(0,.36,.069),Vector3(1.108,.06,1.08),CLAY)
+	_board(c+Vector3(0,.565,-.17),Vector3(.99,.382,.51),CHAR)
+	for s: float in [-1,1]:
+		_board(c+Vector3(.37*s,.55,.256),Vector3(.266,.335,.415),CLAY)
+		_board(c+Vector3(.236*s,.55,.453),Vector3(.027,.334,.036),_iron)
+	_board(c+Vector3(0,.803,0),Vector3(1.016,.205,.937),CLAY)
+	_board(c+Vector3(0,.699,.457),Vector3(.501,.032,.039),_iron)
+	_board(c+Vector3(0,.918,0),Vector3(1.06,.051,.966),CLAY)
+	_board(c+Vector3(-.207,1.948,-.287),Vector3(.496,2.01,.359),CLAY)
+	_board(c+Vector3(0,.953,.167),Vector3(.877,.025,.507),_iron)
+	_fire(c)
+	# Blackened cast iron, overlapping lip and carrying bail.
+	var pot := c+Vector3(.092,.961,.162)
+	_round(pot+Vector3.UP*.093,.132,.206,.194,_iron)
+	_round(pot+Vector3.UP*.209,.207,.19,.048,_iron)
+	_round(pot+Vector3.UP*.236,.204,.204,.018,_iron)
+	_round(pot+Vector3.UP*.245,.187,.186,.005,_coal)
+	_simmer(pot)
+	var bail := TorusMesh.new()
+	bail.inner_radius = .203
+	bail.outer_radius = .216
+	_put(bail,pot+Vector3.UP*.208,_iron).rotation.x = 1.19
+	for s: float in [-1.,1.]:
+		_round(pot+Vector3(s*.207,.201,0),.021,.021,.047,_iron).rotation.z = PI/2.
+
+
+class Neighbor extends "res://src/rendering/courier_actor.gd":
+	const COATS := [Color(.295,.154,.086,.26),Color(.076,.127,.148,.26),Color(.084,.077,.068,.26)]
+	var who: int
+
+	func dress(index: int) -> void:
+		who = index
+		build(0)
+		_thread.shader.code = WET.replace("float wet=smoothstep(-.62,.46,rain+.29*salt);","float wet=.0;").replace("EMISSION=vec3(.065);","EMISSION=vec3(.0);")
+
+	func _portrait() -> void:
+		var skull := MeshInstance3D.new()
+		skull.mesh = Portrait.make(Shape.SECTIONS.Head,[4,1,2][who])
+		skull.material_override = _skin
+		_head.add_child(skull)
+		_begin()
+		var tint := Color(.16,.139,.115,.78) if who==0 else HAIR
+		_oval(Vector3(0,.081,.017),Vector3(.107,.088,.112),tint,Vector3.ZERO,32)
+		_oval(Vector3(0,.029,.054),Vector3(.098,.097,.083),tint,Vector3.ZERO,28)
+		for j in 22:
+			var a := (j-10.5)*.177
+			_oval(Vector3(.083*sin(a),.036+.012*sin(j*4.),.098*cos(a)),
+					Vector3(.023,.055,.024),tint,Vector3(.14,a,.21*sin(j)))
+		if who==0:
+			for s: float in [-1,1]:
+				_oval(Vector3(.022*s,-.035,-.106),Vector3(.031,.012,.014),HAIR,Vector3(0,-.24*s,-.19*s),20)
+				for k in 5:
+					_curved(Vector3(.004*s,-.03-k*.002,-.116),Vector3(.06*s,-.041-k*.004,-.094),
+							Vector3(.009*s,.003,-.012),.007,tint if k==1 else HAIR,.0024)
+				_oval(Vector3(.035*s,.033,-.092),Vector3(.033,.009,.009),tint,Vector3(0,-.21*s,.17*s))
+		elif who==1:
+			_form([[.046,.115,.129,.001],[.069,.117,.136,0],[.124,.131,.15,-.021],
+				[.154,.093,.111,-.012],[.165,.002,.003,0]],HAT,.7,48)
+			_oval(Vector3(0,.061,-.113),Vector3(.109,.011,.078),HEM,Vector3(-.14,0,0),36)
+			_oval(Vector3(0,.163,-.009),Vector3(.013,.007,.013),BELT)
+		else:
+			_form([[.033,.115,.131,.003],[.066,.118,.14,.012],[.139,.11,.13,0],
+				[.166,.084,.093,0],[.173,.005,.006,0]],HEM,.88,40)
+			_form([[.036,.123,.142,.004],[.081,.127,.149,.006],[.101,.113,.139,0]],tint,1.,40)
+		_end(_head)
+
+	func _jacket() -> void:
+		_begin()
+		_form([[-.118,.182,.136,0],[.012,.202,.17,0],[.084,.2,.17,.002],
+				[.164,.19,.155,.001],[.288,.216,.148,0],[.389,.23,.149,.003],
+				[.468,.228,.119,0],[.511,.089,.092,0],[.514,.002,.002,0]],WOOL,1.12,45)
+		_oval(Vector3(0,.531,0),Vector3(.075,.09,.071),SKIN)
+		_curved(Vector3(.045,.018,.167),Vector3(.035,.465,.118),Vector3(0,0,.006),.008,HEM,.01)
+		for j in 5:
+			_oval(Vector3(.024,.095+.077*j,.17-j*.006),Vector3(.01,.01,.004),BELT)
+		for j in 3:
+			_oval(Vector3(0,.472+.018*j,.014),Vector3(.127,.037,.122),SCARF.darkened(j*.11),
+					Vector3(.1,0,.085*cos(j*2.)),28)
+		_end(_body)
+
+	func _form(rows: Array, color: Color, fold := 0., count := 24, base := Vector3.ZERO, axes := Basis.IDENTITY) -> void:
+		if color==DEW:
+			return
+		super._form(rows,COATS[who] if color==WOOL else color,fold,count,base,axes)
+
+	func listen(t: float) -> void:
+		var rise := 0.
+		for peak: float in [2.83,6.43,8.11,12.1,17.4,20.]:
+			rise += 1.-smoothstep(.07,1.29,absf(t-peak))
+		var breath := sin(t*2.12+who*4.)
+		var talk := 0.
+		var pause := 0.
+		if who==0:
+			pause = smoothstep(12.53,13.23,t)*(1.-smoothstep(14.03,14.84,t))
+			talk = (.41+.27*sin(t*16.1)+.16*sin(t*29.))*(.31+.64*rise)*(1.-pause)
+		_body.position = Vector3(0,.565+.003*breath,0)
+		var lean := .19+.08*who+.012*breath
+		_body.rotation = Vector3(lean-.092*rise if who==0 else lean,.034*sin(.81*t+who),.027*breath)
+		_head.position = _body.transform*Vector3(0,.609,.043)
+		var dip := .19-.13*sin(1.15*t)+.048*sin(3.*t) if who==0 else .079+.054*breath+.132*rise
+		var yaw: float = [-.025+.34*sin(.67*t),-.177,.235][who]
+		dip = lerpf(dip,-.096,pause)
+		yaw = lerpf(yaw,-.37,pause)
+		_head.basis = Basis(Vector3.UP,yaw+.056*sin(1.82*t+who))*Basis(Vector3.RIGHT,dip)*Basis(Vector3.UP,PI)
+		_head.scale = Vector3(.94,.96,.93)
+		_skin.set_shader_parameter("jaw",talk)
+		_skin.set_shader_parameter("blink",1.-smoothstep(.009,.12,absf(fposmod(t+who,3.8)-1.9)))
+		for i in 2:
+			var s := -1. if i==0 else 1.
+			var ankle := Vector3(.218*s,.091,.488+.047*s)
+			_feet[i].position = ankle
+			_feet[i].rotation.y = .24*s
+			_solve(Vector3(.091*s,.532,0),ankle,Vector3(.19*s,.9,1.),.406,.406,_thighs[i],_boots[i],false)
+			var shoulder := _body.transform*Vector3(.206*s,.433,0)
+			var lift := rise if who==0 and i==1 else 0.
+			var hand := Vector3(.163*s,.598,.369)+Vector3(.048*sin(2.2*t),.489,.184)*lift
+			_hands[i].rotation = Vector3(.285-.833*lift,-.31*s,.66*s-1.42*lift)
+			# The near hand follows the moustache as his head turns.
+			if i==0 and pause>0.:
+				var brush := smoothstep(13.23,14.03,t)
+				var contact := _head.transform*Vector3(.012+.057*brush,-.022-.009*brush,-.127+.024*brush)
+				var turn := Basis.from_euler(Vector3(-.93,.48,-.41))
+				_hands[i].basis = _hands[i].basis.slerp(turn,pause)
+				hand = hand.lerp(contact-turn*Vector3(-.012,.013,.124),pause)
+				hand += Vector3(-.047,0,.128)*sin(PI*pause)
+			_hands[i].position = hand
+			_solve(shoulder,hand,Vector3(.65*s,-1.,-.74),.324,.304,_sleeves[i],_arms[i],false)

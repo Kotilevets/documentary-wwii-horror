@@ -52,6 +52,7 @@ func _start_story(full: bool) -> void:
 	if mapped_ground != ground:
 		far_ground.set_surface_override_material(0, mapped_ground)
 	street.attach(self)
+	preload("res://src/scenes/act1_village/before_places.gd").new().attach(self)
 	if full:
 		# Frame the lid below the centre of the first shot, even at 60° FOV.
 		# Only the initial pose changes. No tracking or forced turn at the flare.

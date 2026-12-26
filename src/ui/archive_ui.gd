@@ -25,6 +25,7 @@ var _by_act: Label
 var _order: Button
 var _pin: Button
 var _jump: Button
+var _before: Button
 var _ribbon: ColorRect
 var _preview: RichTextLabel
 var _read: Button
@@ -73,17 +74,17 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_open or not _tape_button.is_visible_in_tree():
+	if not is_open or not _root.visible:
 		return
 	# ItemList consumes printable keys for incremental search.
-	if _tape_shortcut(event):
+	if _tape_button.is_visible_in_tree() and _tape_shortcut(event):
 		_toggle_tape()
 		get_viewport().set_input_as_handled()
 		return
 	# A is also "interact" in the level, which would close the archive.
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
 		var focus := get_viewport().gui_get_focus_owner() as Button
-		if focus and (focus == _tape_button or _tape.is_ancestor_of(focus)):
+		if focus and (focus == _before or focus == _tape_button or _tape.is_ancestor_of(focus)):
 			get_viewport().set_input_as_handled()
 			focus.pressed.emit()
 
@@ -744,6 +745,27 @@ func _build_index() -> void:
 	var row := HBoxContainer.new()
 	left.add_child(row)
 	_jump = _button(row, "К закладке", _jump_to_bookmark)
+	_before = _button(row, "До войны  ·  Коля", _before_war)
+
+
+func _before_war() -> void:
+	if not is_open or not _root.visible:
+		return
+	var replay := preload("res://src/ui/before_war.gd").new()
+	var resume := _tape.visible and _tape.playing and not _tape.paused
+	if resume:
+		_tape.toggle_play()
+	_root.hide()
+	set_process_input(false)
+	set_process_unhandled_input(false)
+	replay.closed.connect(func() -> void:
+		_root.show()
+		set_process_input(true)
+		set_process_unhandled_input(true)
+		if resume:
+			_tape.toggle_play()
+		_before.grab_focus())
+	replay.open_on(self, 0, true)
 
 
 ## Keep the document live underneath. Returning preserves its tab, scroll
