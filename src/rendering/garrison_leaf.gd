@@ -119,8 +119,9 @@ func _quarter(b: Boards, i: int) -> void:
 	b.end(panel, "Print")
 
 
-func pose(time: float, action: float) -> void:
+func pose(time: float, action: float, elder_speech := 0., younger_speech := 0.) -> void:
 	var a := action
+	var still := GameState.flag("reduce_motion")
 	var reach := smoothstep(.48,1.46,a)
 	var peel := smoothstep(1.47,1.99,a)
 	var free := smoothstep(2.,2.39,a)
@@ -130,19 +131,30 @@ func pose(time: float, action: float) -> void:
 	var done := smoothstep(3.56,4.58,a)
 	var glance := smoothstep(.0,.48,a)*(1.-smoothstep(.53,1.1,a))
 	var back := smoothstep(2.23,3.38,a)
-	var puff := .009*sin(time*2.17)
+	# First the shoulders tense against the nail, then the weight shifts
+	# onto the rear foot as the pinned edge gives at the sound of the tear.
+	var tug := smoothstep(1.62,1.87,a)*(1.-smoothstep(1.87,2.04,a))
+	var yield_back := smoothstep(1.87,2.08,a)*(1.-smoothstep(2.09,2.66,a))
+	var puff := .0 if still else .007*sin(time*2.17+.24*sin(time))
 	var turn := .91+.36*reach+.41*glance+1.22*back-.41*done
-	var chin := -.16+.17*reach-.48*free+.56*stow+.032*sin(time*3.02)
+	var chin := -.16+.17*reach-.48*free+.56*stow+.022*sin(time*3.02)+.054*yield_back
 	var direction := 1.15+1.22*glance+.32*reach+.71*back+1.284*stow-.56*done+.073*sin(time*1.47)
 	direction = clampf(direction,turn-1.198,turn+1.198)
-	var root := Vector3(-.033*reach+.038*back,.861+puff+.015*reach-.016*back,.067*back)
-	_older.stand(root,-.057-.133*reach+.089*stow,turn,chin,direction)
-	_younger.watch(time,a)
+	var shift := smoothstep(2.09,2.37,a)*(1.-smoothstep(2.61,3.14,a))
+	var root := Vector3(-.048*reach+.063*back,.843+puff+.019*reach-.016*back,.057*back)
+	root += Vector3(.046*yield_back,-.029*shift+.006*tug,-.052*shift+.041*yield_back)
+	_older.stand(root,-.057-.121*reach+.089*stow-.044*tug+.082*yield_back,turn,chin,direction,a)
+	_younger.watch(time,a,still)
+	_older.expression(time,tug,Vector2(1.82*glance-1.18*stow,1.06*reach-2.61*free+1.33*stow))
+	var check_road := smoothstep(1.42,1.67,a)*(1.-smoothstep(2.62,2.83,a))
+	_younger.expression(time,yield_back,Vector2(-1.53+3.51*check_road,.15+1.27*check_road))
+	_older.fabric.set_shader_parameter("speech",elder_speech)
+	_younger.fabric.set_shader_parameter("speech",younger_speech)
 	_page.visible = a < 3.53
 	var chest := _older.to_global(_older.hips+_older.spine*Vector3(-.031,.299,-.118))
 	var tuck := to_local(chest)
 	# Until both corners rip, the upper edge remains fixed to the wood.
-	var tilt := Basis(Vector3.RIGHT,-.43*peel)
+	var tilt := Basis(Vector3.RIGHT,-.43*peel-.069*tug+.166*yield_back)
 	var centre := PIN-tilt.y*H
 	var at := centre.lerp(Vector3(.088,1.193,.306),free)
 	at = at.lerp(Vector3(.146,1.13,.477),fold)
@@ -170,45 +182,62 @@ func pose(time: float, action: float) -> void:
 
 class Brother extends "res://src/rendering/road_captives.gd".Prisoner:
 	# Primary axis is shoulder-relative when the boys turn toward the street.
-	func hold(j: int, hand: Vector3, lift: float) -> void:
+	func hold(j: int, hand: Vector3, lift: float, toward := Basis.IDENTITY) -> void:
 		var side := 2.*j-1.
 		var shoulder := hips+spine*Vector3(.177*side,.484,0.)
-		var axis := shoulder.direction_to(hand)
-		var pole := spine*Vector3(.51*side,-1.,.19)
-		var d := sqrt(maxf(.0006,.313*.313-.25*shoulder.distance_squared_to(hand)))
-		var elbow := shoulder.lerp(hand,.5)+pole.slide(axis).normalized()*d
-		_segment(3+j*2,shoulder,elbow,.31)
-		_segment(4+j*2,elbow,hand,.327)
+		var elbow := _elbow(j,shoulder,hand,spine*Vector3(.51*side,-1.,.19))
 		var grip := Basis(Quaternion(Vector3.UP,elbow.direction_to(hand)))
-		grip = grip.slerp(Basis(Vector3.FORWARD,-side*.25),lift)
+		grip = grip.slerp(toward*Basis(Vector3.FORWARD,-side*.25),lift)
 		_joint(13+j,hand,grip)
 
-	func stand(root: Vector3,lean: float,yaw: float,chin: float,direction: float) -> void:
+	func stand(root: Vector3,lean: float,yaw: float,chin: float,direction: float,a := -1.) -> void:
 		_body(root,lean,yaw,.025,chin,direction)
+		var turn := smoothstep(2.31,2.91,a)
+		var settle := smoothstep(3.32,4.18,a)
+		var belt := Basis(Vector3.UP,1.54+.72*turn-.22*settle)
 		for j in 2:
 			var s := j*2.-1.
 			var foot := Vector3(-.043*s,.081,-.154*s)
-			var hip := hips+Basis(Vector3.UP,1.54)*Vector3(.088*s,0.,0.)
-			_bend(7+3*j,hip,foot,Vector3(-1.,.1,-.18*s),.412)
-			_joint(9+3*j,foot,Basis(Vector3.UP,1.54-.37*s))
+			var hip := hips+belt*Vector3(.088*s,0.,0.)
+			var angle := 1.54-.37*s
+			if j==0:
+				foot += Vector3(.085*turn,.079*sin(PI*turn),-.029*turn)
+				angle += .68*turn
+			else:
+				# Pivot on the ball of the other foot; never twist through
+				# the planted ankle while turning to the street.
+				var toe := Vector3(0,-.079,-.136)
+				var next := angle+.54*smoothstep(2.92,3.41,a)
+				foot += Basis(Vector3.UP,angle)*toe-Basis(Vector3.UP,next)*toe
+				angle = next
+			_bend(7+3*j,hip,foot,belt*Vector3(.16*s,.0,-1.),.412)
+			_joint(9+3*j,foot,Basis(Vector3.UP,angle))
 
-	func watch(time: float,a: float) -> void:
-		var wave := sin(time*1.47)
+	func watch(time: float,a: float,still: bool) -> void:
+		var wave := .0 if still else sin(time*1.47+.22*sin(time*.53))
 		var hush := smoothstep(.21,1.18,a)*(1.-smoothstep(1.7,2.68,a))
 		var glance := smoothstep(1.46,2.33,a)*(1.-smoothstep(2.7,3.21,a))
-		var step := smoothstep(3.11,4.22,a)
-		var lean := .064*hush-.035*step
-		var root := Vector3(lean, .826+.007*sin(time*2.91),.011*wave)
-		_body(root,-.087-.025*wave, -3.09+.61*glance-.52*step, -.088,
-				-.085+.189*glance+.047*wave,-3.83+1.78*glance+.29*wave+.74*step)
+		var step := smoothstep(3.11,3.79,a)
+		var brace := smoothstep(2.86,3.24,a)*(1.-smoothstep(3.32,3.98,a))
+		var lean := .052*hush-.052*brace+.041*step
+		var root := Vector3(lean, .821+.006*wave-.021*brace,.011*wave+.03*step)
+		var look := -3.83+1.78*glance+.23*wave+.74*step
+		_body(root,-.087-.025*wave-.047*brace, -3.09+.61*glance-.52*step, -.079+.068*brace,
+				-.085+.189*glance+.047*wave,look)
 		for j in 2:
 			var s := j*2.-1.
 			var foot := Vector3(-.136*s,.081,.049*s)
+			if j==0:
+				foot += Vector3(.071*step,.061*sin(PI*step),.081*step)
 			var hip := hips+Vector3(-.088*s,.0,.0)
 			_bend(7+3*j,hip,foot,Vector3(-.22*s,.0,1.),.412)
-			_joint(9+3*j,foot,Basis(Vector3.UP,PI-.25*s))
-		var mouth := hips+spine*Vector3(0.,.672,-.034)+Basis(Vector3.UP,-3.83+1.78*glance+.29*wave+.74*step)*Vector3(.003,-.138,-.153)
-		hold(0,(hips+spine*Vector3(.037,.176,-.212)).lerp(mouth,hush),hush)
+			_joint(9+3*j,foot,Basis(Vector3.UP,PI-.25*s-(.27*step if j==0 else .0)))
+		# Place the raised fingertip at the lips, even during the glance.
+		var head := get_bone_pose(1)
+		var lips := head*Vector3(.0,-.069,-.141)
+		var upright := head.basis*Basis(Vector3.FORWARD,.25)
+		var palm := lips-upright*Vector3(.028,.101,.0)
+		hold(0,(hips+spine*Vector3(.037,.176,-.212)).lerp(palm,hush),hush,head.basis)
 		hold(1,hips+spine*Vector3(-.071,.219+.008*wave,-.213),.55)
 
 
@@ -248,9 +277,6 @@ class Seamstress extends "res://src/rendering/road_captives.gd".Tailor:
 	func _details() -> void:
 		super._details()
 		var felt := scarf.darkened(.23)
-		for s: float in [-1.,1.]:
-			egg(Vector3(.037*s,.009,-.133),Vector3(.009,.008,.004),_tone(.032), Vector3(.0,-s*.22,.0),8)
-			egg(Vector3(.035*s,.012,-.136),Vector3(.0029,.0027,.002),_tone(.74), Vector3.ZERO,7)
 		if actor==1:
 			# Ear flaps distinguish the younger lookout in silhouette.
 			egg(Vector3(.0,.136,.026),Vector3(.124,.097,.127),felt,Vector3.ZERO,14)

@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Optional fictional memories, independent of the run and its archive count.
+## A continuous prologue on New Game and a reader when opened independently.
 ## Only the projection and narration advance. The caller may already be paused.
 signal closed
 
@@ -13,6 +13,16 @@ const INK := Color("fbf6e8")
 const TITLE := Color("efddbd")
 const RULE := Color("938360")
 
+var prologue := false
+var enter_village := false
+var _next: Button
+var _chapter: Label
+var _narrator: Label
+var _controls: Control
+var _idle := 0.0
+var _skip: Button
+var _curtain: ColorRect
+var _departing := false
 var page := -1
 var clock := 0.0
 var still := false
@@ -111,6 +121,9 @@ func select(index: int) -> void:
 	_camera_start = eye.transform
 	_fov = eye.fov
 	_title.text = story.title
+	if prologue:
+		_chapter.text = "П Р О Л О Г      /      Д О   В О Й Н Ы      ·      %02d  /  %02d" % [page+1,stories.size()]
+		_next.text = "К деревне" if page == stories.size()-1 else "Дальше"
 	_credit.text = story.name
 	_place.text = story.place
 	_history.text = story.history
@@ -139,6 +152,7 @@ func restart() -> void:
 
 
 func toggle_pause() -> void:
+	_show_controls()
 	if finished:
 		restart()
 		return
@@ -148,6 +162,7 @@ func toggle_pause() -> void:
 
 
 func sources() -> void:
+	_show_controls()
 	_facts.visible = not _facts.visible
 	_strip.visible = not _facts.visible
 	_film.set_shader_parameter("reading", _facts.visible)
@@ -165,9 +180,26 @@ func _open_link() -> void:
 		_link.text = "Сайт не открылся"
 
 
+func _enter() -> void:
+	if not prologue or _departing or _leaving:
+		return
+	_departing = true
+	_strip.hide()
+	var fade := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	fade.tween_property(_curtain,"color:a",1.,.54)
+	fade.parallel().tween_property(voice,"volume_db",-72.,.48)
+	fade.tween_callback(func() -> void:
+		enter_village = true
+		close())
+
+
 func _turn(index: int) -> void:
-	if Flicker.allow_swap():
-		select(index)
+	if not Flicker.allow_swap():
+		return
+	if prologue and index >= stories.size():
+		_enter()
+	else:
+		select(maxi(0,index) if prologue else index)
 
 
 func _read() -> void:
@@ -180,10 +212,31 @@ func _back() -> void:
 		close()
 
 
+func _show_controls() -> void:
+	_idle = 0.0
+	_controls.modulate.a = 1.0
+
+
+func _fade_controls(delta: float) -> void:
+	if not prologue or GameState.flag("reduce_motion"):
+		return
+	_idle += delta
+	_controls.modulate.a = 1.0 - smoothstep(3.5,4.4,_idle)
+
+
 func _input(event: InputEvent) -> void:
-	if not _ready_for_input or _leaving:
+	if not _ready_for_input or _leaving or _departing:
 		return
 	var pad: bool = event is InputEventJoypadButton and event.pressed
+	if prologue and (event is InputEventMouseMotion or event.is_pressed() or event is InputEventScreenDrag):
+		var dim := _controls.modulate.a < 0.45
+		_show_controls()
+		# A click on the film must never activate an invisible skip button.
+		if dim and (event is InputEventMouseButton or event is InputEventScreenTouch or
+				(pad and event.button_index == JOY_BUTTON_A) or
+				(event.is_action_pressed("ui_accept") and not (event is InputEventKey and event.keycode == KEY_SPACE))):
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("ui_cancel") or (pad and event.button_index == JOY_BUTTON_B):
 		get_viewport().set_input_as_handled()
 		if _facts.visible:
@@ -212,8 +265,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not _ready_for_input or still or _facts.visible or _leaving or finished:
+	if not _ready_for_input or still or _facts.visible or _leaving or finished or _departing:
 		return
+	_fade_controls(delta)
 	var length := float(stories[page].duration)
 	if _starting:
 		if Engine.get_process_frames() <= _last_frame + 1:
@@ -230,6 +284,9 @@ func _process(delta: float) -> void:
 	if clock >= length:
 		if _sequence and page + 1 < stories.size():
 			select(page + 1)
+			return
+		if prologue:
+			_enter()
 			return
 		if _rewind.has_focus():
 			_pause.grab_focus()
@@ -248,10 +305,15 @@ func _pose() -> void:
 	var story: Dictionary = stories[page]
 	_film.set_shader_parameter("time", clock)
 	var alpha := smoothstep(0.0, 0.78, clock)
-	if _sequence and page < stories.size() - 1:
+	if prologue or (_sequence and page < stories.size() - 1):
 		alpha *= 1.0 - smoothstep(story.duration - 0.78, story.duration, clock)
 	_film.set_shader_parameter("reveal", alpha)
-	_progress.size.x = 1740.0 * clock / story.duration
+	_progress.size.x = 1740.0 * ((page+clock/story.duration)/stories.size() if prologue else clock/story.duration)
+	if prologue:
+		var heading := alpha * maxf(_controls.modulate.a, 1.0 - smoothstep(3.5,4.4,clock))
+		_title.modulate.a = heading
+		_chapter.modulate.a = heading
+		_narrator.modulate.a = heading
 	var line := ""
 	for i in story.start.size():
 		if clock >= story.start[i] - 0.1 and clock < story.duration - 0.6:
@@ -318,26 +380,44 @@ func _build() -> void:
 	image.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_screen.add_child(image)
 	_screen.add_child(_strip)
-	_label(_strip, "ДО ВОЙНЫ     /     ВОСПОМИНАНИЯ КОЛИ", 92, 48, 680, 40, 22, TITLE)
+	_chapter = _label(_strip, "ДО ВОЙНЫ     /     ВОСПОМИНАНИЯ КОЛИ", 92, 48, 850, 40, 22, TITLE)
 	_title = _label(_strip, "", 90, 83, 700, 68, 45)
-	for i in stories.size():
+	if prologue:
+		_narrator = _label(_strip, "ВОСПОМИНАНИЯ КОЛИ", 1480, 48, 350, 40, 22, TITLE)
+		_narrator.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_curtain = ColorRect.new()
+		_curtain.color = Color(0,0,0,0)
+		_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(_curtain)
+	for i in (0 if prologue else stories.size()):
 		_tabs.append(_button(_strip, "", 1260 + 195 * i, 54, 180, _turn.bind(i)))
 	_text = _label(_strip, "", 270, 790, 1380, 139, 38)
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_controls = _strip
+	if prologue:
+		_controls = Control.new()
+		_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_strip.add_child(_controls)
 	var line := ColorRect.new()
 	line.color = Color(RULE, .5)
 	line.position = Vector2(90, 941)
 	line.size = Vector2(1740, 2)
-	_strip.add_child(line)
+	_controls.add_child(line)
 	_progress.color = TITLE
 	_progress.size.y = 2
 	line.add_child(_progress)
-	_pause = _button(_strip, "", 90, 967, 210, toggle_pause)
-	_rewind = _button(_strip, "Сначала", 324, 967, 184, restart)
-	_source = _button(_strip, "Свидетельство", 525, 967, 260, _read)
-	_button(_strip, "Следующая история", 1220, 967, 348, func() -> void: _turn(page + 1))
-	_button(_strip, "Закрыть", 1630, 967, 200, _back)
+	_pause = _button(_controls, "", 90, 967, 210, toggle_pause)
+	_rewind = _button(_controls, "Сначала", 324, 967, 184, restart)
+	_source = _button(_controls, "Свидетельство", 525, 967, 260, _read)
+	if prologue:
+		_next = _button(_controls, "Дальше", 831, 967, 195, func() -> void: _turn(page + 1))
+		_button(_controls, "В меню", 1285, 967, 170, _back)
+		_skip = _button(_controls, "Пропустить пролог", 1480, 967, 350, _enter)
+	else:
+		_button(_controls, "Следующая история", 1220, 967, 348, func() -> void: _turn(page + 1))
+		_button(_controls, "Закрыть", 1630, 967, 200, _back)
 	_screen.add_child(_facts)
 	_facts.hide()
 	_label(_facts, "БРЯНЩИНА     /     СВИДЕТЕЛЬСТВО", 100, 64, 900, 45, 24, TITLE)

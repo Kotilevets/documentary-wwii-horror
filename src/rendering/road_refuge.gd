@@ -44,8 +44,8 @@ func attach(level: Node3D) -> void:
 	pose(0.)
 
 
-func pose(seconds: float, alarm := 0.) -> void:
-	_pair.listen(seconds,alarm)
+func pose(seconds: float, alarm := 0., exchange := -1.) -> void:
+	_pair.listen(seconds,alarm,exchange)
 	_glow.light_energy = .46+.022*sin(seconds*2.7)+.009*sin(seconds*6.79)
 
 
@@ -240,6 +240,11 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 	const PLAIN := Color(.415,.374,.296,.26)
 	const WOOL := Color(.109,.098,.072,.35)
 
+	var _embrace := Node3D.new()
+	var _clasp := Node3D.new()
+	const ELBOW := Vector3(-.355,.159,.165)
+	const NEAR_SHOULDER := Vector3(-.047,.434,-.009)
+
 	func sit(quality: int) -> void:
 		# Only the two face rigs are shared here, not the serving and
 		# walking pivots allocated by the original camp performance.
@@ -363,19 +368,27 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		# The mother's left arm circles her daughter. Her other hand covers
 		# the child's clasped hands, both lying on their knees.
 		var shoulder := Vector3(-.317,.448,.026)
-		var elbow := Vector3(-.355,.159,.165)
+		var elbow := ELBOW
 		var wrist := Vector3(-.089,.117,.344)
 		_sleeve(shoulder,elbow,false)
+		_end(_body)
+		_body.add_child(_clasp)
+		_body.add_child(_embrace)
+		_begin()
 		_sleeve(elbow,wrist,true)
 		_palm(wrist,Vector3(.08,.106,.346),false)
 		_oval(elbow+Vector3(-.032,.037,.054),Vector3(.024,.04,.019),SEAM)
 		for j in 7:
 			_oval(elbow+Vector3(-.033,.013+.008*j,.067),Vector3(.014,.008,.01),PLAIN)
+		_end(_clasp)
+		_begin()
 		var left := Vector3(.274,.364,-.037)
 		var grip := Vector3(.347,.254,.178)
-		_sleeve(Vector3(-.047,.434,-.009),left,false)
+		_sleeve(NEAR_SHOULDER,left,false)
 		_sleeve(left,grip,true)
 		_palm(grip,Vector3(.248,.282,.289),false)
+		_end(_embrace)
+		_begin()
 		for side: float in [-1.,1.]:
 			var start := Vector3(.171+.103*side,.324,.09)
 			var bend := Vector3(.168+.116*side,.094,.142)
@@ -386,20 +399,34 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 			_rod(bend,end,.052,PLAIN,.044)
 			_palm(end,Vector3(-.014,.092,.331),true)
 
-	func listen(t: float,alarm: float) -> void:
-		var lean := sin(t*1.83)*(1.-alarm)
-		var turn := lerpf(.5-.5*cos(t*.793),1.,alarm)
-		var breath := sin(t*2.39)
+	func _turn_about(part: Node3D,pivot: Vector3,angles: Vector3) -> void:
+		var rot := Basis.from_euler(angles)
+		part.transform = Transform3D(rot,pivot-rot*pivot)
+
+	func listen(t: float,alarm: float,exchange: float) -> void:
+		var strength := 0. if GameState.flag("reduce_motion") else 1.
+		var lean := strength*sin(t*1.83)*(1.-alarm)
+		var breath := strength*sin(t*2.39+.12*sin(t*.76))
+		# Her mother turns away from the road, listens, then gives a small nod.
+		var child := smoothstep(.0,.49,exchange)*(1.-smoothstep(4.67,6.36,exchange))
+		var answer := smoothstep(.73,1.93,exchange)*(1.-smoothstep(5.38,6.78,exchange))
+		var nod := smoothstep(3.03,3.47,exchange)*(1.-smoothstep(3.48,4.05,exchange))
+		var pat := smoothstep(3.36,3.98,exchange)*(1.-smoothstep(4.1,5.48,exchange))
+		var turn := maxf(maxf(.42-.42*cos(t*.617)*strength,answer),alarm)
 		_body.position = Vector3(0,.49+.004*breath,.019)
-		_body.rotation = Vector3(.145+.033*lean,.022*turn,.029*lean)
-		_head.position = Vector3(-.124+.021*alarm,.655+.003*breath-.018*alarm,.05)
-		_head.rotation = Vector3(.062-.23*turn-.12*alarm,PI+.049+.41*turn,-.108+.031*lean-.1*alarm)
-		_skin.set_shader_parameter("blink",_blink(t+.94,4.84))
-		_skin.set_shader_parameter("smile",-.13)
+		_body.rotation = Vector3(.145+.023*lean+.067*alarm,.022*turn,.018*lean)
+		_head.position = Vector3(-.124+.021*alarm+.009*answer,.655+.003*breath-.018*alarm,.05)
+		_head.rotation = Vector3(.062-.23*turn-.12*alarm-.099*nod,PI+.049+.41*turn+.21*answer,-.108+.031*lean-.1*alarm)
+		_skin.set_shader_parameter("blink",maxf(_blink(t+.94,4.84),.71*alarm))
+		_skin.set_shader_parameter("smile",-.13+.091*answer)
 		_skin.set_shader_parameter("look",Vector2(1.13-2.67*turn,.45-2.66*turn))
-		_little.position = Vector3(.141-.027*alarm,.511-.023*alarm,.112)
-		_little.rotation = Vector3(.042+.079*turn-.27*alarm,PI-.26+.151*lean,.174+.038*lean+.14*alarm)
+		_little.position = Vector3(.141-.027*alarm-.012*child,.511-.023*alarm,.112)
+		_little.rotation = Vector3(.042+.079*turn-.27*alarm+.17*child,PI-.26+.103*lean-.56*child,.174+.038*lean+.14*alarm)
 		_little.scale = Vector3.ONE*.88
-		_eyes.set_shader_parameter("blink",_blink(t+.17,3.98))
-		_eyes.set_shader_parameter("smile",-.15)
-		_eyes.set_shader_parameter("look",Vector2(1.24*lean,-.53-.87*turn))
+		_eyes.set_shader_parameter("blink",maxf(_blink(t+.17,3.98),alarm))
+		_eyes.set_shader_parameter("smile",-.15+.037*answer)
+		_eyes.set_shader_parameter("look",Vector2(1.24*lean+1.89*child,-.53-.87*turn+2.47*child))
+		# Pivot about the sewn seams. The forearm lifts just clear of
+		# the smaller hands, then rests on them again.
+		_turn_about(_clasp,ELBOW,Vector3(-.087*pat,.032*pat,.026*pat))
+		_turn_about(_embrace,NEAR_SHOULDER,Vector3(.044*answer,-.067*alarm-.033*child,.09*alarm+.041*child))

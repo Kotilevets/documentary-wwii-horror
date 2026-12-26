@@ -93,6 +93,7 @@ var _lens := CameraAttributesPractical.new()
 var _outside := ShaderMaterial.new()
 var _bird := Node3D.new()
 var _head := Node3D.new()
+var _grass := Node3D.new()
 var _wings: Array[Node3D] = []
 var _dust := Node3D.new()
 
@@ -490,6 +491,18 @@ func _starling() -> void:
 		c.egg(Vector3(.012,.006,.028*s),Vector3.ONE*.0057,DARK)
 		c.egg(Vector3(.014,.007,.033*s),Vector3.ONE*.0014,PAPER)
 	c.end(_head,"Crown")
+	# A second visit to the sill, this time carrying a stem in the beak.
+	_head.add_child(_grass)
+	_grass.position = Vector3(.064,-.005,0.)
+	c.begin()
+	for s: float in [-1,1]:
+		var elbow := Vector3(.025,.009,.049*s)
+		var tip := Vector3(.045,-.042,.096*s)
+		var stem := Color(.21,.27,.052,.74)
+		c.tube(Vector3.ZERO,elbow,.0026,stem,.0021,6)
+		c.tube(elbow,tip,.0021,stem,.00046,6)
+		c.tube(elbow,tip+Vector3(-.027,.033,.012*s),.002,stem,.0003,6)
+	c.end(_grass,"Stem")
 	for s: float in [-1,1]:
 		var wing := Node3D.new()
 		_bird.add_child(wing)
@@ -511,7 +524,8 @@ func pose(seconds: float) -> void:
 	if t>20.:
 		t = 20.+(t-20.)*(1.-(t-20.)*.125)
 	var approach := smoothstep(.0,19.,t)
-	var watch := smoothstep(3.,7.,t)*(1.-smoothstep(10.,16.,t))
+	var again := smoothstep(16.45,18.51,t)*(1.-smoothstep(20.73,22.,t))
+	var watch := smoothstep(3.,7.,t)*(1.-smoothstep(10.,16.,t))+.85*again
 	var eye := Vector3(.104-.187*approach,1.041+.015*approach,1.024-.093*approach)
 	var aim := Vector3(.005+.035*approach-.109*watch,.873+.019*watch,-.01)
 	_camera.fov = 36.-.5*approach
@@ -522,17 +536,28 @@ func pose(seconds: float) -> void:
 	_outside.set_shader_parameter("hour",t)
 	_dust.position = Vector3(.053*sin(.64*t),.021*cos(t*.81),.054*sin(.73*t))
 	_dust.rotation.y = .043*sin(t*.4)
-	var land := smoothstep(3.52,4.41,t)
-	var hop := smoothstep(6.6,6.99,t)
+	var back := smoothstep(15.,16.,t)
+	var land := smoothstep(3.52,4.41,t)+smoothstep(16.8,17.69,t)
+	var hop := smoothstep(6.6,6.99,t)-back+smoothstep(18.88,19.23,t)
 	var leave := smoothstep(13.45,14.43,t)
 	var fly := (1.-land)+leave
-	_bird.position = Vector3(-.824+.092*hop-.416*fly,.812+.948*fly+.038*sin(PI*hop),-1.305+.157*hop-.122*fly)
-	_bird.rotation.y = -.075-.31*hop+PI*smoothstep(12.83,13.41,t)
-	_head.position = Vector3(.045,.119+.002*sin(t*4.),0)
+	_bird.visible = t>=3.52 and (t<=14.43 or t>=16.8)
+	_grass.visible = t>=16.
+	_grass.rotation.x = .16*sin(9.*t)+.14*sin(3.6*t)
+	# A braking arc above the lower sash and two foot-locked landings.
+	var crouch := smoothstep(4.4,4.49,t)-smoothstep(4.49,4.71,t)
+	crouch += smoothstep(17.68,17.77,t)-smoothstep(17.77,17.99,t)
+	crouch += smoothstep(13.17,13.36,t)-smoothstep(13.36,13.49,t)
+	var spring := 4.*hop*(1.-hop)
+	_bird.position = Vector3(-.824+.092*hop-.312*fly,.812+.948*fly+.043*spring,-1.305+.157*hop-.122*fly)
+	_bird.rotation.y = -.075-.31*hop+PI*(smoothstep(12.83,13.41,t)-back)
+	_bird.scale.y = 1.-.109*crouch
+	_head.position = Vector3(.045+.008*spring,.119+.002*sin(t*4.)+.005*spring,0)
 	_bird.rotation.z = .31*fly*(2.*leave-1.)
-	_head.rotation.z = .08-.41*smoothstep(4.95,5.19,t)+.36*smoothstep(6.,6.22,t)-.21*watch
+	_head.rotation.z = .08-.41*smoothstep(4.95,5.19,t)+.36*smoothstep(6.,6.22,t)-.21*watch+.22*again
 	_head.rotation.y = .1*sin(t*3.)-.54*smoothstep(7.43,7.65,t)+.61*smoothstep(9.2,9.45,t)
-	var flap := (1.-smoothstep(4.19,4.5,t))+smoothstep(13.26,13.6,t)
+	_head.rotation.y += .41*smoothstep(18.2,18.38,t)-.61*smoothstep(19.83,20.03,t)
+	var flap := (1.-smoothstep(4.19,4.5,t))+smoothstep(13.26,13.6,t)-smoothstep(17.47,17.83,t)
 	for i in 2:
 		var wing := _wings[i]
 		var side := 2.*i-1.

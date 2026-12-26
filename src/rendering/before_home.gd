@@ -63,6 +63,7 @@ var _hands: Array[Hand] = []
 var _rng := RandomNumberGenerator.new()
 var _bread := ShaderMaterial.new()
 var _coal := OmniLight3D.new()
+var _apron: MeshInstance3D
 
 
 func build() -> void:
@@ -88,35 +89,44 @@ func build() -> void:
 
 
 func pose(seconds: float) -> void:
-	var t := minf(20.,seconds)
-	var slide := smoothstep(5.,8.85,t)
-	var reach := smoothstep(2.0,4.85,t)
-
+	var t := clampf(seconds,0.,22.)
+	# A short push, a hitch, then the last few centimetres. The two
+	# hands settle on the crust separately and leave it separately.
+	var slide := .72*smoothstep(5.04,6.86,t)+.28*smoothstep(7.13,8.78,t)
 	var lean := smoothstep(4.5,12.,t)
+	var offer := smoothstep(2.03,6.98,t)-smoothstep(9.13,13.85,t)
+	var breath := sin(1.67*t+.35*sin(.84*t))
+	_apron.position = Vector3(.007*offer,.16+.004*breath,-.641+.063*offer+.004*breath)
 	_slice.position = Vector3(lerpf(.022,.003,slide),.001,lerpf(-.049,.148,slide))
 	_slice.rotation.y = lerpf(-.12,.044,slide)
 	_boards.set_shader_parameter(&"piece",Vector3(_slice.position.x,_slice.position.z,_slice.rotation.y))
 	for i in 2:
 		var hand := _hands[i]
 		var side := 2.*i-1.
-		var back := t-.42*i
+		var reach := smoothstep(2.08,4.58,t-.37*i)
+		var back := t-.59*i
 		var leave := smoothstep(9.27,12.7,back)
 		var free := 1. - reach + leave
 		var lift := smoothstep(9.2,9.98,back) - smoothstep(10.3,12.65,back)
 		var rest := smoothstep(10.5,14.4,back)
+		var urge := smoothstep(10.14,10.68,back)-smoothstep(10.79,11.64,back) if i==1 else 0.
+		var release := smoothstep(8.83,9.42,back)-leave
+		var stroke := sin(PI*reach)+.65*sin(PI*leave)
 		var offset := Vector3(side*(.118+.009*free),.063+.009*free+.049*lift,-.163-.05*free-.248*leave)
-		offset.y += .011*sin(PI*reach)+.002*free*sin(t*2.+i)
+		offset.y += .023*stroke+.002*free*breath+.023*urge+.0035*release
 		offset.y -= .018*rest
-		offset.z -= .04*rest*(1.-side)
-		offset.x += side*.031*rest
+		offset.z += .033*urge-.04*rest*(1.-side)
+		offset.x += side*(.031*rest+.012*stroke)
 		var contact := _slice.transform*offset
 		contact.x *= -side
 		hand.wrist.position = contact
-		hand.wrist.rotation = Vector3(-.105-.035*free+.084*rest, -PI+.415-.17*free-.075*side*slide+.58*rest, -.05+.16*rest)
+		hand.wrist.rotation = Vector3(-.105-.035*free+.084*rest+.17*urge, -PI+.415-.17*free-.075*side*slide+.58*rest, -.05+.16*rest+.116*stroke+.32*urge)
 		var bend := .117+.093*free+.093*rest+.017*sin(t*2.+i)*free
 		var curl := Vector4(.94,1.,1.15,1.44)*bend+Vector4(.045,.008,-.006,-.031)*(1.-free)
-		hand.pose(curl,.085+.15*free,.23-.17*rest)
-		hand.aim_sleeve(Vector3(-.29,.215+.055*slide,-.525))
+		curl += Vector4(-.052,-.009,.043,.06)*release+Vector4(.039,.07,.109,.118)*stroke
+		curl += Vector4(-.061,-.048,.04,.09)*urge
+		hand.pose(curl,.085+.15*free+.089*urge,.23-.17*rest+.052*stroke)
+		hand.aim_sleeve(Vector3(-.29,.215+.055*slide+.004*breath,-.525+.059*offer))
 		hand.sleeve.scale = Vector3(1.16,1.16,1.07)
 	_camera.position = Vector3(.039-.025*lean,.212-.015*lean+.0017*sin(2.15*t),.567-.02*lean)
 	_camera.look_at(Vector3(.004,.051,.035+.081*lean))
@@ -314,7 +324,7 @@ func _woman() -> void:
 	apron.shader.code = """
 shader_type spatial;
 varying vec3 at;
-void vertex() { at = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz; }
+void vertex() { at = VERTEX*vec3(.432,.94,.352); }
 void fragment() {
 	vec2 lines = vec2(at.x+.004*sin(58.*at.x+at.y*1.7),at.y+.008*sin(at.x*14.));
 	vec2 weave = sin(lines*245.);
@@ -324,7 +334,7 @@ void fragment() {
 	ROUGHNESS = .92;
 }
 """
-	_oval(self,Vector3(0,.16,-.641),Vector3(.216,.47,.176),apron)
+	_apron = _oval(self,Vector3(0,.16,-.641),Vector3(.216,.47,.176),apron)
 	var thread := _mat("f4d197")
 	var cuff := _mat("803127")
 	for i in 2:

@@ -176,7 +176,8 @@ func advance(delta: float, stage: String) -> void:
 		room.pose(elapsed, voice.strength())
 	if leaf.visible:
 		_street(delta, free, pos)
-		leaf.pose(elapsed, action)
+		leaf.pose(elapsed, action, voice.strength() if voice.key=="stove" else .0,
+				voice.strength() if voice.key=="hush" else .0)
 	if stage == "RELEASED" and not _release and free and not boy.is_seated and pos.z < -105. and level.subtitle.text.is_empty():
 		_release = true
 		voice.say(answer if answer != "" else "free")

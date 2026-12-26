@@ -113,6 +113,9 @@ func _start_story(full: bool) -> void:
 	interrogation.released.connect(_on_released)
 	interrogation.failed.connect(_on_failed)
 	interrogation.typing.connect(layout.type_line)
+	var pose := interrogation.investigator.get_node_or_null("Visual/InterviewPose")
+	if pose:
+		interrogation.typing.connect(pose.read_line)
 	for t in scout_targets():
 		t.active = false
 		t.fixed.connect(_on_scouted)

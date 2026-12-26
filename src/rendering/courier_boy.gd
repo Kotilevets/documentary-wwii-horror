@@ -5,6 +5,7 @@ const Portrait := preload("res://src/rendering/portrait.gd")
 const Shape := preload("res://src/rendering/figure_mesh.gd")
 const FACE := """
 shader_type spatial;
+#include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float blink;
 uniform float speech;
 uniform float smile;
@@ -36,8 +37,11 @@ void vertex(){
 	VERTEX.y+=.0093*smile*lip*smoothstep(3.,31.,x);
 	VERTEX.x*=1.+lip*(.13*smile-.06*speech);
 	VERTEX.z+=.0018*speech*jaw;
+	family_features(VERTEX,NORMAL,rest,1.);
+	speaking_pose(VERTEX,NORMAL,UV,UV2,rest,speech,blink,look);
 }
 void fragment(){
+	EMISSION=vec3(0.);
 	float front=smoothstep(35.,79.,-rest.z);
 	float x=abs(rest.x);
 	float freckles=fract(52.982*fract(dot(floor(rest*1.05),vec3(.06711,.00583,.12615))));
@@ -64,6 +68,7 @@ void fragment(){
 	}else if(COLOR.b>.39){
 		c=vec3(.137,.075,.031)*(.47+freckles);
 	}
+	c=portrait_tone(c,rest,UV*1000.,COLOR.b,seam,speech,blink,EMISSION);
 	ALBEDO=max(vec3(.005),c);
 }"""
 const KNIT := """

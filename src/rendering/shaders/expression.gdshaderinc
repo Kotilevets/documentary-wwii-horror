@@ -11,7 +11,8 @@ void expression_pose(inout vec3 pos, inout vec3 normal, inout vec2 uv, vec2 seam
 	float jaw = effort.y;
 	float air = effort.z * (1.0 - 0.62*jaw);
 	float lift = eyes.w;
-	float shutter = mix(0.24*brow - 0.22*lift, 1.0, eyes.z);
+	// The upper lid follows the pupil on a downward glance.
+	float shutter = mix(0.24*brow - 0.22*lift - 0.047*eyes.y, 1.0, eyes.z);
 	vec2 move = seam * shutter;
 	pos.yz += move;
 	uv.y += move.x;
@@ -48,7 +49,12 @@ void expression_pose(inout vec3 pos, inout vec3 normal, inout vec2 uv, vec2 seam
 	float drop = joint.x * front * bottom;
 	pos.y -= 0.023 * drop;
 	pos.z += 0.0042 * drop;
-	pos.x *= 1.0 - 0.16 * joint.x * lip;
+	float syllable = clamp(joint.x, 0.0, 1.0);
+	float rounded = 4.0*syllable*(1.0-syllable);
+	float upper = smoothstep(0.0,2.6,line)*(1.0-smoothstep(5.5,9.0,line));
+	pos.x *= 1.0 - (0.064*syllable+0.108*rounded)*lip;
+	pos.z -= 0.0022 * rounded * gap * lip;
+	pos.y += 0.0017 * upper * gap * lip * syllable;
 	normal.x += sign(p.x) * muscle * jaw * 0.22;
 	normal = normalize(normal);
 }

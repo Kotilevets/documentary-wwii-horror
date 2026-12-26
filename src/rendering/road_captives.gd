@@ -9,10 +9,11 @@ const CLOTH := """
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 uniform float edge = 1.;
+""" + Family.Head.MOTION + """
 void fragment() {
 	float nap = fract(52.982 * fract(dot(floor(UV*1170.),vec2(.06711,.00583))))-.5;
 	float folds = sin(UV.y*161.+cos(UV.x*38.)*2.);
-	float m = COLOR.r*(.99+.12*nap+.055*folds);
+	float m = COLOR.a < .65 ? portrait(COLOR,UV) : COLOR.r*(.99+.12*nap+.055*folds);
 	float rim = 1.-abs(dot(NORMAL,VIEW));
 	ALBEDO=vec3(m);
 	ROUGHNESS=.96;
@@ -72,7 +73,7 @@ func attach(level: Node3D) -> void:
 	pose(0.,-1.)
 
 
-func pose(seconds: float, since_landing: float, alarm := 0.) -> void:
+func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> void:
 	var age := since_landing
 	var t := seconds
 	if _tier != GameState.graphics_quality():
@@ -85,19 +86,34 @@ func pose(seconds: float, since_landing: float, alarm := 0.) -> void:
 	var up := smoothstep(LIFT,2.72,age)
 	var offer := smoothstep(2.58,PASS,age)
 	var take := smoothstep(PASS+.14,4.96,age)
+	var quiet := GameState.flag("reduce_motion")
 	var bread := LANDING.lerp(Vector3(-6.34,.677,-111.96),up)
 	bread = bread.lerp(Vector3(-6.365,.528,-111.62),offer)
 	bread = bread.lerp(Vector3(-6.525,.398,-111.48),take)
 	bread.y -= .044*smoothstep(.0,.155,age)*(1.-up)
-	bread.y += take*.005*sin(t*2.35)
+	if not quiet:
+		# Briefly lift the bread clear of the child's knees before lowering
+		# it into her hands. All the wrists follow this very same arc.
+		bread.y += .051*sin(PI*offer)+.026*sin(PI*take)+take*.004*sin(t*2.35)
+		bread.x += .053*sin(PI*offer)-.031*sin(PI*take)
 	_piece.position = bread
 	_piece.rotation = Vector3(.135*up,-.33*offer+.6*take,-.47*up+.9*offer-.42*take)
 	var mother := _people[0]
 	var young := _people[1]
-	mother.reach(t,age,mother.to_local(bread),mother.to_local(young.position),alarm)
-	young.receive(t,age,young.to_local(bread),alarm)
+	mother.fabric.set_shader_parameter("speech",speech)
+	var motion := .0 if quiet else t
+	mother.reach(t,age,mother.to_local(bread),mother.to_local(young.position),alarm,quiet)
+	young.receive(motion,age,young.to_local(bread),alarm)
+	var glance := smoothstep(1.98,2.46,age)
+	var watch := smoothstep(.18,.76,age)
+	var lower := smoothstep(3.22,4.43,age)
+	mother.expression(t,alarm,Vector2(-2.12*glance,-1.74*watch+.69*glance))
+	young.expression(t,alarm,Vector2(1.93*watch-1.74*lower,-1.03*watch+1.96*up-2.56*lower))
 	for i in range(2,_people.size()):
-		_people[i].wait_in_yard(t,i,alarm)
+		var p := _people[i]
+		var look := .0 if quiet else smoothstep(.23,.8,sin(t*.68+i))
+		p.wait_in_yard(motion,i,alarm)
+		p.expression(t,alarm,Vector2(.77*look-.58,look*.9-1.31))
 
 
 class Prisoner extends "res://src/rendering/village_people.gd".Walker:
@@ -119,17 +135,24 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		_joint(1,hips+spine*Vector3(0.,.672,-.034), Basis.from_euler(Vector3(chin,turn,tilt*.61)))
 		_joint(2,hips,spine)
 
+	# The sleeve ends at a .31 upper arm and a .327 forearm. Project
+	# the elbow onto the reach line before bending toward the pole.
+	func _elbow(j: int,shoulder: Vector3,palm: Vector3,pole: Vector3) -> Vector3:
+		var line := shoulder.direction_to(palm)
+		var span := maxf(.001,shoulder.distance_to(palm))
+		var along := (span*span+.31*.31-.327*.327)/(2.*span)
+		var offset := sqrt(maxf(.0004,.31*.31-along*along))
+		var elbow := shoulder+line*along+pole.slide(line).normalized()*offset
+		_segment(3+j*2,shoulder,elbow,.31)
+		_segment(4+j*2,elbow,palm,.327)
+		return elbow
+
 	func _arm(j: int, palm: Vector3, raising := .0, open := .0) -> void:
 		var s := j*2.-1.
 		var shoulder := hips+spine*Vector3(.174*s,.485,.0)
 		var pole := Vector3(.62*s,-.91,.54).lerp(Vector3(.58*s,-.53,.1),raising)
-		var line := shoulder.direction_to(palm)
-		var offset := sqrt(maxf(.0004,.327*.327-.25*shoulder.distance_squared_to(palm)))
-		var elbow := shoulder.lerp(palm,.5)+pole.slide(line).normalized()*offset
-		var axis := elbow.direction_to(palm)
-		_segment(3+j*2,shoulder,elbow,.31)
-		_segment(4+j*2,elbow,palm,.327)
-		var grip := Basis(Quaternion(Vector3.UP,axis))
+		var elbow := _elbow(j,shoulder,palm,pole)
+		var grip := Basis(Quaternion(Vector3.UP,elbow.direction_to(palm)))
 		grip = grip.slerp(Basis(Vector3.FORWARD,-.28*s),raising*.83)
 		grip = grip.slerp(Basis.from_euler(Vector3(-1.36,.1*s,-.39*s)),open)
 		_joint(13+j,palm,grip)
@@ -144,7 +167,7 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 			var s := j*2.-1.
 			_foot(j,Vector3(s*.188+turn,.083,-.59+s*.055),Vector3(.33*s,1.,-.27),.35)
 
-	func reach(t: float,age: float,bread: Vector3,side: Vector3,alarm: float) -> void:
+	func reach(t: float,age: float,bread: Vector3,side: Vector3,alarm: float,quiet: bool) -> void:
 		var down := smoothstep(.08,1.68,age)
 		var rise := smoothstep(LIFT,2.76,age)
 		var give := smoothstep(2.56,3.54,age)
@@ -152,29 +175,42 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		var wave_time := fposmod(t-maxf(age,.0)+.74,7.88)
 		var signal_up := smoothstep(.1,.98,wave_time)*(1.-smoothstep(3.14,4.15,wave_time))
 		signal_up *= (1.-smoothstep(0.,.89,age))*(1.-alarm)
-		var sign := sin(wave_time*4.3)*signal_up
-		var breath := .009*sin(t*2.09)
+		var sign := .0 if quiet else sin(wave_time*4.3)*signal_up
+		var breath := .0 if quiet else .009*sin(t*2.09+.21*sin(t*.63))
+		var shift := smoothstep(.06,.43,age)*(1.-smoothstep(.49,1.27,age))
+		var glance := smoothstep(2.02,2.78,age)
+		var stoop := smoothstep(.0,.42,age)*(1.-smoothstep(.45,1.55,age))
 		var root := Vector3(-.023*signal_up,.842+breath,.022)
 		root = root.lerp(Vector3(-.047,.346,.13),down)
 		root = root.lerp(Vector3(.04,.417,.108),rise)
 		root = root.lerp(Vector3(.077,.338,.117),rest)
-		_body(root,-.151-.721*down+.68*rise-.071*rest+breath,
-			-.15*signal_up-.41*give-.23*rest, .04*signal_up-.12*give,
-			-.068+.17*signal_up-.96*down+.6*rise-.17*rest-.22*alarm,-.18*signal_up-.92*give)
+		# Weight first onto the planted right foot, then the other knee.
+		# Her gaze falls on the bread, then reaches the child before the hand.
+		root.x += .061*shift+.027*give*(1.-rest)
+		root.y -= .037*alarm*(1.-down)
+		# Once her knee is down, pivot around it. The height of the
+		# pelvis is constrained by the thigh, including during the offer.
+		var knee := Vector3(-.157,.081,-.142)
+		var seated := smoothstep(.47,1.,down)
+		var across := Vector2(root.x-.088-knee.x,root.z-knee.z)
+		var supported := knee.y+sqrt(maxf(.0,.412*.412-across.length_squared()))
+		root.y = lerpf(root.y,supported,seated)
+		var face := -.068+.17*signal_up-.96*down+.6*rise-.17*rest-.22*alarm
+		_body(root,-.151-.948*down+.907*rise-.071*rest+breath-.084*shift,
+			-.15*signal_up-.41*give-.23*rest, .04*signal_up-.12*give-.047*shift,
+			face-.47*stoop+.183*(glance-give),-.18*signal_up-.71*glance-.21*give)
 		for j in 2:
 			var s := j*2.-1.
 			var ankle := Vector3(.122*s,.081,.075*s)
-			ankle = ankle.lerp(Vector3(.19*s,.081,.078-.191*s),down)
+			var plant := smoothstep(.41,1.21,age) if j==0 else smoothstep(.15,.51,age)
+			ankle = ankle.lerp(Vector3(.19*s,.081,.078-.191*s),plant)
+			ankle.y += .04*sin(PI*plant)
 			if j==0:
 				# Lower the near knee onto the soil, heel behind the shin.
 				var hip := hips+Vector3(-.088,.0,.0)
-				var knee := Vector3(-.18,.081,-.155)
-				var axis := hip.direction_to(ankle)
-				var d := sqrt(maxf(.0004,.412*.412-.25*hip.distance_squared_to(ankle)))
-				var bend := hip.lerp(ankle,.5)+Vector3(-.21,.34,-1.).slide(axis).normalized()*d
-				knee = bend.lerp(knee,smoothstep(.23,1.,down))
-				_segment(7,hip,knee,.412)
-				_segment(8,knee,ankle,.412)
+				var target := (knee-hip.lerp(ankle,.5)).normalized()
+				var pole := Vector3(-.21,.34,-1.).lerp(target,seated)
+				_bend(7,hip,ankle,pole,.412)
 				_joint(9,ankle,Basis(Vector3.UP,.13))
 			else:
 				_foot(j,ankle,Vector3(.63*s,.31,-1.0))
@@ -190,18 +226,24 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		_arm(1,brace,.0,rise*(1.-give))
 
 	func receive(t: float,age: float,bread: Vector3,alarm: float) -> void:
-		var look := smoothstep(1.74,2.88,age)
+		var look := smoothstep(1.28,2.44,age)
 		var close := smoothstep(3.51,4.68,age)
 		var move := smoothstep(2.65,3.46,age)
+		var lean := smoothstep(2.27,3.25,age)*(1.-smoothstep(3.64,4.77,age))
+		var flinch := smoothstep(.1,.54,age)*(1.-smoothstep(.67,1.58,age))
 		var breath := sin(t*2.35)
-		_body(Vector3(-.027*look,.192,.0),-.251+.129*look-.206*close+.012*breath,
-			.13+.14*move,.048,.12+.17*look-.881*close+.021*breath-.28*alarm,.29+.419*look-.731*close)
+		_body(Vector3(-.027*look-.021*lean,.192,-.044*lean),-.251+.129*look-.206*close+.012*breath-.105*lean,
+			.13+.14*move,.048,.12+.17*look-.881*close+.021*breath-.28*alarm-.42*flinch,.29+.419*look-.731*close)
 		_sit(.018)
 		for j in 2:
 			var s := j*2.-1.
 			var hand := Vector3(s*.124,.461+s*.031,-.403)
 			var to := bread+Vector3(.071*s,-.055,.052)
-			_arm(j,hand.lerp(to,move),.0,move)
+			# The near hand goes first. The second stays back on the knee
+			# until the woman actually offers the bread.
+			var reach := smoothstep(2.39,3.38,age) if j==0 else smoothstep(2.94,3.57,age)
+			hand.y += (.054+.018*s)*sin(PI*reach)
+			_arm(j,hand.lerp(to,reach),.0,reach)
 
 	func wait_in_yard(t: float,i: int,alarm: float) -> void:
 		var phase := i*1.23
@@ -211,12 +253,16 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		var leans := i==3 or i==8
 		var pail := i==4
 		var standing := i in [4,6,9]
-		var pos := Vector3(.0,.809 if standing else .188,.0)
+		var transfer := smoothstep(.28,.92,sin(t*.66+phase))-.5
+		var pos := Vector3(.104*transfer if standing else .0,.809 if standing else .188,.0)
 		var lean := -.236 if standing else -.388
 		var turn := .21*slow-.37 if paired else .194*slow
 		var tilt := -.092 if paired else (.149 if leans else .037*sin(phase))
 		var duck := smoothstep(.19+.18*sin(phase),1.,alarm)*(.73+.27*cos(phase))
-		_body(pos,lean+.013*sway-.105*duck,turn*.56,tilt,-.354-.134*slow+.019*sway-.29*duck,turn)
+		if standing:
+			pos.y -= .043*duck
+			tilt += .04*transfer
+		_body(pos,lean+.013*sway-.105*duck,turn*.56,tilt,-.354-.134*slow+.019*sway-.29*duck,turn+.23*duck)
 		if standing:
 			for j in 2:
 				var s := j*2.-1.
@@ -224,7 +270,7 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		else:
 			_sit(.04*slow)
 		if pail:
-			var at := Vector3(.019,1.009+.017*sway,-.332)
+			var at := Vector3(.019+.037*transfer,1.009+.017*sway+.028*duck,-.332+.03*duck)
 			_joint(2,at,Basis(Vector3.RIGHT,.063*slow))
 			_arm(0,at+Vector3(-.119,.061,.0))
 			_arm(1,at+Vector3(.119,.061,.0))
@@ -313,25 +359,14 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 					patch+axes*Vector3(-.032,.04-.019*k,-.011),.003,.003,coat.lightened(.047))
 
 	func _details() -> void:
-		var kid := role==Family.Role.CHILD or role==Family.Role.YOUTH
-		var sz := 1.16 if kid else 1.
 		for s: float in [-1.,1.]:
-			var bone := Vector3(.05*s,-.013,-.089)*sz
-			var skin := Family.SKIN
-			egg(bone,Vector3(.031,.017,.013)*sz,skin.darkened(.087),Vector3(.06,-.35*s,.18*s),9)
-			egg(Vector3(.035*s,.026,-.104)*sz, Vector3(.029,.006,.008)*sz,
-				_tone(.081),Vector3(-.02,-.31*s,.25*s),9)
-			egg(Vector3(.031*s,.01,-.112)*sz,Vector3(.0045,.0033,.0032),_tone(.72),Vector3.ZERO,7)
-			egg(Vector3(.078*s,-.084,-.027)*sz,Vector3(.012,.012,.017),skin.darkened(.29),Vector3.ZERO,8)
 			if kerchief:
-				var edge := Vector3(.093*s,.026,-.061)
-				wire([Vector3(.0,.11,-.086),edge,Vector3(.087*s,-.05,-.04),Vector3(.0,-.121,-.091)],.013,scarf.darkened(.16))
 				for k in 3:
 					var v := Vector3(.009*s,-.128,-.1)
 					var w := Vector3((.025+.015*k)*s,-.165-.013*k,-.073)
 					rail(v,w,.016,.009,scarf.darkened(.1*k))
 			elif role==Family.Role.GRANDFATHER:
-				egg(Vector3(.024*s,-.044,-.111),Vector3(.031,.014,.017),_tone(.24),Vector3(.14,-.27*s,-.3*s),9)
+				egg(Vector3(.023*s,-.042,-.113),Vector3(.029,.009,.011),_tone(.24),Vector3(.14,-.27*s,-.3*s),9)
 
 	func _hand(s: float) -> void:
 		var skin := Family.SKIN

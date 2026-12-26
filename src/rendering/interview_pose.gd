@@ -7,6 +7,8 @@ var _parts: Array[Node3D] = []
 var _rest: Array[Transform3D] = []
 var _coat: MeshInstance3D
 var _elapsed := 0.0
+var _reading := 0.0
+var _last_keys := -2.
 
 
 func attach(visual: Node3D, shell: InvestigatorShell) -> void:
@@ -37,14 +39,26 @@ func _refresh() -> void:
 	set_process(not still)
 	if still:
 		_elapsed = maxf(_elapsed, 1.0)
+		_last_keys = -2.
+		_reading = 0.
 		_pose(-0.177, 0.0, 0.0)
+
+
+func read_line() -> void:
+	if is_processing():
+		_last_keys = _elapsed
 
 
 func _process(delta: float) -> void:
 	_elapsed += delta
 	var settle := smoothstep(0.0, 0.8, _elapsed)
-	var breath := sin(_elapsed * 1.55)
-	_pose((-0.177 + 0.018 * breath) * settle, 0.026 * sin(_elapsed * 0.92) * settle, breath * settle)
+	var breath := sin(_elapsed * 1.55 + .21*sin(_elapsed*.87))
+	# The keys are below and to his left. Turn back before the next question.
+	var age := _elapsed - _last_keys
+	_reading = smoothstep(.035,.27,age)*(1.-smoothstep(.62,1.01,age))
+	var pitch := -.177+.018*breath-.269*_reading
+	var yaw := .026*sin(_elapsed*.92)+.301*_reading
+	_pose(pitch*settle, yaw*settle, breath*settle)
 
 
 func _pose(pitch: float, yaw: float, breath: float) -> void:
@@ -54,3 +68,17 @@ func _pose(pitch: float, yaw: float, breath: float) -> void:
 	for i in _parts.size():
 		_parts[i].transform = bend * _rest[i]
 	_coat.scale.z = 1.0 + breath * 0.021
+	_focus(breath)
+
+
+# This man has no patrol expression. Only the uncovered head follows the
+# keys. The eyes reach the paper just before the cheek clears the glasses.
+func _focus(breath: float) -> void:
+	var face := _parts[0] as MeshInstance3D
+	var t := fposmod(_elapsed+.91,4.67)
+	var blink := smoothstep(.0,.06,t)*(1.-smoothstep(.078,.186,t)) if is_processing() else .0
+	var look := 1.-(1.-_reading)*(1.-_reading)
+	var x := .26*sin(3.18*_elapsed)-3.21*look
+	var y := -.32+.17*breath-1.65*look
+	face.set_instance_shader_parameter(&"eyes",Vector4(x,y,blink,.07))
+	face.set_instance_shader_parameter(&"effort",Vector4(.32+.17*look,.23,.57+.3*breath,1.))

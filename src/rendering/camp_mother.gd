@@ -45,6 +45,7 @@ void fragment(){
 }"""
 const FACE_ADULT := """
 shader_type spatial;
+#include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float blink;
 uniform float speech;
 uniform float smile;
@@ -71,8 +72,11 @@ void vertex(){
 	VERTEX.y-=.011*speech*jaw;
 	VERTEX.x*=1.+lip*(.05*smile-.07*speech);
 	VERTEX.z+=.0016*speech*jaw;
+	family_features(VERTEX,NORMAL,q,0.);
+	speaking_pose(VERTEX,NORMAL,UV,UV2,q,speech,blink,look);
 }
 void fragment(){
+	EMISSION=vec3(0.);
 	float front=smoothstep(35.,79.,-q.z);
 	float x=abs(q.x);
 	float grain=fract(52.982*fract(dot(floor(q*1.6),vec3(.06711,.00583,.12615))));
@@ -95,6 +99,7 @@ void fragment(){
 	}else if(COLOR.b>.39){
 		c=vec3(.064,.037,.024)*(.47+grain);
 	}
+	c=portrait_tone(c,q,UV*1000.,COLOR.b,seam,speech,blink,EMISSION);
 	ALBEDO=max(vec3(.005),c);
 }"""
 const BOWL := Vector3(.035,.726,.505)
@@ -471,29 +476,38 @@ func _blink(t: float, cycle: float) -> float:
 	return 1.-smoothstep(.013,.116,absf(fposmod(t,cycle)-cycle*.5))
 
 
-func pose(t: float, line: int, voice: float, still: bool, holding := false) -> void:
+func pose(t: float, line: int, voice: float, still: bool, holding := false, phase := 0.) -> void:
 	var mother_talking := line in [1,3,5,6]
 	var reply := voice if mother_talking else 0.
-	var breath := sin(t*2.28)
-	var watch := .28-.28*cos(t*.74)
-	if mother_talking or line==4 or still:
-		watch = 0.
-	_body.position = Vector3(.002*sin(t*1.63),.004*breath,0)
+	# Each movement has its own lead and release. Syllables open the jaw
+	# but never drive the whole head up and down.
+	var breath := sin(t*1.83+.27*sin(t*.69))
+	var toward_boy := smoothstep(.14,.46,phase)-smoothstep(.68,.98,phase) if line==2 else 0.
+	var eyes_to_boy := smoothstep(.055,.142,phase)-smoothstep(.59,.82,phase) if line==2 else 0.
+	var show_spoon := smoothstep(.26,.47,phase)-smoothstep(.81,.98,phase) if line==5 else 0.
+	var look_spoon := smoothstep(.2,.27,phase)-smoothstep(.76,.88,phase) if line==5 else 0.
+	var nod := smoothstep(.07,.2,phase)-smoothstep(.23,.42,phase) if line in [1,5,6] else 0.
+	var fear := smoothstep(.08,.49,phase)-smoothstep(.76,.98,phase) if line==3 else 0.
+	var watch := (.135-.135*cos(t*.74))*(1.-maxf(toward_boy,show_spoon)) if not still else 0.
+	watch += show_spoon
+	_body.position = Vector3(.002*sin(t*1.63)-.012*toward_boy,.004*breath-.006*nod,.008*show_spoon)
 	_support(t,1. if holding else 0.)
 	_head.position = Vector3(-.056,1.172+.001*breath,.013)
-	_head.rotation = Vector3(-.067+.153*watch+.037*reply,.01+watch*.28+PI,-.069+.027*breath)
+	_head.rotation = Vector3(-.067-.228*watch-.091*nod-.069*fear,.01+watch*.403+PI-.403*toward_boy,-.069+.022*breath+.077*toward_boy)
 	_skin.set_shader_parameter("blink",_blink(t+1.04,4.1))
 	_skin.set_shader_parameter("speech",reply)
-	_skin.set_shader_parameter("smile",.346+.17*watch)
-	_skin.set_shader_parameter("look",Vector2(.12-1.76*watch,.57-2.32*watch))
-	_little.position = Vector3(.185,1.042+.003*breath,.254)
-	_little.basis = Basis(Vector3.UP,-.135-.445*watch)*Basis(Vector3.RIGHT,-.073+.132*watch)
+	_skin.set_shader_parameter("smile",.312+.17*watch+.11*toward_boy-.284*fear)
+	_skin.set_shader_parameter("look",Vector2(.12-1.17*watch-.85*look_spoon+1.97*eyes_to_boy,.57-1.2*watch-1.18*look_spoon-.92*fear))
+	var child_breath := sin(t*2.74+.23)
+	var seek := smoothstep(.34,.62,phase)-smoothstep(.83,1.,phase) if line in [2,5] else 0.
+	_little.position = Vector3(.185-.008*seek,1.042+.003*child_breath,.254+.006*seek)
+	_little.basis = Basis(Vector3.UP,-.135-.26*watch-.235*seek)*Basis(Vector3.RIGHT,-.073+.251*watch-.103*toward_boy)
 	_little.basis *= Basis(Vector3.BACK,.119+.036*breath)*Basis(Vector3.UP,PI)
 	_little.scale = Vector3(.79,.785,.783)
 	_eyes.set_shader_parameter("blink",_blink(t+2.09,3.47))
 	_eyes.set_shader_parameter("speech",voice if line==7 else 0.)
 	_eyes.set_shader_parameter("smile",.61+.23*watch)
-	_eyes.set_shader_parameter("look",Vector2(1.68*watch,.44-1.84*watch))
+	_eyes.set_shader_parameter("look",Vector2(1.36*watch+1.28*toward_boy,.44-1.31*watch-.86*look_spoon))
 	_taste(0.)
 
 
@@ -598,13 +612,16 @@ func _carry() -> void:
 
 func _goodbye(t: float, depart: float, still: bool) -> void:
 	var lift := smoothstep(1.69,2.38,depart)*(1.-smoothstep(3.97,4.69,depart))
-	var arc := 0. if still else .34*sin((depart-2.36)*7.41)
+	# Two waves. The hand trails the elbow, the second arc is smaller.
+	var wave := clampf((depart-2.24)/1.79,0.,1.)
+	var arc := .44*sin(TAU*2.*wave)*(.99-.46*wave) if not still else 0.
+	var wrist_turn := arc-.078*cos(TAU*2.*wave)*sin(PI*wave) if not still else 0.
 	var elbow := Vector3(.069,.808,.327)+Vector3(-.045,.047,.01)*lift
 	var arm := Vector3(-.27,.56+.013*sin(2.92*t),.78).normalized()
 	var axis := arm.slerp(Vector3(-.56+arc*.36,.84,.19).normalized(),lift)
 	var wrist := elbow+axis*.15
 	_link(_cuff,elbow,wrist,.1)
-	_wave.transform = Transform3D(Basis(Quaternion(Vector3.UP,axis))*Basis(Vector3.BACK,arc*lift),wrist)
+	_wave.transform = Transform3D(Basis(Quaternion(Vector3.UP,axis))*Basis(Vector3.BACK,wrist_turn*lift),wrist)
 
 
 # Applied after the usual live camp poses. A negative time is the quiet
@@ -630,7 +647,7 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	var step_height := (.013+.016*cos(TAU*u))*moving
 	var rise := smoothstep(.33,1.79,depart)
 	var pitch := smoothstep(.0,.63,depart)*(1.-smoothstep(.77,1.79,depart))
-	var breath := .004*sin(t*2.28)
+	var breath := .004*sin(t*1.83+.27*sin(t*.69))
 	var offset := feet-FACES
 	for i in 2:
 		_step_foot(i,u,still)
@@ -654,12 +671,13 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	var smile := smoothstep(1.69,2.48,depart)*(1.-smoothstep(4.21,5.25,depart))
 	var line_m := voice if who=="mother" else 0.
 	var line_g := voice if who=="girl" else 0.
-	_head.rotation = Vector3(-.064+.019*line_m-.15*glance+.092*rise,
-			PI+.45*glance,-.072+.019*sin(2.28*t))
+	var steady := .046*sin(PI*u-.35)*moving
+	_head.rotation = Vector3(-.064-.15*glance+.092*rise+.18*pitch-.36*step_height,
+			PI+.45*glance-steady,-.072+.019*sin(2.28*t)+.35*sway)
 	_skin.set_shader_parameter("speech",line_m)
 	_skin.set_shader_parameter("smile",.14+.145*smile)
 	_skin.set_shader_parameter("look",Vector2(.12-2.3*glance,.37-2.8*glance))
-	_little.basis = Basis(Vector3.UP,-.14+.085*smile)*Basis(Vector3.RIGHT,-.074+.15*rise)
+	_little.basis = Basis(Vector3.UP,-.14+.085*smile+.52*steady)*Basis(Vector3.RIGHT,-.074+.15*rise-.10*pitch)
 	_little.basis *= Basis(Vector3.BACK,.099+.031*sin(2.28*t))*Basis(Vector3.UP,PI)
 	_little.scale = Vector3(.79,.785,.783)
 	_eyes.set_shader_parameter("speech",line_g)

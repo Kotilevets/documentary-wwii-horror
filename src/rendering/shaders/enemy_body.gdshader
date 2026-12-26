@@ -234,7 +234,9 @@ void fragment() {
 			float fibre = fibres_at(eye / max(0.5, pupil) * 24.0 + vec2(0.6*pupil));
 			float ring = mix(0.156 + fibre * 0.22, 0.062, rim);
 			float corner = smoothstep(6.7, 15.4, abs(UV.x*1000.0));
-			float value = mix(0.69 - 0.32*corner, ring, iris);
+			float value = mix(0.61 - 0.31*corner, ring, iris);
+			float duct = 1.0 - smoothstep(0.026, 0.033, abs(p.x));
+			value = mix(value,0.148,duct*0.74);
 			value *= 1.0 - 0.45 * smoothstep(0.0004, 0.0039, UV.y);
 			value *= mix(0.046, 1.0, smoothstep(2.6, 3.13, pupil));
 			float wet = 1.0 - smoothstep(0.76, 0.99, eyes.z);
@@ -294,6 +296,8 @@ void fragment() {
 				float opening = 1.0 - smoothstep(0.65, 1.35, abs(seam));
 				opening *= (1.0 - smoothstep(12.0, 26.0, cheek.x)) * front;
 				base = mix(base, 0.012 * albedo, opening * smoothstep(0.0,0.21,joint.x));
+				float teeth = 1.0-smoothstep(0.08,0.53,abs(seam-0.51));
+				base = mix(base,albedo*0.76,teeth*opening*smoothstep(0.28,0.92,joint.x));
 			}
 			finish = 0.75 + beard * 0.09;
 			SPECULAR = 0.20;

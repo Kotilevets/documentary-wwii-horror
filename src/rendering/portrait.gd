@@ -35,16 +35,17 @@ class Carving:
 	var _stubble: float
 
 
-	func build(profile: Array, role: int) -> ArrayMesh:
+	func build(profile: Array, role: int, street := false) -> ArrayMesh:
 		_role = role
 		_profile = _contour(profile)
 		_jaw = JAW[role]
 		_bridge = BRIDGE[role]
 		_tired = FATIGUE[role]
 		_stubble = BEARD[role]
-		_skull(104 if role == 4 else 76)
+		# Street figures share a narrower sampling of the same facial planes.
+		_skull(38 if street else (104 if role == 4 else 76))
 		for side in [-1, 1]:
-			_eye(float(side), 24 if role == 4 else 18)
+			_eye(float(side), 10 if street else (24 if role == 4 else 18))
 			_brow(float(side))
 			_ear(float(side))
 		_lips()
@@ -163,12 +164,22 @@ class Carving:
 		z -= 12.6 * bridge + 10.7 * tip + 10.1 * wing - 2.8 * nostril
 		shade += 0.115 * bridge + 0.087 * tip - 0.86 * nostril
 		shade -= 0.39 * _g(u, 20.0) * _g(y + 19.0, 4.0)
+		# The ridges along the upper lip end on either side of the bow.
+		# A soft turn behind each nostril prevents the nose from reading
+		# as a bright, isolated triangle in a single overhead light.
+		var fold := _g(u - 17.0 * _bridge, 3.5) * _g(y + 14.7, 6.0)
+		var ridge := _g(u - 5.1 + .087*(y+27.), 3.3) * _g(y + 30., 9.)
+		z += 1.11 * fold - 1.25 * ridge
+		shade += .054 * ridge - .19 * fold
 		# Nasolabial crease, upper lip, philtrum, and the plane of the chin.
 		var furrow := _g(u - 13.0 + y * 0.52, 6.8) * _g(y + 34.0, 22.0)
 		var muzzle := _g(u, 36.0) * _g(y + 38.0, 17.0)
 		var chin := _g(u, 25.0) * _g(y + 72.0, 10.0)
 		var groove := _g(x, 3.8) * _g(y + 29.0, 9.0)
-		z += (1.9 + 1.22 * _tired) * furrow + 1.45 * groove - 3.42 * muzzle - 3.6 * chin
+		z += (1.72 + 1.12 * _tired) * furrow + 1.03 * groove - 3.42 * muzzle - 3.9 * chin
+		var dimple := _g(u - 31.7, 5.3) * _g(y + 45. + .035*x, 4.7)
+		z += 1.15 * dimple
+		shade -= .19 * dimple
 		shade -= 0.24 * furrow + 0.16 * groove + 0.26 * _g(u, 23.0) * _g(y + 58.0, 6.2)
 		var jaw := 1.0 - smoothstep(-60.0, -15.0 - 20.0 * _g(u - 28.0, 18.0), y)
 		var whiskers := 0.5 + 0.25 * sin(x * 13.7 + y * 3.21) + 0.25 * cos(x * 8.19 - y * 8.3)
@@ -194,7 +205,7 @@ class Carving:
 				x += sin(a) * length_mm
 				z -= front * length_mm
 				var tone := lerpf(relief.y, -0.945 + 0.041 * comb, hair)
-				_point(Vector3(x, y, z), tone, HAIR if hair > 0.52 else SKIN)
+				_point(Vector3(x, y, z), tone, lerpf(SKIN, HAIR, hair))
 		_grid(0, steps, _profile.size(), true)
 		for end in [0, _profile.size() - 1]:
 			var first := _points.size()
@@ -240,7 +251,9 @@ class Carving:
 			for i in steps + 1:
 				var u := 2.0 * i / steps - 1.0
 				var arch := maxf(0.048, 1.0 - u * u)
+				# A narrower nasal corner, fuller outer lid and visible tear duct.
 				var x := 42.0 * side + 16.3 * u
+				arch *= 1.0 + .095*u*side
 				var axis := 26.71 - 0.31 * _tired + (0.6 - _tired * 1.21) * u * side
 				# The upper lid cuts across the iris rather than tracing its rim.
 				var bottom := axis - 3.64 * arch * lid
@@ -334,11 +347,12 @@ class Carving:
 				var x := (30.4 + _jaw * 2.3) * t
 				var edge := 1.0 - t * t
 				var y := -42.0 - 1.1 * t - (1.42 + 3.64 * _tired) * t * t
-				var bow := 1.0 - 0.21 * _g(x, 4.3) + 0.13 * _g(absf(x) - 7.0, 3.8)
+				var bow := 1.0 - 0.27 * _g(x, 4.3) + 0.17 * _g(absf(x) - 7.0, 3.8)
 				var offset := float([-10.0, -6.5, -3.1, -0.96, 0.0, 0.92, 3.7, 5.5, 7.6][row])
 				y += offset * (0.11 + 0.89 * edge) * (bow if row > 4 else 1.0)
 				var projection := float([-1.2, 1.9, 3.2, 2.1, 1.02, 2.13, 2.47, 1.21, -1.01][row])
-				var z := _depth(x, y) - projection * edge - 0.49
+				var labial := (1. + .16 * _g(absf(x)-8.,6.) - .08 * _g(x,4.)) if row > 4 else 1.
+				var z := _depth(x, y) - projection * edge * labial - 0.49
 				var shade := float([-0.4, -0.26, 0.064, -0.59, -0.985, -0.799, -0.37, -0.32, -0.25][row])
 				_point(Vector3(x, y, z), shade - absf(t) * 0.143, SKIN)
 		_grid(first, 31, 9)

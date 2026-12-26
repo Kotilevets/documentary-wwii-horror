@@ -105,12 +105,34 @@ func _aim(at: Vector3, target: Vector3, angle: float, pan: Vector2) -> void:
 	camera.fov = angle
 
 
-func _waiting(t: float) -> void:
-	var turn := 1.68+.46*sin(.89*t)
-	var breath := .009*sin(2.07*t)
-	neighbor.stand(Vector3(.0,.893+breath,.01),-.067,1.58,-.16+.21*sin(.83*t),turn)
+func _waiting(stage: int, t: float) -> void:
+	# The woman hears him at the gate, starts to raise a hand and
+	# touches her kerchief instead. Her boots stay planted throughout.
+	var gate := stage==2
+	var walking := stage==3
+	var listen := smoothstep(.72,1.48,t) if gate else 1.
+	var approach := smoothstep(.0,5.44,t) if walking else (0. if gate else 1.)
+	var attend := (smoothstep(4.17,5.42,t) if walking else (0. if gate else 1.))
+	var touch := (smoothstep(1.12,2.46,t)-smoothstep(3.39,4.96,t)) if walking else 0.
+	var nod := (smoothstep(2.29,2.73,t)-smoothstep(2.73,3.37,t)) if walking else 0.
+	var shift := (smoothstep(1.37,3.49,t) if walking else (0. if gate else 1.))*_motion
+	var clock := (t if gate else 1.48+t) if stage<4 else 6.92+t
+	var breath := .005*sin(1.73*clock+.16*sin(2.53*clock))*_motion
+	var weight := Vector3(-.007*shift,.882+breath,.013-.038*shift)
+	var turn := 1.55+.78*listen-.32*approach-.39*attend
+	var eyes := (smoothstep(.53,.69,t)-listen) if gate else 0.
+	var watch := (smoothstep(3.92,4.08,t)-attend) if walking else 0.
+	var chin := -.22+.178*listen-.151*nod-.203*attend
+	neighbor.stand(weight,-.084+.034*listen-.046*attend,1.58+.18*listen-.156*attend,chin,turn)
+	neighbor.expression(clock,0.,Vector2(-1.24*eyes+1.1*watch,-1.6*watch-.48*attend))
 	for i in 2:
-		neighbor.hold(i,neighbor.hips+neighbor.spine*Vector3(.059*(2.*i-1.),.24+breath,-.201),.26)
+		var target := Vector3(.059*(2.*i-1.),.24+breath,-.201)
+		var reach := 0.
+		if i==1:
+			reach = touch
+			target = target.lerp(Vector3(.086,.511,-.156),touch)
+			target += Vector3(.047,.011,-.117)*sin(PI*touch)
+		neighbor.hold(i,neighbor.hips+neighbor.spine*target,.26+.28*reach)
 
 
 func pose(stage: int, t: float, pan: Vector2) -> void:
@@ -136,7 +158,7 @@ func pose(stage: int, t: float, pan: Vector2) -> void:
 		_aim(eye,v,57.-8.*dip,turn*.36)
 		return
 	if stage<=8:
-		_waiting(t if stage==2 else 1.9+t)
+		_waiting(stage,t)
 		shelter.cover(1. if stage==8 else clampf(t/3.,0.,1.) if stage==7 else 0.)
 	var stove := Vector3(-.523,1.225,1.831)
 	var sign_at := Vector3(-.89,1.032,.878)

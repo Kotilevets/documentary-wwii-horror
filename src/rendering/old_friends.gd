@@ -407,13 +407,20 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		_chest.position = waist+Vector3(.002*sin(t),.0025*breath,.0021*breath)
 		_chest.rotation = Vector3(lean+.006*breath,turn,roll)
 		_head.position = _chest.transform*Vector3(.0,.633,.015)
-		var yaw := -side*(.048+.582*reading)+.014*sin(1.05*t)
-		var pitch := .041+.554*reading+.033*voice+.19*settle+.012*sin(1.93*t)
+		# An exchange of looks over the photograph before both face the
+		# photographer. Their hands remain on the same physical print.
+		var meet := smoothstep(.01,.24,hug)-smoothstep(.42,.73,hug)
+		if still:
+			meet = 0.
+		var read := reading*(1.-.66*meet)
+		var yaw := -side*(.048+.582*reading+.486*meet)+.014*sin(1.05*t)
+		var pitch := .041+.554*read+.19*settle+.012*sin(1.93*t)
 		var tilt := side*(.021+.102*hug+.039*reading)+.018*cos(1.58*t)
 		var shape := Vector3(.845,.945,.932) if side>0. else Vector3(.864,.933,.919)
 		var head_turn := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,tilt)
 		_head.basis = head_turn*Basis(Vector3.UP,PI)*Basis.from_scale(shape)
-		_face.set_shader_parameter(&"glance",Vector2(side*reading*1.19+.23*sin(1.4*t),-2.53*reading))
+		var look := (smoothstep(.0,.1,hug)-smoothstep(.33,.55,hug)) if not still else 0.
+		_face.set_shader_parameter(&"glance",Vector2(side*(reading*1.19+1.61*look)+.19*sin(1.4*t),-2.53*read+.18*look))
 		_hold_apple(waist,sit,hug,reading)
 		var rest := Vector3(-.263*side,.834,.541)
 		var knee_rest := Vector3(-.169*side,.669,.257)

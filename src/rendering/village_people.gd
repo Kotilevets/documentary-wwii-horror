@@ -3,16 +3,18 @@ extends Node3D
 ## removal of families are documented. The people, paths, clothes and timing
 ## here are fictional. No actor is an Enemy, an obstacle or a target.
 const Studies := preload("res://src/rendering/study_props.gd")
+const Head := preload("res://src/rendering/street_portrait.gd")
 const Cloth := """
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 uniform float edge = 1.;
+""" + Head.MOTION + """
 void fragment() {
 	// Dissolve only at the two distant edges of the street, behind cover.
 	if(edge < 1. && fract(52.982 * fract(dot(floor(FRAGCOORD.xy),vec2(.06711,.00583)))) > edge) discard;
 	float weave = sin(1383.*UV.x)*cos(1435.*UV.y);
 	float nap = fract(52.982 * fract(dot(floor(UV*1860.),vec2(.06711,.00583))))-.5;
-	float tint = COLOR.r*(.97+.026*weave+.145*nap);
+	float tint = COLOR.a < .65 ? portrait(COLOR,UV) : COLOR.r*(.97+.026*weave+.145*nap);
 	float grazing = 1.-abs(dot(NORMAL,VIEW));
 	ALBEDO = vec3(tint);
 	EMISSION = vec3(tint*(.031+.15*grazing*grazing*grazing));
@@ -103,6 +105,7 @@ func pose_at(seconds: float) -> void:
 	var pace := lerpf(SPEED,SLOW,u)
 	for person in _people:
 		var i := person.role
+		person.expression(seconds)
 		if quality != _tier:
 			person.shadows(quality)
 		if i >= Role.FLEEING:
@@ -231,7 +234,21 @@ class Walker extends Skeleton3D:
 		visible = value > .001
 		fabric.set_shader_parameter("edge",value)
 
+	# Use the scene clock, so pausing, a checkpoint restore or an editor
+	# pose remains reproducible. Brief shifts of focus precede a full blink.
+	func expression(time: float, alarm := 0., focus := Vector2.ZERO) -> void:
+		var phase := role*.731 + get_index()*.407
+		var period := 3.37 + .61*sin(phase)
+		var t := fposmod(time+phase,period)
+		var blink := smoothstep(.0,.055,t)*(1.-smoothstep(.082,.195,t))
+		var turn := smoothstep(.38,.466,t)*(1.-smoothstep(1.04,1.132,t))
+		var look := focus + Vector2(1.26*turn*sin(phase+1.),.47*turn-.68*alarm)
+		look += Vector2(.24*sin(time*1.13+phase),.16*sin(time*.73-phase))
+		fabric.set_shader_parameter("gaze",Vector4(look.x,look.y,blink,alarm))
+
 	func _joint(id: int,at: Vector3,axes: Basis) -> void:
+		if id==1:
+			fabric.set_shader_parameter("head_up",axes.y)
 		set_bone_pose_position(id,at)
 		set_bone_pose_rotation(id,axes.get_rotation_quaternion())
 
@@ -248,64 +265,111 @@ class Walker extends Skeleton3D:
 
 	func gait(distance: float,yaw: float,quiet: bool) -> void:
 		basis = Basis(Vector3.UP,yaw).scaled(Vector3.ONE*height)
-		var stride := (1.86 if running else 1.147)+.061*sin(2.84*role)
+		# Feet are driven by distance, so slowing the column changes cadence
+		# without scaling either step. The child's catch-up steps are shorter.
+		var stride := (2.04 if running else 1.32)+.072*sin(2.84*role)
+		if role==Role.GRANDFATHER:
+			stride = 1.112
+		elif role==Role.CHILD:
+			stride = 1.39
 		var phase := distance/(height*stride)+role*.381
-		var shift := 0. if quiet else .024*sin(TAU*phase)
-		var dip := .0 if quiet else (.044 if running else .016)*cos(2.*TAU*phase)
-		var root := Vector3(shift,(.787 if running else .838)-dip,.0)
+		var drive := 0. if quiet else 1.
+		var support := .35 if running else .544
+		var weight := -sin(TAU*(phase+.25-.5*support))*drive
+		var dip := cos(2.*TAU*(phase-.037))*drive
+		var swing := cos(TAU*phase)
+		var root := Vector3(weight*(.017 if running else .036),
+				(.778 if running else .817)-(.046 if running else .018)*dip,.0)
 		var pitch := -.29 if running else (-.23 if role==Role.GRANDFATHER else -.121)
 		if escort:
 			pitch = -.018
-		var twist := .0 if quiet else (.12 if running else .081)*cos(TAU*phase)
-		var back := Basis(Vector3.UP,twist)*Basis(Vector3.RIGHT,pitch)
-		_joint(0,root,back)
+		var twist := (.14 if running else .08)*swing*drive
+		var roll := -.034*weight
 		var glance := .0
-		if not quiet:
-			# One backward glance, first by the woman who runs, then the
-			# boy at his mother's side. No tracking of the player.
-			var turn := smoothstep(6.,7.1,distance)*(1.-smoothstep(7.5,8.5,distance))
-			glance = turn*.91 if role==Role.LAST else -.15*sin(.75*distance+role)
-			if role==Role.CHILD:
-				glance += .79*smoothstep(14.,15.,distance)*(1.-smoothstep(16.6,17.4,distance))
-			if escort:
-				glance += (-.89 if role==Role.ESCORT else .31)*smoothstep(10.,12.,distance)
 		var chin := .14 if role==Role.CHILD else (-.041 if escort else -.11)
-		_joint(1,root+back*Vector3(0,.676,-.036),Basis.from_euler(Vector3(chin,glance,0)))
-		_joint(2,root+back*Vector3(0,.288,-.264),back)
+		var load := Vector3(0,.288,-.264)
+		var clasp := Vector3.ZERO
+		if not quiet:
+			# The child looks up first. Their clasp rises a little before the
+			# mother answers with a look, without interrupting either gait.
+			var ask := smoothstep(14.,14.61,distance)*(1.-smoothstep(16.57,17.36,distance))
+			var reply := smoothstep(14.54,15.38,distance)*(1.-smoothstep(17.1,18.12,distance))
+			clasp = Vector3(-.019*reply,.036*ask+.009*sin(4.1*distance),.045*ask)
+			var glance_back := smoothstep(6.,7.1,distance)*(1.-smoothstep(7.5,8.5,distance))
+			glance = -.11*sin(.75*distance+role)
+			match role:
+				Role.CHILD:
+					glance += ask*1.01
+					chin += ask*.32
+					roll += .054*ask
+				Role.MOTHER:
+					glance -= 1.03*reply
+					chin -= .376*reply
+					twist -= .14*reply
+					roll -= .082*reply
+				Role.LAST:
+					glance = 1.32*glance_back
+					twist += .43*glance_back
+				Role.ESCORT, Role.REAR:
+					glance += (-.89 if role==Role.ESCORT else .31)*smoothstep(10.,12.,distance)
+				Role.BUNDLE, Role.FLEEING:
+					# Draw the bundle closer, then let the weight settle.
+					var tuck := smoothstep(12.,12.74,distance)*(1.-smoothstep(13.4,15.74,distance))
+					load += Vector3(.012*weight,.057*tuck+.008*dip,.035*tuck)
+					chin -= .276*tuck
+					pitch -= .076*tuck
+			chin += dip*.014
+			pitch += .014*sin(TAU*2.*phase)
+		var back := Basis.from_euler(Vector3(pitch,twist,roll))
+		var pelvis := Basis.from_euler(Vector3(.0,-.092*swing*drive,.037*weight))
+		_joint(0,root,back)
+		_joint(1,root+back*Vector3(0,.676,-.036),Basis.from_euler(Vector3(chin,glance,roll*.49)))
+		_joint(2,root+back*load,back)
 		for j in 2:
 			var side := 2.*j-1.
 			var cycle := fposmod(phase+.5*j,1.)
-			_step(j,side,cycle,stride,root)
+			var hip := root+pelvis*Vector3(side*.093,.0,.0)
+			_step(j,side,cycle,stride,support,hip)
 			var shoulder := root+back*Vector3(side*.196,.49,.0)
 			var hand := root+back*Vector3(side*.239,-.064,-.09)
 			if parcel:
-				hand = root+back*Vector3(side*.094,.24,-.411)
+				hand = root+back*(load+Vector3(side*.094,-.048,-.147))
 			elif escort:
 				hand = root+back*Vector3(side*.211,.288+.079*side,-.233)
 			elif (role==Role.MOTHER and j==1) or (role==Role.CHILD and j==0):
-				hand = Vector3(.34*side,.819-position.y,.115*side)/height
+				hand = (Vector3(.34*side,.819-position.y,.115*side)+clasp)/height
 			elif role==Role.GRANDFATHER and j==1:
 				hand = root+back*Vector3(-.014,.294,-.186)
 			else:
-				var swing := cos(TAU*cycle)*(.36 if running else .226)
-				hand.z += swing
-				hand.y += absf(swing)*.44+(.194 if running else .0)
+				# Lead with the shoulder. The wrist describes a shallow arc
+				# when walking, and recovers high in front when running.
+				var drive_arm := cos(TAU*(cycle-.042))
+				hand.z += drive_arm*(.349 if running else .209)
+				hand.y += .071*drive_arm*drive_arm
+				if running:
+					hand.y += .212-.155*drive_arm
 			var tucked := parcel or escort or (role==Role.GRANDFATHER and j==1)
 			var pole := Vector3(side*.51,-.82,.33) if tucked else Vector3(side*.2,0.,1.)
 			_bend(3+j*2,shoulder,hand,pole,.31)
 
-	func _step(j: int,side: float,cycle: float,stride: float,root: Vector3) -> void:
-		# During support the sole advances in local Z exactly the distance
-		# the character advances in world space, avoiding foot slide.
-		var support := .354 if running else .568
+	func _step(j: int,side: float,cycle: float,stride: float,support: float,hip: Vector3) -> void:
+		# The ankle travels around the planted heel or toe. Both contact
+		# points are in the local space of the shoe mesh, above the soil.
 		var swing := clampf((cycle-support)/(1.-support),.0,1.)
 		var delta := cycle-.5*support-smoothstep(.0,1.,swing)
 		var lift := sin(PI*swing)
-		var roll := lift*(.69 if running else .36)*(1.-1.4*swing)
-		var hip := root+Vector3(side*.093,.0,.0)
-		var ankle := Vector3(side*.088,.079+lift*(.27 if running else .111),stride*delta)
+		var strike := .108 if running else .176
+		var push := -.622 if running else -.356
+		var roll := strike*(1.-smoothstep(.0,.111,cycle))+push*smoothstep(support-.137,support,cycle)
+		var pivot := Vector3(.0,-.079,.058 if roll>0. else -.171)
+		if swing>0.:
+			roll = lerpf(push,strike,smoothstep(.19,.86,swing))
+			pivot.z = lerpf(-.171,.058,smoothstep(.19,.86,swing))
+		var foot := Basis(Vector3.UP,-.063*side)*Basis(Vector3.RIGHT,roll)
+		var ankle := Vector3(side*(.088+.019*lift),.079+lift*(.234 if running else .102),stride*delta)
+		ankle += pivot - Basis(Vector3.RIGHT,roll)*pivot
 		_bend(7+3*j,hip,ankle,Vector3(.06*side,0.,-1.),.412)
-		_joint(9+3*j,ankle,Basis(Vector3.RIGHT,-roll))
+		_joint(9+3*j,ankle,foot)
 
 
 class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
@@ -417,14 +481,10 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 		return Vector3(sin(a)*(ring[1]+fold),ring[0],ring[3]+cos(a)*(ring[2]+fold))
 
 	func _profile() -> void:
-		var factor := 1.16 if role in [Role.YOUTH, Role.CHILD] else 1.
-		egg(Vector3(0.,.011,.0),Vector3(.091,.123,.11)*factor,SKIN,Vector3.ZERO,15)
-		egg(Vector3(0.,-.053,-.035),Vector3(.074,.072,.067)*factor,SKIN,Vector3(.13,0,0),12)
-		egg(Vector3(0.,-.018,-.111)*factor,Vector3(.017,.036,.023)*factor,SKIN,Vector3(.35,.0,.0),9)
-		for s: float in [-1.,1.]:
-			egg(Vector3(.036*s,.009,-.104)*factor,Vector3(.024,.009,.009),REED,Vector3(.0,-.28*s,.09*s),8)
-			egg(Vector3(.089*s,-.013,.0)*factor,Vector3(.014,.029,.018),SKIN,Vector3.ZERO,8)
-		egg(Vector3(.0,-.059,-.097)*factor,Vector3(.022,.005,.005),REED,Vector3.ZERO,8)
+		var young := role in [Role.YOUTH, Role.CHILD]
+		var factor := 1.16 if young else 1.
+		var style := 3 if role==Role.CHILD else 2 if role==Role.GRANDFATHER else 1 if guard else 0
+		Head.mount(self,style,factor,young,kerchief)
 		if guard:
 			egg(Vector3(.0,.069,.0),Vector3(.127,.105,.139),REED,Vector3.ZERO,15)
 			tube(Vector3(.0,.023,.011),Vector3(.0,.067,.0),.153,REED,.121,16)
@@ -434,8 +494,10 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			egg(Vector3(.0,.072,.028),Vector3(.105,.092,.139),scarf,Vector3.ZERO,15)
 			egg(Vector3(.0,-.026,.061),Vector3(.111,.129,.081),scarf,Vector3.ZERO,12)
 			for s: float in [-1.,1.]:
-				tube(Vector3(.066*s,.084,-.014),Vector3(.092*s,-.064,.018),.059,scarf,.045,10)
-				tube(Vector3(.091*s,-.051,.012),Vector3(.0,-.122,-.096),.042,scarf,.026,10)
+				egg(Vector3(.086*s,.007,-.013),Vector3(.028,.097,.070),scarf,Vector3(.29,.0,.12*s),12)
+				# The front fold falls over the hairline and ties below the jaw.
+				_fold(s)
+				tube(Vector3(.088*s,-.044,.008),Vector3(.0,-.125,-.096),.032,scarf,.024,10)
 			egg(Vector3(.0,-.125,-.099),Vector3(.048,.031,.029),scarf,Vector3.ZERO,9)
 			var tail := Vector3(.0,-.231,.151)
 			face(Vector3(-.112,.002,.091),Vector3(.112,.002,.091),tail,tail,scarf)
@@ -445,10 +507,49 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			var hair := _tone(.275) if role==Role.GRANDFATHER else REED
 			egg(Vector3(.0,.039,.037),Vector3(.094,.109,.089)*factor,hair,Vector3.ZERO,14)
 			if role==Role.GRANDFATHER:
-				egg(Vector3(.0,-.118,-.077),Vector3(.077,.099,.058),hair,Vector3(-.12,.0,.0),11)
+				_beard(hair)
 			else:
 				egg(Vector3(.0,.087,.015)*factor,Vector3(.114,.077,.124)*factor,scarf,Vector3(.052,.0,.0),13)
 				egg(Vector3(.0,.061,-.092)*factor,Vector3(.09,.013,.072)*factor,scarf.darkened(.29),Vector3(-.211,.0,.0),10)
+
+	func _beard(hair: Color) -> void:
+		# Follow the chin. Leave the lips clear for dialogue.
+		for j in 8:
+			var t := j/7.
+			for i in 49:
+				var angle := -TAU*i/48.
+				var u := sin(angle)
+				var side := u*u
+				var wave := sin(19.*angle+1.45*t)
+				var r := (1.-.54*t*t-.46*pow(t,8))*(1.+.023*wave)
+				var p := Vector3(.081*u*r,-.065+.071*side,-.055-.059*r*cos(angle))
+				p.y += t*(-.108-.071*side+.008*wave*r)
+				p.z -= .043*t+.003*sin(t*PI)
+				var normal := Vector3(u,.13-.91*t,-cos(angle)).normalized()
+				point(p,normal,Vector2(.055*angle,.112*t),hair.darkened(.14+.11*wave))
+				_connect(i,j,49)
+
+	func _fold(s: float) -> void:
+		for j in 18:
+			var a := PI*j/17.
+			var z := -.066-.047*cos(a)*cos(a)
+			var width := .099-.038*smoothstep(1.42,2.87,a)
+			var drape := .003*sin(7.*a+s)+.007*cos(a*3.)
+			var centre := Vector3((width+drape)*sin(a)*s,.102*cos(a)-.019,z)
+			centre.y += .008*sin(a)*sin(4.*a+s*.5)
+			var out := Vector3(s*sin(a),cos(a),0.)
+			for i in 9:
+				var turn := -s*TAU*i/8.
+				var n := out*sin(turn)+Vector3.FORWARD*cos(turn)
+				var p := centre + (.009-.003*sin(3.*a+s))*n + Vector3.BACK*(.027-.027*cos(turn))
+				point(p,n,Vector2(turn*.019,a*.103),scarf.darkened(.13+.09*sin(turn)))
+				_connect(i,j,9)
+
+	func _connect(i: int,j: int,stride: int) -> void:
+		if i and j:
+			var v := count-1
+			for q: int in [v-stride-1,v-stride,v,v-stride-1,v,v-1]:
+				surface.add_index(q)
 
 	func _linen() -> void:
 		var cloth := _tone(.438 if role==Role.BUNDLE else .287)

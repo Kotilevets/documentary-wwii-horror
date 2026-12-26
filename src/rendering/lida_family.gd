@@ -124,6 +124,7 @@ void fragment(){
 """
 	const FAMILY_FACE := """
 shader_type spatial;
+#include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float blink;
 uniform float speech;
 uniform float smile;
@@ -158,6 +159,8 @@ void vertex(){
 	VERTEX.z+=.0019*speech*jaw;
 	VERTEX.y+=(.0025+.0098*smile)*lips*smoothstep(3.,34.,x);
 	VERTEX.x*=1.+lips*(.125*smile-.075*speech);
+	family_features(VERTEX,NORMAL,p,1.-adult);
+	speaking_pose(VERTEX,NORMAL,UV,UV2,p,speech,blink,glance);
 }
 float spots(vec2 cell){
 	vec2 id=floor(cell);
@@ -167,6 +170,7 @@ float spots(vec2 cell){
 	return (1.-smoothstep(.072,.253,freckle))*smoothstep(.32,.79,n);
 }
 void fragment(){
+	EMISSION=vec3(0.);
 	float x=abs(p.x),y=p.y;
 	float front=smoothstep(37.,83.,-p.z);
 	float grain=fract(52.982*fract(dot(floor(p*1.72),vec3(.06711,.00583,.12615))))-.5;
@@ -216,6 +220,7 @@ void fragment(){
 		skin=mix(skin,vec3(.473,.437,.384),temple_fade);
 		skin*=.931+.647*grain+.134*cos(p.x*1.73+.461*y);
 	}
+	skin=portrait_tone(skin,p,UV*1000.,COLOR.b,gap,speech,blink,EMISSION);
 	ALBEDO=max(vec3(.004),skin);
 }
 """
@@ -487,20 +492,29 @@ void fragment(){
 		return _head.to_global(Vector3(0,.024 if _adult else .01,-.092))
 
 	func attend(t: float, gaze: Vector3, other: Vector3, exchange: float, level: float, speech: float) -> void:
-		var v := to_local(gaze.lerp(other,exchange))-_head.position
+		# The boy looks up first. Route the eyes and neck independently,
+		# keeping the two reference points in the very same frame.
+		var shared := exchange*(1.-exchange)
+		var head_turn := exchange+(-.34 if _adult else .35)*shared
+		var eye_turn := exchange+(-.11 if _adult else .77)*shared
+		var v := to_local(gaze.lerp(other,head_turn))-_head.position
+		var sight := to_local(gaze.lerp(other,eye_turn))-_head.position
 		var azimuth := atan2(v.x,v.z)
 		var depression := atan2(-v.y,Vector2(v.x,v.z).length())
 		var phase := t*(1.008 if _adult else 1.292)+(.0 if _adult else 1.958)
 		var shift := sin(phase*1.721)
 		var yaw := clampf(azimuth*(.754+.044*exchange),-1.159,1.159)+.016*shift
-		var pitch := depression*.746+.008*sin(phase*2.31)+speech*.023
+		var pitch := depression*.746+.008*sin(phase*2.31)+.056*shared
 		var roll := ((.025 if _adult else -.027)+.022*sin(phase))*(1.+exchange)
 		var size := Vector3(.884,.927,.912) if _adult else Vector3(.848,.847,.855)
 		_head.basis = Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)*Basis(Vector3.UP,PI)*Basis.from_scale(size)
-		var timer := fposmod(phase+.047*shift,4.163)
-		var lid := 1.-smoothstep(.018,.111,absf(timer-.976))
-		var glance := Vector2(-8.04*(azimuth-yaw),-10.87*(depression-pitch))
+		var timer := fposmod(phase+.079*shift+.23*sin(.41*phase),4.163)
+		var lid := smoothstep(.904,.973,timer)-smoothstep(1.012,1.142,timer)
+		var focus := atan2(sight.x,sight.z)
+		var down := atan2(-sight.y,Vector2(sight.x,sight.z).length())
+		var glance := Vector2(-8.04*(focus-yaw),-10.87*(down-pitch))
 		glance += Vector2(.137*sin(phase*7.121),.152*sin(phase*5.617))
+		glance = glance.limit_length(3.28)
 		_skin.set_shader_parameter(&"glance",glance)
 		_skin.set_shader_parameter(&"blink",lid)
 		_skin.set_shader_parameter(&"speech",clampf(speech,0.,1.))

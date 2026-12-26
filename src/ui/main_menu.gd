@@ -29,6 +29,8 @@ var continue_button: Button
 var archive_button: Button
 var epilogue_button: Button
 var _replay: Control
+const Memories := preload("res://src/ui/before_war.gd")
+var _prologue: Memories
 var act_buttons: Array[Button] = []
 var checkpoint_buttons: Array[Button] = []
 var entrance_buttons: Dictionary = {}
@@ -82,11 +84,11 @@ func _unhandled_input(event: InputEvent) -> void:
 ## A fresh start only replaces the chosen act. When leaving another act
 ## through New Game, make it clear where its checkpoint will still be.
 func _request_start(i: int, source: Button) -> void:
-	if not GameState.is_open(i) or _confirm.visible:
+	if _prologue != null or not GameState.is_open(i) or _confirm.visible:
 		return
 	if not GameState.has_checkpoint(i) and not GameState.has_entrance(i) \
 			and (source != _new_game or not GameState.has_resumable_run()):
-		start_act(i)
+		_begin(i, source == _new_game)
 		return
 	_pending_act = i
 	_origin = source
@@ -116,9 +118,33 @@ func _accept_start() -> void:
 	if _pending_act < 0:
 		return
 	var act := _pending_act
+	var fresh := _origin == _new_game
 	_pending_act = -1
 	_origin = null
-	start_act(act)
+	_begin(act, fresh)
+
+
+func _begin(act: int, fresh: bool) -> void:
+	if not fresh:
+		start_act(act)
+		return
+	# Do not touch any checkpoint until the player actually enters the village.
+	_show(_main)
+	_main.hide()
+	_prologue = Memories.new()
+	_prologue.prologue = true
+	_prologue.closed.connect(_prologue_closed, CONNECT_ONE_SHOT)
+	_prologue.open_on(self, 0, true)
+
+
+func _prologue_closed() -> void:
+	var enter: bool = _prologue.enter_village
+	_prologue = null
+	if enter:
+		start_act(0)
+	else:
+		_show(_main)
+		_new_game.grab_focus()
 
 
 func start_act(i: int, continue_at_entrance := false) -> void:
@@ -229,7 +255,7 @@ func _build() -> void:
 	var acts := MenuStyle.button("Акты")
 	acts.pressed.connect(func() -> void: _show(_acts))
 	_main.add_child(acts)
-	var before := MenuStyle.button("До войны  ·  Коля")
+	var before := MenuStyle.button("Пролог  ·  До войны")
 	before.name = "BeforeButton"
 	before.pressed.connect(func() -> void:
 		if not get_tree().paused:

@@ -50,6 +50,7 @@ void fragment(){
 }"""
 const FACE := """
 shader_type spatial;
+#include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float jaw;
 uniform float blink;
 uniform vec2 glance;
@@ -68,8 +69,10 @@ void vertex(){
 	VERTEX.x*=1.-.072*(1.-smoothstep(-85.,-17.,q.y));
 	VERTEX.yz+=UV2*(.066+blink*.934);
 	VERTEX.y+=.004*front*(1.-smoothstep(8.,47.,x))*smoothstep(32.,49.,q.y)*(1.-smoothstep(50.,66.,q.y));
+	speaking_pose(VERTEX,NORMAL,UV,UV2,q,jaw,blink,glance);
 }
 void fragment(){
+	EMISSION=vec3(0.);
 	float x=abs(q.x);
 	float grain=fract(52.982*fract(dot(floor(q*1.7),vec3(.06711,.00583,.12615))));
 	float front=smoothstep(47.,89.,-q.z);
@@ -94,6 +97,7 @@ void fragment(){
 	}else if(COLOR.b>.39){
 		c=vec3(.045,.024,.015)*(.5+grain);
 	}
+	c=portrait_tone(c,q,UV*1000.,COLOR.b,lip,jaw,blink,EMISSION);
 	ALBEDO=max(vec3(.006),c);
 }"""
 var _head := Node3D.new()

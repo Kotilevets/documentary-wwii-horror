@@ -6,6 +6,7 @@ const Shape := preload("res://src/rendering/figure_mesh.gd")
 const Hand := preload("res://src/player/hand_rig.gd")
 const FACE := """
 shader_type spatial;
+#include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float blink;
 uniform float jaw;
 uniform float smile;
@@ -34,8 +35,10 @@ void vertex(){
 	VERTEX.y+=.0031*brow*(.55*smile+jaw+.27)-.0101*drop;
 	VERTEX.x+=(.0043*smile-.0023*jaw)*sign(p.x)*corner;
 	VERTEX.z+=.0023*drop-.0036*cheek*warmth+.002*smile*corner;
+	speaking_pose(VERTEX,NORMAL,UV,UV2,p,jaw,blink,glance);
 }
 void fragment(){
+	EMISSION=vec3(0.);
 	float x=abs(p.x);
 	float y=p.y;
 	float speckle=fract(52.982*fract(dot(floor(p*1.7),vec3(.06711,.00583,.12615))))-.5;
@@ -95,6 +98,7 @@ void fragment(){
 		vec3 grey=vec3(.356,.347,.319)*(.89+speckle*.37+.17*tuft);
 		c=mix(grey,brow,front);
 	}
+	c=portrait_tone(c,p,UV*1000.,COLOR.b,gap,jaw,blink,EMISSION);
 	ALBEDO=max(vec3(.004),c);
 }
 """
