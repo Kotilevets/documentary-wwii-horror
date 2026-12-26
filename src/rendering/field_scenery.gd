@@ -218,6 +218,8 @@ func _prepare_road() -> void:
 		# Two stacked surfaces share the same world-space map. The worn
 		# centre follows the footpath while the broad ruts return at the gate.
 		_track.set_shader_parameter(&"footpath", Vector2(_trail.position.z, _trail.size.z * 0.5))
+	if _act == 0:
+		RoadWear.crossing(_track, -14.5, 1.8)
 	if _lanes.size() == 2:
 		var cross := _lanes[1]
 		RoadWear.crossing(_track, cross.position.z, cross.size.z * 0.5)
@@ -331,6 +333,11 @@ func _band(area: Rect2, clusters: int, height: float) -> void:
 		for j in 4:
 			var delta_p := Vector2.from_angle(_rng.randf() * TAU) * (j * 0.23)
 			var p := (centre + delta_p).clamp(area.position, area.end)
+			# Keep the crossing and the wheel ruts clear without changing the wind seed.
+			if _act == 0 and absf(p.y + 14.5) < 1.85:
+				p.y = -14.5 + (1.9 if p.y > -14.5 else -1.9) + (p.y + 14.5) * 0.21
+			if _act == 0 and p.x < -21.0:
+				p.x = -20.95 + 0.27 * (-21.0 - p.x)
 			# Worn ground below the pail. Preserve the seed for the rest of the street.
 			if _act == 2 and Rect2(-5.53, -92.73, 1.31, 1.55).has_point(p):
 				p.x = -5.59 - 0.21 * (p.x + 5.53) / 1.31

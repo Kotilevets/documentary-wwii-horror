@@ -631,6 +631,8 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 		text.insert(1, source.crossroads)
 	if memories.has(GameState.TOY_SEEN) and source.has("window_toy"):
 		text.insert(1, source.window_toy)
+	if memories.has(GameState.COLUMN_SEEN) and source.has("village_column"):
+		text.insert(1, source.village_column)
 	if memories.has(GameState.RETURN_SEEN) and source.has("cellar"):
 		text.insert(1, source.cellar)
 	if memories.has(GameState.FIRE_SEEN) and source.has("village_fire"):

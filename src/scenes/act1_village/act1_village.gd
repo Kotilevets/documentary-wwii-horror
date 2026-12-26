@@ -13,6 +13,9 @@ extends LevelBase
 @onready var _west: CSGBox3D = $IzbaA/WindowW
 @onready var fire := preload("res://src/rendering/village_fire.gd").new()
 
+@onready var street := preload("res://src/scenes/act1_village/street.gd").new()
+
+var saw_column := false
 var saw_fire := false
 var _fire_watch := 0.0
 var saw_return := false
@@ -48,6 +51,7 @@ func _start_story(full: bool) -> void:
 	var mapped_ground := Surfaces.with_maps(ground)
 	if mapped_ground != ground:
 		far_ground.set_surface_override_material(0, mapped_ground)
+	street.attach(self)
 	if full:
 		# Frame the lid below the centre of the first shot, even at 60° FOV.
 		# Only the initial pose changes. No tracking or forced turn at the flare.
@@ -90,10 +94,11 @@ func _story_state() -> Dictionary:
 	if invasion == null:
 		return {}
 	return {"beat": InvasionSequence.Beat.keys()[invasion.beat], "saw_return": saw_return,
-			"saw_fire": saw_fire}
+			"saw_fire": saw_fire, "saw_column": saw_column}
 
 
 func _apply_story_state(state: Dictionary) -> void:
+	saw_column = state.get("saw_column", false) == true
 	saw_fire = state.get("saw_fire", false) == true
 	saw_return = state.get("saw_return", false) == true
 
@@ -102,6 +107,9 @@ func _apply_story_state(state: Dictionary) -> void:
 ## No body motion, action noise, camera steering or change in enemy sight.
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	if street.advance(delta, saw_column):
+		saw_column = true
+		_persist_run()
 	if not saw_fire:
 		_watch_fire(delta)
 	if player.current_hide_spot != hatch or hatch.is_open:
