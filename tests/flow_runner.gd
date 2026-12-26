@@ -422,6 +422,7 @@ func _run() -> void:
 						"Cancel returns to the selected act without discarding a save")
 				button.pressed.emit()
 				menu._accept.pressed.emit()
+				await _skip_forest()
 				check(await wait_scene(path), "confirming the same act starts it afresh")
 				level = get_tree().current_scene as LevelBase
 				check(not level.resumed and level.checkpoint_index == -1 and GameState.run.is_empty(),
@@ -499,6 +500,7 @@ func _run() -> void:
 					"back cancels leaving the dream without resuming play")
 			PauseMenu.close()
 			dream._on_reached_forest()
+			await _skip_forest()
 
 	check(await wait_scene(EPILOGUE), "after Act III comes the epilogue", current_path())
 	check(GameState.finished and GameState.reached == GameState.ACTS.size(), "the game is marked finished")
@@ -587,6 +589,7 @@ func _run() -> void:
 
 	# From an act back to the menu through the pause.
 	menu.start_act(1)
+	await _skip_forest()
 	check(await wait_scene(GameState.ACTS[1].scene), "an act chosen from the menu loads")
 	var road := get_tree().current_scene as LevelBase
 	check(road.retry_note.is_empty(), "a manual start has no message from an earlier attempt")
@@ -615,3 +618,16 @@ func _run() -> void:
 	check(not get_tree().paused and not PauseMenu.is_open, "the menu is not paused")
 	GameState.reset()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_flow.json"))
+
+
+func _skip_forest() -> void:
+	var arrived := await wait_scene(GameState.FOREST_ROAD)
+	check(arrived, "new Act II opens at the burnt school",current_path())
+	if not arrived:
+		return
+	var h := get_tree().current_scene
+	h._activate(0)
+	h._back()
+	h._activate(4)
+	check(h.mode=="confirm" and h.card_text().contains("минному"),"skip requires a second action")
+	h._activate(1)

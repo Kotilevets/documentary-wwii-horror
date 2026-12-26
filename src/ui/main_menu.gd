@@ -86,7 +86,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _request_start(i: int, source: Button) -> void:
 	if _prologue != null or not GameState.is_open(i) or _confirm.visible:
 		return
-	if (i!=0 or GameState.way.is_empty()) and not GameState.has_checkpoint(i) and not GameState.has_entrance(i) \
+	if (i!=0 or GameState.way.is_empty()) and (i!=1 or GameState.road.is_empty()) \
+			and not GameState.has_checkpoint(i) and not GameState.has_entrance(i) \
 			and (source != _new_game or not GameState.has_resumable_run()):
 		_begin(i, source == _new_game)
 		return
@@ -95,6 +96,8 @@ func _request_start(i: int, source: Button) -> void:
 	_question.text = "Начать новую игру?" if source == _new_game else "Начать акт заново?"
 	if i == 0 and not GameState.way.is_empty():
 		_saved_place.text = "Прогресс в прологе и первом акте будет заменён."
+	elif i == 1 and not GameState.road.is_empty():
+		_saved_place.text = "Путь по лесу и ночная дорога начнутся заново.\nСохранение этого акта будет заменено."
 	elif GameState.has_entrance(i):
 		_saved_place.text = "Начало акта с воспоминаниями будет заменено."
 		if GameState.has_checkpoint(i):
@@ -153,20 +156,34 @@ func _prologue_closed() -> void:
 		_new_game.grab_focus()
 
 
-func start_act(i: int, continue_at_entrance := false) -> void:
+func _resume_road() -> void:
+	start_act(1,GameState.has_entrance(1),true)
+
+
+func start_act(i: int, continue_at_entrance := false, resume_road := false) -> void:
 	if not GameState.is_open(i) or (continue_at_entrance and not GameState.has_entrance(i)):
 		return
 	# The scene enters the tree on the next frame. Keep the save on load failure.
 	var tree := get_tree()
-	var err := tree.change_scene_to_file(GameState.ACTS[i].scene)
+	var scene: String = GameState.ACTS[i].scene
+	if i==1 and (not resume_road or GameState.road.get("leg",0)<8):
+		scene = GameState.FOREST_ROAD
+	var err := tree.change_scene_to_file(scene)
 	if err != OK:
 		push_error("Could not open act %d: %s" % [i + 1, error_string(err)])
 		_show(_main)
 		return
 	if continue_at_entrance:
 		GameState.resume_entrance(i)
+		if i==1 and not resume_road:
+			GameState.road = {}
 	else:
+		var pending := GameState.road
 		GameState.start_fresh(i)
+		if i==1 and resume_road:
+			GameState.road = pending
+	if i==1 and resume_road:
+		GameState.remember_road()
 	LevelBase._checkpoint = {}
 	LevelBase._resume_after_intro = false
 	LevelBase._retry_opening = false
@@ -194,6 +211,8 @@ func _open_way(first := -1) -> void:
 func _continue_game() -> void:
 	if GameState.last_act == 0 and not GameState.way.is_empty() and not GameState.has_checkpoint(0):
 		_open_way()
+	elif GameState.last_act==1 and not GameState.road.is_empty() and GameState.run.is_empty():
+		_resume_road()
 	elif GameState.at_entrance:
 		start_act(GameState.last_act, true)
 	elif GameState.has_checkpoint(GameState.last_act):
@@ -273,7 +292,7 @@ func _build() -> void:
 	_main = _column()
 	continue_button = MenuStyle.button(GameState.continue_title())
 	continue_button.pressed.connect(_continue_game)
-	continue_button.visible = not GameState.way.is_empty() or GameState.reached > 1 or GameState.last_act > 0 or GameState.has_checkpoint(GameState.last_act)
+	continue_button.visible = not GameState.way.is_empty() or not GameState.road.is_empty() or GameState.reached > 1 or GameState.last_act > 0 or GameState.has_checkpoint(GameState.last_act)
 	_main.add_child(continue_button)
 	_new_game = MenuStyle.button("Новая игра")
 	_new_game.pressed.connect(_request_start.bind(0, _new_game))
@@ -312,6 +331,11 @@ func _build() -> void:
 		var resume := MenuStyle.button(GameState.way_title(), 26)
 		resume.pressed.connect(_open_way)
 		_acts.add_child(resume)
+		_acts.position.y -= 55
+	if not GameState.road.is_empty() and (GameState.road.leg<8 or not GameState.has_checkpoint(1)):
+		var journey := MenuStyle.button(GameState.road_title(), 26)
+		journey.pressed.connect(_resume_road)
+		_acts.add_child(journey)
 		_acts.position.y -= 55
 	_acts.add_child(MenuStyle.label("С начала акта", 26, MenuStyle.BRIGHT))
 	for i in GameState.ACTS.size():

@@ -304,7 +304,7 @@ func _at_dawn() -> void:
 func _to_next() -> void:
 	woke.emit()
 	if next_level != "" and is_inside_tree():
-		get_tree().change_scene_to_file(next_level)
+		get_tree().change_scene_to_file(GameState.FOREST_ROAD if next_level==GameState.ACTS[1].scene else next_level)
 
 
 ## The flow test and the menus skip the dream this way.

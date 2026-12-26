@@ -63,6 +63,10 @@ func attach(root: LevelBase, opening: bool) -> void:
 
 
 func _introduction() -> void:
+	if GameState.memories.has("path_ribbon"):
+		data.subtitle = "Я всё высматривал Дунину ленту у печки."
+	elif GameState.memories.has("path_height"):
+		data.subtitle = "Я искал на кирпичах Митину дощечку с зарубками."
 	_intro = VBoxContainer.new()
 	_intro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_intro.add_theme_constant_override("separation", 13)

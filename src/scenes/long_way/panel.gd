@@ -74,7 +74,7 @@ func _draw() -> void:
 			if callback!="":
 				_slab(325,55,1270,115,.81)
 				_text(Vector2(366,101),callback,27,AMBER,1188,true)
-			_text(Vector2(227,802),str(h.book.cast.get(step.role,"Коля")).to_upper(),23,AMBER)
+			_text(Vector2(227,802),str(episode.get("speaker","Лиза") if h.road and step.role=="visitor" else h.book.cast.get(step.role,"Коля")).to_upper(),23,AMBER)
 			_text(Vector2(227,855),step.speech,33,IVORY,1485)
 			if step.has("options"):
 				_buttons(step.options,220,935,1470,57)
@@ -117,7 +117,7 @@ func _draw() -> void:
 				_text(Vector2(1268,945),"Геймпад      A   действие      Y   карта",23,ASH)
 		"loading":
 			_slab(0,0,1920,1080,1.0)
-			_text(Vector2(110,922),"Сентябрь 1942 года   /   В избе",30,ASH)
+			_text(Vector2(110,922),"Октябрь 1942 года   /   Ночная дорога" if h.road else "Сентябрь 1942 года   /   В избе",30,ASH)
 
 
 func _field(h) -> void:
@@ -137,6 +137,13 @@ func _field(h) -> void:
 	var msg: String = "M   План местности     ·     Esc   Пауза"
 	if h.patrols.size()>0:
 		msg = "Ctrl   Пригнуться    ·    Shift   Бежать    ·    M   Карта"
+	if h.road:
+		if h.ep.zone=="rail" and h.soundscape.rolling():
+			msg = "Поезд заглушает шаги. Держитесь вне поля зрения."
+		elif h.noise_radius()>=16.:
+			msg = "Слышно далеко   ·   Отпустите бег или пригнитесь"
+		elif h.noise_radius()==8.:
+			msg = "Под ивами шаги тише"
 	if h.raid():
 		msg = "Гул над лугом    ·    Пригнитесь, пока не стихнет"
 	_slab(52,974,712,54,.78)
@@ -192,8 +199,15 @@ func _map(h) -> void:
 		if int(h.current.place)==i:
 			draw_arc(pos,21,0,TAU,32,col,3.,true)
 		_text(pos + Vector2(-125,61),str(h.book.sites[h.ep.zone][i]),23,col,250,true)
+	if h.road and h.ep.zone=="rail":
+		_line(_pin(Vector3(-101,0,-76)),_pin(Vector3(101,0,-76)),ASH,2.)
+		_line(_pin(Vector3(-101,0,-78)),_pin(Vector3(101,0,-78)),ASH,2.)
 	for g in h.patrols:
 		var pos := _pin(g.actor.position)
+		if h.road and g.dir.length()>.01:
+			var forward := Vector2(g.dir.x,g.dir.z)
+			draw_colored_polygon(PackedVector2Array([pos,pos+forward.rotated(-.89)*117.,
+				pos+forward*132.,pos+forward.rotated(.89)*117.]),Color(RED,.16))
 		draw_circle(pos,8,RED)
 		_line(pos,pos+Vector2(g.dir.x,g.dir.z)*26.,RED,2.)
 	if h.scrap!=null:
@@ -209,8 +223,8 @@ func _map(h) -> void:
 	_text(Vector2(1330,319),h.current.prompt,26,IVORY,487)
 	_text(Vector2(1330,489),"Голубая точка    ·    Коля",22,SKY)
 	_text(Vector2(1330,544),"Золотое кольцо    ·    цель",22,AMBER)
-	_text(Vector2(1330,599),"Красная точка    ·    обход",22,RED)
+	_text(Vector2(1330,599),"Красный сектор    ·    взгляд" if h.road else "Красная точка    ·    обход",22,RED)
 	_text(Vector2(1330,654),"?    ·    личная находка",22,IVORY)
-	_text(Vector2(1330,759),"В тетради    %d / 10"%h.state.scraps.count("1"),24,ASH)
+	_text(Vector2(1330,759),"В тетради    %d / %d"%[h.state.scraps.count("1"),h.book.episodes.size()],24,ASH)
 	_buttons(h.buttons(),1328,809,490)
-	_text(Vector2(102,963),"Условный план. Линии показывают проходы между дворами. Можно срезать путь.",23,ASH)
+	_text(Vector2(102,963),"Условный план. Линии показывают проходы. Можно срезать путь.",23,ASH)
