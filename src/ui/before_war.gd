@@ -15,6 +15,7 @@ const RULE := Color("938360")
 
 var prologue := false
 var enter_village := false
+var skip_stories := false
 var _next: Button
 var _chapter: Label
 var _narrator: Label
@@ -123,7 +124,7 @@ func select(index: int) -> void:
 	_title.text = story.title
 	if prologue:
 		_chapter.text = "П Р О Л О Г      /      Д О   В О Й Н Ы      ·      %02d  /  %02d" % [page+1,stories.size()]
-		_next.text = "К деревне" if page == stories.size()-1 else "Дальше"
+		_next.text = "Во двор" if page == stories.size()-1 else "Дальше"
 	_credit.text = story.name
 	_place.text = story.place
 	_history.text = story.history
@@ -414,7 +415,9 @@ func _build() -> void:
 	if prologue:
 		_next = _button(_controls, "Дальше", 831, 967, 195, func() -> void: _turn(page + 1))
 		_button(_controls, "В меню", 1285, 967, 170, _back)
-		_skip = _button(_controls, "Пропустить пролог", 1480, 967, 350, _enter)
+		_skip = _button(_controls, "Пропустить пролог", 1480, 967, 350, func() -> void:
+			skip_stories = true
+			_enter())
 	else:
 		_button(_controls, "Следующая история", 1220, 967, 348, func() -> void: _turn(page + 1))
 		_button(_controls, "Закрыть", 1630, 967, 200, _back)

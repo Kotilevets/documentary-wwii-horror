@@ -91,7 +91,7 @@ func _run() -> void:
 			await tree.process_frame
 			if tree.current_scene!=null and tree.current_scene!=menu:
 				break
-		check(not tree.paused and tree.current_scene is LevelBase and tree.current_scene.scene_file_path==GameState.ACTS[0].scene, "unpaused entry into act I")
+		check(not tree.paused and tree.current_scene.scene_file_path==GameState.LONG_WAY and GameState.way.leg==(3 if skip else 0), "entry into the playable prologue or act I")
 		check(GameState.archive==collected and GameState.memories.is_empty(), "viewing never fabricates evidence")
 		tree.unload_current_scene()
 		await tree.process_frame

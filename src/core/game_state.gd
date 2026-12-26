@@ -101,6 +101,9 @@ var _other_runs: Dictionary = {}
 const RETURN_SEEN := "cellar_return"
 const FIRE_SEEN := "village_fire"
 const COLUMN_SEEN := "village_column"
+const LONG_WAY := "res://src/scenes/long_way/chapter.tscn"
+const EARLY_EVENTS := ["way_beats", "way_board", "way_book", "way_fedya", "way_doll", "way_field"]
+var way: Dictionary = {}
 const CROSSROADS_SEEN := "road_crossroads"
 const TOY_SEEN := "road_window_toy"
 const CAPTIVES := "road_captives"
@@ -333,7 +336,7 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 	if not raw is Dictionary:
 		return {}
 	var documents := VILLAGE_FINDS + [ROAD_FIND]
-	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, FIRE_SEEN, COLUMN_SEEN, TOY_SEEN, CROSSROADS_SEEN] + ROAD_EVENTS + POST_EVENTS,
+	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, FIRE_SEEN, COLUMN_SEEN, TOY_SEEN, CROSSROADS_SEEN] + EARLY_EVENTS + ROAD_EVENTS + POST_EVENTS,
 			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven", "Dispatch", "Waybill", "Route", "MillRadio", "Intercept"]}
 	var result := {}
 	for field in allowed:
@@ -368,6 +371,10 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 func carry_forward(act: int, documents: Array, story: Dictionary) -> void:
 	if act == 0:
 		memories.clear()
+		if way.get("leg", -1) == 10:
+			for tag in way_tags(way):
+				memories.append(tag)
+		way = {}
 		if story.get("saw_return", false):
 			memories.append(RETURN_SEEN)
 		if story.get("saw_fire", false):
@@ -417,7 +424,7 @@ func resume_entrance(i: int) -> void:
 static func _clean_memories(raw: Variant, act: int) -> Array[String]:
 	var result: Array[String] = []
 	if raw is Array and act > 0:
-		for id in VILLAGE_FINDS + [RETURN_SEEN, FIRE_SEEN, COLUMN_SEEN]:
+		for id in VILLAGE_FINDS + [RETURN_SEEN, FIRE_SEEN, COLUMN_SEEN] + EARLY_EVENTS:
 			if raw.has(id):
 				result.append(id)
 		if act == 2:
@@ -857,7 +864,7 @@ func save() -> void:
 		"version": FORMAT_VERSION, "reached": reached, "last_act": last_act, "finished": finished,
 		"archive": archive, "settings": settings, "run": run, "story": _story_of(run),
 		"other_runs": _other_runs,
-		"epilogue": last_epilogue,
+		"epilogue": last_epilogue, "way": way,
 		"at_entrance": at_entrance, "entrances": _entrances,
 		"album": {"bookmark": archive_bookmark, "by_date": archive_by_date, "tab": archive_tab,
 				"reunion_photo": _reunion_photo, "reunion_meadow": _reunion_meadow},
@@ -983,6 +990,7 @@ func load_progress() -> void:
 	finished = bool(clean["finished"])
 	archive.assign(clean["archive"])
 	last_epilogue = clean.epilogue
+	way = clean_way(d.get("way"))
 	archive_bookmark = clean.album.bookmark
 	archive_by_date = clean.album.by_date
 	archive_tab = clean.album.tab
@@ -1007,6 +1015,7 @@ func reset() -> void:
 	last_scouted.clear()
 	last_interview = ""
 	last_epilogue = {}
+	way = {}
 	memories.clear()
 	_entrances.clear()
 	at_entrance = false
@@ -1465,6 +1474,8 @@ func start_fresh(i: int) -> void:
 	_store_current_run()
 	_other_runs.erase(ACTS[i].scene)
 	_entrances.erase(ACTS[i].scene)
+	if i == 0:
+		way = {}
 
 
 func _checkpoint_for(i: int) -> Dictionary:
@@ -1484,6 +1495,8 @@ func has_resumable_run() -> bool:
 
 ## «Продолжить: Акт II. Дорога, поле» when a checkpoint names a place.
 func continue_title() -> String:
+	if last_act == 0 and not way.is_empty() and not has_checkpoint(0):
+		return way_title()
 	var i := clampi(last_act, 0, maxi(reached - 1, 0))
 	return "Продолжить: " + (str(ACTS[i].title) if at_entrance else checkpoint_title(i))
 
@@ -1552,3 +1565,45 @@ func _on_document_collected(id: String) -> void:
 	if not archive.has(id):
 		archive.append(id)
 		save()
+
+
+func way_title() -> String:
+	if way.leg == 10:
+		return "Продолжить · Обыск в избе"
+	return ("Продолжить · До войны  %d/3" % (way.leg+1) if way.leg < 3
+			else "Продолжить · Деревня  %d/7" % (way.leg-2))
+
+
+static func clean_way(value: Variant) -> Dictionary:
+	if not value is Dictionary or not value.has_all(["leg","step","seed","choices","scraps"]):
+		return {}
+	for key in ["leg","step","seed"]:
+		if typeof(value[key]) not in [TYPE_FLOAT,TYPE_INT] or value[key]<0 or value[key]>2147483647:
+			return {}
+	var n := int(value.leg)
+	if n>10 or value.step >= (1 if n==10 else (7 if n==1 else 8)):
+		return {}
+	for key in ["choices","scraps"]:
+		if not value[key] is String or value[key].length()!=10:
+			return {}
+		for digit in value[key]:
+			if digit not in ["0","1","-"]:
+				return {}
+	var clean := {"leg":n,"step":int(value.step),"seed":int(value.seed),
+		"choices":str(value.choices),"scraps":str(value.scraps)}
+	if n<10 and clean.step==(6 if n==1 else 7) and value.get("done",false)==true:
+		clean.done = true
+	return clean
+
+
+static func way_tags(progress: Dictionary) -> Array[String]:
+	var tags: Array[String] = []
+	if progress.choices[2] != "-":
+		tags.append("way_beats" if progress.choices[2]=="0" else "way_board")
+	if progress.choices[9] != "-":
+		tags.append("way_book" if progress.choices[9]=="0" else "way_fedya")
+	if progress.scraps[7]=="1":
+		tags.append("way_doll")
+	if progress.choices[3]=="0":
+		tags.append("way_field")
+	return tags

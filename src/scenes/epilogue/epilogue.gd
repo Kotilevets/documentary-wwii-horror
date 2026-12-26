@@ -710,6 +710,17 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 		text.insert(1, source.village_column)
 	if memories.has(GameState.RETURN_SEEN) and source.has("cellar"):
 		text.insert(1, source.cellar)
+	var old := {
+		"way_beats":"В посёлке за рекой дважды стукнули в окошко. Я чуть не крикнул дядю Федю. У нас с ним ведь тоже было два коротких.",
+		"way_board":"Длинный, короткий. У реки доски о воду так хлопали. Как будто кто-то с того берега знал наш с дядей Федей стук.",
+		"way_book":"Тетрадь из амбара я всё искал за пазухой. Дом на той странице уцелел. Даже оба окна.",
+		"way_fedya":"Дядя Федя обещал досказать про медведя. Я и потом, когда уже вырос, про себя концы придумывал.",
+		"way_doll":"Потом я всем куклам глядел в глаза. А вдруг опять попадётся та, с разными пуговицами.",
+		"way_field":"Когда сверху опять загудело, я нащупал локоть Петьки. А рядом со мной была одна трава."
+	}
+	for event in GameState.EARLY_EVENTS:
+		if memories.has(event):
+			text.insert(1, old[event])
 	if memories.has(GameState.FIRE_SEEN) and source.has("village_fire"):
 		text.insert(1, source.village_fire)
 	return text

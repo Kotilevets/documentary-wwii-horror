@@ -86,14 +86,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _request_start(i: int, source: Button) -> void:
 	if _prologue != null or not GameState.is_open(i) or _confirm.visible:
 		return
-	if not GameState.has_checkpoint(i) and not GameState.has_entrance(i) \
+	if (i!=0 or GameState.way.is_empty()) and not GameState.has_checkpoint(i) and not GameState.has_entrance(i) \
 			and (source != _new_game or not GameState.has_resumable_run()):
 		_begin(i, source == _new_game)
 		return
 	_pending_act = i
 	_origin = source
 	_question.text = "Начать новую игру?" if source == _new_game else "Начать акт заново?"
-	if GameState.has_entrance(i):
+	if i == 0 and not GameState.way.is_empty():
+		_saved_place.text = "Прогресс в прологе и первом акте будет заменён."
+	elif GameState.has_entrance(i):
 		_saved_place.text = "Начало акта с воспоминаниями будет заменено."
 		if GameState.has_checkpoint(i):
 			_saved_place.text += "\nТочка «%s» будет удалена." % GameState.checkpoint_title(i)
@@ -126,7 +128,10 @@ func _accept_start() -> void:
 
 func _begin(act: int, fresh: bool) -> void:
 	if not fresh:
-		start_act(act)
+		if act==0:
+			_open_way(3)
+		else:
+			start_act(act)
 		return
 	# Do not touch any checkpoint until the player actually enters the village.
 	_show(_main)
@@ -139,9 +144,10 @@ func _begin(act: int, fresh: bool) -> void:
 
 func _prologue_closed() -> void:
 	var enter: bool = _prologue.enter_village
+	var start := 3 if _prologue.skip_stories else 0
 	_prologue = null
 	if enter:
-		start_act(0)
+		_open_way(start)
 	else:
 		_show(_main)
 		_new_game.grab_focus()
@@ -167,8 +173,28 @@ func start_act(i: int, continue_at_entrance := false) -> void:
 	TraumaEcho.forget_all()
 
 
+func _open_way(first := -1) -> void:
+	var scene := GameState.LONG_WAY
+	if first<0 and GameState.way.get("leg",0)==10:
+		scene = GameState.ACTS[0].scene
+	if get_tree().change_scene_to_file(scene)!=OK:
+		_show(_main)
+		return
+	if first>=0:
+		GameState.start_fresh(0)
+		GameState.way = {"leg":first,"step":0,"seed":randi_range(1,2147483646),
+				"choices":"----------","scraps":"----------"}
+	GameState.act_started(GameState.ACTS[0].scene)
+	LevelBase._checkpoint = {}
+	LevelBase._resume_after_intro = false
+	LevelBase._retry_opening = false
+	TraumaEcho.forget_all()
+
+
 func _continue_game() -> void:
-	if GameState.at_entrance:
+	if GameState.last_act == 0 and not GameState.way.is_empty() and not GameState.has_checkpoint(0):
+		_open_way()
+	elif GameState.at_entrance:
 		start_act(GameState.last_act, true)
 	elif GameState.has_checkpoint(GameState.last_act):
 		_resume_act(GameState.last_act)
@@ -247,7 +273,7 @@ func _build() -> void:
 	_main = _column()
 	continue_button = MenuStyle.button(GameState.continue_title())
 	continue_button.pressed.connect(_continue_game)
-	continue_button.visible = GameState.reached > 1 or GameState.last_act > 0 or GameState.has_checkpoint(GameState.last_act)
+	continue_button.visible = not GameState.way.is_empty() or GameState.reached > 1 or GameState.last_act > 0 or GameState.has_checkpoint(GameState.last_act)
 	_main.add_child(continue_button)
 	_new_game = MenuStyle.button("Новая игра")
 	_new_game.pressed.connect(_request_start.bind(0, _new_game))
@@ -282,6 +308,11 @@ func _build() -> void:
 	_main.add_child(quit)
 
 	_acts = _column()
+	if not GameState.way.is_empty() and not GameState.has_checkpoint(0):
+		var resume := MenuStyle.button(GameState.way_title(), 26)
+		resume.pressed.connect(_open_way)
+		_acts.add_child(resume)
+		_acts.position.y -= 55
 	_acts.add_child(MenuStyle.label("С начала акта", 26, MenuStyle.BRIGHT))
 	for i in GameState.ACTS.size():
 		var b := MenuStyle.button(str(GameState.ACTS[i].title))
