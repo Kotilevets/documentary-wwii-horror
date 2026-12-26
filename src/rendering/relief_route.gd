@@ -52,7 +52,7 @@ static func to_kitchen(side: int) -> Array[Vector2]:
 		route.append_array([Vector2(-2.8,-45.2),Vector2(-2.65,-46.71),
 				Vector2(-1.69,-47.39),Vector2(2.44,-47.39)])
 	else:
-		route.append_array([Vector2(2.8,-45.2),Vector2(2.82,-46.99)])
+		route.append_array([Vector2(3.43,-44.86),Vector2(2.82,-46.99)])
 	route.append_array([Vector2(2.85,-48.38),Vector2(2.85,-55.15),Vector2(4.01,-56.84),
 		Vector2(7.81,-60.44),Vector2(9.03,-63.54),Vector2(9.13,-70.98),
 		Vector2(10.47,-72.07),Vector2(11.98,-72.07),Vector2(12.05,-74.35)])

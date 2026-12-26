@@ -223,7 +223,7 @@ hold_position = true
 [node name="SentryRight" parent="." instance=ExtResource("4_enemy")]
 portrait_id = &"sentry_right"
 carries_rifle = true
-position = Vector3(2.8, 0, -45.2)
+position = Vector3(3.43, 0, -44.86)
 rotation = Vector3(0, 3.14159, 0)
 kind = 1
 hold_position = true

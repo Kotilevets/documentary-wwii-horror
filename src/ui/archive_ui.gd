@@ -26,6 +26,8 @@ var _order: Button
 var _pin: Button
 var _jump: Button
 var _before: Button
+var _post_notes := false
+var _chapter_switch: Button
 var _road_button: Button
 var _road_page: VBoxContainer
 var _road_copy: RichTextLabel
@@ -755,7 +757,7 @@ func _build_index() -> void:
 	left.add_child(row)
 	_jump = _button(row, "К закладке", _jump_to_bookmark)
 	_before = _button(row, "До войны  ·  Коля", _before_war)
-	_road_button = _button(row, "Дорога  ·  Источники", _road_notes)
+	_road_button = _button(row, "Источники II–III", _road_notes)
 	_road_page = _column(Vector2(789, 44), 822)
 	_road_page.hide()
 	_road_label = _label(_road_page, "", 25, MARK)
@@ -769,7 +771,13 @@ func _build_index() -> void:
 	_button(controls, "Назад", _road_step.bind(-1))
 	_road_link = _button(controls, "Открыть источник", _road_online)
 	_button(controls, "Далее", _road_step.bind(1))
+	_chapter_switch = _button(controls, "Акт III", _other_chapter)
 	_button(controls, "К альбому", _return_from_photo)
+
+
+func _other_chapter() -> void:
+	_post_notes = not _post_notes
+	_show_chapter()
 
 
 func _road_notes() -> void:
@@ -780,16 +788,32 @@ func _road_notes() -> void:
 	_document_page.hide()
 	_ribbon.hide()
 	_road_page.show()
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/road_october.json"))
-	_road_ids = d.notes
-	_road_step(0)
+	_post_notes = false
+	for level in get_tree().get_nodes_in_group("levels"):
+		if is_instance_valid(level) and level.is_ancestor_of(self) and level.has_node("Connection"):
+			_post_notes = true
+			break
+	_show_chapter()
 	_road_page.get_child(-1).get_child(2).grab_focus()
+
+
+func _show_chapter() -> void:
+	if _post_notes:
+		var bundle := ArchiveDB.get_document("act3_pass_bundle")
+		_road_ids = [bundle.id] + bundle.related
+	else:
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/road_october.json"))
+		_road_ids = d.notes
+	_chapter_switch.text = "Акт II" if _post_notes else "Акт III"
+	_road_number = 0
+	_road_step(0)
 
 
 func _road_step(step: int) -> void:
 	_road_number = wrapi(_road_number + step, 0, _road_ids.size())
 	var ref := ArchiveDB.get_document(_road_ids[_road_number])
-	_road_label.text = "Акт II. Дорога      /      Брянщина      /      %02d   из   %02d" % [_road_number+1, _road_ids.size()]
+	var chapter := "Акт III. Связной" if _post_notes else "Акт II. Дорога"
+	_road_label.text = "%s      /      Брянщина      /      %02d   из   %02d" % [chapter, _road_number+1, _road_ids.size()]
 	_road_copy.text = "[font_size=32][b]%s[/b][/font_size]\n\n%s\n\n[b]Публикации[/b]\n%s" % [
 			_loc(ref.title, ""), _summary(ref), _render_sources(ref.sources)]
 	_road_copy.scroll_to_line(0)

@@ -79,6 +79,7 @@ var _memory: OrderMemory
 var recognized := false
 var _seal_asked := false
 var _seal_note := ""
+var _leaf_reply := ""
 var _thought_left := 0.0
 var _breath := 0.0
 var _took_breath := false
@@ -150,6 +151,27 @@ func _prepare_questions(flaws: Array[String]) -> void:
 						break
 
 
+## Called on entering the office and again after applying the checkpoint.
+## The player cannot be questioned about the boys on the rejected-pass path.
+func post_questions(has_cloth: bool, witnessed: bool) -> void:
+	if not running or q_index >= 0:
+		return
+	for q: Dictionary in _questions:
+		if has_cloth and q.id == "q_why":
+			q.text = data.cloth_question
+			q.answers[1].text = data.cloth_reply
+		if q.id == "q_leaf":
+			return
+	if witnessed and pass_valid:
+		_questions.insert(3, data.variants.leaf.duplicate(true))
+
+
+func leaf_answer() -> String:
+	if suspicion >= 1. or outcomes.size() != questions().size():
+		return ""
+	return _leaf_reply
+
+
 func start(initial_suspicion: float, flaws: Array[String]) -> void:
 	_session += 1
 	running = true
@@ -159,6 +181,7 @@ func start(initial_suspicion: float, flaws: Array[String]) -> void:
 	recognized = false
 	_seal_asked = false
 	_seal_note = ""
+	_leaf_reply = ""
 	order_note = ""
 	_memory.reset()
 	set_dispatch_focus(Vector3.ZERO, false)
@@ -275,6 +298,8 @@ func answer(i: int) -> void:
 		add += BAD_PASS_SUSPICION
 	suspicion = clampf(suspicion + add, 0.0, 1.0)
 	outcomes.append(outcome)
+	if q.id == "q_leaf":
+		_leaf_reply = str(option.get("reply", "quiet"))
 	if q.id == "q_seal":
 		_seal_note = str(option.get("seal_note", "quiet"))
 		if suspicion < 1.0 and _seal_note == "seal_admitted":

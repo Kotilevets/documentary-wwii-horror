@@ -440,6 +440,14 @@ func _garrison(aimed: Interactable) -> void:
 	var stage_name := str(level.call("guide_stage"))
 	match stage_name:
 		"DUGOUT", "ROAD":
+			var link := level.get_node_or_null("Connection")
+			if link != null:
+				if aimed == link.cloth.item and not link.took_cloth:
+					_reticle = true
+					_say("Тряпица для соли", "%s  ·  Сложить в карман. Можно оставить на столе." % _key("interact"))
+					return
+				if link.briefing and aimed != bundle:
+					return
 			var has_pass := not str(level.get("chosen_pass")).is_empty()
 			var doorway := Vector3(0, 1, 3.8)
 			if not has_pass and boy.global_position.z < doorway.z:
@@ -453,7 +461,7 @@ func _garrison(aimed: Interactable) -> void:
 				_say("Выберите пропуск", help)
 				_mark(bundle.global_position, "Пропуска")
 			elif boy.global_position.z > doorway.z:
-				_say("Выйдите из землянки", "Пропуск в сумке. За дверью начинается тропа к посту.")
+				_say("Выйдите из землянки", "Тропой к посту. На столе осталась тряпица для соли." if link and not link.took_cloth else "Пропуск в сумке. За дверью начинается тропа к посту.")
 				_mark(doorway, "Выход")
 			else:
 				_say("Идите к шлагбауму", "Пропуск уже в сумке. На посту его проверят.")
@@ -461,6 +469,10 @@ func _garrison(aimed: Interactable) -> void:
 		"CHECKPOINT":
 			_say("Дождитесь проверки", "Пропуск проверяют. Нажимать ничего не нужно.")
 		"GARRISON":
+			var link := level.get_node_or_null("Connection")
+			if link and not link.saw_leaf and link.action < 3.5 and boy.global_position.z < -55.5 and boy.global_position.z > -63.8 and boy.global_position.x < 3.5:
+				_say("За углом слышен шёпот", "Посмотрите на стену избы слева. Можно идти дальше.")
+				return
 			_scouting(Stealth.in_restricted())
 		"RELEASED":
 			var mill := level.get_node_or_null("MillDetour")

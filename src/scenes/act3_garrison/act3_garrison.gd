@@ -31,6 +31,7 @@ static var _saved: Dictionary = {}
 
 @export var checkpoint_wait: float = 2.5
 
+@onready var connection := preload("res://src/act3/connection.gd").new()
 @onready var layout: Node3D = $Layout
 @onready var bundle: Interactable = $Bundle
 @onready var pass_ui: PassCheckUI = $PassCheckUI
@@ -93,6 +94,7 @@ func _start_story(full: bool) -> void:
 	radio.fixed.connect(_on_scouted)
 	briefing = _load(BRIEFING_PATH)
 	pass_data = PassRules.load_data()
+	connection.attach(self)
 	Stealth.cover = true
 	subtitle.text = ""
 	# E on the bundle opens the passes - a whole-screen swap, no faster than
@@ -125,24 +127,13 @@ func _start_story(full: bool) -> void:
 	if not resumed or _run_story().get("stage", "") in ["DUGOUT", "ROAD"]:
 		SceneMusic.start(self, "dugout")
 	if full:
-		_opening()
+		connection.begin(briefing.title)
 
 
 func _load(path: String) -> Dictionary:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return d if typeof(d) == TYPE_DICTIONARY else {}
 
-
-func _opening() -> void:
-	fade.modulate.a = 1.0
-	caption.text = str(briefing.get("title", ""))
-	var t := create_tween()
-	t.tween_interval(2.5)
-	for line in briefing.get("briefing", []):
-		t.tween_callback(func() -> void: caption.text = str(line))
-		t.tween_interval(4.5)
-	t.tween_callback(func() -> void: caption.text = "")
-	t.tween_property(fade, "modulate:a", 0.0, 2.5)
 
 
 func scout_targets() -> Array[GazeTarget]:
@@ -183,7 +174,8 @@ func _on_checkpoint(body: Node3D) -> void:
 	stage = Stage.CHECKPOINT
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
-	var sentry := get_node_or_null("SentryLeft") as Node3D
+	# The hut and the hinge post mask the left sentry from the road.
+	var sentry := get_node_or_null("SentryRight") as Node3D
 	if sentry != null:
 		player.look_towards(sentry.global_position + Vector3.UP * 1.5)
 	_say(str(briefing.get("checkpoint_ask", "")), checkpoint_wait)
@@ -231,6 +223,7 @@ func _on_scouted(t: GazeTarget) -> void:
 			return
 	if stage == Stage.GARRISON and not scouted.has(t.name):
 		scouted.append(t.name)
+		connection.report(str(t.name))
 		if t == radio:
 			_say(str(briefing.get("radio_found","")),3.0)
 		elif t == seven:
@@ -242,6 +235,7 @@ func _on_scouted(t: GazeTarget) -> void:
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	connection.advance(delta, guide_stage())
 	var staring := false
 	if stage == Stage.GARRISON:
 		staring = radio.active and not radio.done and radio.looking and radio.held>0.25
@@ -340,6 +334,7 @@ func _begin_interrogation(suspicion: float, with_fade: bool) -> void:
 		t.active = false
 	var p := chosen_pass_data()
 	interrogation.start(suspicion, PassRules.flaws(p, pass_data))
+	interrogation.post_questions(connection.took_cloth, connection.saw_leaf)
 	_set_dispatch_desk()
 	fade.modulate.a = 1.0
 	var t := create_tween()
@@ -363,6 +358,7 @@ func _on_released() -> void:
 	stage = Stage.RELEASED
 	retry_note = ""
 	interview_note = GameState.interview_id(interrogation.testimony_id(), scouted)
+	connection.answer = interrogation.leaf_answer() if connection.saw_leaf else ""
 	# The desk memory belongs only to a successful attempt.
 	if not interrogation.order_note.is_empty() and not scouted.has(interrogation.order_note) \
 			and interrogation.suspicion < 1.0 and interrogation.outcomes.size() == interrogation.questions().size():
@@ -445,6 +441,7 @@ func _story_state() -> Dictionary:
 		state["street_damage"] = true
 	if stage == Stage.RELEASED and not interview_note.is_empty():
 		state["interview"] = interview_note
+	connection.record(state)
 	return state
 
 
@@ -466,6 +463,9 @@ func _apply_story_state(state: Dictionary) -> void:
 	# A rejected or missing pass leads directly to the office. Even a damaged
 	# save must not give him observations from inside the garrison in that case.
 	var admitted := stage >= Stage.GARRISON and PassRules.is_valid(chosen_pass_data(), pass_data)
+	connection.restore(state, admitted)
+	if stage == Stage.INTERROGATION and interrogation.running:
+		interrogation.post_questions(connection.took_cloth, connection.saw_leaf)
 	heard_seven = admitted and state.get("heard_seven",false) == true
 	if admitted:
 		if state.get("street_damage") == true:
@@ -544,6 +544,13 @@ func _debug_arg(key: String, value: String) -> void:
 
 func _on_reached_forest() -> void:
 	if not _ending and not next_level.is_empty():
+		for memory in GameState.POST_EVENTS:
+			GameState.memories.erase(memory)
+		if stage == Stage.RELEASED:
+			if connection.took_cloth:
+				GameState.memories.append("salt_cloth")
+			if connection.saw_leaf and connection.answer in ["kept","told","quiet"]:
+				GameState.memories.append("leaf_" + connection.answer)
 		GameState.last_scouted.assign(scouted)
 		GameState.last_interview = interview_note if stage == Stage.RELEASED else ""
 	super._on_reached_forest()

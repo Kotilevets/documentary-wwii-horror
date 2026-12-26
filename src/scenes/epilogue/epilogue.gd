@@ -627,6 +627,9 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 		text.insert(1, source.intercept_memory)
 	if scouted.has("Route") and scouted.has("MillRadio") and source.has("mill_memory"):
 		text.insert(1, source.mill_memory)
+	for memory in GameState.POST_EVENTS:
+		if memories.has(memory) and source.has(memory):
+			text.insert(1, source[memory])
 	if memories.has(GameState.FOREST_VOICES) and source.has("road_family"):
 		text.insert(1, source.road_family)
 	if memories.has(GameState.CROSSROADS_SEEN) and source.has("crossroads"):

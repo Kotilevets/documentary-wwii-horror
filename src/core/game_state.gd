@@ -107,6 +107,7 @@ const CAPTIVES := "road_captives"
 const BREAD_GIVEN := "road_bread"
 const BREAD_SHARED := "road_share"
 const FOREST_VOICES := "road_family"
+const POST_EVENTS := ["salt_cloth", "leaf_kept", "leaf_told", "leaf_quiet"]
 const ROAD_EVENTS := [CAPTIVES, BREAD_GIVEN, BREAD_SHARED, FOREST_VOICES]
 const VILLAGE_FINDS := ["act1_kommandantur_order", "act1_registration_notice"]
 const ROAD_FIND := "act2_arbeitsamt_summons"
@@ -332,7 +333,7 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 	if not raw is Dictionary:
 		return {}
 	var documents := VILLAGE_FINDS + [ROAD_FIND]
-	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, FIRE_SEEN, COLUMN_SEEN, TOY_SEEN, CROSSROADS_SEEN] + ROAD_EVENTS,
+	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, FIRE_SEEN, COLUMN_SEEN, TOY_SEEN, CROSSROADS_SEEN] + ROAD_EVENTS + POST_EVENTS,
 			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven", "Dispatch", "Waybill", "Route", "MillRadio", "Intercept"]}
 	var result := {}
 	for field in allowed:
@@ -345,6 +346,8 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 				return {}
 			ids.append(id)
 		result[field] = ids
+	if result.memories.filter(func(id: String) -> bool: return id.begins_with("leaf_")).size() > 1:
+		return {}
 	if not result.scouted.has("Route") and (result.scouted.has("MillRadio") or result.scouted.has("Intercept")):
 		return {}
 	if result.scouted.has("Waybill") and result.scouted.has("Route"):
@@ -1248,6 +1251,8 @@ static func _clean_run(raw: Variant, dropped: Array) -> Dictionary:
 				if intercept and order == "Route":
 					state.scouted.append("Intercept")
 	if act == 2 and state.stage == "RELEASED":
+		if state.get("saw_leaf") == true and story.get("leaf_reply") in ["kept","told","quiet"]:
+			state["leaf_reply"] = story.leaf_reply
 		var note := interview_id(story.get("interview"), state.scouted)
 		if not note.is_empty():
 			state["interview"] = note
@@ -1369,7 +1374,7 @@ static func _clean_story(story: Dictionary, dropped: Array) -> Dictionary:
 	out["scouted"] = _string_list(story.get("scouted", []), "run.story.scouted", dropped)
 	for field in ["saw_return", "saw_fire", "saw_column", "saw_crossroads", "saw_toy",
 			"saw_captives", "gave_bread", "saw_share", "heard_family", "revealed", "street_damage", "heard_seven",
-			"dispatch_delivered"]:
+			"dispatch_delivered", "took_cloth", "saw_leaf"]:
 		if _is_bool(story.get(field)):
 			out[field] = story[field]
 	return out

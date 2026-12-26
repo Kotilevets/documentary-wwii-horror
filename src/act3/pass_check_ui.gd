@@ -214,7 +214,7 @@ func _build() -> void:
 	dim.color = Color(0, 0, 0, 0.84)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
-	_label("Сверка пропусков", 40, Rect2(-600, -464, 1200, 60))
+	_label("Сверка пропусков   ·   Игровые бланки", 37, Rect2(-600, -464, 1200, 60))
 	_today = _label("", 26, Rect2(-600, -400, 1200, 46))
 	for i in FIELDS.size():
 		_tabs.append(_button(FIELDS[i], Rect2(-416 + 210 * i, -316, 202, 56), _detail.bind(i), true))

@@ -116,8 +116,8 @@ func _briefing(data: Dictionary, released: bool) -> void:
 	_heading("Слова командира", "АКТ III    /    ЗА ВОРОТАМИ" if released else "АКТ III    /    ЗАДАНИЕ")
 	_text("В ЗЕМЛЯНКЕ", 72, 167, 750, 22, MUTED)
 	var lines: Array = data.get("briefing", [])
-	for i in mini(3, lines.size()):
-		_text(str(lines[i]), 72, 238 + 164 * i, 766, 31)
+	for i in lines.size():
+		_text(str(lines[i]), 72, 218 + 128 * i, 766, 29)
 	_text("ЧТО Я ЗАПОМНИЛ", 980, 167, 476, 22, MUTED)
 	var names: Dictionary = data.get("scout_names", {})
 	var observations: Dictionary = data.get("observations", {})
@@ -145,7 +145,7 @@ func _conversation(rows: Array[Dictionary]) -> void:
 		_text("Он велел мне сесть.", 132, 244, 704, 30)
 	var compact := rows.size() > 6
 	for i in rows.size():
-		var top := 212 + 66 * i if compact else 222 + 87 * i
+		var top := 212 + mini(66, 534 / rows.size()) * i if compact else 222 + 87 * i
 		var words := str(rows[i].reply)
 		_text("%02d" % (i + 1), 72, top + 3, 54, 22, QUIET)
 		_text(str(rows[i].question), 132, top, 671, 23 if compact else 27, MUTED)

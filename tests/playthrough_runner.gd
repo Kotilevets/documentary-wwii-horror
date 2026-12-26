@@ -1560,8 +1560,8 @@ func _act3() -> void:
 	print("  peaks %s; act took %.0f s of game time" % [bot.peak, bot.clock])
 	check(bot.failed == "" and not left_paused, "act3: played through to the forest, nothing left paused",
 			[bot.failed, left_paused])
-	check(briefing.size() == 3 and told and legend_told and bot.briefing_done_at >= 0.0,
-			"act3: all three lines of the briefing were on screen, the legend among them", bot.briefing_seen)
+	check(briefing.size() == 4 and briefing == bot.briefing_seen and told and legend_told and bot.briefing_done_at >= 0.0,
+			"act3: all four lines of the spoken briefing were on screen in order, the legend among them", bot.briefing_seen)
 	check(bot.paused_while_comparing and bot.passes_seen.size() >= 2 and not chosen.is_empty()
 			and PassRules.is_valid(chosen, lv.pass_data) and bot.pass_in_satchel,
 			"act3: the bundle opens the paused pass check; he leafs to a pass that holds and takes it",

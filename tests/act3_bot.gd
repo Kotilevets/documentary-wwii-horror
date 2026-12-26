@@ -163,9 +163,11 @@ func _watch() -> void:
 				first_seen_staring = "%s at %.1f s, he at %s" % [seen_by, clock, _v(player.global_position)]
 	if Stealth.in_restricted():
 		restricted_frames += 1
-	var line := (level.get_node("Overlay/Caption") as Label).text
-	if line != "" and not briefing_seen.has(line):
-		briefing_seen.append(line)
+	var speech: Label = level.connection.voice._text
+	if level.connection.briefing and speech.is_visible_in_tree() and speech.text.begins_with("Командир\n"):
+		var line := speech.text.trim_prefix("Командир\n")
+		if not briefing_seen.has(line):
+			briefing_seen.append(line)
 
 
 func seconds(t: float) -> void:
@@ -256,7 +258,7 @@ func walk_straight(to: Vector3, until: Callable = Callable()) -> bool:
 ## end card).
 func play(forest: Vector3) -> bool:
 	if not await wait_until(func() -> bool:
-			return level.fade.modulate.a < 0.05 and level.caption.text == "", 60.0, "the briefing"):
+			return level.fade.modulate.a < 0.05 and not level.connection.briefing, 60.0, "the briefing"):
 		return false
 	briefing_done_at = clock
 	events.append("%.1f s: the briefing is over" % clock)
