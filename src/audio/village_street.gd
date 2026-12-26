@@ -44,7 +44,7 @@ func advance(t: float, motor_time: float, tank: Vector3, runners: Array[Vector3]
 		if not _run:
 			_run = Sfx.play_stream_at("village_run", _running, group, -1., 33., self)
 		_run.global_position = group
-		_run.volume_db = 1.8 + linear_to_db(maxf(.001, 1.0 - smoothstep(13., 18.7, t)))
+		_run.volume_db = -1.6 + linear_to_db(maxf(.001, 1.0 - smoothstep(13., 18.7, t)))
 	elif _run:
 		_hush(_run)
 		_run = null
@@ -54,7 +54,7 @@ func advance(t: float, motor_time: float, tank: Vector3, runners: Array[Vector3]
 			_feet = Sfx.play_stream_at("village_feet", _column, centre, -6., 39., self)
 		_feet.global_position = centre
 		var gain := smoothstep(3.5, 7., t) * (1.0 - smoothstep(42., 51., t))
-		_feet.volume_db = 3.0 + linear_to_db(maxf(.0001, gain))
+		_feet.volume_db = -.8 + linear_to_db(maxf(.0001, gain))
 	elif _feet:
 		_hush(_feet)
 		_feet = null
@@ -83,18 +83,25 @@ static func _tramp(rng: RandomNumberGenerator, walkers: int, duration: int, step
 		var shift := rng.randf()
 		var weight := rng.randf_range(.15, .29)
 		var total := steps + (person % 3) - 1
-		var hz := rng.randf_range(79., 131.)
+		var hz := rng.randf_range(84., 158.)
 		for beat in total:
 			var begin := roundi((beat + shift + rng.randf_range(-.076, .076)) * mix.size() / total)
 			var amp := weight * rng.randf_range(.71, 1.16)
 			var filtered := 0.0
+			var earth := 0.0
+			var grit := 0.0
+			var scuff := rng.randf_range(.046,.124)
 			for i in 3100:
 				var s := float(i) / RATE
 				var n := rng.randf_range(-1., 1.)
-				filtered = lerpf(filtered, n, .34)
-				var heel := (.54 * sin(TAU * hz * s) + 1.48 * filtered) * exp(-42. * s)
-				var toe := (.19 * n + filtered) * exp(-29. * absf(s - .073))
-				mix[posmod(begin + i, mix.size())] += amp * (heel + toe) * minf(1., 530. * s)
+				# Soft ground damps the attack. Vary toe-off so it does not
+				# become a second volley over the separate distant shots.
+				filtered = lerpf(filtered, n, .21)
+				earth = lerpf(earth, filtered, .13)
+				grit = lerpf(grit, filtered - earth, .47)
+				var heel := (.32 * sin(TAU * (hz - 93. * s) * s) + 1.61 * earth) * exp(-32. * s)
+				var toe := (.82 * grit + .024 * n) * exp(-31. * absf(s - scuff))
+				mix[posmod(begin + i, mix.size())] += amp * (heel + toe) * smoothstep(.0,.012,s)
 	return Alarm._wave(mix, true)
 
 
