@@ -6,6 +6,8 @@ var _home: Homecoming
 var _home_button: Button
 var _again: Button
 var _visited := false
+var _reported := false
+var _then_letter := false
 
 const DATA_PATH := "res://assets/data/epilogue.json"
 const Report := preload("res://src/scenes/epilogue/report.gd")
@@ -344,6 +346,10 @@ func _camp_closed() -> void:
 			_open_home(true)
 		else:
 			_open_years()
+	elif more and _page < 0 and not _reported:
+		# The letter opens in spring. Finish the boy's October account first.
+		_then_letter = true
+		_resume_reading(true)
 	elif more or write:
 		_open_letter(write)
 	else:
@@ -570,6 +576,10 @@ func _resume_reading(told: bool) -> void:
 	if _page >= 0:
 		_page_visible(true)
 		_advance.grab_focus()
+	elif _visited:
+		show_summary()
+	elif _reported:
+		_after_report()
 	else:
 		# Skipping the scene retains the written account. If he has already
 		# given his report, go directly to the next memory.
@@ -588,7 +598,10 @@ func _play_story(start := 0) -> void:
 		show_summary()
 		return
 	_story = create_tween()
+	_story.tween_interval(.01)
 	for i in range(start, _pages.size()):
+		if _is_archive_help(str(_pages[i])):
+			continue
 		_story.tween_callback(_set_line.bind(str(_pages[i]), i))
 		_story.tween_property(_line, "modulate:a", 1.0, 1.2)
 		_story.tween_interval(line_time)
@@ -597,7 +610,14 @@ func _play_story(start := 0) -> void:
 
 
 func _after_report() -> void:
-	if data.has("homecoming") and not _visited:
+	if _story and _story.is_running():
+		_story.kill()
+	_reported = true
+	if _then_letter:
+		_then_letter = false
+		_line.hide()
+		_open_letter()
+	elif data.has("homecoming") and not _visited:
 		_open_home()
 	else:
 		show_summary()
@@ -950,11 +970,16 @@ func _back_to_summary() -> void:
 	_to_archive.grab_focus()
 
 
+func _is_archive_help(text: String) -> bool:
+	var original: Array = data.get("lines", [])
+	return text == data.get("empty_archive", "") or text == data.get("past_archive", "") \
+			or (data.has("archive_line") and original.size() == 3 and text == original[2])
+
+
 func _set_line(text: String, index: int) -> void:
 	# Attribution belongs to the fictional story only. Never label the
 	# author's dedication or archive help as a character's memory.
-	_fiction_note.visible = index < lines.size() and text != data.get("empty_archive", "") \
-			and text != data.get("past_archive", "")
+	_fiction_note.visible = index < lines.size() and not _is_archive_help(text)
 	# The fullest report includes three memories in addition to the orders.
 	_line.add_theme_font_size_override("font_size", 27 if index == 0 and text.count("\n") >= 3 else 34)
 	var half_width := 720.0 if index == 0 and text.count("\n") >= 2 else 600.0

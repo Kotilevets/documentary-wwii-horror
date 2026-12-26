@@ -272,10 +272,33 @@ func _wake() -> void:
 	var t := create_tween()
 	t.tween_interval(1.0)
 	t.tween_property(fade, "modulate:a", 0.0, 2.5)
-	t.tween_callback(func() -> void: awake = true)
+	t.tween_callback(_at_dawn)
 	t.tween_interval(dawn_time)
 	t.tween_property(fade, "modulate:a", 1.0, 2.0)
 	t.tween_callback(_to_next)
+
+
+func _at_dawn() -> void:
+	awake = true
+	if dawn_time < 3.5:
+		return
+	# Only after waking. The dream itself remains wordless.
+	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/dawn.json"))
+	var key := "column" if GameState.memories.has(GameState.COLUMN_SEEN) else "dawn"
+	var voice := AudioStreamPlayer.new()
+	voice.stream = load("res://assets/audio/sfx/home_"+key+".ogg")
+	voice.bus = Sfx.WORLD_BUS
+	voice.volume_db = -5.
+	add_child(voice)
+	voice.play()
+	caption.offset_top = 233
+	caption.offset_bottom = 373
+	caption.add_theme_constant_override("outline_size",6)
+	caption.add_theme_color_override("font_outline_color",Color(.02,.02,.02,.9))
+	caption.text = lines[key][0]+"\n"+lines[key][1]
+	var vanish := create_tween()
+	vanish.tween_interval(voice.stream.get_length()+.34)
+	vanish.tween_property(caption,"modulate:a",0.,.55)
 
 
 func _to_next() -> void:

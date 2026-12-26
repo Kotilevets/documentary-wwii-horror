@@ -10,10 +10,36 @@ var _st: SurfaceTool
 var _root: Node3D
 
 
-func attach(field: Node3D, act: int) -> void:
+func _ensure_forms() -> void:
 	if _forms.is_empty():
 		for i in FORMS:
 			_forms.append(_tree(i))
+
+
+func attach_dawn(field: Node3D) -> void:
+	# The boy lies under the same trees he will see along the road.
+	_ensure_forms()
+	_root = field
+	_rng.seed = 41
+	var groups := [[], [], [], [], []]
+	for layer in 3:
+		var count := 10 + layer * 7
+		for i in count:
+			var angle := TAU * (i + _rng.randf_range(-.32, .32)) / count
+			if layer == 0 and i == 0:
+				continue
+			var distance := 5.1 + layer * 6.1 + _rng.randf_range(-.88, 1.65)
+			var origin := Vector3(sin(angle), 0., -cos(angle)) * distance
+			var width := _rng.randf_range(.64, 1.04)
+			var height := _rng.randf_range(.95, 1.4)
+			var turn := Basis(Vector3.UP, _rng.randf() * TAU)
+			var variant := _rng.randi_range(0, FORMS-1)
+			groups[variant].append(Transform3D(turn.scaled(Vector3(width,height,width)), origin))
+	_plant(groups)
+
+
+func attach(field: Node3D, act: int) -> void:
+	_ensure_forms()
 	_root = Node3D.new()
 	_root.name = "Treeline"
 	field.add_child(_root)
@@ -70,6 +96,10 @@ func _strip(start: Vector2, end: Vector2, outward: Vector2, village := false) ->
 				var delta := tangent * _rng.randf_range(0.82, 2.48) + outward * 0.65
 				groups[i % 3].append(Transform3D(turn.scaled(Vector3(0.68, scale, 0.68)),
 						origin + Vector3(delta.x, 0, delta.y)))
+	_plant(groups)
+
+
+func _plant(groups: Array) -> void:
 	for variant in FORMS:
 		var poses: Array = groups[variant]
 		if poses.is_empty():

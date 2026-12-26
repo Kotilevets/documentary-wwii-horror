@@ -117,6 +117,8 @@ func _run() -> void:
 	check(places.nearby() == 1, "notebook from the outside step")
 	level.player.global_position = Vector3(-2.41, 0., 4.12)
 	check(places.nearby() == -1, "no well through house wall")
+	level.player.global_position = Vector3(-1.4, 0., 9.1)
+	check(places.nearby() == -1, "no bread memory through the rear wall")
 	level.player.global_position = Vector3(-4.81, 0., 2.4)
 	check(places.nearby() == 2, "well in the lane")
 	var stick := InputEventJoypadButton.new()

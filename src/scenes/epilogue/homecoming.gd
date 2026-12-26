@@ -19,6 +19,34 @@ void fragment(){
 	COLOR=vec4(.019,.024,.026,t);
 }
 """
+# A still grain over the 3D image. Keep the text, source cards and controls clear.
+const LENS := """
+shader_type canvas_item;
+uniform float recollection;
+void fragment() {
+	vec4 scene = texture(TEXTURE, UV);
+	vec2 film = floor(UV / TEXTURE_PIXEL_SIZE);
+	float grain = fract(52.982 * fract(dot(film, vec2(.06711, .005838)))) - .5;
+	vec2 d = UV - .5;
+	float edge = smoothstep(.038, .47, dot(d,d));
+	float gray = dot(scene.rgb, vec3(.299, .587, .114));
+	vec3 hue = mix(vec3(1.015, 1., .967), vec3(.85, .92, 1.04), recollection);
+	vec3 rgb = mix(scene.rgb, vec3(gray), .11 + .52*recollection) * hue;
+	COLOR = vec4(rgb * (1.-edge*(.16+.42*recollection)) + grain*.019, scene.a);
+}
+"""
+# The heel turn follows the dream's rhythm. No soldier in the liberated village.
+const BOOTS := [
+	[8.26,"step_boot_board_01",-13.,6],[8.72,"step_boot_board_01",-16.],
+	[9.17,"step_boot_board_01",-19.],[10.75,"enemy_pivot_01",-13.,7],
+	[11.23,"step_boot_board_01",-16.],[11.7,"step_boot_board_01",-13.],
+	[12.23,"home_drop",-10.,8],[12.79,"home_drop",-14.]
+]
+const CLOCK := [
+	[8.26,"wall_clock_01",-12.,9],[9.26,"wall_clock_01",-11.],
+	[10.26,"wall_clock_01",-12.],[11.26,"home_drop",-10.,8],
+	[12.26,"home_drop",-11.],[12.79,"home_drop",-15.]
+]
 enum Part { DATE, FLIGHT, GATE, PATHWAY, CHOICE, SIGN, CELLAR, BOARDS, NIGHT, DESKS, ROLL, HERE, PAGE, WRITING, LIVES }
 const ACTIONS := [0,1,2,3,4,6,7,-1,8,9,10,11,12,14,15,15,15,16]
 const WAIT := [1.25,10.64,1.22,5.46,2.77,3.04,1.08,3.,3.85,1.3,1.1,1.6,2.78,3.04,1.,1.,1.,1.]
@@ -44,6 +72,9 @@ var _target := Vector2.ZERO
 var _held := false
 var _sheet := Control.new()
 var _shade := ShaderMaterial.new()
+var _lens := ShaderMaterial.new()
+var _echo: Array = []
+var _beat := 0
 var _title: Label
 var _date: Label
 var _words: Label
@@ -80,6 +111,9 @@ func _ready() -> void:
 	_sheet.position = (size-_sheet.size)*.5
 	var screen := SubViewportContainer.new()
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lens.shader = Shader.new()
+	_lens.shader.code = LENS
+	screen.material = _lens
 	_sheet.add_child(screen)
 	var lens := SubViewport.new()
 	lens.size = Vector2i(1920,1080)
@@ -237,6 +271,9 @@ func _begin(value: int) -> void:
 	_held = false
 	ready_at = WAIT[part]
 	_events.clear()
+	_beat = 0
+	_steps.stop()
+	_lens.set_shader_parameter("recollection",0.)
 	spoken = ""
 	_voice.stop()
 	_noise.stop()
@@ -279,7 +316,7 @@ func _begin(value: int) -> void:
 		Part.GATE:
 			_events = [[.82,_memory([[GameState.FIRE_SEEN,"fire"],[GameState.RETURN_SEEN,"hide"]],"here")]]
 		Part.PATHWAY:
-			_events = [[2.28,"forest" if memories.has(GameState.FOREST_VOICES) else "mother"]]
+			_events = [[2.28,_memory([[GameState.FOREST_VOICES,"forest"],[GameState.BREAD_SHARED,"share"]],"mother")]]
 		Part.SIGN:
 			world.board.choose(bird)
 			_sound(_noise,"home_scratch",-13.,2)
@@ -290,7 +327,9 @@ func _begin(value: int) -> void:
 			_sound(_noise,"home_boards",-8.,3)
 		Part.NIGHT:
 			_sound(_rain,"home_rain",-13.,4)
-			_events = [[2.29,"salt" if memories.has("salt_cloth") else "warm"]]
+			var came_back := memories.has(GameState.RETURN_SEEN)
+			_echo = BOOTS if came_back else CLOCK
+			_events = [[2.29,"salt" if memories.has("salt_cloth") else "warm"],[13.13,"boots" if came_back else "ticks"]]
 		Part.DESKS:
 			_rain.stop()
 			_wind.volume_db = -34.
@@ -333,6 +372,22 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
+func _night_sound() -> void:
+	var tension := smoothstep(7.7,9.3,age)*(1.-smoothstep(11.73,13.63,age))
+	_wind.volume_db = -22.-tension*14.
+	_rain.volume_db = -13.-tension*11.
+	_lens.set_shader_parameter("recollection",tension)
+	while _beat<_echo.size() and age>=_echo[_beat][0]:
+		var beat: Array = _echo[_beat]
+		_beat += 1
+		if age-beat[0]>.45:
+			continue
+		_sound(_steps,beat[1],beat[2])
+		if beat.size()>3 and GameState.flag("sound_captions"):
+			_effect.text = "〔 "+str(words.sound[beat[3]])+" 〕"
+			_listen = age+1.6
+
+
 func advance(delta: float) -> void:
 	if ended or (_journal and _journal.is_open):
 		return
@@ -341,6 +396,8 @@ func advance(delta: float) -> void:
 	if part==Part.BOARDS and age>=3.06:
 		_begin(Part.NIGHT)
 		return
+	if part==Part.NIGHT:
+		_night_sound()
 	if part==Part.FLIGHT:
 		_brief.text = words.wings if age>=4.37 else ""
 	if part==Part.PATHWAY and age<5.26 and floori(age*1.63)!=floori(before*1.63):

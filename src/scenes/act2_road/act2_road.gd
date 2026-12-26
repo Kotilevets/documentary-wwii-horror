@@ -31,6 +31,8 @@ func _start_story(full: bool) -> void:
 	kettle.name = "KettleMemory"
 	add_child(kettle)
 	road.attach(self, full)
+	var sight := $Layout/Gallows/Sight as DreadSight
+	sight.witnessed.connect(road.save_observations)
 	if not full:
 		return
 	# Out of black, with the act's title.
@@ -60,6 +62,7 @@ func _physics_process(delta: float) -> void:
 	_toy_time += delta
 	if _toy_time >= 0.65:
 		saw_toy = true
+		road.save_observations()
 
 
 func _story_state() -> Dictionary:

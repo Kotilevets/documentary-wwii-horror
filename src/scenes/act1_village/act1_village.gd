@@ -8,6 +8,7 @@ extends LevelBase
 @onready var invasion: InvasionSequence = $Invasion
 @onready var gunfire: GunfireAmbience = $Gunfire
 @onready var hatch: HideSpot = $IzbaA/CellarHatch
+@onready var _clock: WallClock = $IzbaClock
 
 @onready var _room: CSGBox3D = $IzbaA/Inner
 @onready var _west: CSGBox3D = $IzbaA/WindowW
@@ -21,9 +22,12 @@ var _fire_watch := 0.0
 var saw_return := false
 var _watch_time := 0.0
 var _opening := 0.0
+var _clock_range := 0.0
 
 
 func _start_story(full: bool) -> void:
+	if _clock.player != null:
+		_clock_range = _clock.player.unit_size
 	preload("res://src/ai/village_trail.gd").new().attach(self)
 	# The kicked-in leaf hides the threshold from the cellar. Frame the
 	# soldier's second stop past the leaf, without tracking or forcing a turn.
@@ -113,7 +117,9 @@ func _physics_process(delta: float) -> void:
 		_persist_run()
 	if not saw_fire:
 		_watch_fire(delta)
-	if player.current_hide_spot != hatch or hatch.is_open:
+	var under_lid := player.current_hide_spot == hatch and not hatch.is_open
+	_listen_below(delta, under_lid)
+	if not under_lid:
 		_opening = 0.0
 		_watch_time = 0.0
 		return
@@ -132,6 +138,22 @@ func _physics_process(delta: float) -> void:
 	if _watch_time >= 0.45:
 		saw_return = true
 		PanicSystem.spike(0.08)
+
+
+## After the long wait, the returning boots drown out the familiar tick.
+## Only when the soldier actually reaches the boards. Keep the beat, panic
+## gain and sound buses intact, including when a chase interrupts his route.
+func _listen_below(delta: float, under_lid: bool) -> void:
+	if _clock.player == null:
+		return
+	var reach := _clock_range
+	if under_lid and not _ending and invasion.beat == InvasionSequence.Beat.RETURN:
+		var distance := invasion.soldier.global_position.distance_to(hatch.global_position)
+		reach *= lerpf(0.32, 1.0, smoothstep(1.25, 2.45, distance))
+	var current := _clock.player.unit_size
+	if current != reach:
+		var speed := 2.0 if reach < current else 0.55
+		_clock.player.unit_size = move_toward(current, reach, delta * _clock_range * speed)
 
 
 ## Only a sustained look from the room through the actual cut-out counts.

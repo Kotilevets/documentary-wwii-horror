@@ -6,6 +6,7 @@ const Leaf := preload("res://src/rendering/garrison_leaf.gd")
 const ORDER := ["order", "map", "pass", "aunt"]
 const REPORT := {"Trucks":"trucks", "Drums":"drums", "GunNest":"gun"}
 const DATA := "res://assets/data/act3/connection.json"
+const TEAR_TIME := 1.87
 var room := Room.new()
 var leaf := Leaf.new()
 var cloth := preload("res://src/rendering/salt_cloth.gd").new()
@@ -66,7 +67,7 @@ func begin(title: String) -> void:
 
 
 func _end() -> void:
-	var note := MenuStyle.label("В октябре 1942 года в подполье Дубровки работали четырнадцать школьников.\nОни нанесли на план гарнизон и его огневые точки.\nПо воспоминаниям Александры Москвичёвой.", 24, Color("c9c6bf"))
+	var note := MenuStyle.label("С октября 1942 года в Дубровке действовала группа из четырнадцати школьников.\nРебята нанесли на план гарнизон и его огневые точки.\nПо воспоминаниям Александры Москвичёвой.", 24, Color("c9c6bf"))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	level.caption.get_parent().add_child(note)
 	note.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -130,14 +131,18 @@ func _street(delta: float, free: bool, pos: Vector3) -> void:
 		_watch = 0.
 	var old := action
 	action += delta
-	if old < 1.87 and action >= 1.87:
+	if old < TEAR_TIME and action >= TEAR_TIME:
 		voice.tear(Leaf.FOCUS)
 	if action > 2.22 and action < 3.8 and voice.left <= 0. and not _spoken and near:
 		_spoken = true
 		voice.say("stove", Leaf.FOCUS)
 	if not saw_leaf and action > 1.62 and action < 3.53:
-		_watch = _watch + delta if watching else 0.
-		if _watch >= .52:
+		# A glance at the folded paper cannot identify who tore it down.
+		if not watching:
+			_watch = 0.
+		elif old < TEAR_TIME or _watch > 0.:
+			_watch += delta
+		if _watch >= .52 and action >= TEAR_TIME:
 			saw_leaf = true
 			level.remember_place("Garrison")
 	if saw_leaf and old < 6.34 and action >= 6.34 and near and voice.left <= 0.:

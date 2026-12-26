@@ -25,7 +25,8 @@ var holding := 0.
 var available := false
 var _armed := false
 var _attending := 0.
-var _watch_share := 0.
+var _last_shot := -10.
+var _startle := 0.
 var _offered := false
 var _launch := -1.
 var _departure := Vector3.ZERO
@@ -50,6 +51,8 @@ func attach(root: LevelBase, opening: bool) -> void:
 	people.attach(root)
 	refuge.attach(root)
 	voice.attach(root, data)
+	var gunfire := root.get_node("Layout/Gunfire") as GunfireAmbience
+	gunfire.fired.connect(_on_distant_shot)
 	_bread.name = "Crust"
 	add_child(_bread)
 	ash.shape_bread(_bread)
@@ -107,8 +110,8 @@ func restore(state: Dictionary) -> void:
 	people.pose(elapsed, _since)
 
 
-func _save() -> void:
-	if level.checkpoint_index >= 0:
+func save_observations() -> void:
+	if level.checkpoint_index >= 0 and not level._ending:
 		level._persist_run()
 
 
@@ -156,7 +159,7 @@ func _camp(delta: float, pos: Vector3, free: bool) -> void:
 	_attending = _attending + delta if watching else 0.
 	if not saw_captives and _attending >= .52:
 		saw_captives = true
-		_save()
+		save_observations()
 	available = watching and not gave_bread and Inventory.has_item("bread") \
 			and pos.x > -4.38 and pos.x <= 1.65 and absf(pos.z - FACE.z) < 3.65
 	if watching and not _offered and _attending > .3 and pos.distance_to(FACE) < 10. and voice.idle():
@@ -169,12 +172,13 @@ func _camp(delta: float, pos: Vector3, free: bool) -> void:
 			holding += delta
 			if holding >= HOLD:
 				_throw()
-	if not saw_share and _since >= 3.22 and _since < 6.8:
-		_watch_share = _watch_share + delta if watching else 0.
-		if _watch_share >= .56:
-			saw_share = true
-			voice.say("share")
-			_save()
+	# The look has to span the transfer itself. A child holding bread
+	# afterwards tells Kolya nothing about what the woman did with it.
+	var after_pass := _since - Captives.PASS
+	if not saw_share and after_pass >= .33 and after_pass < .56 and _attending >= after_pass + .23:
+		saw_share = true
+		voice.say("share")
+		save_observations()
 
 
 func _throw() -> void:
@@ -223,6 +227,11 @@ func _flight(delta: float) -> void:
 				Sfx.play_at("step_gravel", Captives.LANDING, .35, self)
 
 
+func _on_distant_shot(_at: Vector3, burst: bool) -> void:
+	_last_shot = elapsed
+	_startle = 1. if burst else .65
+
+
 func advance(delta: float) -> void:
 	elapsed += delta
 	var pos := boy.global_position
@@ -230,17 +239,23 @@ func advance(delta: float) -> void:
 	ash.advance(delta, free, pos)
 	voice.advance(pos, level._ending)
 	_flight(delta)
+	# Everyone hears the same distant shot. No extra sound or panic.
+	var since_shot := elapsed - _last_shot
+	var alarm := _startle * smoothstep(.06, .34, since_shot) * (1. - smoothstep(.61, 2.4, since_shot))
 	people.visible = pos.z < -45.
 	if people.visible:
-		people.pose(elapsed, _since)
+		people.pose(elapsed, _since, alarm)
 	refuge.visible = pos.z < -91.
 	if refuge.visible:
-		refuge.pose(elapsed)
+		refuge.pose(elapsed, alarm)
 		refuge.talk(voice.level_at("girl"), voice.level_at("mother"))
 	if level._ending:
 		_cancel()
 		return
 	_camp(delta, pos, free)
+	var close := pos.distance_squared_to(Refuge.FOCUS) < 10.6 * 10.6
+	if not close:
+		_daughter = -1.
 	if not free:
 		return
 	if pos.z < -8. and pos.z >= -26. and not _chimneys and voice.idle():
@@ -253,14 +268,11 @@ func advance(delta: float) -> void:
 		_distant = true
 		voice.say("murmur")
 	# Stay and listen by the shelter. Walking away cannot add the reply.
-	if not heard_family:
-		var close := pos.distance_squared_to(Refuge.FOCUS) < 10.6 * 10.6
+	if close and not heard_family:
 		if _daughter < 0.:
-			if close and pos.z < -131. and voice.idle():
+			if pos.z < -131. and voice.idle():
 				_daughter = 0.
 				voice.say("girl", Refuge.FOCUS)
-		elif not close:
-			_daughter = -1.
 		elif _daughter < 2.85:
 			_daughter = minf(_daughter + delta, 2.85)
 		elif _daughter < 3.:
@@ -271,4 +283,4 @@ func advance(delta: float) -> void:
 			_daughter += delta
 			if _daughter >= 6.85 and voice.idle():
 				heard_family = true
-				_save()
+				save_observations()

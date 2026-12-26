@@ -138,6 +138,7 @@ func _run() -> void:
 	for i in 6:
 		await get_tree().process_frame
 	await _live_guard()
+	await _late_look()
 	# Release one-shot players still parented to the runner and allow a
 	# real audio callback even when 30 simulation frames take a few ms.
 	for source in find_children("*","AudioStreamPlayer3D",true,false):
@@ -185,6 +186,45 @@ func _live_guard() -> void:
 	await frames(132)
 	Input.action_release("move_forward")
 	check(boy.global_position.x > 6. and not level._ending, "return to the field after the gift")
+	level.queue_free()
+	await frames(6)
+
+
+func _late_look() -> void:
+	GameState.start_fresh(1)
+	var level := _load_level()
+	var fire := level.get_node("Layout/Gunfire") as GunfireAmbience
+	fire.active = false  # only the explicit burst below
+	await frames(6)
+	var road = level.road
+	var boy: Player = level.player
+	boy.global_position = Vector3(1.,0.,-111.75)
+	boy.look_towards(Vector3(15.,1.,-112.))
+	await frames(12)
+	# Stage just before the handoff. Turn back only once the child has it.
+	road.gave_bread = true
+	road._offered = true
+	road._since = 3.1
+	while road._since < 4.7:
+		await get_tree().process_frame
+	boy.look_towards(road.FACE)
+	while road._since < 5.9:
+		await get_tree().process_frame
+	check(road.saw_captives and not road.saw_share, "returning late cannot witness the handoff")
+	boy.global_position = Vector3(4.5,0.,-120.)
+	boy.look_towards(level.get_node("Layout/Gallows/Sight").global_position)
+	await frames(5)
+	check(GameState.run.story.saw_crossroads, "crossroads persists immediately")
+	boy.global_position = Vector3(13.5,0.,-136.9)
+	var height: float = road.refuge._pair._little.position.y
+	fire.fire(true)
+	var shot: float = road.elapsed
+	while road.elapsed - shot < .4:
+		await get_tree().process_frame
+	check(road.refuge._pair._little.position.y < height - .01, "girl ducks on burst")
+	while road.elapsed - shot < 2.5:
+		await get_tree().process_frame
+	check(is_equal_approx(road.refuge._pair._little.position.y,height), "girl recovers")
 	level.queue_free()
 	await frames(6)
 

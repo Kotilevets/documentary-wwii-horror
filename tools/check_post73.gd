@@ -38,6 +38,8 @@ func _spawn() -> void:
 	desk = level.get_node("Interrogation")
 	desk.opening_pause = .16
 	desk.pause_between = .16
+	# Keep the keystrokes inside the shortened pause between questions.
+	desk.typing_delay = .05
 	add_child(level)
 	link = level.connection
 	boy = level.player
@@ -65,6 +67,38 @@ func _answer(question: String, option: int) -> bool:
 		return false
 	desk.answer(option)
 	return true
+
+
+func _branch(options: Array, witness := false) -> Dictionary:
+	# Advance these short branches synchronously. Each start invalidates
+	# the previous session's pending timers before another frame runs.
+	desk.start(.05, [])
+	desk.post_questions(false, witness)
+	desk._next_question()
+	for option in options:
+		desk.answer(option)
+		desk._next_question()
+	return desk.questions()[desk.q_index]
+
+
+func _check_destinations() -> void:
+	var original: Dictionary = desk.data.questions[3]
+	for path in [
+		[[0,0,0,2], "station_text", "job at the station"],
+		[[0,2,2,2], "station_text", "walk to the station"],
+		[[0,-1,2], "unmentioned_text", "no destination given"],
+		[[0,0,2,2], "text", "corrected destination is the aunt"],
+	]:
+		var q := _branch(path[0])
+		check(q.id == "q_name" and q.text == original[path[1]]
+				and desk.recall().back().question == q.text, "question and transcript follow " + path[2])
+
+
+func _check_thought(reply: String, label: String) -> void:
+	var spoken := desk.recall()
+	await frames(3)
+	check(desk._thought_left > 0. and desk._thought.text == desk.data.leaf_thoughts[reply]
+			and desk._breath == 0. and desk.recall() == spoken, "private thought at the typewriter, " + label)
 
 
 func _run() -> void:
@@ -125,6 +159,14 @@ func _run() -> void:
 	await frames(7)
 	check(at==link.action,"archive pauses the action")
 	book.close()
+	boy.look_towards(Vector3(12.,1.,-60.))
+	await frames(45)
+	boy.look_towards(link.leaf.FOCUS)
+	await frames(24)
+	check(link.action > 3. and not link.saw_leaf and not GameState.run.story.get("saw_leaf",false),
+			"looking back at the folded order cannot create a witness")
+	# Replay from the same post with the cloth and no memory of the tear.
+	link.restore(GameState.run.story, true)
 	await frames(85)
 	check(link.saw_leaf and GameState.run.story.saw_leaf and level.scouted.is_empty(), "saw the tear without a fourth objective")
 	await _resume()
@@ -139,6 +181,7 @@ func _run() -> void:
 	check(await _answer("q_why",1), "salt answer")
 	check(await _answer("q_pass",2), "issuer")
 	check(await _answer("q_leaf",0) and desk.leaf_answer().is_empty(), "kept quiet, interview unfinished")
+	await _check_thought("kept", "denial")
 	check(await _answer("q_name",0), "house by the well")
 	check(await _answer("q_again",1), "account remains consistent")
 	await frames(11)
@@ -168,6 +211,14 @@ func _run() -> void:
 	desk.start(.15, [])
 	desk.post_questions(false, false)
 	check(desk.questions().size()==5 and desk.questions()[1].text!=desk.data.cloth_question, "old path with no cloth")
+	_check_destinations()
+	var leaf := _branch([0,1,2], true)
+	desk.answer(2)
+	desk._thought.text = desk.data.anchors.Kettle.ordinary
+	desk._thought_left = 1.
+	await frames(3)
+	check(leaf.id == "q_leaf" and desk._thought.text == desk.data.anchors.Kettle.ordinary,
+			"the typewriter leaves a recent detail on screen")
 	for option in [1,2,-1]:
 		desk.start(.15, [])
 		desk.post_questions(false, true)
@@ -176,6 +227,8 @@ func _run() -> void:
 			if not await _answer(row[0], row[1]):
 				good = false
 				break
+			if row[0] == "q_leaf":
+				await _check_thought("told" if option==1 else "quiet", "reply %d" % option)
 		check(good and desk.leaf_answer()==("told" if option==1 else "quiet"), "alternative reply %d" % option)
 	level.queue_free()
 	await frames(6)

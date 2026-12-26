@@ -1,6 +1,6 @@
 class_name Interrogation
 extends Node
-## Interrogation at the Secret Field Police (GAMEPLAY_AND_SHADERS.md, 4;
+## Interrogation in the composite village's commandant's office (GAMEPLAY_AND_SHADERS.md, 4;
 ## CLAUDE.md, 3, Act III). The boy sits on a stool before the desk; each
 ## question has a timer. An answer is checked against the cover story
 ## (legend) and against what he said before:
@@ -321,7 +321,7 @@ func answer(i: int) -> void:
 	_show_line(str(option.get("reaction", data.reactions[outcome])))
 	_set_answers([])
 	if typewriter != null:
-		_after(typing_delay, _type_answer)
+		_after(typing_delay, _type_answer.bind(q_index))
 	if suspicion >= 1.0:
 		_after(pause_between, _fail)
 	else:
@@ -365,8 +365,11 @@ func _next_question() -> void:
 		_release()
 		return
 	var q: Dictionary = questions()[q_index]
-	if q.id == "q_name" and not claims.has("going_to"):
-		q.text = q.unmentioned_text
+	if q.id == "q_name":
+		if not claims.has("going_to"):
+			q.text = q.unmentioned_text
+		elif claims.going_to != data.legend.going_to:
+			q.text = q.station_text
 	if q.id == "q_again":
 		if not claims.has("from"):
 			q.text = q.unanswered_text
@@ -507,10 +510,15 @@ func _finish() -> void:
 	_ui.visible = false
 
 
-func _type_answer() -> void:
+func _type_answer(index: int) -> void:
 	if running and typewriter != null:
 		typing.emit()
 		Sfx.play_at("typewriter_keys", typewriter.global_position)
+		# The keys keep going even if he said nothing. Leave any detail he
+		# just noticed on screen, and never award a breath for this thought.
+		if _waiting and index == q_index and questions()[index].id == "q_leaf" and _thought_left <= 0.:
+			_thought.text = str(data.leaf_thoughts[_leaf_reply])
+			_show_thought()
 
 
 func _after(seconds: float, f: Callable) -> void:

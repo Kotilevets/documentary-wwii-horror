@@ -271,22 +271,7 @@ func _forest() -> void:
 	f.position = Vector3(60, 0, 0)
 	add_child(f)
 	_box(Vector3(30, 1, 30), Vector3(0, -0.5, 0), "ground", true, f)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 41
-	for i in 26:
-		var a := rng.randf() * TAU
-		var d := rng.randf_range(2.5, 12.0)
-		var at := Vector3(cos(a) * d, 0, sin(a) * d)
-		_cyl(rng.randf_range(0.18, 0.32), rng.randf_range(9.0, 13.0), at, "bark", f)
-		# Fir crowns: dark cones up the trunk.
-		for k in 3:
-			var cone := CSGCylinder3D.new()
-			cone.cone = true
-			cone.radius = 1.8 - k * 0.45
-			cone.height = 2.6
-			cone.position = at + Vector3.UP * (4.5 + k * 1.9)
-			cone.material = _mat("hedge")
-			f.add_child(cone)
+	preload("res://src/rendering/treeline.gd").new().attach_dawn(f)
 	var dawn := OmniLight3D.new()
 	dawn.name = "Dawn"
 	dawn.position = Vector3(0, 14, -4)

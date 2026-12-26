@@ -41,7 +41,8 @@ func nearby() -> int:
 	if not quiet and seq.beat != InvasionSequence.Beat.ESCAPE:
 		return -1
 	var at := Vector2(boy.global_position.x, boy.global_position.z)
-	var inside := absf(at.x) < 3. and at.y > 3.5
+	# The table's radius extends beyond the rear wall too.
+	var inside := absf(at.x) < 3. and at.y > 3.5 and at.y < 8.5
 	for i in POINTS.size():
 		if inside != (i == 0) or (i == 1 and at.y > 3.5):
 			continue

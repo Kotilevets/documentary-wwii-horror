@@ -72,7 +72,7 @@ func attach(level: Node3D) -> void:
 	pose(0.,-1.)
 
 
-func pose(seconds: float, since_landing: float) -> void:
+func pose(seconds: float, since_landing: float, alarm := 0.) -> void:
 	var age := since_landing
 	var t := seconds
 	if _tier != GameState.graphics_quality():
@@ -94,10 +94,10 @@ func pose(seconds: float, since_landing: float) -> void:
 	_piece.rotation = Vector3(.135*up,-.33*offer+.6*take,-.47*up+.9*offer-.42*take)
 	var mother := _people[0]
 	var young := _people[1]
-	mother.reach(t,age,mother.to_local(bread),mother.to_local(young.position))
-	young.receive(t,age,young.to_local(bread))
+	mother.reach(t,age,mother.to_local(bread),mother.to_local(young.position),alarm)
+	young.receive(t,age,young.to_local(bread),alarm)
 	for i in range(2,_people.size()):
-		_people[i].wait_in_yard(t,i)
+		_people[i].wait_in_yard(t,i,alarm)
 
 
 class Prisoner extends "res://src/rendering/village_people.gd".Walker:
@@ -144,14 +144,14 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 			var s := j*2.-1.
 			_foot(j,Vector3(s*.188+turn,.083,-.59+s*.055),Vector3(.33*s,1.,-.27),.35)
 
-	func reach(t: float,age: float,bread: Vector3,side: Vector3) -> void:
+	func reach(t: float,age: float,bread: Vector3,side: Vector3,alarm: float) -> void:
 		var down := smoothstep(.08,1.68,age)
 		var rise := smoothstep(LIFT,2.76,age)
 		var give := smoothstep(2.56,3.54,age)
 		var rest := smoothstep(3.64,4.88,age)
 		var wave_time := fposmod(t-maxf(age,.0)+.74,7.88)
 		var signal_up := smoothstep(.1,.98,wave_time)*(1.-smoothstep(3.14,4.15,wave_time))
-		signal_up *= 1.-smoothstep(0.,.89,age)
+		signal_up *= (1.-smoothstep(0.,.89,age))*(1.-alarm)
 		var sign := sin(wave_time*4.3)*signal_up
 		var breath := .009*sin(t*2.09)
 		var root := Vector3(-.023*signal_up,.842+breath,.022)
@@ -160,7 +160,7 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		root = root.lerp(Vector3(.077,.338,.117),rest)
 		_body(root,-.151-.721*down+.68*rise-.071*rest+breath,
 			-.15*signal_up-.41*give-.23*rest, .04*signal_up-.12*give,
-			-.068+.17*signal_up-.96*down+.6*rise-.17*rest,-.18*signal_up-.92*give)
+			-.068+.17*signal_up-.96*down+.6*rise-.17*rest-.22*alarm,-.18*signal_up-.92*give)
 		for j in 2:
 			var s := j*2.-1.
 			var ankle := Vector3(.122*s,.081,.075*s)
@@ -189,13 +189,13 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		brace = brace.lerp(side+Vector3(.013,.425,.048),give)
 		_arm(1,brace,.0,rise*(1.-give))
 
-	func receive(t: float,age: float,bread: Vector3) -> void:
+	func receive(t: float,age: float,bread: Vector3,alarm: float) -> void:
 		var look := smoothstep(1.74,2.88,age)
 		var close := smoothstep(3.51,4.68,age)
 		var move := smoothstep(2.65,3.46,age)
 		var breath := sin(t*2.35)
 		_body(Vector3(-.027*look,.192,.0),-.251+.129*look-.206*close+.012*breath,
-			.13+.14*move,.048,.12+.17*look-.881*close+.021*breath,.29+.419*look-.731*close)
+			.13+.14*move,.048,.12+.17*look-.881*close+.021*breath-.28*alarm,.29+.419*look-.731*close)
 		_sit(.018)
 		for j in 2:
 			var s := j*2.-1.
@@ -203,7 +203,7 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 			var to := bread+Vector3(.071*s,-.055,.052)
 			_arm(j,hand.lerp(to,move),.0,move)
 
-	func wait_in_yard(t: float,i: int) -> void:
+	func wait_in_yard(t: float,i: int,alarm: float) -> void:
 		var phase := i*1.23
 		var slow := sin(t*(.66+.017*i)+phase)
 		var sway := sin(t*(1.73+.032*i)-phase)
@@ -215,7 +215,8 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		var lean := -.236 if standing else -.388
 		var turn := .21*slow-.37 if paired else .194*slow
 		var tilt := -.092 if paired else (.149 if leans else .037*sin(phase))
-		_body(pos,lean+.013*sway,turn*.56,tilt,-.354-.134*slow+.019*sway,turn)
+		var duck := smoothstep(.19+.18*sin(phase),1.,alarm)*(.73+.27*cos(phase))
+		_body(pos,lean+.013*sway-.105*duck,turn*.56,tilt,-.354-.134*slow+.019*sway-.29*duck,turn)
 		if standing:
 			for j in 2:
 				var s := j*2.-1.

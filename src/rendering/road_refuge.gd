@@ -44,8 +44,8 @@ func attach(level: Node3D) -> void:
 	pose(0.)
 
 
-func pose(seconds: float) -> void:
-	_pair.listen(seconds)
+func pose(seconds: float, alarm := 0.) -> void:
+	_pair.listen(seconds,alarm)
 	_glow.light_energy = .46+.022*sin(seconds*2.7)+.009*sin(seconds*6.79)
 
 
@@ -386,19 +386,19 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 			_rod(bend,end,.052,PLAIN,.044)
 			_palm(end,Vector3(-.014,.092,.331),true)
 
-	func listen(t: float) -> void:
-		var lean := sin(t*1.83)
-		var turn := .5-.5*cos(t*.793)
+	func listen(t: float,alarm: float) -> void:
+		var lean := sin(t*1.83)*(1.-alarm)
+		var turn := lerpf(.5-.5*cos(t*.793),1.,alarm)
 		var breath := sin(t*2.39)
 		_body.position = Vector3(0,.49+.004*breath,.019)
 		_body.rotation = Vector3(.145+.033*lean,.022*turn,.029*lean)
-		_head.position = Vector3(-.124,.655+.003*breath,.05)
-		_head.rotation = Vector3(.062-.23*turn,PI+.049+.41*turn,-.108+.031*lean)
+		_head.position = Vector3(-.124+.021*alarm,.655+.003*breath-.018*alarm,.05)
+		_head.rotation = Vector3(.062-.23*turn-.12*alarm,PI+.049+.41*turn,-.108+.031*lean-.1*alarm)
 		_skin.set_shader_parameter("blink",_blink(t+.94,4.84))
 		_skin.set_shader_parameter("smile",-.13)
 		_skin.set_shader_parameter("look",Vector2(1.13-2.67*turn,.45-2.66*turn))
-		_little.position = Vector3(.141,.511,.112)
-		_little.rotation = Vector3(.042+.079*turn,PI-.26+.151*lean,.174+.038*lean)
+		_little.position = Vector3(.141-.027*alarm,.511-.023*alarm,.112)
+		_little.rotation = Vector3(.042+.079*turn-.27*alarm,PI-.26+.151*lean,.174+.038*lean+.14*alarm)
 		_little.scale = Vector3.ONE*.88
 		_eyes.set_shader_parameter("blink",_blink(t+.17,3.98))
 		_eyes.set_shader_parameter("smile",-.15)
