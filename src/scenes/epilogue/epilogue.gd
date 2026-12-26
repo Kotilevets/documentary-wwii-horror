@@ -1,8 +1,11 @@
 extends Control
-## After Act III: a tabletop scene and a few lines on black (epilogue.json, a draft
-## - the author writes the epilogue and the dedication), then the Witness
-## Archive count and what was found, then back to the main menu. The
-## dedication ("dedication", empty until the author writes it) follows the lines.
+## October 1942 ends at the report table. The campaign then continues
+## to autumn 1943. All reenactments read the sealed run, not the museum.
+const Homecoming := preload("res://src/scenes/epilogue/homecoming.gd")
+var _home: Homecoming
+var _home_button: Button
+var _again: Button
+var _visited := false
 
 const DATA_PATH := "res://assets/data/epilogue.json"
 const Report := preload("res://src/scenes/epilogue/report.gd")
@@ -134,13 +137,13 @@ func _ready() -> void:
 
 
 func _occupied() -> bool:
-	return _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null or _behind != null or _lida != null or _first != null or _keepsake != null or _tape != null or _visit != null
+	return _home != null or _table != null or _dream != null or _fishing != null or _morning != null or _courier != null or _camp != null or _years != null or _apples != null or _photo != null or _behind != null or _lida != null or _first != null or _keepsake != null or _tape != null or _visit != null
 
 
 func _page_visible(shown: bool) -> void:
 	_advance.visible = shown
 	_line.visible = shown
-	for button in [_table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button, _behind_button, _lida_button, _first_button, _keepsake_button, _tape_button, _visit_button]:
+	for button in [_home_button, _table_button, _ferry_button, _summer_button, _morning_button, _courier_button, _camp_button, _porridge_button, _seeds_button, _farewell_button, _rain_button, _letter_button, _reply_button, _years_button, _apples_button, _photo_button, _behind_button, _lida_button, _first_button, _keepsake_button, _tape_button, _visit_button]:
 		if button:
 			button.visible = shown and _page == 0
 
@@ -337,7 +340,10 @@ func _camp_closed() -> void:
 	_camp.queue_free()
 	_camp = null
 	if later:
-		_open_years()
+		if _page<0 and not _visited:
+			_open_home(true)
+		else:
+			_open_years()
 	elif more or write:
 		_open_letter(write)
 	else:
@@ -587,7 +593,47 @@ func _play_story(start := 0) -> void:
 		_story.tween_property(_line, "modulate:a", 1.0, 1.2)
 		_story.tween_interval(line_time)
 		_story.tween_property(_line, "modulate:a", 0.0, 1.2)
-	_story.finished.connect(show_summary)
+	_story.finished.connect(_after_report)
+
+
+func _after_report() -> void:
+	if data.has("homecoming") and not _visited:
+		_open_home()
+	else:
+		show_summary()
+
+
+func _open_home(then_years := false) -> void:
+	if _occupied():
+		return
+	if _story and _story.is_running():
+		_story.kill()
+	_line.hide()
+	if _page>=0:
+		_page_visible(false)
+	_summary.hide()
+	_home = Homecoming.new()
+	var facts := GameState.last_epilogue if replay_facts.is_empty() else replay_facts
+	_home.memories = facts.get("memories",[]).duplicate()
+	_home.closed.connect(_home_closed.bind(then_years))
+	add_child(_home)
+
+
+func _home_closed(then_years: bool) -> void:
+	_home.hide()
+	_home.queue_free()
+	_home = null
+	_visited = true
+	if then_years:
+		_open_years()
+	elif _page>=0:
+		_page_visible(true)
+		_home_button.grab_focus()
+	elif _ended:
+		_summary.show()
+		_again.grab_focus()
+	else:
+		show_summary()
 
 
 ## Ignore unrelated ids in old saves. Preserve collection order for the index.
@@ -691,7 +737,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel"):
 			_finish_reading()
 		elif event.is_action_pressed("interact"):
-			if _table_button != null and _table_button.has_focus():
+			if _home_button != null and _home_button.has_focus():
+				_open_home()
+			elif _table_button != null and _table_button.has_focus():
 				_open_table()
 			elif _ferry_button != null and _ferry_button.has_focus():
 				_open_ferry()
@@ -740,7 +788,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if not _ended and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
-		show_summary()
+		if event.is_action_pressed("ui_cancel"):
+			show_summary()
+		else:
+			_after_report()
 		get_viewport().set_input_as_handled()
 
 
@@ -749,7 +800,7 @@ func found() -> Vector2i:
 
 
 func show_summary() -> void:
-	if _ended:
+	if _ended or _home != null:
 		return
 	_ended = true
 	_remove_table()
@@ -761,12 +812,14 @@ func show_summary() -> void:
 	for id in _finds:
 		var doc := ArchiveDB.get_document(id)
 		_summary.add_child(MenuStyle.label("• " + ArchiveUI._loc(doc.get("title", {}), id), 24))
+	if data.has("homecoming"):
+		_again = _summary_button(data.homecoming, _open_home)
 	if not _pages.is_empty():
 		_reread = MenuStyle.button("Перечитать эпилог", 30)
 		_reread.pressed.connect(_next_page)
 		_summary.add_child(_reread)
 		_build_advance()
-	if not _finds.is_empty():
+	if not _finds.is_empty() or data.has("homecoming"):
 		_to_archive = MenuStyle.button("Перелистать архив", 30)
 		_to_archive.pressed.connect(_open_archive)
 		_summary.add_child(_to_archive)
@@ -775,6 +828,13 @@ func show_summary() -> void:
 	_summary.add_child(_to_menu)
 	_summary.visible = true
 	_to_menu.grab_focus()
+
+
+func _summary_button(title: String, action: Callable) -> Button:
+	var button := MenuStyle.button(title,30)
+	button.pressed.connect(action)
+	_summary.add_child(button)
+	return button
 
 
 func _build_advance() -> void:
@@ -792,6 +852,8 @@ func _build_advance() -> void:
 	_reading_controls.add_child(_advance)
 	if not data.has("table"):
 		return
+	if data.has("homecoming"):
+		_home_button = _entry(data.homecoming,_open_home)
 	_table_button = _entry(data.table["return"],_open_table)
 	if _can_cross():
 		_ferry_button = _entry(_river_text.entry,_open_ferry)
@@ -821,7 +883,7 @@ func _build_advance() -> void:
 	# Keep the final entry above the bottom margin even if all chapters
 	# are available. Shorter lists stay closer to the centre.
 	var entries := _reading_controls.get_child_count()-1
-	var spacing := 36 if entries>=21 else 38 if entries>=20 else 40 if entries>=19 else 42 if entries>=18 else 44 if entries>=17 else 46
+	var spacing := 33 if entries>=23 else 34 if entries>=22 else 36 if entries>=21 else 38 if entries>=20 else 40 if entries>=19 else 42 if entries>=18 else 44 if entries>=17 else 46
 	var top := mini(515,(1026 if entries>=19 else 1015)-spacing*entries)
 	for i in entries+1:
 		var control := _reading_controls.get_child(i) as Button
@@ -925,7 +987,7 @@ func _build() -> void:
 	_fiction_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_line.add_child(_fiction_note)
 	_summary = VBoxContainer.new()
-	_summary.position = Vector2(160, 300)
+	_summary.position = Vector2(160, 252)
 	_summary.add_theme_constant_override("separation", 12)
 	_summary.visible = false
 	add_child(_summary)

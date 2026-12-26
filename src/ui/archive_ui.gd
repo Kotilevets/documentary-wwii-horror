@@ -27,6 +27,8 @@ var _pin: Button
 var _jump: Button
 var _before: Button
 var _post_notes := false
+var _epilogue_notes := false
+var _epilogue_button: Button
 var _chapter_switch: Button
 var _road_button: Button
 var _road_page: VBoxContainer
@@ -758,6 +760,7 @@ func _build_index() -> void:
 	_jump = _button(row, "К закладке", _jump_to_bookmark)
 	_before = _button(row, "До войны  ·  Коля", _before_war)
 	_road_button = _button(row, "Источники II–III", _road_notes)
+	_epilogue_button = _button(row, "Эпилог", _road_notes.bind(true))
 	_road_page = _column(Vector2(789, 44), 822)
 	_road_page.hide()
 	_road_label = _label(_road_page, "", 25, MARK)
@@ -776,18 +779,20 @@ func _build_index() -> void:
 
 
 func _other_chapter() -> void:
+	_epilogue_notes = false
 	_post_notes = not _post_notes
 	_show_chapter()
 
 
-func _road_notes() -> void:
-	if _road_page.visible:
+func _road_notes(home := false) -> void:
+	if _road_page.visible and home == _epilogue_notes:
 		_return_from_photo()
 		return
 	_leave_photo()
 	_document_page.hide()
 	_ribbon.hide()
 	_road_page.show()
+	_epilogue_notes = home
 	_post_notes = false
 	for level in get_tree().get_nodes_in_group("levels"):
 		if is_instance_valid(level) and level.is_ancestor_of(self) and level.has_node("Connection"):
@@ -798,7 +803,10 @@ func _road_notes() -> void:
 
 
 func _show_chapter() -> void:
-	if _post_notes:
+	if _epilogue_notes:
+		var sign := ArchiveDB.get_document("epilogue_sign")
+		_road_ids = [sign.id] + sign.related
+	elif _post_notes:
 		var bundle := ArchiveDB.get_document("act3_pass_bundle")
 		_road_ids = [bundle.id] + bundle.related
 	else:
@@ -813,6 +821,8 @@ func _road_step(step: int) -> void:
 	_road_number = wrapi(_road_number + step, 0, _road_ids.size())
 	var ref := ArchiveDB.get_document(_road_ids[_road_number])
 	var chapter := "Акт III. Связной" if _post_notes else "Акт II. Дорога"
+	if _epilogue_notes:
+		chapter = "Эпилог. За мостом"
 	_road_label.text = "%s      /      Брянщина      /      %02d   из   %02d" % [chapter, _road_number+1, _road_ids.size()]
 	_road_copy.text = "[font_size=32][b]%s[/b][/font_size]\n\n%s\n\n[b]Публикации[/b]\n%s" % [
 			_loc(ref.title, ""), _summary(ref), _render_sources(ref.sources)]
@@ -945,7 +955,7 @@ func _leave_photo() -> void:
 func _return_from_photo() -> void:
 	if _road_page.visible:
 		_leave_photo()
-		_road_button.grab_focus()
+		(_epilogue_button if _epilogue_notes else _road_button).grab_focus()
 		return
 	var from_tape := _tape.visible
 	_leave_photo()

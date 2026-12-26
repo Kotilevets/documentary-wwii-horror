@@ -1,0 +1,180 @@
+extends Node3D
+## The sky is over a separate treeline. The burnt street must never stand
+## in for Sanniki. The fictional yard first appears after the cut.
+const Flight := preload("res://src/rendering/homecoming_flight.gd")
+const Yard := preload("res://src/rendering/homecoming_yard.gd")
+const Shelter := preload("res://src/rendering/homecoming_shelter.gd")
+const School := preload("res://src/rendering/homecoming_school.gd")
+const Mark := preload("res://src/rendering/homecoming_mark.gd")
+const Rig := preload("res://src/rendering/garrison_leaf.gd")
+const ROOM := Vector3(100.,0.,0.)
+const HUT := Vector3(5.,0.,-1.)
+const SKY_CODE := """
+shader_type sky;
+float hash(vec2 p){return fract(sin(dot(mod(p,512.),vec2(12.9898,78.233)))*43758.5453);}
+float cloud(vec2 p){
+	vec2 i=floor(p),u=fract(p);u=u*u*(3.0-2.0*u);
+	return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),u.x),u.y);
+}
+void sky(){
+	vec3 dir=EYEDIR;
+	float h=max(0.,dir.y);
+	vec2 uv=dir.xz/(.12+h)*2.1;
+	float f=0.;
+	float amp=.57;
+	for(int i=0;i<6;i++){
+		f+=amp*cloud(uv);
+		amp*=.52;
+		uv=mat2(vec2(1.59,1.35),vec2(-1.35,1.59))*uv;
+	}
+	vec3 dusk=mix(vec3(.84,.72,.56),vec3(.11,.223,.326),pow(h,.52));
+	vec3 cloudcolor=mix(vec3(1.,.945,.84),vec3(.32,.357,.377),smoothstep(.42,.93,f));
+	vec3 c=mix(dusk,cloudcolor,smoothstep(.35,.68,f));
+	COLOR=c+vec3(1.,.87,.63)*pow(max(0.,dot(dir,normalize(vec3(-.72,.38,-.6)))),9.)*.58;
+}
+"""
+var camera := Camera3D.new()
+var weather := Environment.new()
+var day := DirectionalLight3D.new()
+var yard := Yard.new()
+var school := School.new()
+var shelter := Shelter.new()
+var flight := Flight.new()
+var board := Mark.new()
+var notebook := Mark.new()
+var neighbor := Rig.Brother.new()
+var _distance := 0.
+var _motion := 1.
+
+
+func build() -> void:
+	_motion = GameState.motion_scale()
+	add_child(camera)
+	camera.near = .023
+	camera.far = 245.
+	camera.current = true
+	camera.environment = weather
+	var sky := Sky.new()
+	var atmosphere := ShaderMaterial.new()
+	atmosphere.shader = Shader.new()
+	atmosphere.shader.code = SKY_CODE
+	sky.sky_material = atmosphere
+	weather.sky = sky
+	weather.background_mode = Environment.BG_SKY
+	weather.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	weather.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	weather.fog_light_color = Color(.762,.726,.657)
+	weather.fog_sky_affect = .16
+	weather.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	weather.tonemap_white = 3.2
+	add_child(day)
+	day.rotation_degrees = Vector3(-28, -46.,0.)
+	day.light_color = Color(1.,.862,.686)
+	day.shadow_enabled = GameState.graphics_quality()>0
+	day.directional_shadow_max_distance = 31.
+	day.shadow_blur = 1.53
+	for part in [yard,school,flight]:
+		add_child(part)
+		part.build()
+	school.position = ROOM
+	yard.add_child(shelter)
+	shelter.position = HUT
+	shelter.build()
+	yard.add_child(board)
+	board.build(false)
+	school.add_child(notebook)
+	notebook.build(true)
+	yard.add_child(neighbor)
+	var cloth := Shader.new()
+	cloth.code = Rig.Captives.CLOTH.replace("vec3(m)", "vec3(.69,.544,.401)*m")
+	var tier := GameState.graphics_quality()
+	neighbor.fit(Rig.Captives.PLACES[0][0],cloth,tier,Rig.Captives.Tailor.new().cut(0,tier))
+	neighbor.extend_rig()
+	neighbor.scale = Vector3.ONE*.934
+	neighbor.reveal(1.)
+	neighbor.position = Vector3(1.72,0.,-.13)
+	neighbor.rotation.y = .63
+	pose(0,0.,Vector2.ZERO)
+
+
+func _aim(at: Vector3, target: Vector3, angle: float, pan: Vector2) -> void:
+	camera.position = at
+	camera.look_at(target,Vector3.UP)
+	camera.rotate_object_local(Vector3.UP,pan.x)
+	camera.rotate_object_local(Vector3.RIGHT,pan.y)
+	camera.fov = angle
+
+
+func _waiting(t: float) -> void:
+	var turn := 1.68+.46*sin(.89*t)
+	var breath := .009*sin(2.07*t)
+	neighbor.stand(Vector3(.0,.893+breath,.01),-.067,1.58,-.16+.21*sin(.83*t),turn)
+	for i in 2:
+		neighbor.hold(i,neighbor.hips+neighbor.spine*Vector3(.059*(2.*i-1.),.24+breath,-.201),.26)
+
+
+func pose(stage: int, t: float, pan: Vector2) -> void:
+	school.visible = stage>=9
+	flight.visible = stage<=1
+	yard.visible = not school.visible and not flight.visible
+	day.visible = not school.visible
+	var dusk := smoothstep(.1,2.1,t) if stage==8 else 0.
+	weather.ambient_light_color = Color(.76,.80,.88)
+	weather.ambient_light_energy = .49 if school.visible else lerpf(.67,.147,dusk)
+	weather.tonemap_exposure = .94 if school.visible else lerpf(.93,.59,dusk)
+	weather.fog_enabled = yard.visible
+	weather.fog_density = .022 if yard.visible else 0.
+	day.light_energy = lerpf(1.38,.13,dusk)
+	var u := smoothstep(0.,2.8,t)
+	var turn := pan*_motion
+	if stage<2:
+		var s := t if stage==1 else 0.
+		flight.pose(s)
+		var dip := smoothstep(4.47,7.36,s)*(1.-smoothstep(7.43,10.45,s))
+		var v := Vector3(0.,.788,-1.).lerp(Vector3(.01,2.02,-1.),dip)
+		var eye := Vector3(0,0,0)
+		_aim(eye,v,57.-8.*dip,turn*.36)
+		return
+	if stage<=8:
+		_waiting(t if stage==2 else 1.9+t)
+		shelter.cover(1. if stage==8 else clampf(t/3.,0.,1.) if stage==7 else 0.)
+	var stove := Vector3(-.523,1.225,1.831)
+	var sign_at := Vector3(-.89,1.032,.878)
+	var gate := Vector3(0.,1.35,9.)
+	var walk := Vector3(0.,1.26,3.07)
+	var view := Vector3(-.1,1.17,.085)
+	var stop := Vector3(5.47,1.3,2.86)
+	var roof := HUT+Vector3(.1,.84,0.)
+	var seat := Vector3(0.,1.10,.27)
+	var book := Vector3(.026,1.12,-.077)
+	var wide := Vector3(0.,1.042,-3.12)
+	var page := Vector3(0.,.705,-.34)
+	match stage:
+		2:
+			_aim(gate,view,55.,turn)
+		3:
+			var p := smoothstep(0.,5.44,t)
+			var sway := sin(PI*p)*_motion
+			var foot := Vector3(.042*sin(5.04*t),.021*cos(t*10.08),.0)*sway
+			_aim(gate.lerp(walk,p)+foot,view,55.,turn)
+		4,5:
+			var p := u if stage==4 else 1.
+			_aim(walk.lerp(stove,p),view.lerp(sign_at,p),lerpf(55.,36.,p),turn*.45)
+			if stage==5:
+				board.draw_to(clampf(t/3.,0.,1.))
+		6,7:
+			_aim(stop,roof,53.,turn)
+		8:
+			var p := smoothstep(.0,3.7,t)
+			_aim(stop.lerp(HUT+Vector3(-.116,.746,2.38),p),roof.lerp(HUT+Vector3(.024,.394,.578),p),lerpf(53.,46.,p),turn*.62)
+		9,10,11:
+			var aside := smoothstep(.02,1.76,t)*(1.-smoothstep(4.46,6.51,t)) if stage==10 else 0.
+			_aim(ROOM+seat,ROOM+wide+Vector3(1.32,-.53,0.)*aside*_motion,59.,turn)
+		12,13:
+			var p := u if stage==12 else 1.
+			_aim(ROOM+seat.lerp(book,p),ROOM+wide.lerp(page,p),lerpf(59.,37.,p),turn*.41)
+			if stage==13:
+				notebook.draw_to(clampf(t/3.,0.,1.))
+		_:
+			# Leave the textile visible to the left of the witness cards.
+			_aim(ROOM+Vector3(.002,1.126,-.155),ROOM+Vector3(.004,.705,-.346),39.,Vector2.ZERO)
