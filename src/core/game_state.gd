@@ -103,6 +103,11 @@ const FIRE_SEEN := "village_fire"
 const COLUMN_SEEN := "village_column"
 const CROSSROADS_SEEN := "road_crossroads"
 const TOY_SEEN := "road_window_toy"
+const CAPTIVES := "road_captives"
+const BREAD_GIVEN := "road_bread"
+const BREAD_SHARED := "road_share"
+const FOREST_VOICES := "road_family"
+const ROAD_EVENTS := [CAPTIVES, BREAD_GIVEN, BREAD_SHARED, FOREST_VOICES]
 const VILLAGE_FINDS := ["act1_kommandantur_order", "act1_registration_notice"]
 const ROAD_FIND := "act2_arbeitsamt_summons"
 var memories: Array[String] = []
@@ -327,7 +332,7 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 	if not raw is Dictionary:
 		return {}
 	var documents := VILLAGE_FINDS + [ROAD_FIND]
-	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, FIRE_SEEN, COLUMN_SEEN, TOY_SEEN, CROSSROADS_SEEN],
+	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, FIRE_SEEN, COLUMN_SEEN, TOY_SEEN, CROSSROADS_SEEN] + ROAD_EVENTS,
 			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven", "Dispatch", "Waybill", "Route", "MillRadio", "Intercept"]}
 	var result := {}
 	for field in allowed:
@@ -373,6 +378,15 @@ func carry_forward(act: int, documents: Array, story: Dictionary) -> void:
 		memories.erase(ROAD_FIND)
 		memories.erase(TOY_SEEN)
 		memories.erase(CROSSROADS_SEEN)
+		for event in ROAD_EVENTS:
+			memories.erase(event)
+		# Distinguish seeing the wire, acting, and staying to see what happened.
+		if story.get("gave_bread", false):
+			memories.append(BREAD_SHARED if story.get("saw_share", false) else BREAD_GIVEN)
+		elif story.get("saw_captives", false):
+			memories.append(CAPTIVES)
+		if story.get("heard_family", false):
+			memories.append(FOREST_VOICES)
 		if documents.has(ROAD_FIND):
 			memories.append(ROAD_FIND)
 		if story.get("saw_toy", false):
@@ -404,7 +418,7 @@ static func _clean_memories(raw: Variant, act: int) -> Array[String]:
 			if raw.has(id):
 				result.append(id)
 		if act == 2:
-			for id in [ROAD_FIND, TOY_SEEN, CROSSROADS_SEEN]:
+			for id in [ROAD_FIND, TOY_SEEN, CROSSROADS_SEEN] + ROAD_EVENTS:
 				if raw.has(id):
 					result.append(id)
 	return result
@@ -1353,7 +1367,8 @@ static func _clean_story(story: Dictionary, dropped: Array) -> Dictionary:
 	elif story.has("suspicion"):
 		dropped.append("run.story.suspicion")
 	out["scouted"] = _string_list(story.get("scouted", []), "run.story.scouted", dropped)
-	for field in ["saw_return", "saw_fire", "saw_column", "saw_crossroads", "saw_toy", "revealed", "street_damage", "heard_seven",
+	for field in ["saw_return", "saw_fire", "saw_column", "saw_crossroads", "saw_toy",
+			"saw_captives", "gave_bread", "saw_share", "heard_family", "revealed", "street_damage", "heard_seven",
 			"dispatch_delivered"]:
 		if _is_bool(story.get(field)):
 			out[field] = story[field]

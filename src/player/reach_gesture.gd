@@ -3,7 +3,7 @@ extends Node3D
 ## changes the viewpoint, interaction ray, inventory, clocks or gameplay.
 ## All meshes are made on demand. No processing between gestures.
 
-enum Action { PICKUP, OPEN_LATCH, CLOSE_LATCH, EAT, BIND, CRAWL }
+enum Action { PICKUP, OPEN_LATCH, CLOSE_LATCH, EAT, BIND, CRAWL, OFFER }
 
 const SECONDS := 0.62
 
@@ -106,6 +106,10 @@ func _reach(actor: Node, target: Interactable) -> void:
 	var ray := _boy.interact_ray
 	if ray.get_collider() == target:
 		_begin(action, -_boy.camera.to_local(ray.get_collision_point()).z, item_id)
+
+
+func offer_bread() -> void:
+	_begin(Action.OFFER, .54, "bread")
 
 
 func _eat() -> void:
@@ -211,6 +215,13 @@ func _pose(t: float) -> void:
 		var hook := smoothstep(0.25, 0.42, t) * (1.0 - smoothstep(0.55, 0.82, t))
 		fingers = Vector4(0.05 + 0.73 * hook, 0.34 + 0.14 * grip, 0.45, 0.53)
 		thumb = 0.29 + 0.31 * grip
+	elif _action == Action.OFFER:
+		# Release at the top of the underarm sweep.
+		reach = smoothstep(.03, .44, t) * (1. - smoothstep(.51, .99, t))
+		end = Vector3(.105, -.054 * fit, -.353)
+		fingers = Vector4(.79, .84, .88, .91) * (1. - smoothstep(.29, .45, t))
+		thumb = .84 - .76 * smoothstep(.29, .49, t)
+		turn = -2.37
 	elif _action == Action.EAT:
 		# A small piece, carried up from the bag to just below the mouth.
 		end = Vector3(0.048, -0.109 * fit, -0.156)
@@ -225,7 +236,7 @@ func _pose(t: float) -> void:
 	_right.aim_sleeve(Vector3(0.245, -0.405, -0.058))
 	_right.pose(fingers, thumb, 0.64)
 	if _carried != null:
-		_carried.visible = t < 0.42 if _action == Action.EAT else t >= 0.32
+		_carried.visible = t < 0.42 if _action in [Action.EAT, Action.OFFER] else t >= 0.32
 
 
 ## Follow the actual distance through the wire in either direction. A palm

@@ -36,8 +36,8 @@ func attach(root: Node3D, act: int) -> void:
 			_place(root, "BarnTimber", Vector3(12, 0, -4), 68.0, _barn)
 		1:
 			_place(root, "Hearths", Vector3(0, 0, -30), 46.0, _hearths)
-			_place(root, "CampDishes", Vector3(-5.72, 0, -111.33), 28.0, _camp_dishes)
-			Studies.place(root, "mug", Vector3(-5.689, 0.656, -110.637), -0.22, 1.32)
+			_place(root, "CampDishes", Vector3(-6.66, 0, -97.28), 28.0, _camp_dishes)
+			Studies.place(root, "mug", Vector3(-6.629, 0.656, -96.587), -0.22, 1.32)
 			var luggage := Vector3(5.346, 0.04, -25.605)
 			if Studies.rest(root, "case", luggage, -1.31):
 				_place(root, "Cinders", luggage, 15.0, _cinders)

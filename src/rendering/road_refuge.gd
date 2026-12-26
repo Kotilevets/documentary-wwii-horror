@@ -1,0 +1,405 @@
+extends Node3D
+## A fictional bivouac. K. S. Tikhonenkov recalls a woman in a faded shawl,
+## a girl of eight and the forest shelters around Vorki in October 1942.
+## No one here is a target, a source of noise or a new piece of cover.
+const Joinery := preload("res://src/rendering/camp_photographer.gd").Joinery
+const Studies := preload("res://src/rendering/study_props.gd")
+const FOCUS := Vector3(17.68, 1.01, -137.92)
+const BARK := Color(.115,.093,.069,.22)
+const SPLIT := Color(.359,.294,.206,.28)
+const SACK := Color(.303,.241,.179,.62)
+const CORD := Color(.432,.31,.217,.65)
+const THREAD := Color(.162,.091,.069,.64)
+const POT := Color(.124,.115,.103,.51)
+const LAMP := Vector3(-.72,.24,.71)
+var _tools := Joinery.new()
+var _seed := RandomNumberGenerator.new()
+var _pair := Travellers.new()
+var _glow := OmniLight3D.new()
+
+
+func attach(level: Node3D) -> void:
+	name = "RoadRefuge"
+	position = Vector3(18,0,-138)
+	rotation.y = atan2(-4.,1.)
+	level.add_child(self)
+	var quality := GameState.graphics_quality()
+	_seed.seed = 721110
+	_tools.prepare(quality)
+	_tools.begin()
+	_shelter()
+	_belongings()
+	_tools.end(self,"PolesAndParcels")
+	_brush(quality)
+	_pair.name = "Travellers"
+	add_child(_pair)
+	_pair.sit(quality)
+	_light()
+	Studies.contact(self,"BeddedGrass",Vector3(.0,.004,-.33),Vector2(3.13,3.54))
+	Studies.contact(self,"Feet",Vector3(.0,.004,.358),Vector2(1.13,.91))
+	for piece in find_children("*","MeshInstance3D",true,false):
+		piece.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		piece.visibility_range_end = 63.
+		piece.visibility_range_end_margin = 3.
+	pose(0.)
+
+
+func pose(seconds: float) -> void:
+	_pair.listen(seconds)
+	_glow.light_energy = .46+.022*sin(seconds*2.7)+.009*sin(seconds*6.79)
+
+
+func talk(girl: float, mother: float) -> void:
+	_pair._eyes.set_shader_parameter("speech",clampf(girl,.0,1.))
+	_pair._skin.set_shader_parameter("speech",clampf(mother,.0,1.))
+
+
+func _rand(a: float,b: float) -> float:
+	return _seed.randf_range(a,b)
+
+
+func _stick(a: Vector3,b: Vector3,r: float) -> void:
+	var mid := a.lerp(b,.55)+Vector3(_rand(-.045,.045),.029,_rand(-.034,.034))
+	_tools.tube(a,mid,r,BARK,.86*r,9)
+	_tools.tube(mid,b,.89*r,BARK,.69*r,9)
+	for j in 3:
+		var root := mid.lerp(b,_rand(.11,.87))
+		var end := root+Vector3(_rand(-.08,.08),_rand(.03,.125),_rand(-.043,.056))
+		_tools.tube(root,end,.43*r,BARK,r*.18,6)
+		_tools.tube(end,end+Vector3.UP*.003,r*.18,SPLIT,-1.,6)
+
+
+func _shelter() -> void:
+	# Two forked uprights, a ridge pole and a bed of branches on either side.
+	for i in 2:
+		var foot := Vector3(.026-.103*i,-.058,-1.99+2.32*i)
+		if i==0:
+			_stick(foot,foot+Vector3(.1,2.1,0),.087)
+			_stick(foot+Vector3(.066,1.58,.015),foot+Vector3(-.162,2.165,.04),.048)
+		else:
+			for side: float in [-1,1]:
+				_stick(Vector3(side*1.64,-.025,.49),Vector3(-.165*side,2.104,.32+.04*side),.073)
+		for j in 7:
+			var to := Vector3(0,1.836+.017*j,foot.z)
+			_tools.tube(to+Vector3(-.125,.03,.096),to+Vector3(.132,.01,.095),.012,CORD,.012,6)
+	_stick(Vector3(.023,1.84,-2.31),Vector3(.0,1.97,.794),.073)
+	for side: float in [-1,1]:
+		for i in 7:
+			var z := -1.96+.356*i
+			var foot := Vector3(side*_rand(1.43,1.89),-.025,z)
+			_stick(foot,Vector3(_rand(-.07,.05),1.868+.018*i,z+.02),_rand(.024,.043))
+		for j in 5:
+			var f := j*.2+.032
+			_stick(Vector3((1.-f)*side*1.66,1.87*f,-2.16),Vector3((1.-f)*side*1.79,1.91*f,.61),.028)
+	for i in 12:
+		var x := _rand(-1.5,1.5)
+		_stick(Vector3(x,0,-2.1),Vector3(.03,1.79,-2.),.031)
+	# A fallen trunk propped on scraps of wood makes a low seat.
+	for x in [-.53,.52]:
+		var base := Vector3(x,.086,-.072)
+		_tools.tube(base-Vector3.BACK*.23,base+Vector3.BACK*.208,.086,BARK)
+	_tools.tube(Vector3(-.81,.294,-.055),Vector3(.784,.294,-.055),.138,BARK,.126,25)
+	for i in 20:
+		var a := i*TAU/20.
+		var r := Vector3(.0,.128*sin(a),.128*cos(a))
+		_tools.tube(Vector3(-.81,.294,-.055)+r,Vector3(.784,.294,-.055)+r*.942,
+				.013,BARK.lightened(.009*(i%4)),.009,6)
+
+
+func _brush(quality: int) -> void:
+	# Layer drooping spruce boughs over the crossed saplings. Each twig
+	# below splits into sprays. The frayed edge is actual geometry.
+	_tools.begin()
+	var rows := 7 if quality>0 else 5
+	var ranks := 11 if quality>0 else 8
+	for side: float in [-1,1]:
+		for i in ranks:
+			for j in rows:
+				var rank := (float(i)+_rand(-.42,.51))/ranks
+				var z := lerpf(-2.024,.68,rank)
+				var h := (float(j)+_rand(-.29,.19))/rows
+				var x := (1.-h)*side*1.82
+				var foot := Vector3(x,1.956*h,z)
+				var start := foot+Vector3(-.41*side,.49,_rand(-.18,.18))
+				var end := foot+Vector3(.36*side,-.41,_rand(-.04,.16))
+				if j==rows-1:
+					start.y -= .148
+				_frond(start,end,Vector3.BACK)
+	for i in ranks:
+		for j in rows:
+			var x := lerpf(-1.31,1.32,i/float(ranks-1))
+			var a := Vector3(x,.342+j*.2,-2.093)
+			a.x *= (1.-.45*a.y)
+			_frond(a,a+Vector3(x*.23,-.683,.142),Vector3.RIGHT)
+	for j in 24:
+		var side := 1. if j%2==0 else -1.
+		var start := Vector3(_rand(.91,1.47)*side,.013,_rand(-1.44,.2))
+		_frond(start,start+Vector3(.067*side,.039,.672),Vector3.RIGHT)
+	_tools.end(self,"Spruce")
+
+
+func _frond(start: Vector3,end: Vector3,across: Vector3) -> void:
+	var dark := Color(.084,.092,.063,.76).lightened(_rand(.0,.043))
+	var fwd := end-start
+	var splay := fwd.cross(across).normalized()
+	_tools.tube(start,end,.014,BARK,.003,6)
+	var stems := 9 if _tools.fine else 6
+	for i in stems:
+		var u := float(i)/stems
+		var p := start+fwd*u
+		for side: float in [-1.,1.]:
+			var span := across*_rand(.17,.359)*side*sqrt(1.-u)
+			var q := p+span+fwd*.195+splay*_rand(-.061,.079)-Vector3.UP*.044
+			var d := fwd.normalized()*.065
+			_tools.face(p,p+d,q+d*.27,q,dark)
+			for k in 4:
+				var root := p.lerp(q,k*.24)
+				var tip := root+(q-p)*.49+d*_rand(.24,1.37)+splay*_rand(-.061,.044)
+				_tools.face(root-d*.32,root+d*.45,tip+d*.12,tip-d*.07,
+						dark.lightened(_rand(.0,.046)))
+
+func _belongings() -> void:
+	for i in 3:
+		var c: Vector3 = [Vector3(.833,.166,.25),Vector3(-.72,.181,-.39),Vector3(.61,.2,-.63)][i]
+		var r := Vector3(.247,.178,.232)
+		var cloth := SACK.lightened(.052*i)
+		_tools.egg(c,r,cloth)
+		for j in 17:
+			var a := j*TAU/17.
+			var out := Vector3(sin(a),0,cos(a))
+			var bottom := c+out*.208+Vector3.UP*.071
+			var tie := c+out*.023+Vector3.UP*.246
+			_tools.tube(bottom,tie,.052,cloth.darkened(.03*(j%3)),.016,7)
+		_tools.egg(c+Vector3.UP*.236,Vector3(.065,.037,.052),THREAD)
+		for side: float in [-1,1]:
+			_tools.egg(c+Vector3(side*.067,.269,.004),Vector3(.087,.029,.036),cloth,Vector3(.0,.11,.5*side))
+		for j in 2:
+			var k := Vector3.ZERO
+			for n in 14:
+				var a := n*PI/13.
+				var next := c+Vector3((2*j-1)*.063*cos(a),.25*cos(a),.238*sin(a))
+				if n>0:
+					_tools.tube(k,next,.007,THREAD,-1.,6)
+				k = next
+		Studies.contact(self,"Bundle",c*Vector3(1.,0.,1.),Vector2(.59,.55))
+	var jar := Vector3(.53,.097,.638)
+	_tools.egg(jar,Vector3(.13,.135,.13),POT)
+	_tools.tube(jar+Vector3.UP*.095,jar+Vector3.UP*.132,.079,POT,.102)
+	_tools.tube(jar+Vector3.UP*.132,jar+Vector3.UP*.133,.089,Color(.012,.009,.009))
+	var spoon := jar+Vector3(-.12,.025,.113)
+	_tools.egg(spoon,Vector3(.036,.024,.054),SPLIT,Vector3(.78,0,0))
+	_tools.tube(spoon,spoon+Vector3(.01,-.11,.203),.007,SPLIT,.011)
+	for i in 3:
+		var at := LAMP+Vector3(-.093*i+.093,-.159,.0)
+		_tools.tube(at-Vector3.BACK*.192,at+Vector3.BACK*.16,.081,BARK,.073)
+	_tools.box(LAMP-Vector3.UP*.052,Vector3(.292,.078,.304),SPLIT)
+	if Studies.enabled():
+		Studies.place(self,"mug",Vector3(.253,.011,.64),.8)
+		Studies.place(self,"bowl",Vector3(-.349,.01,.76),-.7)
+		Studies.place(self,"can",Vector3(-1.064,.0,.20),.22,.81)
+
+
+func _light() -> void:
+	# A stub of candle in a shallow tin, shielded on the road side.
+	_tools.begin()
+	_tools.tube(LAMP,LAMP+Vector3.UP*.051,.072,POT,.077,24)
+	_tools.tube(LAMP+Vector3.UP*.045,LAMP+Vector3.UP*.105,.021,CORD)
+	_tools.tube(LAMP+Vector3.UP*.103,LAMP+Vector3.UP*.12,.003,BARK)
+	_tools.box(LAMP+Vector3(-.097,.114,.036),Vector3(.021,.263,.173),BARK,Basis(Vector3.UP,.27))
+	_tools.box(LAMP+Vector3(-.068,.081,.099),Vector3(.081,.185,.021),BARK,Basis(Vector3.UP,-.31))
+	_tools.end(self,"ScreenedTin")
+	var wick := MeshInstance3D.new()
+	var shape := SphereMesh.new()
+	shape.radius = .013
+	shape.height = .052
+	var wax := StandardMaterial3D.new()
+	wax.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wax.albedo_color = Color(1.,.817,.53)
+	wick.mesh = shape
+	wick.material_override = wax
+	wick.position = LAMP+Vector3.UP*.143
+	add_child(wick)
+	_glow.position = LAMP+Vector3(.114,.242,-.019)
+	_glow.omni_range = 2.28
+	_glow.omni_attenuation = .79
+	_glow.light_size = .086
+	_glow.light_color = Color(.992,.824,.652)
+	_glow.light_specular = .11
+	_glow.distance_fade_enabled = true
+	_glow.distance_fade_begin = 20.
+	_glow.distance_fade_length = 7.
+	add_child(_glow)
+
+
+# Reuse the game's animated portraits and textile construction. The pair
+# sit on the same trunk. Both lean from the waist, leaving their feet still.
+class Travellers extends "res://src/rendering/camp_mother.gd":
+	const SKIN := Color(.434,.288,.175,.32)
+	const DRESS := Color(.362,.298,.188,.62)
+	const WORK := Color(.23,.193,.162,.26)
+	const PLAIN := Color(.415,.374,.296,.26)
+	const WOOL := Color(.109,.098,.072,.35)
+
+	func sit(quality: int) -> void:
+		# Only the two face rigs are shared here, not the serving and
+		# walking pivots allocated by the original camp performance.
+		for unused in [_upper_sleeve,_forearm,_spoon,_food,_cuff,_hand,_travellers,_wave,_skirt]:
+			unused.free()
+		_fine = quality>0
+		_thread.shader = Shader.new()
+		_thread.shader.code = WEAVE
+		add_child(_body)
+		_body.add_child(_head)
+		_body.add_child(_little)
+		_face_mesh(_head,_skin,FACE_ADULT,0)
+		_face_mesh(_little,_eyes,FACE,3)
+		_kerchief()
+		_braids()
+		_begin()
+		_legs(Vector3(-.176,0,.0),false)
+		_legs(Vector3(.183,0,.036),true)
+		_end(self)
+		_begin()
+		_jackets()
+		_gesture()
+		_end(_body)
+
+	func _legs(at: Vector3,small: bool) -> void:
+		var width := .141 if small else .193
+		var knee := .264 if small else .345
+		var ankle := .143 if small else .017
+		var c := DRESS if small else SKIRT
+		_form([[ankle+.128,width,.107,knee],[ankle+.17,width*.99,.129,knee],
+				[.393,width,.14,knee-.011],[.426,width,knee*.62,knee*.45],
+				[.466,width,knee*.75,knee*.41],[.509,width*.97,knee*.53,knee*.26],
+				[.552,width*.78,.131,.03]],c,1.52,46,at)
+		for side: float in [-1,1]:
+			var p := at+Vector3(side*width*.487,ankle,knee)
+			_rod(p+Vector3(0,.039,.037),p+Vector3(0,.209 if small else .316,.003),.049,WOOL,.058)
+			var shoe := Vector3(.047,.036,.087) if small else Vector3(.072,.058,.141)
+			_oval(p+Vector3(0.,shoe.y,.07),shoe,BOOT,Vector3(.0,.13*side,.0),20)
+			_oval(p+Vector3(0.,.019,.067),shoe*Vector3(1.02,.37,1.02),HAIR,Vector3(.0,.14*side,.0))
+			_oval(p+Vector3(0.,.096,.016),Vector3(shoe.x,.073,shoe.x),BOOT)
+			if not small:
+				var toe := p+Vector3(side*.025,.077,.188)
+				_oval(toe,Vector3(.024,.014,.017),SEAM)
+				for i in 4:
+					_rod(toe+Vector3(i*.01-.018,.011,-.009),toe+Vector3(i*.01-.021,.001,.012),.0025,PLAIN)
+				for i in 4:
+					var v := p+Vector3(0,.118+i*.009,.091-i*.004)
+					_rod(v+Vector3(-.032,0,0),v+Vector3(.032,.009,0),.003,WORK)
+
+	func _braids() -> void:
+		_begin()
+		_oval(Vector3(0,.078,.018),Vector3(.112,.094,.12),HAIR,Vector3.ZERO,32)
+		for i in 19:
+			var u := (i-9.)/9.
+			var a := Vector3(.08*u,.105-.034*absf(u),-.088+.028*u*u)
+			_curved(a,a+Vector3(-.026-.018*u,.008*sin(i*1.7)-.052,-.013),Vector3(.0,.001,-.006),.013,HAIR.lightened(.007*(i%3)),.004)
+			_curved(Vector3(.023,.16,.009),a,Vector3(.017*u,.022,-.021),.008,HAIR.lightened(.006*(i%4)),.009)
+		for s: float in [-1.,1.]:
+			_oval(Vector3(.089*s,.006,.02),Vector3(.024,.088,.09),HAIR)
+			for i in 11:
+				var h := Vector3(.095*s+.009*sin(2.5*i),-.046-i*.016,.017-.012*i)
+				_oval(h,Vector3(.016,.022,.021),HAIR.lightened(.021*(i%3)),Vector3(.72,.0,s*.77))
+			_oval(Vector3(.095*s,-.202,-.113),Vector3(.023,.011,.032),PLAIN)
+		_end(_little)
+
+	func _jackets() -> void:
+		# Quilted work jacket, unbuttoned at the neck. A split seam exposes
+		# the pale batting near the elbow.
+		var base := Vector3(-.174,0,0)
+		_form([[-.064,.162,.213,.08],[-.032,.191,.225,.083],[.012,.196,.181,.045],
+				[.052,.179,.162,.026],[.146,.167,.136,.004],[.255,.158,.138,.004],
+				[.346,.161,.132,.014],[.439,.182,.128,.016],[.487,.169,.103,.015],
+				[.542,.067,.067,.017]],WORK,1.42,48,base)
+		for j in 12:
+			var a := j*.275-1.511
+			var top := base+Vector3(.177*sin(a),.456,.123*cos(a)+.012)
+			var hem := base+Vector3(.181*sin(a),.066,.153*cos(a)+.022)
+			_curved(hem,top,Vector3(-.003*sin(a),.0,-.003),.003,SEAM,.0026)
+		for j in 5:
+			var p := base+Vector3(.016,.076+.076*j,.182-.011*j)
+			_oval(p,Vector3(.014,.014,.006),BOOT)
+		_rod(base+Vector3(0,.43,.01),base+Vector3(0,.647,.062),.059,SKIN)
+		_oval(base+Vector3(0,.496,.031),Vector3(.178,.068,.15),SHAWL)
+		# A faded woven point hangs below the knot. Thin concentric folds
+		# keep the cloth close to the underlying quilted panels.
+		var edge := base+Vector3(-.092,.0,.137)
+		_form([[.216,.006,.003,.018],[.242,.039,.011,.029],[.333,.073,.018,.024],
+				[.408,.087,.019,.015],[.474,.102,.018,.012],[.501,.092,.019,.012]],
+				SHAWL,.91,38,edge,Basis(Vector3.UP,-.54))
+		for j in 15:
+			var u := (float(j)-7.)/7.
+			var a := edge+Vector3(.07*u,.232+.094*absf(u),.037+.038*u)
+			_curved(a,a+Vector3(.009,.007*sin(j)-.038,.001),Vector3(-.006,.002,.003),.003,SHAWL,.001,4)
+		_oval(base+Vector3(-.112,.141,.132),Vector3(.056,.05,.008),JACKET,Vector3(.127,-.413,.3))
+		for j in 12:
+			var k := j*TAU/12.
+			var seam := base+Vector3(-.112+.049*sin(k),.141+.042*cos(k),.142+.02*sin(k))
+			_rod(seam,seam+Vector3(.006,.009,.004),.0014,PLAIN)
+		var girl := Vector3(.185,0,.052)
+		_form([[-.047,.139,.147,.085],[.056,.124,.113,.048],[.239,.119,.096,.018],
+				[.319,.139,.107,.013],[.365,.126,.083,.0],[.416,.059,.059,.0]],DRESS,1.23,36,girl)
+		_rod(girl+Vector3(0,.374,.013),girl+Vector3(-.024,.507,.04),.053,SKIN)
+		_oval(girl+Vector3(-.013,.388,.023),Vector3(.128,.051,.118),PLAIN)
+		for i in 3:
+			_oval(girl+Vector3(-.015,.143+.066*i,.138-i*.005),Vector3(.011,.011,.005),BOOT)
+
+	func _palm(p: Vector3,towards: Vector3,small: bool) -> void:
+		var d := p.direction_to(towards)
+		var b := Basis(Quaternion(Vector3.BACK,d))
+		var k := .77 if small else 1.
+		_oval(p+d*.036*k,Vector3(.041,.019,.054)*k,SKIN,b.get_euler())
+		for j in 4:
+			var a := p+b*Vector3((j-1.5)*.017,.0,.058)*k
+			var tip := a+d*(.092-.012*absf(j-1.46))*k
+			_oval((a+tip)*.5,Vector3(.01,.009,(tip-a).length()*.54/k)*k,SKIN,b.get_euler(),12)
+			_oval(tip,Vector3.ONE*.007*k,SKIN)
+		_rod(p+b*Vector3(.03,0.,.014)*k,p+b*Vector3(.055,.0,.063)*k,.014*k,SKIN,.01*k)
+		_oval(p+d*.072*k,Vector3(.038,.015,.047)*k,SKIN,b.get_euler())
+
+	func _gesture() -> void:
+		# The mother's left arm circles her daughter. Her other hand covers
+		# the child's clasped hands, both lying on their knees.
+		var shoulder := Vector3(-.317,.448,.026)
+		var elbow := Vector3(-.355,.159,.165)
+		var wrist := Vector3(-.089,.117,.344)
+		_sleeve(shoulder,elbow,false)
+		_sleeve(elbow,wrist,true)
+		_palm(wrist,Vector3(.08,.106,.346),false)
+		_oval(elbow+Vector3(-.032,.037,.054),Vector3(.024,.04,.019),SEAM)
+		for j in 7:
+			_oval(elbow+Vector3(-.033,.013+.008*j,.067),Vector3(.014,.008,.01),PLAIN)
+		var left := Vector3(.274,.364,-.037)
+		var grip := Vector3(.347,.254,.178)
+		_sleeve(Vector3(-.047,.434,-.009),left,false)
+		_sleeve(left,grip,true)
+		_palm(grip,Vector3(.248,.282,.289),false)
+		for side: float in [-1.,1.]:
+			var start := Vector3(.171+.103*side,.324,.09)
+			var bend := Vector3(.168+.116*side,.094,.142)
+			var end := Vector3(.114+.041*side,.075,.284)
+			_rod(start,bend,.056,PLAIN,.05)
+			_oval(start,Vector3(.054,.059,.054),PLAIN)
+			_oval(bend,Vector3(.05,.052,.054),PLAIN)
+			_rod(bend,end,.052,PLAIN,.044)
+			_palm(end,Vector3(-.014,.092,.331),true)
+
+	func listen(t: float) -> void:
+		var lean := sin(t*1.83)
+		var turn := .5-.5*cos(t*.793)
+		var breath := sin(t*2.39)
+		_body.position = Vector3(0,.49+.004*breath,.019)
+		_body.rotation = Vector3(.145+.033*lean,.022*turn,.029*lean)
+		_head.position = Vector3(-.124,.655+.003*breath,.05)
+		_head.rotation = Vector3(.062-.23*turn,PI+.049+.41*turn,-.108+.031*lean)
+		_skin.set_shader_parameter("blink",_blink(t+.94,4.84))
+		_skin.set_shader_parameter("smile",-.13)
+		_skin.set_shader_parameter("look",Vector2(1.13-2.67*turn,.45-2.66*turn))
+		_little.position = Vector3(.141,.511,.112)
+		_little.rotation = Vector3(.042+.079*turn,PI-.26+.151*lean,.174+.038*lean)
+		_little.scale = Vector3.ONE*.88
+		_eyes.set_shader_parameter("blink",_blink(t+.17,3.98))
+		_eyes.set_shader_parameter("smile",-.15)
+		_eyes.set_shader_parameter("look",Vector2(1.24*lean,-.53-.87*turn))

@@ -329,6 +329,11 @@ func _road(aimed: Interactable) -> void:
 		# The hedge runs from z -40 to -82. Approach its end from the road.
 		_say("Вернитесь к краю изгороди", "Пройдите вдоль изгороди обратно к печам и обогните её.")
 		_mark(Vector3(3.8, 1, -37.5), "Поворот")
+	elif pos.z < -17. and pos.z > -29. and pos.x < 2.5 and level.has_node("Layout/Pickup_bread"):
+		var loaf := level.get_node("Layout/Pickup_bread") as Pickup
+		_say("Печь слева от дороги", "В печи мог остаться хлеб. Дальше идите вдоль дороги к полю.")
+		_mark(loaf.global_position, "Печь")
+		_reticle = pos.distance_squared_to(loaf.global_position) < 7.84
 	elif pos.z > -44.5:
 		_field_approach(pos)
 	elif pos.x >= 8.0 and pos.x < 12.0 and pos.z > -46.0:
@@ -361,16 +366,31 @@ func _road(aimed: Interactable) -> void:
 			_say("В поле растяжки", "%s %s. Нити видны только вблизи, если присесть." % [action, key])
 		_mark(gap.global_position + Vector3.UP * 0.25, "Лаз")
 	elif pos.z > -118.0:
+		var october := level.get_node_or_null("October")
+		if october != null and october.available:
+			_reticle = true
+			var help := "Удерживайте %s, чтобы отдать свой хлеб. Можно пройти мимо." % _key("interact")
+			if october.holding > 0.:
+				help = "Держите %s ещё %.1f с. Отпустите, чтобы передумать." % [_key("interact"), maxf(.0, october.HOLD - october.holding)]
+			_say("Женщина у проволоки", help)
+			return
 		if boy.wound != null and boy.wound.bleeding:
 			if Inventory.has_item("bandage"):
 				_say("Рука ранена", "%s  ·  Откройте сумку и выберите бинт." % _key("inventory"))
 			else:
 				_say("Бинта в сумке нет", "Идите от стога к стогу, когда луч прожектора уйдёт.")
+		elif october != null and not october.gave_bread and Inventory.has_item("bread") and pos.z < -102. and pos.x < 15.:
+			_say("У ограды просят хлеба", "Когда часовой отойдёт, присядьте на краю дороги и посмотрите на женщину.")
+			_mark(october.FACE, "У проволоки")
+			return
 		else:
 			_say("Дойдите до перекрёстка", "Переждите за стогом. В луче прожектора приседание не спасёт.")
 		_mark(Vector3(7, 1, -123), "Перекрёсток")
 	else:
-		_say("За перекрёстком — лес", "Пройдите за первые деревья и остановитесь.")
+		if pos.z < -126. and pos.x > 3.:
+			_say("Люди на опушке", "Справа шалаш. Можно прислушаться или идти дальше в лес.")
+		else:
+			_say("За перекрёстком — лес", "Пройдите за первые деревья и остановитесь.")
 		_mark(level.forest_zone.global_position, "Опушка")
 
 

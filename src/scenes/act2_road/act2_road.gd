@@ -13,6 +13,7 @@ const WINDOW_TOY := preload("res://src/rendering/hamlet.gd").WINDOW_TOY
 @onready var home: MemoryFlash = $Layout/BurnedVillage/Memory
 var saw_toy := false
 var _toy_time := 0.0
+@onready var road := preload("res://src/scenes/act2_road/october.gd").new()
 
 
 func _scuff(at: Vector3, strength: float) -> void:
@@ -29,14 +30,14 @@ func _start_story(full: bool) -> void:
 	var kettle := preload("res://src/story/kettle_memory.gd").new()
 	kettle.name = "KettleMemory"
 	add_child(kettle)
+	road.attach(self, full)
 	if not full:
 		return
 	# Out of black, with the act's title.
 	fade.modulate.a = 1.0
-	caption.text = "Акт II. Дорога"
+	caption.text = ""
 	var t := create_tween()
-	t.tween_interval(2.5)
-	t.tween_callback(func() -> void: caption.text = "")
+	t.tween_interval(3.)
 	t.tween_property(fade, "modulate:a", 0.0, 2.5)
 
 
@@ -44,6 +45,8 @@ func _start_story(full: bool) -> void:
 ## from the street side, while the image has actually come into focus.
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	if road.is_inside_tree():
+		road.advance(delta)
 	if saw_toy or _ending:
 		return
 	if not home.house_visible() or player.is_input_locked() or player.busy() \
@@ -61,11 +64,30 @@ func _physics_process(delta: float) -> void:
 
 func _story_state() -> Dictionary:
 	var sight := get_node_or_null("Layout/Gallows/Sight") as DreadSight
-	return {"saw_crossroads": sight != null and sight.seen, "saw_toy": saw_toy}
+	var state := {"saw_crossroads": sight != null and sight.seen, "saw_toy": saw_toy}
+	state.merge(road.record())
+	return state
 
 
 func _apply_story_state(state: Dictionary) -> void:
+	road.restore(state)
 	saw_toy = state.get("saw_toy", false) == true
 	var sight := get_node_or_null("Layout/Gallows/Sight") as DreadSight
 	if sight != null:
 		sight.seen = state.get("saw_crossroads", false) == true
+
+
+func commit_bread() -> void:
+	if checkpoint_index < 0:
+		return
+	var path := "Layout/Pickup_bread"
+	var items: Array = _checkpoint.items
+	for i in items.size():
+		if items[i][0] == "res://assets/data/items/bread.tres":
+			items[i][1] -= 1
+			if items[i][1] <= 0:
+				items.remove_at(i)
+			break
+	if _taken.has(path) and not _checkpoint.taken.has(path):
+		_checkpoint.taken.append(path)
+	_persist_run()

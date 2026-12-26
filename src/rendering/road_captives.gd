@@ -1,0 +1,374 @@
+extends Node3D
+## The prisoners and their gestures are fictional. No one here is a target.
+## Both hands track one piece of bread from the fence to the seated child.
+const Family := preload("res://src/rendering/village_people.gd")
+const LANDING := Vector3(-6.19,.08,-112.1)
+const LIFT := 1.70
+const PASS := 3.45
+const CLOTH := """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+uniform float edge = 1.;
+void fragment() {
+	float nap = fract(52.982 * fract(dot(floor(UV*1170.),vec2(.06711,.00583))))-.5;
+	float folds = sin(UV.y*161.+cos(UV.x*38.)*2.);
+	float m = COLOR.r*(.99+.12*nap+.055*folds);
+	float rim = 1.-abs(dot(NORMAL,VIEW));
+	ALBEDO=vec3(m);
+	ROUGHNESS=.96;
+	EMISSION=vec3(m*(.057+.15*rim*rim*rim));
+}
+"""
+# Character, base in the yard, stature, turn relative to the road.
+const PLACES := [
+	[Family.Role.KERCHIEF, -6.68,-112.10,.975,.0],
+	[Family.Role.CHILD, -6.80,-111.39,.756,.32],
+	[Family.Role.GRANDFATHER, -7.09,-114.67,1.,-.16],
+	[Family.Role.YOUTH, -7.02,-114.18,.846,.14],
+	[Family.Role.MOTHER, -6.65,-108.53,1.02,-.26],
+	[Family.Role.YOUTH, -6.17,-104.05,.966,.39],
+	[Family.Role.GRANDFATHER, -6.98,-102.81,1.016,.86],
+	[Family.Role.LAST, -7.03,-94.5,.95,-.57],
+	[Family.Role.CHILD, -6.93,-94.01,.665,.37],
+	[Family.Role.YOUTH, -6.42,-90.04,1.01,-.16],
+]
+const COATS := [.117,.26,.168,.104,.206,.081,.185,.135,.32,.201]
+const CAPS := [.742,.076,.137,.203,.423,.172,.165,.457,.12,.068]
+static var _cache: Dictionary = {}
+var _people: Array[Prisoner] = []
+var _piece := MeshInstance3D.new()
+var _tier := -1
+
+
+func attach(level: Node3D) -> void:
+	name = "RoadCaptives"
+	level.add_child(self)
+	var cloth := Shader.new()
+	cloth.code = CLOTH
+	_tier = GameState.graphics_quality()
+	for i in PLACES.size():
+		var item: Array = PLACES[i]
+		var person := Prisoner.new()
+		person.name = ["Woman","Younger","Elder","Companion","Pail","Seated",
+				"Leaning","Shawl","Small","Waiting"][i]
+		add_child(person)
+		var key := mini(1,_tier)*100+i
+		if not _cache.has(key):
+			_cache[key] = Tailor.new().cut(i, _tier)
+		person.fit(item[0],cloth,_tier,_cache[key])
+		person.extend_rig()
+		person.position = Vector3(item[1],0.,item[2])
+		person.height = item[3]
+		person.basis = Basis(Vector3.UP,-PI*.5+item[4]).scaled(Vector3.ONE*person.height)
+		person.reveal(1.)
+		_people.append(person)
+	_piece.name = "Bread"
+	_piece.mesh = Tailor.new().slice()
+	var crumb := ShaderMaterial.new()
+	crumb.shader = cloth
+	_piece.material_override = crumb
+	_piece.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(_piece)
+	pose(0.,-1.)
+
+
+func pose(seconds: float, since_landing: float) -> void:
+	var age := since_landing
+	var t := seconds
+	if _tier != GameState.graphics_quality():
+		_tier = GameState.graphics_quality()
+		for p in _people:
+			p.shadows(_tier)
+	_piece.visible = age >= 0.
+	# Anchor the handoff in world space. A restored run goes directly to
+	# the shared, seated pose without replaying either the wave or the lift.
+	var up := smoothstep(LIFT,2.72,age)
+	var offer := smoothstep(2.58,PASS,age)
+	var take := smoothstep(PASS+.14,4.96,age)
+	var bread := LANDING.lerp(Vector3(-6.34,.677,-111.96),up)
+	bread = bread.lerp(Vector3(-6.365,.528,-111.62),offer)
+	bread = bread.lerp(Vector3(-6.525,.398,-111.48),take)
+	bread.y -= .044*smoothstep(.0,.155,age)*(1.-up)
+	bread.y += take*.005*sin(t*2.35)
+	_piece.position = bread
+	_piece.rotation = Vector3(.135*up,-.33*offer+.6*take,-.47*up+.9*offer-.42*take)
+	var mother := _people[0]
+	var young := _people[1]
+	mother.reach(t,age,mother.to_local(bread),mother.to_local(young.position))
+	young.receive(t,age,young.to_local(bread))
+	for i in range(2,_people.size()):
+		_people[i].wait_in_yard(t,i)
+
+
+class Prisoner extends "res://src/rendering/village_people.gd".Walker:
+	var hips := Vector3.ZERO
+	var spine := Basis.IDENTITY
+
+	func extend_rig() -> void:
+		for key in ["PalmL","PalmR"]:
+			piece.skin.add_bind(add_bone(key),Transform3D.IDENTITY)
+		piece.custom_aabb = AABB(Vector3(-.92,-.25,-1.14),Vector3(1.84,2.41,2.05))
+		piece.visibility_range_end = 52.
+		piece.visibility_range_end_margin = 2.
+
+	func _body(root: Vector3, lean: float, twist: float, tilt: float, chin: float, turn: float) -> void:
+		hips = root
+		spine = Basis.from_euler(Vector3(lean,twist,tilt))
+		_joint(0,hips,spine)
+		set_bone_pose_scale(0,Vector3(.874,1.,.823))
+		_joint(1,hips+spine*Vector3(0.,.672,-.034), Basis.from_euler(Vector3(chin,turn,tilt*.61)))
+		_joint(2,hips,spine)
+
+	func _arm(j: int, palm: Vector3, raising := .0, open := .0) -> void:
+		var s := j*2.-1.
+		var shoulder := hips+spine*Vector3(.174*s,.485,.0)
+		var pole := Vector3(.62*s,-.91,.54).lerp(Vector3(.58*s,-.53,.1),raising)
+		var line := shoulder.direction_to(palm)
+		var offset := sqrt(maxf(.0004,.327*.327-.25*shoulder.distance_squared_to(palm)))
+		var elbow := shoulder.lerp(palm,.5)+pole.slide(line).normalized()*offset
+		var axis := elbow.direction_to(palm)
+		_segment(3+j*2,shoulder,elbow,.31)
+		_segment(4+j*2,elbow,palm,.327)
+		var grip := Basis(Quaternion(Vector3.UP,axis))
+		grip = grip.slerp(Basis(Vector3.FORWARD,-.28*s),raising*.83)
+		grip = grip.slerp(Basis.from_euler(Vector3(-1.36,.1*s,-.39*s)),open)
+		_joint(13+j,palm,grip)
+
+	func _foot(j: int, at: Vector3, pole: Vector3, toe := .0) -> void:
+		var s := j*2.-1.
+		_bend(7+3*j,hips+Vector3(s*.088,.0,.0),at,pole,.412)
+		_joint(9+3*j,at,Basis.from_euler(Vector3(toe,-.13*s,.0)))
+
+	func _sit(turn: float) -> void:
+		for j in 2:
+			var s := j*2.-1.
+			_foot(j,Vector3(s*.188+turn,.083,-.59+s*.055),Vector3(.33*s,1.,-.27),.35)
+
+	func reach(t: float,age: float,bread: Vector3,side: Vector3) -> void:
+		var down := smoothstep(.08,1.68,age)
+		var rise := smoothstep(LIFT,2.76,age)
+		var give := smoothstep(2.56,3.54,age)
+		var rest := smoothstep(3.64,4.88,age)
+		var wave_time := fposmod(t-maxf(age,.0)+.74,7.88)
+		var signal_up := smoothstep(.1,.98,wave_time)*(1.-smoothstep(3.14,4.15,wave_time))
+		signal_up *= 1.-smoothstep(0.,.89,age)
+		var sign := sin(wave_time*4.3)*signal_up
+		var breath := .009*sin(t*2.09)
+		var root := Vector3(-.023*signal_up,.842+breath,.022)
+		root = root.lerp(Vector3(-.047,.346,.13),down)
+		root = root.lerp(Vector3(.04,.417,.108),rise)
+		root = root.lerp(Vector3(.077,.338,.117),rest)
+		_body(root,-.151-.721*down+.68*rise-.071*rest+breath,
+			-.15*signal_up-.41*give-.23*rest, .04*signal_up-.12*give,
+			-.068+.17*signal_up-.96*down+.6*rise-.17*rest,-.18*signal_up-.92*give)
+		for j in 2:
+			var s := j*2.-1.
+			var ankle := Vector3(.122*s,.081,.075*s)
+			ankle = ankle.lerp(Vector3(.19*s,.081,.078-.191*s),down)
+			if j==0:
+				# Lower the near knee onto the soil, heel behind the shin.
+				var hip := hips+Vector3(-.088,.0,.0)
+				var knee := Vector3(-.18,.081,-.155)
+				var axis := hip.direction_to(ankle)
+				var d := sqrt(maxf(.0004,.412*.412-.25*hip.distance_squared_to(ankle)))
+				var bend := hip.lerp(ankle,.5)+Vector3(-.21,.34,-1.).slide(axis).normalized()*d
+				knee = bend.lerp(knee,smoothstep(.23,1.,down))
+				_segment(7,hip,knee,.412)
+				_segment(8,knee,ankle,.412)
+				_joint(9,ankle,Basis(Vector3.UP,.13))
+			else:
+				_foot(j,ankle,Vector3(.63*s,.31,-1.0))
+		var raised := Vector3(-.353+.109*sign,1.674+.023*sign,-.262)
+		var palm := Vector3(-.224,.954,-.192).lerp(raised,signal_up)
+		palm = palm.lerp(Vector3(-.17,.816,-.272),smoothstep(.0,.63,age))
+		palm = palm.lerp(bread+Vector3(-.058,.014-.028*rise,.014),smoothstep(.55,1.62,age))
+		palm = palm.lerp(Vector3(.306,.515,-.238),rest)
+		_arm(0,palm,signal_up,smoothstep(.74,1.61,age)*(1.-rest))
+		var brace := Vector3(.187,1.053,-.251).lerp(Vector3(.339,.49,-.277),down)
+		brace = brace.lerp(bread+Vector3(.056,-.036,.051),rise*(1.-give))
+		brace = brace.lerp(side+Vector3(.013,.425,.048),give)
+		_arm(1,brace,.0,rise*(1.-give))
+
+	func receive(t: float,age: float,bread: Vector3) -> void:
+		var look := smoothstep(1.74,2.88,age)
+		var close := smoothstep(3.51,4.68,age)
+		var move := smoothstep(2.65,3.46,age)
+		var breath := sin(t*2.35)
+		_body(Vector3(-.027*look,.192,.0),-.251+.129*look-.206*close+.012*breath,
+			.13+.14*move,.048,.12+.17*look-.881*close+.021*breath,.29+.419*look-.731*close)
+		_sit(.018)
+		for j in 2:
+			var s := j*2.-1.
+			var hand := Vector3(s*.124,.461+s*.031,-.403)
+			var to := bread+Vector3(.071*s,-.055,.052)
+			_arm(j,hand.lerp(to,move),.0,move)
+
+	func wait_in_yard(t: float,i: int) -> void:
+		var phase := i*1.23
+		var slow := sin(t*(.66+.017*i)+phase)
+		var sway := sin(t*(1.73+.032*i)-phase)
+		var paired := i==2 or i==7
+		var leans := i==3 or i==8
+		var pail := i==4
+		var standing := i in [4,6,9]
+		var pos := Vector3(.0,.809 if standing else .188,.0)
+		var lean := -.236 if standing else -.388
+		var turn := .21*slow-.37 if paired else .194*slow
+		var tilt := -.092 if paired else (.149 if leans else .037*sin(phase))
+		_body(pos,lean+.013*sway,turn*.56,tilt,-.354-.134*slow+.019*sway,turn)
+		if standing:
+			for j in 2:
+				var s := j*2.-1.
+				_foot(j,Vector3(s*.117,.081,.093*s),Vector3(.19*s,0.,-1.))
+		else:
+			_sit(.04*slow)
+		if pail:
+			var at := Vector3(.019,1.009+.017*sway,-.332)
+			_joint(2,at,Basis(Vector3.RIGHT,.063*slow))
+			_arm(0,at+Vector3(-.119,.061,.0))
+			_arm(1,at+Vector3(.119,.061,.0))
+		elif paired:
+			_arm(0,Vector3(.051,.536,-.239))
+			_arm(1,Vector3(.57,.449 if i==2 else .375,.0))
+		elif leans:
+			_arm(0,Vector3(.093,.464,-.321))
+			_arm(1,Vector3(-.069,.393,-.266))
+		elif i==5:
+			_arm(0,Vector3(-.094,.559+.034*slow,-.364))
+			_arm(1,Vector3(.155,.4,-.448))
+		else:
+			_arm(0,Vector3(.136,1.185+.022*sway,-.196))
+			_arm(1,Vector3(-.173,1.075,-.217))
+
+class Tailor extends "res://src/rendering/village_people.gd".Pattern:
+	var actor := 0
+
+	func cut(i: int,quality: int) -> ArrayMesh:
+		actor = i
+		role = PLACES[i][0]
+		fine = quality > 0 and i<5
+		kerchief = i in [0,4,7]
+		guard = false
+		coat = _tone(COATS[i])
+		scarf = _tone(CAPS[i])
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_bind(0)
+		_jacket()
+		_repairs()
+		_bind(1)
+		_profile()
+		_details()
+		if i==4:
+			_bind(2)
+			_bowl()
+		var cuffs := coat.lightened(.045)
+		for j in 2:
+			var s := j*2.-1.
+			_bind(3+j*2)
+			tube(Vector3.UP*.021,Vector3.DOWN*.31,.069,coat,.055,10)
+			egg(Vector3.UP*.002,Vector3(.069,.067,.071),coat,Vector3.ZERO,10)
+			for k in 3:
+				var p := Vector3.DOWN*(.223+.022*k)
+				tube(p,p+.017*Vector3.DOWN,.06,coat.darkened(.076*k),.059,9)
+			_bind(4+j*2)
+			egg(Vector3.ZERO,Vector3(.063,.061,.061),coat,Vector3.ZERO,9)
+			tube(Vector3.UP*.022,Vector3.DOWN*.252,.061,coat,.046,10)
+			tube(Vector3.DOWN*.227,Vector3.DOWN*.26,.049,cuffs,.048,10)
+			tube(Vector3.DOWN*.258,Vector3.DOWN*.324,.033,Family.SKIN,.029,10)
+			_bind(13+j)
+			_hand(s)
+			_bind(7+j*3)
+			var legs := coat.darkened(.27)
+			tube(Vector3.UP*.039, Vector3.DOWN*.412,.089,legs,.069,9)
+			_bind(8+j*3)
+			egg(Vector3.ZERO,Vector3(.077,.078,.073),legs,Vector3.ZERO,9)
+			tube(Vector3.UP*.034,Vector3.DOWN*.325,.072,legs,.057,10)
+			tube(Vector3.DOWN*.204,Vector3.DOWN*.414,.071,Family.REED,.054,10)
+			for k in 3:
+				var p := Vector3.DOWN*(.219+.044*k)
+				tube(p,p+Vector3.DOWN*.017,.073-.003*k,Family.SOLE,.071-.003*k,10)
+			_bind(9+j*3)
+			egg(Vector3(.0,-.021,-.054),Vector3(.067,.06,.139),Family.REED,Vector3(.12,.0,.0),10)
+			egg(Vector3(.0,-.061,-.059),Vector3(.071,.021,.141),Family.SOLE,Vector3.ZERO,10)
+			box(Vector3(.0,-.067,.014),Vector3(.112,.023,.1),Family.SOLE)
+		return surface.commit()
+
+	func _repairs() -> void:
+		var tint := coat.darkened(.41)
+		if kerchief:
+			egg(Vector3(.0,.369,-.188),Vector3(.051,.042,.044),scarf.darkened(.24),Vector3(.15,.16,.51),12)
+			rail(Vector3(.0,.352,-.176),Vector3(.038,.267,-.202),.046,.028,scarf.darkened(.22))
+		for s: float in [-1.,1.]:
+			if kerchief:
+				var start := Vector3(s*.164,.492,-.083)
+				var end := Vector3(.009,.38,-.196)
+				tube(start,end,.048,scarf.darkened(.13),.011,9)
+				face(start,Vector3(s*.216,.421,-.078),end,end,scarf.darkened(.19))
+			var patch := Vector3(.099*s,.223,-.142)
+			var axes := Basis(Vector3.UP,-s*.44)
+			box(patch,Vector3(.072,.11,.015),tint,axes)
+			for k in 6:
+				rail(patch+axes*Vector3(-.028,.051-.019*k,-.011),
+					patch+axes*Vector3(-.032,.04-.019*k,-.011),.003,.003,coat.lightened(.047))
+
+	func _details() -> void:
+		var kid := role==Family.Role.CHILD or role==Family.Role.YOUTH
+		var sz := 1.16 if kid else 1.
+		for s: float in [-1.,1.]:
+			var bone := Vector3(.05*s,-.013,-.089)*sz
+			var skin := Family.SKIN
+			egg(bone,Vector3(.031,.017,.013)*sz,skin.darkened(.087),Vector3(.06,-.35*s,.18*s),9)
+			egg(Vector3(.035*s,.026,-.104)*sz, Vector3(.029,.006,.008)*sz,
+				_tone(.081),Vector3(-.02,-.31*s,.25*s),9)
+			egg(Vector3(.031*s,.01,-.112)*sz,Vector3(.0045,.0033,.0032),_tone(.72),Vector3.ZERO,7)
+			egg(Vector3(.078*s,-.084,-.027)*sz,Vector3(.012,.012,.017),skin.darkened(.29),Vector3.ZERO,8)
+			if kerchief:
+				var edge := Vector3(.093*s,.026,-.061)
+				wire([Vector3(.0,.11,-.086),edge,Vector3(.087*s,-.05,-.04),Vector3(.0,-.121,-.091)],.013,scarf.darkened(.16))
+				for k in 3:
+					var v := Vector3(.009*s,-.128,-.1)
+					var w := Vector3((.025+.015*k)*s,-.165-.013*k,-.073)
+					rail(v,w,.016,.009,scarf.darkened(.1*k))
+			elif role==Family.Role.GRANDFATHER:
+				egg(Vector3(.024*s,-.044,-.111),Vector3(.031,.014,.017),_tone(.24),Vector3(.14,-.27*s,-.3*s),9)
+
+	func _hand(s: float) -> void:
+		var skin := Family.SKIN
+		egg(Vector3(.0,.0,.0),Vector3(.041,.044,.024),skin,Vector3.ZERO,12)
+		for i in 4:
+			var col := (.017*i-.025)*s
+			var knuckle := Vector3(col,.023,.0)
+			var tip := Vector3(col*1.22,.094-.009*abs(i-1),-.013)
+			var edge := knuckle.lerp(tip,.51)+Vector3.BACK*.006
+			tube(knuckle,edge,.01,skin,.009,8)
+			tube(edge,tip,.009,skin,.007,8)
+			egg(tip,Vector3(.007,.009,.007),skin,Vector3.ZERO,8)
+		tube(Vector3(-.026*s,-.01,-.005),Vector3(-.063*s,.039,-.019),.016,skin,.011,9)
+
+	func _bowl() -> void:
+		var iron := _tone(.27)
+		var lip := _tone(.62)
+		tube(Vector3.ZERO,Vector3.UP*.119,.093,iron,.108,23)
+		tube(Vector3.UP*.119,Vector3.UP*.123,.102,Family.SOLE,.101,24)
+		for k in 24:
+			var a := TAU*k/24.
+			var b := TAU*(k+1)/24.
+			tube(Vector3(.107*cos(a),.123,.107*sin(a)),Vector3(.107*cos(b),.123,.107*sin(b)),.005,lip,.005,7)
+		var arc: Array[Vector3] = []
+		for k in 15:
+			var t := PI*k/14.
+			arc.append(Vector3(.113*cos(t),.082-.064*sin(t),-.131*sin(t)))
+		wire(arc,.005,lip)
+
+	func slice() -> ArrayMesh:
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var crust := _tone(.144)
+		var rye := _tone(.496)
+		box(Vector3(0.,-.004,0.),Vector3(.089,.053,.147),crust)
+		egg(Vector3.ZERO,Vector3(.058,.034,.087),crust,Vector3.ZERO,17)
+		egg(Vector3(0.,.025,0.),Vector3(.049,.012,.078),rye,Vector3.ZERO,16)
+		for i in 18:
+			var u := .033*cos(i*2.39)
+			var v := .061*sin(i*1.72)
+			egg(Vector3(u,.034,v),Vector3(.003,.002,.003),crust,Vector3.ZERO,6)
+		return surface.commit()

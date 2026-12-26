@@ -130,6 +130,12 @@ func _pickup(item: ItemData, pos: Vector3) -> void:
 	p.name = "Pickup_" + item.id
 	p.set("item", item)
 	p.position = pos
+	if item == SUMMONS:
+		# The desk prop lies flat by default. Pin it to the front of the
+		# notice board without tilting or moving the interaction volume.
+		var paper: MeshInstance3D = p.get_node("Mesh")
+		paper.basis = (Basis(Vector3.BACK, PI * .49) * Basis(Vector3.RIGHT, PI * .5)).scaled(Vector3.ONE * 2.25)
+		paper.position.z = .021
 	add_child(p)
 
 

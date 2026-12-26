@@ -26,6 +26,13 @@ var _order: Button
 var _pin: Button
 var _jump: Button
 var _before: Button
+var _road_button: Button
+var _road_page: VBoxContainer
+var _road_copy: RichTextLabel
+var _road_label: Label
+var _road_number := 0
+var _road_ids: Array
+var _road_link: Button
 var _ribbon: ColorRect
 var _preview: RichTextLabel
 var _read: Button
@@ -84,7 +91,7 @@ func _input(event: InputEvent) -> void:
 	# A is also "interact" in the level, which would close the archive.
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
 		var focus := get_viewport().gui_get_focus_owner() as Button
-		if focus and (focus == _before or focus == _tape_button or _tape.is_ancestor_of(focus)):
+		if focus and (focus == _before or focus == _road_button or _road_page.is_ancestor_of(focus) or focus == _tape_button or _tape.is_ancestor_of(focus)):
 			get_viewport().set_input_as_handled()
 			focus.pressed.emit()
 
@@ -118,13 +125,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_photo()
 		get_viewport().set_input_as_handled()
 		return
-	if (_photo_page.visible or _tape.visible) and (event.is_action_pressed("ui_cancel") or
+	if (_road_page.visible or _photo_page.visible or _tape.visible) and (event.is_action_pressed("ui_cancel") or
 			(event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B)):
 		_return_from_photo()
 		get_viewport().set_input_as_handled()
 		return
 	var turning_print := _photo_switch.is_visible_in_tree()
-	if _tape.visible or turning_print or (_tabs.is_visible_in_tree() and _tabs.current_tab < 2):
+	if _road_page.visible or _tape.visible or turning_print or (_tabs.is_visible_in_tree() and _tabs.current_tab < 2):
 		var step := 0
 		if event.is_action_pressed("ui_page_up"):
 			step = -1
@@ -136,7 +143,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 				step = 1
 		if step != 0:
-			if _tape.visible:
+			if _road_page.visible:
+				_road_step(step)
+			elif _tape.visible:
 				_tape.step(step)
 			elif turning_print:
 				_switch_photo()
@@ -746,6 +755,49 @@ func _build_index() -> void:
 	left.add_child(row)
 	_jump = _button(row, "К закладке", _jump_to_bookmark)
 	_before = _button(row, "До войны  ·  Коля", _before_war)
+	_road_button = _button(row, "Дорога  ·  Источники", _road_notes)
+	_road_page = _column(Vector2(789, 44), 822)
+	_road_page.hide()
+	_road_label = _label(_road_page, "", 25, MARK)
+	_rule(_road_page)
+	_road_copy = _make_text("Источники")
+	_road_page.add_child(_road_copy)
+	_rule(_road_page)
+	_label(_road_page, "Листать    PgUp / PgDn    ·    LB / RB       Ссылки открываются в браузере.", 19, INK_FAINT)
+	var controls := HBoxContainer.new()
+	_road_page.add_child(controls)
+	_button(controls, "Назад", _road_step.bind(-1))
+	_road_link = _button(controls, "Открыть источник", _road_online)
+	_button(controls, "Далее", _road_step.bind(1))
+	_button(controls, "К альбому", _return_from_photo)
+
+
+func _road_notes() -> void:
+	if _road_page.visible:
+		_return_from_photo()
+		return
+	_leave_photo()
+	_document_page.hide()
+	_ribbon.hide()
+	_road_page.show()
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/road_october.json"))
+	_road_ids = d.notes
+	_road_step(0)
+	_road_page.get_child(-1).get_child(2).grab_focus()
+
+
+func _road_step(step: int) -> void:
+	_road_number = wrapi(_road_number + step, 0, _road_ids.size())
+	var ref := ArchiveDB.get_document(_road_ids[_road_number])
+	_road_label.text = "Акт II. Дорога      /      Брянщина      /      %02d   из   %02d" % [_road_number+1, _road_ids.size()]
+	_road_copy.text = "[font_size=32][b]%s[/b][/font_size]\n\n%s\n\n[b]Публикации[/b]\n%s" % [
+			_loc(ref.title, ""), _summary(ref), _render_sources(ref.sources)]
+	_road_copy.scroll_to_line(0)
+
+
+func _road_online() -> void:
+	var doc := ArchiveDB.get_document(_road_ids[_road_number])
+	_open_link(doc.sources[-1].url if doc.id == "ref_dolgiy" else doc.sources[0].url)
 
 
 func _before_war() -> void:
@@ -792,6 +844,7 @@ func _toggle_photo() -> void:
 
 
 func _open_photo(first: bool, reverse := false) -> void:
+	_road_page.hide()
 	if _tape.visible:
 		_tape.leave()
 	_display_print(first, reverse)
@@ -852,7 +905,9 @@ func _display_print(first: bool, reverse := false) -> void:
 
 
 func _leave_photo() -> void:
-	if _tape.visible:
+	if _road_page.visible:
+		_road_page.hide()
+	elif _tape.visible:
 		_tape.leave()
 	elif not _photo_page.visible:
 		return
@@ -864,6 +919,10 @@ func _leave_photo() -> void:
 
 
 func _return_from_photo() -> void:
+	if _road_page.visible:
+		_leave_photo()
+		_road_button.grab_focus()
+		return
 	var from_tape := _tape.visible
 	_leave_photo()
 	if _tabs.visible:
