@@ -86,7 +86,10 @@ class Carving:
 	# positive and negative relief for the ordinary enemy material.
 	const SKIN := 0.25
 	const HAIR := 0.5
-	const EYE := 0.75
+	# B codes 194..224 index the eleven corneal rings. Keep the coordinate
+	# separate from the iris UV, which slides under each lid during a blink.
+	const EYE_BASE89 := 194
+	const EYE_STEP89 := 3
 	# Soldier, gendarme, local policeman, officer, investigator.
 	const JAW := [1.01, 1.091, 1.052, 0.984, 1.005]
 	const BRIDGE := [0.94, 1.09, 1.025, 0.92, 1.04]
@@ -126,6 +129,7 @@ class Carving:
 			if moustache:
 				_filaments88(float(side),false,51 if street else 142)
 		_lips()
+		_arches89(street)
 		var data := []
 		data.resize(Mesh.ARRAY_MAX)
 		data[Mesh.ARRAY_VERTEX] = _points
@@ -276,13 +280,20 @@ class Carving:
 				var relief := _face(x, y, front)
 				var z := 1000.0 * (float(section[3]) - front * float(section[2]))
 				z = maxf(z + relief.x, -128.7)
+				# The centre row follows the closed lip line. Keep the two
+				# neighbouring rings intact under the outer labial rolls.
+				var lip_y := y
+				if front>.69 and absf(y+42.)<.01:
+					var cavity := 1.-smoothstep(12.,24.,absf(x))
+					lip_y = lerpf(y,_line89(x),cavity)
+					z += 17.4*cavity
 				var hair := _hairline(y, front)
 				var comb := sin(47.0 * a + y * 0.164 + 0.6 * sin(y * 0.21))
 				var length_mm := (3.3 + 0.62 * comb) * hair
 				x += sin(a) * length_mm
 				z -= front * length_mm
 				var tone := lerpf(relief.y, -0.945 + 0.041 * comb, hair)
-				_point(Vector3(x, y, z), tone, lerpf(SKIN, HAIR, hair))
+				_point(Vector3(x, lip_y, z), tone, lerpf(SKIN, HAIR, hair))
 		_grid(0, steps, _profile.size(), true)
 		for end in [0, _profile.size() - 1]:
 			var first := _points.size()
@@ -348,6 +359,13 @@ class Carving:
 					seam.append(Vector2(lerpf(bottom, top, 0.24), z - 0.14 * arch))
 				var dome := _g(x-gaze.x,6.85) * _g(y-axis,7.36)
 				z -= .76*dome*arch
+				# Measure the meniscus from the local chord. Near the nose,
+				# the socket can be more concave than the whole tear film.
+				if row==8:
+					var at := _points.size()-(steps+1)
+					var crest := .5*(_points[at-steps-1].z+z*.001)-.000071*arch
+					_points[at].z = crest
+					_closure[at].y = seam[i].y*.001-crest
 				if row==0:
 					seam[i].y = z-.23*arch
 				var travel := seam[i] - Vector2(y, z)
@@ -360,7 +378,8 @@ class Carving:
 					if r < 6.8:
 						shade = -iris_shade - 0.23 * smoothstep(4.5, 6.7, r)
 						shade = lerpf(-0.997, shade, smoothstep(2.9, 3.65, r))
-					_point(Vector3(x, y, z), shade, EYE, v * 0.001, travel)
+					var ring_code := EYE_BASE89+EYE_STEP89*(row-6)
+					_point(Vector3(x, y, z), shade, ring_code/255., v * 0.001, travel)
 				else:
 					var upper := row > 16
 					var step_i := row - 17 if upper else 5 - row
@@ -497,28 +516,107 @@ class Carving:
 			_grid(start,2,4)
 
 
+	# Recess the continuous skin locally. The lip rolls form the walls of
+	# the opening. The hard surfaces in the pocket use a separate pose.
+	func _line89(x: float) -> float:
+		var t := x/(30.4+_jaw*2.3)
+		return -42.-1.1*t-(1.42+3.64*_tired)*t*t
+
+
+	# Both dental arches, gum scallops and a curved tongue remain on the
+	# same head surface. Zone is constant per patch; no extra draw calls.
+	const TONGUE89 := .039
+	const GUM_LO89 := .065
+	const GUM_HI89 := .092
+	const CROWN_LO89 := .119
+	const CROWN_HI89 := .144
+	const LINING89 := .176
+
+
+	func _arches89(street: bool) -> void:
+		var z0 := _depth(.0,-42.)
+		var columns := 5 if street else 9
+		var rings := 4 if street else 6
+		for upper in [true,false]:
+			var sign_y := 1. if upper else -1.
+			var widths := [8.44,6.65,7.23,6.45] if upper else [5.46,6.13,6.58,6.14]
+			var edge := .06
+			var stations := 3 if street else 4
+			for i in stations:
+				var pitch := float(widths[i])*(.94+.06*_jaw)
+				var middle := edge+pitch*.5
+				edge += pitch
+				for sign_x: float in [-1.,1.]:
+					var enamel := _points.size()
+					var offset := .106*sin(4.32*i+sign_x*1.72+_role*1.38)
+					var incisor := i<2
+					var bottom := (-2.47 if upper else -3.09)+offset
+					var height := (6.34 if upper else 5.84)-.39*i
+					for j in rings:
+						var v := float(j)/(rings-1)
+						var h := v if upper else 1.-v
+						var breadth := .992-.111*smoothstep(.5,1.,h)-.055*(1.-smoothstep(.0,.24,h))
+						for k in columns:
+							var u := 2.*k/(columns-1)-1.
+							var x := middle*sign_x+pitch*.5*u*breadth+.13*(h-.5)*sign_x
+							var tip := (.53*u*u if incisor else 1.25*absf(u))*(1.-h)
+							var y := bottom+sign_y*(h*height+tip)+.0023*x*x
+							var z := z0+4.32+.0145*x*x+1.06*u*u+.89*pow(2.*h-1.,2.)
+							z += (.0 if upper else 2.32+2.56*h*h)+.18*sign_x*u+.08*i
+							_point(Vector3(x,-42.+y,z),.14,CROWN_HI89 if upper else CROWN_LO89)
+					_grid(enamel,columns,rings)
+					# Gums come slightly forward at the neck of each tooth,
+					# with a small papilla in the interdental space.
+					var gingiva := _points.size()
+					for j in 3:
+						var h := .5*j if upper else 1.-.5*j
+						for k in columns:
+							var u := 2.*k/(columns-1)-1.
+							var x := middle*sign_x+pitch*.508*u
+							var scallop := height-.93-1.48*pow(absf(u),2.6)
+							var y := bottom+sign_y*lerpf(scallop,10.6,h)+.0023*x*x
+							var z := z0+4.57+.0145*x*x+.72*u*u+2.1*h*h
+							z += .0 if upper else 3.86+3.62*h
+							_point(Vector3(x,-42.+y,z),-.16,GUM_HI89 if upper else GUM_LO89)
+					_grid(gingiva,columns,3)
+		var tongue := _points.size()
+		var n := 13 if street else 25
+		for j in 8:
+			var v := j/7.
+			for i in n:
+				var u := 2.*i/(n-1)-1.
+				var x := 17.8*u*(1.-.39*pow(v,4.))
+				var y := -53.+9.56*v-2.27*u*u
+				var z := z0+9.84+3.1*u*u+1.17*pow(v*2.-1.,2.)+.54*_g(x,1.56)
+				_point(Vector3(x,y,z),-.38,TONGUE89)
+		_grid(tongue,n,8)
+
+
 	func _lips() -> void:
 		var first := _points.size()
-		# Distinct loops for the rolled edge, the wet border, the teeth
-		# and the oral lining. Keep them on the same indexed surface.
-		var rows := [-10.,-6.5,-3.1,-1.23,-.88,-.53,-.23,0.,.26,.55,.88,1.22,3.7,5.5,7.6]
-		var profile_z := [-1.2,1.9,3.2,2.52,2.13,1.59,1.36,1.24,1.42,1.74,2.17,2.38,2.47,1.21,-1.01]
-		var shades := [-.4,-.26,.064,-.49,-.62,-.89,-.97,-.99,-.92,-.81,-.77,-.66,-.37,-.32,-.25]
+		var rows := [-12.,-8.,-5.,-2.85,-1.61,-1.25,-1.,-.78,.0,.62,.87,1.12,1.48,2.4,4.25,6.,8.35,11.]
+		var profile_z := [-1.4,1.43,2.79,3.21,2.81,2.3,1.37,-9.,-17.,-10.6,1.33,2.32,2.65,2.84,2.55,1.61,.71,-1.21]
+		var shades := [-.4,-.26,.06,.052,-.36,-.62,-.89,-.97,-.99,-.92,-.81,-.77,-.66,-.37,-.32,-.27,-.23,-.21]
 		for row in rows.size():
 			for i in 31:
 				var t := i / 15.0 - 1.0
 				var x := (30.4 + _jaw * 2.3) * t
 				var edge := 1.0 - t * t
-				var y := -42.0 - 1.1 * t - (1.42 + 3.64 * _tired) * t * t
+				var y := _line89(x)
 				var bow := 1.0 - 0.27 * _g(x, 4.3) + 0.17 * _g(absf(x) - 7.0, 3.8)
 				var offset := float(rows[row])
-				y += offset * (0.11 + 0.89 * edge) * (bow if row > 10 else 1.0)
+				y += offset * (.23 + .77 * edge) * (bow if row > 11 else 1.0)
 				var projection := float(profile_z[row])
-				var labial := (1. + .16 * _g(absf(x)-8.,6.) - .08 * _g(x,4.)) if row > 10 else 1.
-				var z := _depth(x, y) - projection * edge * labial - 0.49
-				var zone := lerpf(.032,SKIN,smoothstep(.55,1.14,absf(offset)))
-				_point(Vector3(x, y, z), float(shades[row]) - absf(t) * 0.143, zone)
-		_grid(first, 31, rows.size())
+				# At the commissures the two wet surfaces turn into one
+				# another in front of the cheek, not through the cheek.
+				var corner := smoothstep(10.,21.,absf(x))
+				projection = maxf(projection,lerpf(-17.,.84,corner))
+				var labial := (1. + .16 * _g(absf(x)-8.,6.) - .08 * _g(x,4.)) if row > 11 else 1.
+				var z := _depth(x,y)-projection*edge*labial-.49
+				var zone := lerpf(LINING89,SKIN,smoothstep(.79,1.5,absf(offset)))
+				zone = lerpf(zone,SKIN,smoothstep(.63,1.,absf(t)))
+				_point(Vector3(x,y,z),float(shades[row])-absf(t)*.143,zone)
+		_grid(first,31,rows.size())
 		for j in rows.size():
 			for i in 31:
 				var edge := 1.0 - smoothstep(0.0, 3.0, mini(i, 30-i))

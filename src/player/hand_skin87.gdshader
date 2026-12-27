@@ -1,4 +1,6 @@
 shader_type spatial;
+render_mode sss_mode_skin;
+#include "res://src/rendering/shaders/scatter89.gdshaderinc"
 // Rest coordinates (mm) survive skinning. Joint colour, nail beds and
 // creases should stay in place as the fingers curl around a prop.
 uniform vec3 complexion : source_color = vec3(.741,.546,.435);
@@ -97,6 +99,7 @@ void fragment() {
 	float skin=clamp(.81+.35*COLOR.r,.78,1.08);
 	float fold=.0;
 	float blush=.0;
+	float distal89=.0;
 	float vein=.0;
 	float nail=.0;
 	float root=.0;
@@ -126,6 +129,7 @@ void fragment() {
 		int i=clamp(index-1,0,4);
 		float u=p.x/width[i];
 		float v=(p.y-dip[i])/last[i];
+		distal89=smoothstep(.06,.71,v);
 		float nearest=p.y-(p.y<.5*(mcp[i]+dip[i])?mcp[i]:dip[i]);
 		float offset=nearest+.68*u*u+.34*broad;
 		blush=.6*line(nearest,8.,pixel)+.46*smoothstep(.2,.8,v)+.31*line(p.y,6.,pixel);
@@ -174,5 +178,8 @@ void fragment() {
 	AO_LIGHT_AFFECT=.21;
 	ROUGHNESS=mix(.649+.039*rough-.18*damp,.385,nail);
 	SPECULAR=.302+.124*nail+.041*damp;
-	SSS_STRENGTH=.117*(1.-nail);
+	vec3 transport89=hand_transport89(distal89,nail,max(response88.y,response88.x),footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 }

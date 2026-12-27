@@ -8,6 +8,7 @@ const School := preload("res://src/rendering/homecoming_school.gd")
 const Mark := preload("res://src/rendering/homecoming_mark.gd")
 const Rig := preload("res://src/rendering/garrison_leaf.gd")
 const Motion := preload("res://src/rendering/motion83.gd")
+const Acting := preload("res://src/rendering/performance84.gd")
 const ROOM := Vector3(100.,0.,0.)
 const HUT := Vector3(5.,0.,-1.)
 const SKY_CODE := """
@@ -132,7 +133,12 @@ func _waiting(stage: int, t: float) -> void:
 	var watch := (smoothstep(3.92,4.08,t)-attend) if walking else 0.
 	var chin := -.22+.178*listen-.151*nod-.203*attend+.044*hesitate-.039*release
 	neighbor.stand(weight,-.084+.034*listen-.046*attend-.02*release,1.58+.18*listen-.156*attend,chin,turn)
-	neighbor.expression(clock,0.,Vector2(-1.24*eyes+1.1*watch,-1.6*watch-.48*attend))
+	neighbor.expression(clock,0.,Vector2(-1.24*eyes+1.1*watch,-1.6*watch-.48*attend),INF,false)
+	# Recognition at the gate. The mouth stays set through the touch at
+	# the kerchief and softens only as she lowers her hand.
+	var concern := .27+.28*listen+.19*hesitate-.16*release-.24*attend
+	var corners := -.11-.08*touch+.05*release+.09*attend
+	Acting.stage(neighbor.fabric,clock,corners,concern,.24+.25*listen,1.31,.27*eyes+.13*watch)
 	# Rather than reaching for a fixed point on the chest, follow the
 	# kerchief knot under her chin throughout the nod. The finger pad is
 	# measured in the palm mesh's local coordinates.

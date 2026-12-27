@@ -126,7 +126,7 @@ func stride(t: float, voice: float, gait: float, down: float, smile: float) -> v
 	child._skin.set_shader_parameter("speech",voice)
 	child.dress86(t,GameState.flag("reduce_motion"))
 	preload("res://src/rendering/performance84.gd").react(child,child._skin,t,voice,.33*smile,.14)
-	child._skin.set_shader_parameter("smile",smile)
+	preload("res://src/rendering/mood89.gd").accent(child._skin,t,smile)
 	child._skin.set_shader_parameter("look",Vector2(.32,-2.3*down+.61))
 
 

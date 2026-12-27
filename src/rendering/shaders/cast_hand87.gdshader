@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, sss_mode_skin;
+#include "res://src/rendering/shaders/scatter89.gdshaderinc"
 uniform vec3 tint;
 uniform vec4 pressure88 = vec4(1.,1.,0.,0.);
 varying vec3 rest;
@@ -82,7 +83,11 @@ void fragment(){
 	AO=1.-.69*trapped;
 	AO_LIGHT_AFFECT=.38;
 	float edge_light=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
-	ALBEDO=c+edge_light*tint*vec3(.071,.032,.019);
+	ALBEDO=c+edge_light*tint*vec3(.039,.017,.010);
 	ROUGHNESS=.623-.274*nail+.044*grain+.07*crease-.058*pad88.r;
 	SPECULAR=spec;
+	vec3 transport89=hand_transport89(smoothstep(1.89,2.77,t),nail,max(pad88.r,trapped),footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 }

@@ -239,7 +239,8 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 	var fine: bool = batch.fine and not distant
 	var glove := form==Form.STOCK
 	var active := form in [Form.PAPER,Form.BREAD]
-	if not glove: skin.a=.665
+	# Reserve two neighbouring UNORM8 codes in the animated .665 ± .005 band.
+	if not glove: skin.a=169./255.
 	var n := 40 if fine else 18
 	var rows := [[-.066,.001,.001],[-.061,.014,.014],[-.055,.021,.019],[-.047,.026,.022],[-.035,.028,.021],
 		[-.026,.032,.019],[-.013,.036,.018],[.0,.039,.017],[.011,.039,.015],
@@ -363,6 +364,7 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 				colour.b*=1.-warm*.78
 			if nail:
 				colour=tone.lightened(.073 if j<15 else .156)
+				colour.a=170./255.
 			tint.append(imprint(colour,form,d,bulge*x*x,nail))
 			var uv := Vector2(a*.009,t*.022)
 			if form==Form.LOOSE:

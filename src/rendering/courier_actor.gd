@@ -84,6 +84,7 @@ void fragment(){
 }"""
 const FACE := """
 shader_type spatial;
+render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float jaw;
 uniform float blink;
@@ -103,7 +104,11 @@ void vertex(){
 	VERTEX.x*=1.-.072*(1.-smoothstep(-85.,-17.,q.y));
 	VERTEX.yz+=UV2*(.066+blink*.934);
 	VERTEX.y+=.004*front*(1.-smoothstep(8.,47.,x))*smoothstep(32.,49.,q.y)*(1.-smoothstep(50.,66.,q.y));
-	speaking_pose(VERTEX,NORMAL,UV,UV2,q,jaw,blink,glance);
+	if(COLOR.b<.16){
+		VERTEX=vec3(VERTEX.x,q.yz*.001)+dental_pose89(q.xy,COLOR.b,jaw,9.3);
+	}else{
+		speaking_pose(VERTEX,NORMAL,UV,UV2,q,jaw,blink,glance);
+	}
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -137,6 +142,10 @@ void fragment(){
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	vec3 transport89=face_transport89(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),complexion87.x,footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.006),c);

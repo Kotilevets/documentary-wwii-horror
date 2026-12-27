@@ -5,6 +5,7 @@ uniform vec4 cast_eyes = vec4(0.);
 uniform vec4 cast_lips = vec4(0.);
 #include "res://src/rendering/shaders/facial84.gdshaderinc"
 
+#include "res://src/rendering/shaders/oral89.gdshaderinc"
 #include "res://src/rendering/shaders/dermis87.gdshaderinc"
 
 // Shadow of the upper lip and underside of the nose, brow shelf, eyelid
@@ -87,6 +88,7 @@ vec3 filaments88(vec3 base,vec2 p,float zone,float width){
 }
 
 vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float voice, float blink) {
+	if(zone<.19) return oral_colour89(mm,zone,voice);
 	if (front < .001 || zone > .6) return base;
 	if (zone>.56) return mix(vec3(.021,.012,.008),base,.12);
 	float pixels87=length(fwidth(mm));
@@ -141,10 +143,13 @@ vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float 
 	float width=1.-smoothstep(14.,29.,x);
 	float parted=slit*width*smoothstep(.04,.31,voice)*(1.-mouth84.x);
 	tint=mix(tint,vec3(.068,.015,.012),parted);
-	tint=tissue84(tint,mm,zone,seam,voice*(1.-mouth84.x));
+	tint=tissue84(tint,mm);
+	tint=mix(vec3(.024,.0046,.0051),tint,smoothstep(.19,.234,zone));
 	if(zone>.186){
 		tint=nap88(tint,mm,seam,pixels87);
 		tint*=contact88(mm,seam,voice,blink,pixels87);
 	}
 	return mix(base,tint,blend*mix(.86,1.,brow));
 }
+
+#include "res://src/rendering/shaders/scatter89.gdshaderinc"

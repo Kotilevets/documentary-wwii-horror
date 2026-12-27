@@ -60,6 +60,7 @@ void fragment(){
 """
 const FACE := """
 shader_type spatial;
+render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float jaw;
 uniform float blink;
@@ -90,7 +91,11 @@ void vertex(){
 	float j=max(chin,below)*smoothstep(.014,.085,-rest.z);
 	VERTEX.y-=jaw*j*.0106;
 	VERTEX.z+=jaw*j*.0024;
-	speaking_pose(VERTEX,NORMAL,UV,UV2,rest*1000.,jaw,blink,glance);
+	if(COLOR.b<.16){
+		VERTEX=rest+dental_pose89(rest.xy*1000.,COLOR.b,jaw,8.3);
+	}else{
+		speaking_pose(VERTEX,NORMAL,UV,UV2,rest*1000.,jaw,blink,glance);
+	}
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -109,8 +114,6 @@ void fragment(){
 	tone*=1.-front*(lines*(.12+.21*smile)+stubble*(1.-lip));
 	tone*=mix(vec3(1.),vec3(.79,.565,.55),lip);
 	tone=mix(tone,vec3(.032,.014,.009),opening*smoothstep(.0,.14,jaw));
-	float teeth=1.-smoothstep(.0002,.00078,abs(gap-.00043));
-	tone=mix(tone,vec3(.49,.443,.36),opening*teeth*jaw*smile*.74);
 	ROUGHNESS=.67;
 	if(COLOR.b>.653){
 		vec2 q=UV*1000.-glance;
@@ -129,6 +132,10 @@ void fragment(){
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	vec3 transport89=face_transport89(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),complexion87.x,footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.004),tone);
@@ -456,7 +463,7 @@ func sample(t: float, speech: float, attention: float, gesture: float, smile: fl
 	_skin.set_shader_parameter(&"jaw",clampf(speech,0.,1.))
 	Portrait.Acting.react(self,_skin,t,speech,.33*smile,.13*attention,2.4,&"jaw")
 	Hair.move_locks(_head,t,still,1.1)
-	_skin.set_shader_parameter(&"smile",clampf(smile,0.,1.))
+	Portrait.Acting.Mood.accent(_skin,t,clampf(smile,0.,1.))
 	_skin.set_shader_parameter(&"blink",blink)
 	var sight := Vector2(1.4*face_boy,-1.1+.81*face_boy-.63*point)
 	_skin.set_shader_parameter(&"glance",sight+Motion.fixation(t,2.71)*.81)

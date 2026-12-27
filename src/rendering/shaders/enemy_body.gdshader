@@ -107,8 +107,12 @@ void vertex() {
 		VERTEX += up * extend * (1.0 - smoothstep(-0.145, 0.21, y));
 	}
 	if (fabric == 1.0) {
-		if (effort.w > 0.0) { expression_pose(VERTEX, NORMAL, UV, UV2); }
-		VERTEX+=smoothstep(.049,.091,-rest_position.z)*muscles84(rest_position.xy*1000.,joint.x,eyes.z,effort.x);
+		if (COLOR.b<.16) {
+			VERTEX+=dental_pose89(rest_position.xy*1000.,COLOR.b,joint.x,16.);
+		} else {
+			if (effort.w > 0.0) { expression_pose(VERTEX, NORMAL, UV, UV2); }
+			VERTEX+=smoothstep(.049,.091,-rest_position.z)*muscles84(rest_position.xy*1000.,joint.x,eyes.z,effort.x);
+		}
 		if (grooming.x > 0.0) { carve_person(VERTEX, NORMAL, rest_position); }
 	} else if (fabric == 3.0) {
 		// 125 mm ankle, 500 mm knee. Foot and thigh follow different
@@ -277,11 +281,12 @@ void fragment() {
 		// Eye UVs are in metres from the iris centre in rest space.
 		if (COLOR.b > 0.665) {
 			vec2 sight87=(VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
-			vec3 irisTone87=living_eye(base,UV*1000.,eyes.xy,eyes.z,sign(p.x),sight87);
+			vec3 irisTone87=living_eye(base,UV*1000.,eyes.xy,eyes.z,sign(p.x),sight87,COLOR.b);
 			// Preserve the monochrome grade, including the patrol's distance fade.
 			base=albedo*min(1.65,dot(irisTone87,vec3(.27,.61,.12))*1.68);
-			finish=.295;
-			SPECULAR=.134;
+			float cornea89=.0;
+			wet_response89(COLOR.b,finish,cornea89);
+			SPECULAR=.72*cornea89;
 		} else {
 			float beard = smoothstep(0.008, 0.056, -p.y) * smoothstep(0.018, 0.072, -p.z);
 			vec2 cheek = vec2(abs(p.x), p.y) * 1000.0;
@@ -335,14 +340,9 @@ void fragment() {
 				base *= 1.0 - 0.26*growth;
 				base = person_surface(base, p, detail, fleck, pores);
 			}
-			if (joint.x > 0.0 && lip > 0.0) {
-				float x = p.x * 1000.0;
-				float seam = cheek.y + 42.0 + 0.036*x + 0.003*x*x;
-				float opening = 1.0 - smoothstep(0.65, 1.35, abs(seam));
-				opening *= (1.0 - smoothstep(12.0, 26.0, cheek.x)) * front;
-				base = mix(base, 0.012 * albedo, opening * smoothstep(0.0,0.21,joint.x));
-				float teeth = 1.0-smoothstep(0.08,0.53,abs(seam-0.51));
-				base = mix(base,albedo*0.76,teeth*opening*smoothstep(0.28,0.92,joint.x));
+			if (COLOR.b<.19) {
+				vec3 oral=oral_colour89(p.xy*1000.,COLOR.b,joint.x);
+				base=albedo*dot(oral,vec3(.27,.61,.12))*2.35;
 			}
 			finish = 0.75 + beard * 0.09;
 			float oil87=.20;
@@ -471,6 +471,15 @@ void fragment() {
 		finish = 0.64 + sheen - 0.15 * patrol_wetness;
 		SPECULAR = 0.30;
 	}
+	float close89=footprint89(VERTEX);
+	vec3 transport89=vec3(0.,0.,.012);
+	if (fabric == 1.0) {
+		float exposed89=grooming.x>.0 ? 1.-smoothstep(-3.,.0,hairline(p*1000.)) : 1.;
+		transport89=face_transport89(p.xy*1000.,COLOR.b,smoothstep(.044,.086,-p.z),complexion87.x,close89*exposed89);
+	}
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(.38,.38,.38,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	ALBEDO = base;
 	ROUGHNESS = finish;
 }

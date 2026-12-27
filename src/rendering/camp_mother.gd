@@ -22,7 +22,8 @@ const QUILT86 := [Vector4(.667,.154,.137,-.033),Vector4(.618,.172,.16,.004),
 		Vector4(.471,.219,.222,.045),Vector4(.422,.191,.139,-.022)]
 const WEAVE := """
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, sss_mode_skin;
+#include "res://src/rendering/shaders/scatter89.gdshaderinc"
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
 #include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 p;
@@ -54,9 +55,21 @@ void fragment(){
 		c*=1.-.36*(1.-smoothstep(.1,.15,length(v)+.043*petals));
 	}else{ c*=1.+.29*rim; }
 	ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
+	// The roadside mother and child share this surface with their clothes.
+	float skin89=1.-step(.004,abs(COLOR.a-.12));
+	vec3 transport89=hand_transport89(.0,.0,.15,skin89*footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
+	if (skin89>.5) {
+		ALBEDO=COLOR.rgb*(1.+seed*.057);
+		ROUGHNESS=.69;
+		SPECULAR=.24;
+	}
 }"""
 const FACE_ADULT := """
 shader_type spatial;
+render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float blink;
 uniform float speech;
@@ -79,13 +92,18 @@ void vertex(){
 	VERTEX.z+=.006*front*exp(-pow(.038*abs(q.y+3.),2.))*(1.-smoothstep(7.,24.,x))-.002*cheek;
 	VERTEX.y*=.92+.081*smoothstep(23.,92.,q.y);
 	VERTEX.y+=.005*front*exp(-pow(.085*abs(q.y-43.),2.));
+	vec3 arch89=VERTEX;
 	VERTEX.yz+=vec2(1.1,1.)*UV2*blink;
 	VERTEX.y+=.002*smile*cheek+.007*smile*lip*smoothstep(3.,31.,x);
 	VERTEX.y-=.011*speech*jaw;
 	VERTEX.x*=1.+lip*(.05*smile-.07*speech);
 	VERTEX.z+=.0016*speech*jaw;
 	family_features(VERTEX,NORMAL,q,0.);
-	speaking_pose(VERTEX,NORMAL,UV,UV2,q,speech,blink,look);
+	if(COLOR.b<.16){
+		VERTEX=arch89+dental_pose89(q.xy,COLOR.b,speech,8.6);
+	}else{
+		speaking_pose(VERTEX,NORMAL,UV,UV2,q,speech,blink,look);
+	}
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -117,6 +135,10 @@ void fragment(){
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	vec3 transport89=face_transport89(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),complexion87.x,footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.005),c);
@@ -145,6 +167,7 @@ var _feet: Array[Node3D] = []
 var _wool := ShaderMaterial.new()
 var _jacket := ShaderMaterial.new()
 var _shawl := ShaderMaterial.new()
+var _serve_clock := 0.
 
 
 func build(quality: int) -> void:
@@ -592,6 +615,7 @@ func _drape(t: float, still: bool, departure := .0, roadside := false,
 
 
 func pose(t: float, line: int, voice: float, still: bool, holding := false, phase := 0.) -> void:
+	_serve_clock = t
 	var mother_talking := line in [1,3,5,6]
 	var reply := voice if mother_talking else 0.
 	# Each movement has its own lead and release. Syllables open the jaw
@@ -613,7 +637,7 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	_head.rotation = Vector3(-.067-.228*watch-.091*nod-.069*fear,.01+watch*.403+PI-.403*toward_boy,-.069+.022*breath+.077*toward_boy)
 	_skin.set_shader_parameter("blink",_blink(t+1.04,4.1))
 	_skin.set_shader_parameter("speech",reply)
-	_skin.set_shader_parameter("smile",.312+.17*watch+.11*toward_boy-.284*fear)
+	Portrait.Acting.Mood.accent(_skin,t,.312+.17*watch+.11*toward_boy-.284*fear)
 	Portrait.Acting.react(self,_skin,t,reply,.19*watch,.23+.49*fear,1.21)
 	Hair.move_locks(_head,t,still,.7)
 	var focus := Vector2(.12-1.17*watch-.85*look_spoon+1.97*eyes_to_boy,.57-1.2*watch-1.18*look_spoon-.92*fear)
@@ -626,7 +650,7 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	_little.scale = Vector3(.79,.785,.783)
 	_eyes.set_shader_parameter("blink",_blink(t+2.09,3.47))
 	_eyes.set_shader_parameter("speech",voice if line==7 else 0.)
-	_eyes.set_shader_parameter("smile",.61+.23*watch)
+	Portrait.Acting.Mood.accent(_eyes,t,.61+.23*watch)
 	Portrait.Acting.react(self,_eyes,t,voice if line==7 else .0,.24,.31*fear,.17)
 	Hair.move_locks(_little,t,still,.7)
 	_eyes.set_shader_parameter("look",Vector2(1.36*watch+1.28*toward_boy,.44-1.31*watch-.86*look_spoon))
@@ -648,8 +672,8 @@ func serve(holding: float, taste: float, who: String, voice: float, still: bool,
 	var reply := voice if not still and talking else 0.
 	_head.rotation = Vector3(.03-.37*attention-.16*float(sad)-reply*.033,.38*attention+PI,-.078-.048*attention)
 	_skin.set_shader_parameter("speech",reply)
-	_skin.set_shader_parameter("smile",.036 if sad else .34+.21*eating)
-	Portrait.Acting.react(self,_skin,holding,reply,.0 if sad else .17,.58 if sad else .15,1.21)
+	Portrait.Acting.Mood.accent(_skin,_serve_clock,.036 if sad else .34+.21*eating)
+	Portrait.Acting.react(self,_skin,_serve_clock,reply,.0 if sad else .17,.58 if sad else .15,1.21)
 	_skin.set_shader_parameter("look",Vector2(-1.26*attention,.12-2.34*attention-1.42*float(sad)))
 	var tilt := eating*(1.-.46*smoothstep(.39,.75,phase))
 	_little.position += Vector3(-.009,-.019,.035)*eating
@@ -659,8 +683,8 @@ func serve(holding: float, taste: float, who: String, voice: float, still: bool,
 	var sip := 0. if sharing else smoothstep(.62,.718,phase)*(1.-smoothstep(.756,.82,phase))
 	var speech := voice if who=="girl" and not still else 0.
 	_eyes.set_shader_parameter("speech",maxf(speech,sip*.81))
-	_eyes.set_shader_parameter("smile",.59-.46*eating)
-	Portrait.Acting.react(self,_eyes,holding,speech,.19-.12*eating,.12)
+	Portrait.Acting.Mood.accent(_eyes,_serve_clock,.59-.46*eating)
+	Portrait.Acting.react(self,_eyes,_serve_clock,speech,.19-.12*eating,.12)
 	_eyes.set_shader_parameter("look",Vector2(.36+1.27*tilt,.23-2.85*tilt))
 	if sharing and not still:
 		var ask := smoothstep(.31,.53,phase)*(1.-smoothstep(.78,1.,phase))
@@ -813,7 +837,7 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	_skin.set_shader_parameter("speech",line_m)
 	Portrait.Acting.react(self,_skin,t,line_m,.13*smile,.44,1.21)
 	Hair.move_locks(_head,t,still,.93)
-	_skin.set_shader_parameter("smile",.14+.145*smile)
+	Portrait.Acting.Mood.accent(_skin,t,.14+.145*smile)
 	_skin.set_shader_parameter("look",Vector2(.12-2.3*glance,.37-2.8*glance))
 	var trailing := sin(PI*u-.79)*moving
 	_little.position = Vector3(.185,1.042+.003*Motion.breath(t,2.74,.23),.254)
@@ -823,5 +847,5 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	_eyes.set_shader_parameter("speech",line_g)
 	Portrait.Acting.react(self,_eyes,t,line_g,.37*smile,.27,.12)
 	Hair.move_locks(_little,t,still,.93)
-	_eyes.set_shader_parameter("smile",.47+.31*smile)
+	Portrait.Acting.Mood.accent(_eyes,t,.47+.31*smile)
 	_eyes.set_shader_parameter("look",Vector2(.67-.36*smile,.28+.44*smile))

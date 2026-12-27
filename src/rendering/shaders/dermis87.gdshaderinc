@@ -16,9 +16,26 @@ float variation87(vec2 uv87){
 		mix(seed87(c87+vec2(.0,1.)),seed87(c87+1.),f87.x),f87.y)-.5;
 }
 
+// 0 = actual lower rim, 1 = upper rim. The two edges of the cornea
+// move with their lids even in portraits using a different head shape.
+float aperture89(float code89) {
+	return clamp((255.*code89-194.)/30.,0.,1.);
+}
+
+void wet_response89(float code89, inout float rough89, inout float shine89) {
+	float h89=aperture89(code89);
+	// A subpixel sliver becomes a broad, weak highlight, not a bright
+	// point. The same filter handles a blink and a distant onlooker.
+	float visible89=1.-smoothstep(.085,.45,fwidth(h89));
+	float crest89=1.-smoothstep(.0,.105,abs(h89-.047));
+	float overhang89=smoothstep(.57,.98,h89);
+	rough89=mix(.37,.191-.068*crest89+.086*overhang89,visible89);
+	shine89=mix(.082,(.271+.081*crest89)*(1.-.73*overhang89),visible89);
+}
+
 // Refraction at a convex cornea displaces the iris relative to the
 // reflected sky. The iris rotates with the gaze, the lid shadow does not.
-vec3 living_eye(vec3 base, vec2 uv, vec2 aim, float lid, float side87, vec2 sight87) {
+vec3 living_eye(vec3 base, vec2 uv, vec2 aim, float lid, float side87, vec2 sight87, float code89) {
 	float px87=clamp(.65*length(fwidth(uv)),.055,2.3);
 	float near87=1.-smoothstep(.42,1.51,px87);
 	vec2 look87=clamp(target88(aim,lid),vec2(-5.4,-3.45),vec2(5.4,3.45));
@@ -46,23 +63,40 @@ vec3 living_eye(vec3 base, vec2 uv, vec2 aim, float lid, float side87, vec2 sigh
 	// Capillary branching is subtle and is filtered away before it shimmers.
 	float vein87=abs(sin(uv.y*1.7+.61*sin(uv.x*.79+uv.y*.8)+.92*side87));
 	sclera87*=vec3(1.,.992,.98)-vec3(.012,.14,.123)*corner87*near87*(1.-smoothstep(.02,.32,vein87));
-	float edge87=uv.y+.012*uv.x*uv.x+2.7*lid;
-	float upper87=smoothstep(-.66,3.8,edge87);
-	float lower87=1.-smoothstep(.0,.33+px87,abs(uv.y+3.03-.014*uv.x*uv.x));
-	vec3 globe87=mix(sclera87,irisColor87,irisMask87)*(1.-.65*upper87)*(1.-.52*corner87);
-	globe87*=1.-.24*smoothstep(1.05,3.54,abs(edge87)+.008*uv.x*uv.x);
-	globe87+=vec3(.074,.060,.059)*lower87*(.31+.69*near87);
-	vec2 sky87=uv-(vec2(2.06,1.16)+look87*.39+vec2(4.29,3.91)*sight87);
-	float glint87=1.-smoothstep(.17,.79+.51*px87,length(sky87*vec2(.86,1.16)));
-	float glintB87=1.-smoothstep(.06,.48+.4*px87,length(sky87+vec2(1.43,.14)));
-	float film87=1.-smoothstep(.3,2.9,length(sky87*vec2(.83,1.34)));
-	globe87+=vec3(.96,.979,1.)*(glint87*.78+glintB87*.19+film87*.048)*(.28+.72*near87)*(1.-.72*upper87);
-	// The tear film loses sky reflection under the moving upper lid.
-	float roof88=4.8-.016*uv.x*uv.x-6.25*lid;
-	float edge88=max(0.,roof88-uv.y);
-	float shade88=1.-smoothstep(.0,1.66+px87,edge88);
-	globe87*=1.-.31*shade88*(.34+.66*near87);
-	return mix(globe87,vec3(.091,.039,.028),smoothstep(.63,.99,lid));
+	float h89=aperture89(code89);
+	float dd89=clamp(fwidth(h89),.002,.7);
+	float shut89=clamp(lid,0.,1.);
+	float wet89=(1.-smoothstep(.056,.39,dd89))*(1.-smoothstep(.47,.918,shut89));
+	float top89=smoothstep(.395-.17*shut89,.975,h89);
+	float lower89=1.-smoothstep(.0,.22,h89);
+	vec3 globe87=mix(sclera87,irisColor87,irisMask87);
+	globe87*=(1.-.69*top89)*(1.-.27*lower89)*(1.-.49*corner87);
+	// Thin fluid wedge along the LOWER lid. Its brightest reflection
+	// traces the eye rim while passing across the independent iris.
+	float medial89=uv.x*side87;
+	float duct89=1.-smoothstep(.35,2.92,abs(medial89+11.61));
+	float channel89=.044+.019*duct89+.056*shut89+.009*action84.y;
+	float depth89=h89-channel89;
+	float crest89=1.-smoothstep(.004,.036+.61*dd89,abs(depth89));
+	float water89=1.-smoothstep(.019,.104+.51*dd89,abs(depth89));
+	float travel89=uv.x-4.81*sight87.x-.12*look87.x;
+	float breaks89=.5+.5*cos(.91*travel89+.34*sin(1.68*travel89)+.62*side87);
+	float bead89=1.-smoothstep(.16,1.61+px87,abs(travel89-1.6));
+	float pool89=duct89*(1.-smoothstep(.0,.38,abs(h89-.185)));
+	float meniscus89=(crest89*(.041+.089*breaks89+.158*bead89)+.027*water89)*wet89;
+	meniscus89*=1.-.61*corner87;
+	globe87+=vec3(.82,.915,1.)*(meniscus89+.064*pool89*wet89);
+	// Two softened highlights on a common curved surface. No emission.
+	// The upper lid cuts them off progressively before full closure.
+	vec2 sky87=uv-(vec2(1.81,1.04)+look87*.31+vec2(4.58,3.83)*sight87);
+	sky87.y+=.036*sky87.x*sky87.x;
+	float glint87=1.-smoothstep(.154,.774+.41*px87,length(sky87*vec2(.84,1.24)));
+	float glintB87=1.-smoothstep(.054,.426+.37*px87,length(sky87+vec2(1.36,.091)));
+	float film87=1.-smoothstep(.35,4.76,length(sky87*vec2(.81,1.72)));
+	float lit89=(1.-.87*top89)*(1.-.83*lower89)*(1.-.8*corner87);
+	float sky89=(.685*glint87+.181*glintB87+.053*film87)*lit89;
+	globe87+=vec3(.93,.974,1.)*sky89*mix(.24,1.,wet89)*(.36+.64*near87);
+	return mix(globe87,vec3(.091,.039,.028),smoothstep(.63,.99,shut89));
 }
 
 // Displacement gradient and cavity term of a small patch of epidermis.
@@ -80,11 +114,16 @@ void surface87(vec2 mm87,float front87,float zone87,vec3 viewPoint87,vec3 view87
 		inout vec3 normal87,inout float rough87,inout float shine87) {
 	vec2 u87=dFdx(mm87),v87=dFdy(mm87);
 	if(zone87>.64){
-		rough87=.225;
-		shine87=.27;
+		wet_response89(zone87,rough87,shine87);
 		return;
 	}
-	if(zone87>.39 || zone87<.19) return;
+	if(zone87<.19){
+		bool enamel=zone87>.105 && zone87<.16;
+		rough87=enamel?.36:.49;
+		shine87=enamel?.19:.115;
+		return;
+	}
+	if(zone87>.39) return;
 	float span87=length(fwidth(mm87));
 	float visible87=front87*(1.-smoothstep(1.24,2.85,span87));
 	if(visible87<.003)return;
@@ -101,6 +140,13 @@ void surface87(vec2 mm87,float front87,float zone87,vec3 viewPoint87,vec3 view87
 	float fleck87=variation87(here87*.31);
 	rough87=mix(rough87,clamp(.591+.064*age87-.137*oil87+.092*fleck87+.058*pore87*grain87.z,.35,.76),visible87);
 	shine87=mix(shine87,.243+.068*oil87-.029*age87,visible87);
+	// Skin just outside the seam carries a softer reflection than the
+	// tear meniscus. Gate by the unique rim tag and orbital position.
+	float rim89=smoothstep(.270,.363,zone87)*(1.-smoothstep(14.,21.,abs(x87-42.)));
+	rim89*=1.-smoothstep(4.4,8.2,abs(y87-26.));
+	float wetSkin89=rim89*(1.-smoothstep(24.,28.,y87))*visible87;
+	rough87=mix(rough87,.287,wetSkin89);
+	shine87=mix(shine87,.293,wetSkin89);
 	if(pore87>.002){
 		vec2 gradient87=grain87.xy*.047+detail87.xy*.059*(1.-smoothstep(.14,.46,span87));
 		gradient87.x+=.056*mouth87*sin(7.5*mm87.x+.25*mm87.y+fleck87);

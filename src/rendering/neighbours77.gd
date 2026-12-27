@@ -12,7 +12,7 @@ const Tailor := preload("res://src/rendering/wardrobe82.gd")
 const Loom := preload("res://src/rendering/cloth83.gd")
 const FABRIC := """
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, sss_mode_skin;
 uniform float edge=1.;
 uniform float maturity=0.;
 uniform float whiskers=0.;
@@ -42,7 +42,7 @@ void fragment() {
 			vec3 tint=mix(iris,vec3(.96,.887,.835),smoothstep(5.,7.,r));
 			base=l*mix(tint,vec3(1.),smoothstep(.3,.59,l));
 			vec3 toView87=VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX));
-			base=living_eye(base,UV,gaze.xy,gaze.z,sign(COLOR.r-.5),local87(toView87));
+			base=living_eye(base,UV,gaze.xy,gaze.z,sign(COLOR.r-.5),local87(toView87),COLOR.g);
 			gloss=.34;
 			shine=.145;
 		}else if(COLOR.g>.39){
@@ -90,6 +90,10 @@ void fragment() {
 	}
 	float rim=1.-abs(dot(NORMAL,VIEW));
 	ALBEDO=base;
+	vec3 transport89=street_transport89(COLOR,UV,complexion87.x,footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	// Soft open-sky fill for the speaker at arm's length. The effect
 	// falls away before a distant patrol can be picked out in the dark.
 	float near_face=1.-smoothstep(2.4,6.1,-VERTEX.z);
@@ -205,6 +209,7 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 	var reset := _last_time<.0 or dt<.0 or dt>.46 or delta.length_squared()>.95
 	var facing := global_rotation.y
 	if reset:
+		Portrait.Portrait.Acting.Mood.reset(_actor.fabric)
 		_balance.reset(_shift,moving,_stride,facing)
 		_voice = .0
 		_gesture = .0
@@ -265,12 +270,10 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 	# Positive yaw faces -X. The irises move in head-space millimetres,
 	# correcting the residual angle before the slower neck catches up.
 	var residual := wanted-Vector2(.92*_gaze.x,chin)
-	_actor.expression(t,tense,(residual*Vector2(-9.2,9.2)).limit_length(2.94),clock)
+	_actor.expression(t,tense,(residual*Vector2(-9.2,9.2)).limit_length(2.94),clock,false)
 	var ease_in := 1.-smoothstep(.07,.55,tense)
 	var smile := _warmth*ease_in*(.38+.28*focus+.45*offer+.089*idle)
-	var mood := Portrait.Portrait.Acting.expression(t,smile,tense,focus*_ease,_shift)
-	mood.z += emphasis*.55
-	_actor.fabric.set_shader_parameter(&"action84",mood)
+	Portrait.Portrait.Acting.stage(_actor.fabric,t,smile,tense,focus*_ease,_shift,emphasis*.55)
 	_actor.fabric.set_shader_parameter("speech",_spoken_jaw if _spoken_jaw>=.0 else _voice)
 	_spoken_jaw = -1.
 	var load_at := Vector3(.0,.288+.006*breath+.047*tense,-.272)

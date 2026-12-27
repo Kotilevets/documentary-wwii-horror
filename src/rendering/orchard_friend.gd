@@ -9,6 +9,7 @@ const Costume := preload("res://src/rendering/costume83.gd")
 const Hand := preload("res://src/player/hand_rig.gd")
 const FACE := """
 shader_type spatial;
+render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float blink;
 uniform float jaw;
@@ -38,7 +39,11 @@ void vertex(){
 	VERTEX.y+=.0031*brow*(.55*smile+jaw+.27)-.0101*drop;
 	VERTEX.x+=(.0043*smile-.0023*jaw)*sign(p.x)*corner;
 	VERTEX.z+=.0023*drop-.0036*cheek*warmth+.002*smile*corner;
-	speaking_pose(VERTEX,NORMAL,UV,UV2,p,jaw,blink,glance);
+	if(COLOR.b<.16){
+		VERTEX=p*.001+dental_pose89(p.xy,COLOR.b,jaw,7.9);
+	}else{
+		speaking_pose(VERTEX,NORMAL,UV,UV2,p,jaw,blink,glance);
+	}
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -57,8 +62,6 @@ void fragment(){
 	c=mix(c,vec3(.234,.187,.144)*(.88+speckle*.82),.29*beard);
 	c*=mix(vec3(1.),vec3(.89,.524,.546),lip*bell(gap*.18));
 	c=mix(c,vec3(.037,.011,.007),lip*cut*(.36+.64*smoothstep(.0,.13,jaw)));
-	float tooth=1.-smoothstep(.14,.46,abs(gap-.61));
-	c=mix(c,vec3(.52,.46,.39),lip*tooth*jaw*.51);
 
 	// Soft folds in the forehead and fine radial lines at the outer canthus.
 	float temple=x-58.;
@@ -107,6 +110,10 @@ void fragment(){
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	vec3 transport89=face_transport89(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),complexion87.x,footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.004),c);
@@ -450,7 +457,7 @@ func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool, 
 	var fixation := Motion.fixation(t,.72)*(.96-.72*look)
 	_face.set_shader_parameter(&"glance",fixation+Vector2(-1.01,-3.06)*look)
 	_face.set_shader_parameter(&"blink",blink)
-	_face.set_shader_parameter(&"smile",smile)
+	Portrait.Acting.Mood.accent(_face,t,smile)
 	_face.set_shader_parameter(&"jaw",speech)
 	Portrait.Acting.react(self,_face,t,speech,.42*smile,.18*(1.-smile),.57)
 	if final_pose:

@@ -18,6 +18,7 @@ var _ocular_clock := .0
 var _tracking := Vector2.ZERO
 var _phase := .0
 const Acting := preload("res://src/rendering/performance84.gd")
+var _strain := Acting.Mood.Motion.new()
 
 
 func _init(head: MeshInstance3D, guard: Enemy, glance := 1.0) -> void:
@@ -29,6 +30,7 @@ func _init(head: MeshInstance3D, guard: Enemy, glance := 1.0) -> void:
 
 
 func _rest() -> void:
+	_strain.reset()
 	_ocular_clock = .0
 	_next = _rng.randf_range(0.65, 3.8)
 	_duration = 0.0
@@ -90,8 +92,10 @@ func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: f
 	const LOAD := [0.0, 0.43, 0.68, 1.0]
 	var strain := maxf(LOAD[guard.state], guard.suspicion)
 	strain = maxf(strain, guard.gait.brace.y * 0.71)
-	var brow := lerpf(effort.x, strain, 1.0 - exp(-delta * (9.5 if strain > effort.x else 3.8)))
-	var jaw := lerpf(effort.y, strain * strain, 1.0 - exp(-delta * (6.6 if strain > effort.y else 2.7)))
+	var response := _strain.sample(_ocular_clock,Vector4(strain,strain*strain,0.,0.),
+			Vector4(22.,14.,1.,1.),Vector4(9.,6.5,1.,1.))
+	var brow := clampf(response.x,.0,1.)
+	var jaw := clampf(response.y,.0,1.)
 	_apply(Vector4(iris.x, iris.y, blink, lift), Vector4(brow, jaw, inhale, 1.0))
 
 

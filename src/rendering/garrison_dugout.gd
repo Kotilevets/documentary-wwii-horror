@@ -284,7 +284,7 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 		Portrait.Acting.react(self,_face,t,speech,-.06,.56-.24*wait,2.81,&"jaw")
 		Hair.move_locks(_head,t)
 		_face.set_shader_parameter("blink",blink)
-		_face.set_shader_parameter("surprise",.364*wait+.14*check)
+		Portrait.Acting.Mood.accent(_face,t,.364*wait+.14*check,&"surprise")
 		var lead := _window(t,3.43,3.66,5.08,5.44)+_window(t,10.36,10.59,12.55,12.81)
 		var gaze := Vector2(.33-1.41*point-.93*lead,.047-.71*point+.2*breath)
 		_face.set_shader_parameter("glance",gaze+Motion.fixation(t,.62)*.64)

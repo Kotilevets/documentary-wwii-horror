@@ -16,6 +16,7 @@ var _writer87 := preload("res://src/rendering/cast_hand87.gd").new()
 var _reader87 := preload("res://src/rendering/cast_hand87.gd").new()
 const FACE := """
 shader_type spatial;
+render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float jaw;
 uniform float blink;
@@ -34,7 +35,11 @@ void vertex(){
 	float j=max(lower, 1.0-smoothstep(-0.098,-0.057,VERTEX.y))*smoothstep(0.012,0.10,-VERTEX.z);
 	VERTEX.y-=jaw*0.010*j;
 	VERTEX.z+=jaw*j*0.002;
-	speaking_pose(VERTEX,NORMAL,UV,UV2,rest*1000.,jaw,blink,glance);
+	if(COLOR.b<.16){
+		VERTEX=rest+dental_pose89(rest.xy*1000.,COLOR.b,jaw,7.8);
+	}else{
+		speaking_pose(VERTEX,NORMAL,UV,UV2,rest*1000.,jaw,blink,glance);
+	}
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -72,6 +77,10 @@ void fragment(){
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	vec3 transport89=face_transport89(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),complexion87.x,footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(tone,vec3(0.005));
@@ -410,7 +419,7 @@ func pose(t: float, speech: float, still: bool) -> void:
 	Portrait.Acting.react(self,_face,t,speech,-.06,.38+.32*question,2.81,&"jaw")
 	Hair.move_locks(_head,t,still)
 	_face.set_shader_parameter(&"blink",blink)
-	_face.set_shader_parameter(&"surprise",surprised+0.33*question)
+	Portrait.Acting.Mood.accent(_face,t,surprised+0.33*question,&"surprise")
 	# Eyes move to the sheet before the chin drops. The pupil follows
 	# the pencil round the same circle the player sees drawn on the map.
 	var scan := _window(t,2.32,2.53,12.38,12.59)+_window(t,21.61,21.81,26.31,26.48)

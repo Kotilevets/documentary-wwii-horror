@@ -8,6 +8,7 @@ const Motion := preload("res://src/rendering/motion83.gd")
 const Costume := preload("res://src/rendering/costume83.gd")
 const FACE := """
 shader_type spatial;
+render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float blink;
 uniform float speech;
@@ -34,6 +35,7 @@ void vertex(){
 	VERTEX.y-=.011*front*smoothstep(-32.,25.,y)*(1.-smoothstep(58.,87.,y));
 	float f=1.-smoothstep(4.,23.,abs(y-26.));
 	VERTEX.y+=.000635*(y-26.)*f*front;
+	vec3 arch89=VERTEX;
 	VERTEX.yz+=vec2(1.42,.90)*UV2*blink;
 	VERTEX.y+=.0034*smile*cheek+.0027*front*smile*exp(-pow(.058*abs(y-44.),2.));
 	VERTEX.y-=.0097*speech*jaw;
@@ -41,7 +43,11 @@ void vertex(){
 	VERTEX.x*=1.+lip*(.061*smile-.06*speech);
 	VERTEX.z+=.0018*speech*jaw;
 	family_features(VERTEX,NORMAL,rest,1.);
-	speaking_pose(VERTEX,NORMAL,UV,UV2,rest,speech,blink,look);
+	if(COLOR.b<.16){
+		VERTEX=arch89+dental_pose89(rest.xy,COLOR.b,speech,7.55);
+	}else{
+		speaking_pose(VERTEX,NORMAL,UV,UV2,rest,speech,blink,look);
+	}
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -56,8 +62,6 @@ void fragment(){
 	c*=mix(vec3(1.),vec3(.83,.51,.56),mouth*(1.-smoothstep(1.5,5.,abs(seam))));
 	float open=mouth*(1.-smoothstep(.63,1.60,abs(seam)));
 	c=mix(c,vec3(.064,.018,.008),open*(.46+.54*smoothstep(.0,.19,speech)));
-	float teeth=1.-smoothstep(.19,.84,abs(seam-.52));
-	c=mix(c,vec3(.74,.64,.49),open*teeth*speech*smile);
 	ROUGHNESS=.68;
 	if(COLOR.b>.65){
 		vec2 eye=vec2(1.,1.46)*UV*1000.-look;
@@ -77,6 +81,10 @@ void fragment(){
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	vec3 transport89=face_transport89(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),complexion87.x,footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.005),c);
@@ -428,7 +436,7 @@ func sample(t: float, speech: float, still: bool) -> void:
 	_skin.set_shader_parameter("speech",clampf(speech,0.,1.))
 	Portrait.Acting.react(self,_skin,t,speech,.39*smile,.05,.79)
 	Hair.move_locks(_head,t,still,.84)
-	_skin.set_shader_parameter("smile",smile)
+	Portrait.Acting.Mood.accent(_skin,t,smile)
 	var look := Vector2(.81-.52*peek,-2.08+1.83*smile-.92*reach-.61*shift)
 	_skin.set_shader_parameter("look",look+Motion.fixation(t,.92)*.66)
 	_pose_arm(0,reach)

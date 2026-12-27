@@ -63,7 +63,7 @@ func serve(holding: float, taste: float, who: String, voice: float, still: bool,
 	if solemn:
 		boy._head.rotate_x(.21)
 		boy._skin.set_shader_parameter("look",Vector2(.19,-1.52))
-		boy._skin.set_shader_parameter("smile",.036)
+		Mother.Portrait.Acting.Mood.accent(boy._skin,mother._serve_clock,.036)
 
 
 class Whistler extends "res://src/rendering/courier_boy.gd":
@@ -101,7 +101,7 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 		Portrait.Acting.react(self,_skin,t,voice,.46-.31*lift,.08,.51)
 		Hair.move_locks(_head,t,false,.77)
 		dress86(t,still or GameState.flag("reduce_motion"))
-		_skin.set_shader_parameter("smile",.79-.67*lift)
+		Portrait.Acting.Mood.accent(_skin,t,.79-.67*lift)
 		var look := Vector2(.26-2.38*glimpse,1.-2.6*lift+.53*glimpse)
 		_skin.set_shader_parameter("look",look+Motion.fixation(t,2.36)*.63)
 		# The vent at the very end of the tapered tail must meet the lips.

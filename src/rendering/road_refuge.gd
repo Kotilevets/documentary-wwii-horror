@@ -238,7 +238,8 @@ func _light() -> void:
 # Reuse the game's animated portraits and textile construction. The pair
 # sit on the same trunk. Both lean from the waist, leaving their feet still.
 class Travellers extends "res://src/rendering/camp_mother.gd":
-	const SKIN := Color(.434,.288,.175,.32)
+	# Keep hands and neck separate from the .32 headscarf binding in WEAVE.
+	const SKIN := Color(.434,.288,.175,.12)
 	const DRESS := Color(.362,.298,.188,.62)
 	const WORK := Color(.23,.193,.162,.26)
 	const PLAIN := Color(.415,.374,.296,.26)
@@ -495,6 +496,7 @@ void vertex(){
 		part.transform = Transform3D(rot,pivot-rot*pivot)
 
 	func listen(t: float,alarm: float,exchange: float) -> void:
+		alarm = Portrait.Acting.Mood.alarm(_skin,t,alarm)
 		var strength := 0. if GameState.flag("reduce_motion") else 1.
 		var lean := strength*sin(t*1.83)*(1.-alarm)
 		var breath := strength*Motion.breath(t,2.39,.71)
@@ -509,7 +511,7 @@ void vertex(){
 		_head.position = Vector3(-.124+.021*alarm+.009*answer,.655+.003*breath-.018*alarm,.05)
 		_head.rotation = Vector3(.062-.23*turn-.12*alarm-.099*nod,PI+.049+.41*turn+.21*answer,-.108+.031*lean-.1*alarm)
 		_skin.set_shader_parameter("blink",maxf(_blink(t+.94,4.84),.71*alarm))
-		_skin.set_shader_parameter("smile",-.13+.091*answer)
+		Portrait.Acting.Mood.accent(_skin,t,-.13+.091*answer)
 		var hear := (smoothstep(.49,.65,exchange)-smoothstep(.83,1.92,exchange))*strength
 		var glance := Vector2(1.13-2.67*turn-.94*hear,.45-2.66*turn-.61*hear)
 		_skin.set_shader_parameter("look",glance+Motion.fixation(t,.64)*.58*strength)
@@ -525,7 +527,7 @@ void vertex(){
 		for i in 2:
 			_bows[i].position = spring.tip[i]
 		_eyes.set_shader_parameter("blink",maxf(_blink(t+.17,3.98),alarm))
-		_eyes.set_shader_parameter("smile",-.15+.037*answer)
+		Portrait.Acting.Mood.accent(_eyes,t,-.15+.037*answer)
 		_eyes.set_shader_parameter("look",Vector2(1.24*lean+1.89*child,-.53-.87*turn+2.47*child))
 		# Pivot about the sewn seams. The forearm lifts just clear of
 		# the smaller hands, then rests on them again.

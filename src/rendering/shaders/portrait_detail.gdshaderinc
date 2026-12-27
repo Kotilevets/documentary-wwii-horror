@@ -58,7 +58,7 @@ vec3 portrait_tone(vec3 colour, vec3 p, vec2 uv, float zone, float line,
 	float front = smoothstep(49.,91.,-p.z);
 	if (zone > .65) {
 		reflection=vec3(0.);
-		return living_eye(colour,uv,aim,lid,sign(p.x),sight87);
+		return living_eye(colour,uv,aim,lid,sign(p.x),sight87,zone);
 	}
 	if (front <= .0) return colour;
 	if (zone > .39) return living_skin(colour,p.xy,front,zone,line,voice,lid);
@@ -74,9 +74,5 @@ vec3 portrait_tone(vec3 colour, vec3 p, vec2 uv, float zone, float line,
 	float sheen = (1.-smoothstep(.24,1.54,abs(line+2.53)))*(1.-smoothstep(8.,22.,x));
 	colour *= mix(vec3(1.),vec3(1.06,.86,.87),lip);
 	colour += .032*lip*sheen;
-	float gap = lip*(1.-smoothstep(.56,1.32,abs(line)));
-	float tooth = (1.-smoothstep(.08,.53,abs(line-.45)))*(1.-smoothstep(10.,21.,x));
-	float open = smoothstep(.33,.91,voice);
-	colour=mix(colour,vec3(.49,.385,.295),gap*tooth*open*.47);
 	return living_skin(colour,p.xy,front,zone,line,voice,lid);
 }

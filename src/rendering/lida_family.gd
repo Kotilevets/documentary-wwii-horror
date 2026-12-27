@@ -149,6 +149,7 @@ void fragment(){
 """
 	const FAMILY_FACE := """
 shader_type spatial;
+render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
 uniform float blink;
 uniform float speech;
@@ -178,6 +179,7 @@ void vertex(){
 	VERTEX.y*=mix(.773,.936,adult)+mix(.33,.062,adult)*smoothstep(35.,109.,y);
 	VERTEX.y-=.0105*(1.-adult)*front*smoothstep(-32.,25.,y)*(1.-smoothstep(58.,88.,y));
 	VERTEX.y+=mix(.000612,.000192,adult)*(y-26.)*eyelid*front;
+	vec3 arch89=VERTEX;
 	VERTEX.yz+=vec2(mix(1.4,1.126,adult),.94)*UV2*clamp(blink+.119*warm,.0,1.);
 	VERTEX.y+=.0031*cheek*warm+.0038*brow*(.41+.36*smile+speech);
 	VERTEX.y-=.0103*speech*jaw;
@@ -185,7 +187,11 @@ void vertex(){
 	VERTEX.y+=(.0025+.0098*smile)*lips*smoothstep(3.,34.,x);
 	VERTEX.x*=1.+lips*(.125*smile-.075*speech);
 	family_features(VERTEX,NORMAL,p,1.-adult);
-	speaking_pose(VERTEX,NORMAL,UV,UV2,p,speech,blink,glance);
+	if(COLOR.b<.16){
+		VERTEX=arch89+dental_pose89(p.xy,COLOR.b,speech,8.1);
+	}else{
+		speaking_pose(VERTEX,NORMAL,UV,UV2,p,speech,blink,glance);
+	}
 }
 float spots(vec2 cell){
 	vec2 id=floor(cell);
@@ -225,8 +231,6 @@ void fragment(){
 	skin*=mix(vec3(1.),vec3(.868,.492,.503),mouth*soft(.191*gap));
 	float opening=mouth*(1.-smoothstep(.63,1.6,abs(gap)));
 	skin=mix(skin,vec3(.047,.012,.008),opening*(.411+.57*smoothstep(.0,.158,speech)));
-	float tooth=1.-smoothstep(.19,.674,abs(gap-.58));
-	skin=mix(skin,vec3(.718,.62,.48),opening*tooth*speech*smile*.76);
 	ROUGHNESS=.69;
 	SPECULAR=.277;
 	if(COLOR.b>.65){
@@ -251,6 +255,10 @@ void fragment(){
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	vec3 transport89=face_transport89(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),complexion87.x,footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.004),skin);
@@ -533,7 +541,7 @@ void fragment(){
 		_skin.set_shader_parameter(&"speech",clampf(speech,0.,1.))
 		Portrait.Acting.react(self,_skin,t,speech,.37*level,.12*exchange,1.24 if _adult else .47)
 		Hair.move_locks(_head,t)
-		_skin.set_shader_parameter(&"smile",clampf((.175 if _adult else .105)+.71*level+.134*exchange+.025*shift,.0,1.))
+		Portrait.Acting.Mood.accent(_skin,t,clampf((.175 if _adult else .105)+.71*level+.134*exchange+.025*shift,.0,1.))
 
 	func _limb(part: Node3D, a: Vector3, b: Vector3, span: float) -> void:
 		var axes := Basis(Quaternion(Vector3.DOWN,a.direction_to(b)))*Basis(Vector3.LEFT,Vector3.DOWN,Vector3.BACK)

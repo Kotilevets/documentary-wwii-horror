@@ -173,6 +173,6 @@ func sample(t: float, sitting: float, speech: float, attention: float, nod: floa
 	Portrait.Acting.react(self,_face,t,talk,.06,.24+.25*look,.39,&"jaw")
 	Hair.move_locks(_head,t,still)
 	_face.set_shader_parameter(&"blink",maxf(blink,.54*bow))
-	_face.set_shader_parameter(&"surprise",.27*look+.31*talk-.15*bow)
+	Portrait.Acting.Mood.accent(_face,t,.27*look+.31*talk-.15*bow,&"surprise")
 	var focus := Motion.fixation(t,.62)+Vector2(.38*cos(t*.62),-2.42*(1.-look)+.6*bow)
 	_face.set_shader_parameter(&"glance",focus)

@@ -43,24 +43,29 @@ void vertex(){
 		float jaw=max(lip,1.-smoothstep(-91.,-61.,UV.y));
 		float brow=smoothstep(32.,43.,rest87.y)*(1.-smoothstep(49.,64.,rest87.y));
 		float voice=clamp(speech,0.,1.)*(1.-.39*articulation.y)*(1.-mouth84.x);
-		float alarm=clamp(gaze.w,0.,1.);
-		float inner=1.-smoothstep(18.,54.,x);
-		float rise=brow*inner*(.0038*alarm+.0018*voice+.00057*gaze.y-.00093*gaze.z);
-		float follow=clamp(-target88(gaze.xy,gaze.z).y*.051,-.071,.22)*(1.-gaze.z);
-		float closed=clamp(gaze.z+follow,0.,1.);
-		float mouth=(1.-smoothstep(6.,21.,abs(line)))*(1.-smoothstep(20.,39.,x));
-		float roundness=2.2*voice*(1.-voice)+articulation.x*.84;
-		float cheek=smoothstep(19.,48.,x)*(1.-smoothstep(48.,71.,x))*(1.-smoothstep(2.,33.,abs(rest87.y+8.)));
-		float lift=.0019*mouth*smoothstep(-.4,2.,line)*voice-.0018*alarm*mouth*(1.-inner);
-		float pull=-.000106*mouth*UV.x*roundness-.0015*alarm*sign(UV.x)*inner*brow;
-		pull+=.000067*mouth*UV.x*articulation.y;
-		lift+=.0018*mouth*articulation.y*(1.-smoothstep(-2.,.0,line));
-		float push=.0021*jaw*voice-.0029*roundness*mouth-.0013*cheek*voice;
-		VERTEX+=head_up*(closure*closed+exposed*(rise+lift-.0116*voice*jaw+cheek*.0016*voice));
-		VERTEX+=exposed*head_right*pull+cross(head_right,head_up)*(exposed*push+UV2.y*closed);
-		vec3 delta84=muscles84(rest87,voice,closed,alarm)*exposed;
-		VERTEX+=head_right*delta84.x+head_up*delta84.y+cross(head_right,head_up)*delta84.z;
-		if(globe87) UV.y+=(COLOR.b-.50196)*16.*closed;
+		if(COLOR.g<.16){
+			vec3 delta89=dental_pose89(rest87,COLOR.g,speech,8.35);
+			VERTEX+=head_up*delta89.y+cross(head_right,head_up)*delta89.z;
+		}else{
+			float alarm=clamp(gaze.w,0.,1.);
+			float inner=1.-smoothstep(18.,54.,x);
+			float rise=brow*inner*(.0038*alarm+.0018*voice+.00057*gaze.y-.00093*gaze.z);
+			float follow=clamp(-target88(gaze.xy,gaze.z).y*.051,-.071,.22)*(1.-gaze.z);
+			float closed=clamp(gaze.z+follow,0.,1.);
+			float mouth=(1.-smoothstep(6.,21.,abs(line)))*(1.-smoothstep(20.,39.,x));
+			float roundness=2.2*voice*(1.-voice)+articulation.x*.84;
+			float cheek=smoothstep(19.,48.,x)*(1.-smoothstep(48.,71.,x))*(1.-smoothstep(2.,33.,abs(rest87.y+8.)));
+			float lift=.0019*mouth*smoothstep(-.4,2.,line)*voice-.0018*alarm*mouth*(1.-inner);
+			float pull=-.000106*mouth*UV.x*roundness-.0015*alarm*sign(UV.x)*inner*brow;
+			pull+=.000067*mouth*UV.x*articulation.y;
+			lift+=.0018*mouth*articulation.y*(1.-smoothstep(-2.,.0,line));
+			float push=.0021*jaw*voice-.0029*roundness*mouth-.0013*cheek*voice;
+			VERTEX+=head_up*(closure*closed+exposed*(rise+lift-.0116*voice*jaw+cheek*.0016*voice));
+			VERTEX+=exposed*head_right*pull+cross(head_right,head_up)*(exposed*push+UV2.y*closed);
+			vec3 delta84=muscles84(rest87,voice,closed,alarm)*exposed;
+			VERTEX+=head_right*delta84.x+head_up*delta84.y+cross(head_right,head_up)*delta84.z;
+			if(globe87) UV.y+=(COLOR.b-.50196)*16.*closed;
+		}
 	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.y)>8.) {
 		// Palm-local opening. A firm contact returns to the solved shape.
 		float pad87=abs(UV.y)-9.;
@@ -126,7 +131,7 @@ vec2 local87(vec3 to_view87) {
 }
 float silver_portrait(vec4 paint, vec2 uv, vec3 to_view87) {
 	if(paint.g>.64) {
-		vec3 eye87=living_eye(paint.rgb,uv,gaze.xy,gaze.z,sign(paint.r-.5),local87(to_view87));
+		vec3 eye87=living_eye(paint.rgb,uv,gaze.xy,gaze.z,sign(paint.r-.5),local87(to_view87),paint.g);
 		return dot(eye87,vec3(.27,.61,.12));
 	}
 	float value=portrait(paint,uv);
@@ -169,7 +174,10 @@ static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl
 		var shape := p
 		var jaw := 1.-smoothstep(-.094,-.022,p.y)
 		var lid := 1.-smoothstep(.005,.022,absf(p.y-.026))
-		var cheek := front*smoothstep(.018,.048,absf(p.x))*(1.-smoothstep(.004,.037,absf(p.y+.006)))
+		# Use the common closed height for the cheek under the lids.
+		# Otherwise the same meridian receives unequal X/Z offsets.
+		var cheek_y := p.y+travel[i].x
+		var cheek := front*smoothstep(.018,.048,absf(p.x))*(1.-smoothstep(.004,.037,absf(cheek_y+.006)))
 		shape.x *= .91-(.092 if child or shawl else .012)*jaw+.068*cheek
 		shape.y = p.y*(.875 if child else .949)-.012
 		shape.y += (.35 if child else .134)*lid*(p.y-.026)*front

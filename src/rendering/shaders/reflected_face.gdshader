@@ -8,10 +8,11 @@ varying vec3 at;
 
 void vertex() {
 	at = VERTEX;
-	if (wool <= 0.) VERTEX+=smoothstep(.049,.091,-at.z)*muscles84(at.xy*1000.,0.,0.,fear);
+	if (wool <= 0. && COLOR.b>=.16) VERTEX+=smoothstep(.049,.091,-at.z)*muscles84(at.xy*1000.,0.,0.,fear);
 }
 
 void fragment() {
+	float close89=footprint89(VERTEX);
 	vec3 n = normalize(NORMAL);
 	float key = max(dot(n, normalize(vec3(-0.77, 0.42, 0.34))), 0.0);
 	float rim = max(dot(n, normalize(vec3(0.9, 0.4, -0.5))), 0.0);
@@ -28,10 +29,14 @@ void fragment() {
 		shade = wool * (0.50 + 0.64 * key + 0.45 * rim) + 0.06 * rim;
 	} else if (eye >= .5) {
 		vec2 sight87=(VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
-		vec3 ball87=living_eye(vec3(shade),UV*1000.,vec2(0.),0.,sign(at.x),sight87);
+		vec3 ball87=living_eye(vec3(shade),UV*1000.,vec2(0.),0.,sign(at.x),sight87,COLOR.b);
 		shade=mix(shade,sqrt(max(dot(ball87,vec3(.27,.61,.12)),0.))*(1.-.94*fear),.82*eye);
 	} else {
 		float front=smoothstep(.048,.09,-at.z);
+		// This reflection has a painted light, independent of Forward+.
+		float amount89=face_transport89(at.xy*1000.,COLOR.b,front,complexion87.x,close89).x;
+		float diffuse89=max(0.,(dot(n,normalize(vec3(-.77,.42,.34)))+.32)/1.32);
+		shade+=amount89*.76*(diffuse89-key)*(1.-.85*hollow);
 		vec3 skin=living_skin(vec3(.3),at.xy*1000.,front,COLOR.b,at.y*1000.+42.,0.,0.);
 		shade*=mix(1.,clamp(dot(skin,vec3(.27,.61,.12))*3.4,.37,1.37),.68*front);
 	}

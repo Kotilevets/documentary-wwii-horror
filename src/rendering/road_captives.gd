@@ -23,6 +23,10 @@ void fragment() {
 	}
 	ALBEDO=vec3(m);
 	ROUGHNESS=.96;
+	vec3 transport89=street_transport89(COLOR,UV,complexion87.x,footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(.38,.38,.38,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	if(COLOR.a<.65){
 		float gloss87=.96,shine87=.17;
 		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss87,shine87);
@@ -132,7 +136,7 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 	var glance := smoothstep(1.98,2.46,age)
 	var watch := smoothstep(.18,.76,age)
 	var lower := smoothstep(3.22,4.43,age)
-	mother.expression(t,alarm,Vector2(-2.12*glance,-1.74*watch+.69*glance))
+	mother.expression(t,alarm,Vector2(-2.12*glance,-1.74*watch+.69*glance),INF,false)
 	young.expression(t,alarm,Vector2(1.93*watch-1.74*lower,-1.03*watch+1.96*up-2.56*lower))
 	for i in range(2,_people.size()):
 		var p := _people[i]

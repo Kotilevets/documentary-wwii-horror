@@ -3,6 +3,8 @@
 // Face: smile, concern, eyebrow raise, left/right balance.
 uniform vec4 mouth84 = vec4(0.);
 uniform vec4 action84 = vec4(0.);
+// Cheek lag relative to the lip corners, lower eyelid tension.
+uniform vec2 response89 = vec2(0.);
 
 uniform vec3 complexion87 = vec3(.38,0.,.35);
 #include "res://src/rendering/shaders/tissue88.gdshaderinc"
@@ -26,7 +28,7 @@ vec3 muscles84(vec2 p84, float open84, float shut84, float alert84) {
 	float cheek84=(1.-smoothstep(6.,33.,abs(y84+5.)))*smoothstep(12.,42.,x84)*(1.-smoothstep(48.,78.,x84));
 	float wing84=(1.-smoothstep(2.,11.,abs(y84+13.)))*(1.-smoothstep(3.,11.,abs(x84-14.)));
 	float masseter84=smoothstep(37.,62.,x84)*(1.-smoothstep(4.,38.,abs(y84+43.)));
-	float up84=1.68*pull84+.71*open84+.34*bias84;
+	float up84=1.68*(pull84+response89.x)+.71*open84+.34*bias84;
 	vec3 d84=vec3(0.);
 	// The inner and outer brow move in opposition under stress.
 	d84.y=brow84*(4.8*raise84+3.45*inner84*worry84-2.25*worry84*brow_end84-.91*shut84);
@@ -37,7 +39,7 @@ vec3 muscles84(vec2 p84, float open84, float shut84, float alert84) {
 	d84.x+=side84*(wing84*(.93*open84+.66*worry84)+masseter84*(1.72*worry84+1.23*mouth84.x));
 	d84.z-=wing84*(.69*open84+.32*worry84);
 	// The lower lid follows the cheek without reopening a closed blink.
-	d84.y+=orbit84*smoothstep(8.,20.,y84)*(1.-smoothstep(21.,27.,y84))*up84*.43*(1.-shut84);
+	d84.y+=orbit84*smoothstep(8.,20.,y84)*(1.-smoothstep(21.,27.,y84))*(up84*.43+response89.y*1.04)*(1.-shut84);
 	float gap84=y84+42.+.034*p84.x+.0026*x84*x84;
 	float band84=1.-smoothstep(5.,19.,abs(gap84));
 	float lips84=(1.-smoothstep(17.,36.,x84))*band84;
@@ -66,7 +68,7 @@ vec3 muscles84(vec2 p84, float open84, float shut84, float alert84) {
 	return d84*.001+cushion88(p84,open84,shut84,worry84);
 }
 
-vec3 tissue84(vec3 rgb84, vec2 p84, float z84, float seam84, float open84) {
+vec3 tissue84(vec3 rgb84, vec2 p84) {
 	float x84=abs(p84.x);
 	float y84=p84.y;
 	float near84=1.-smoothstep(.41,2.1,length(fwidth(p84)));
@@ -77,19 +79,5 @@ vec3 tissue84(vec3 rgb84, vec2 p84, float z84, float seam84, float open84) {
 	float knit84=(1.-smoothstep(.55,2.1,abs(x84-6.-.13*(y84-40.))))*(1.-smoothstep(3.,15.,abs(y84-44.)));
 	float fold84=(1.-smoothstep(.7,3.8,abs(x84-15.+y84*.495)))*(1.-smoothstep(5.,25.,abs(y84+33.)));
 	rgb84*=1.-near84*(.235*concern84*knit84+.21*brow84*abs(action84.z)+.23*fold84*max(.0,action84.x));
-	if(z84>=.244) return rgb84;
-	// Inset lip loops form a curved aperture. The upper teeth stay high,
-	// with a softer shadow on either side. The tongue moves independently.
-	float amount84=smoothstep(.03,.24,open84)*(1.-smoothstep(.07,.24,z84))*(1.-smoothstep(14.,29.,x84));
-	float arch84=seam84-.0012*x84*x84;
-	float dental84=smoothstep(.02,.31,arch84+.16*mouth84.z)*(1.-smoothstep(.59,.87,arch84));
-	float teeth86=max(.0,-mouth84.y)*mouth84.w*(1.-smoothstep(.19,.42,open84));
-	float bite84=mix(.28,.92,max(max(mouth84.z,teeth86),smoothstep(.22,.74,open84)));
-	float notch84=abs(fract(p84.x/7.9+.015)-.5);
-	float shine84=.95-.28*smoothstep(.38,.5,notch84)*near84;
-	vec3 gum84=vec3(.035,.007,.006);
-	float tip84=(1.-smoothstep(.04,.44,abs(arch84+.47-.38*mouth84.w)))*(1.-smoothstep(9.,19.,x84));
-	gum84=mix(gum84,vec3(.27,.061,.045),tip84*(.17+.77*mouth84.w));
-	gum84=mix(gum84,vec3(.57,.489,.38)*shine84,dental84*bite84*(1.-smoothstep(12.,24.,x84)));
-	return mix(rgb84,gum84,amount84);
+	return rgb84;
 }

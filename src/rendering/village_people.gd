@@ -22,6 +22,10 @@ void fragment() {
 	ALBEDO = vec3(tint);
 	EMISSION = vec3(tint*(.031+.15*grazing*grazing*grazing));
 	ROUGHNESS = .91;
+	vec3 transport89=street_transport89(COLOR,UV,complexion87.x,footprint89(VERTEX));
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(.38,.38,.38,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	if(COLOR.a<.65){
 		float gloss87=.91,shine87=.17;
 		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss87,shine87);
@@ -252,7 +256,7 @@ class Walker extends Skeleton3D:
 
 	# Use the scene clock, so pausing, a checkpoint restore or an editor
 	# pose remains reproducible. Brief shifts of focus precede a full blink.
-	func expression(time: float, alarm := 0., focus := Vector2.ZERO, wind_clock := INF) -> void:
+	func expression(time: float, alarm := 0., focus := Vector2.ZERO, wind_clock := INF, default_mood := true) -> void:
 		var head := get_bone_pose(1)
 		var shoulder := Vector3.ZERO
 		var axis := Vector3.RIGHT
@@ -274,11 +278,13 @@ class Walker extends Skeleton3D:
 		var blink := smoothstep(.0,.055,t)*(1.-smoothstep(.082,.195,t))
 		var turn := smoothstep(.38,.466,t)*(1.-smoothstep(1.04,1.132,t))
 		var free := 1.-smoothstep(.46,2.1,focus.length())
-		var look := focus + Vector2(1.04*turn*sin(phase+1.)*free,.37*turn*free-.57*alarm)
+		var tension := Head.Portrait.Acting.Mood.alarm(fabric,time,alarm)
+		var look := focus + Vector2(1.04*turn*sin(phase+1.)*free,.37*turn*free-.57*tension)
 		look += Locomotion.fixation(time,phase)*(.31+.69*free)
 		look = look.limit_length(3.43)
-		fabric.set_shader_parameter("gaze",Vector4(look.x,look.y,blink,alarm))
-		Head.Portrait.Acting.stage(fabric,time,.0,alarm,.39,phase)
+		fabric.set_shader_parameter("gaze",Vector4(look.x,look.y,blink,tension))
+		if default_mood:
+			Head.Portrait.Acting.stage(fabric,time,.0,alarm,.39,phase)
 
 	func _joint(id: int,at: Vector3,axes: Basis) -> void:
 		if id==1:

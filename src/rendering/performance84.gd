@@ -3,6 +3,7 @@ extends RefCounted
 ## deliberate so skipping and scrubbing don't leave a mouth half open.
 const TRACKS := "res://assets/data/performance84.json"
 const FPS := 100.
+const Mood := preload("res://src/rendering/mood89.gd")
 # Upper/lower lip seal, rounding (-spread), tooth/lower lip, tongue lift.
 # Order matches syllables86.py. The two closed positions are
 # distinguished acoustically (voiced m versus p/b) and in cheek tension.
@@ -119,7 +120,9 @@ static func expression(time: float, warmth: float, worry: float, focus: float, p
 	# Two short impulses in the brow; the corners release more slowly.
 	# All follow the scene clock. No wall-clock drift in a freeze frame.
 	var t := time+phase
-	var beat := fposmod(t,5.61)
+	# Individual pauses vary across repeated phrases instead of landing on
+	# a metronome. Both pulse boundaries have zero slope.
+	var beat := fposmod(t+.117*sin(.93*t+phase)+.061*sin(1.47*t),5.61)
 	var query := smoothstep(.0,.18,beat)*(1.-smoothstep(.28,.92,beat))
 	var release := smoothstep(1.3,1.56,beat)*(1.-smoothstep(1.81,2.56,beat))
 	var active := clampf(.16+.84*focus,.0,1.)
@@ -128,9 +131,13 @@ static func expression(time: float, warmth: float, worry: float, focus: float, p
 	return Vector4(clampf(warmth,-1.,1.),clampf(worry,.0,1.),brow,uneven)
 
 
-static func stage(mat: ShaderMaterial, t: float, smile: float, worry: float, focus: float, phase := .0) -> void:
-	mat.set_shader_parameter(&"action84",expression(t,smile,worry,focus,phase))
-	mat.set_shader_parameter(&"living88",micro88(t,phase,focus,GameState.flag("reduce_motion")))
+static func stage(mat: ShaderMaterial, t: float, smile: float, worry: float, focus: float, phase := .0,
+		emphasis := .0) -> void:
+	var still := GameState.flag("reduce_motion")
+	var goal := expression(t,smile,worry,focus,phase)
+	goal.z += emphasis
+	Mood.direct(mat,t,goal,still)
+	mat.set_shader_parameter(&"living88",micro88(t,phase,focus,still))
 
 
 # Scope each dialogue to its own scene, including SubViewports. The
