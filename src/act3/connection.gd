@@ -34,6 +34,10 @@ func attach(root: LevelBase) -> void:
 	boy = level.player
 	root.add_child(self)
 	data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	if GameState.memories.has("wood_road"):
+		data.subtitle = "Сначала я рассказал Егору о машинах. Теперь меня позвал командир."
+	elif GameState.memories.has("wood_children"):
+		data.subtitle = "Вера с братом ещё спали, когда за мной пришли."
 	voice.attach(root, data.speech)
 	room.attach(root)
 	leaf.attach(root)

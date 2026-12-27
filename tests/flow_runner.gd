@@ -456,6 +456,13 @@ func _run() -> void:
 			check(level.caption.text.begins_with("Конец Акта II. Дорога"),
 					"the end card of Act II reads like the others", level.caption.text)
 			PauseMenu.close()
+			check(await wait_scene(GameState.APPROACH),"the guard leads to the forest camp")
+			var arrival := get_tree().current_scene
+			arrival._activate(0)
+			arrival._back()
+			arrival._activate(4)
+			check(arrival.mode=="confirm" and arrival.card_text().contains("гарнизон"),"confirm handoff to 14 October")
+			arrival._activate(1)
 		else:
 			if i == 2:
 				level._debug_arg("garrison", "")

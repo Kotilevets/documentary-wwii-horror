@@ -107,6 +107,9 @@ var way: Dictionary = {}
 const FOREST_ROAD := "res://src/scenes/long_way/road.tscn"
 const PATH_EVENTS := ["path_letter","path_hand","path_ribbon","path_height","path_ticket"]
 var road: Dictionary = {}
+const APPROACH := "res://src/scenes/long_way/approach.tscn"
+const WOOD_EVENTS := ["wood_home","wood_alive","wood_road","wood_children","wood_glass","wood_recalled"]
+var approach: Dictionary = {}
 const CROSSROADS_SEEN := "road_crossroads"
 const TOY_SEEN := "road_window_toy"
 const CAPTIVES := "road_captives"
@@ -299,6 +302,7 @@ func game_finished(album: Array) -> void:
 	last_scouted.clear()
 	last_interview = ""
 	finished = true
+	approach = {}
 	reached = ACTS.size()
 	at_entrance = false
 	_entrances.erase(ACTS.back().scene)
@@ -339,7 +343,7 @@ static func _clean_epilogue(raw: Variant, found: Array) -> Dictionary:
 	if not raw is Dictionary:
 		return {}
 	var documents := VILLAGE_FINDS + [ROAD_FIND]
-	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, FIRE_SEEN, COLUMN_SEEN, TOY_SEEN, CROSSROADS_SEEN] + EARLY_EVENTS + PATH_EVENTS + ROAD_EVENTS + POST_EVENTS,
+	var allowed := {"album": documents, "memories": documents + [RETURN_SEEN, FIRE_SEEN, COLUMN_SEEN, TOY_SEEN, CROSSROADS_SEEN] + EARLY_EVENTS + PATH_EVENTS + ROAD_EVENTS + WOOD_EVENTS + POST_EVENTS,
 			"scouted": ["Trucks", "Drums", "GunNest", "Radio", "Seven", "Dispatch", "Waybill", "Route", "MillRadio", "Intercept"]}
 	var result := {}
 	for field in allowed:
@@ -390,6 +394,7 @@ func carry_forward(act: int, documents: Array, story: Dictionary) -> void:
 				memories.append(id)
 	elif act == 1:
 		road = {}
+		approach = {}
 		memories.erase(ROAD_FIND)
 		memories.erase(TOY_SEEN)
 		memories.erase(CROSSROADS_SEEN)
@@ -433,7 +438,7 @@ static func _clean_memories(raw: Variant, act: int) -> Array[String]:
 			if raw.has(id):
 				result.append(id)
 		if act == 2:
-			for id in [ROAD_FIND, TOY_SEEN, CROSSROADS_SEEN] + ROAD_EVENTS:
+			for id in [ROAD_FIND, TOY_SEEN, CROSSROADS_SEEN] + ROAD_EVENTS + WOOD_EVENTS:
 				if raw.has(id):
 					result.append(id)
 	return result
@@ -869,7 +874,7 @@ func save() -> void:
 		"version": FORMAT_VERSION, "reached": reached, "last_act": last_act, "finished": finished,
 		"archive": archive, "settings": settings, "run": run, "story": _story_of(run),
 		"other_runs": _other_runs,
-		"epilogue": last_epilogue, "way": way, "road": road,
+		"epilogue": last_epilogue, "way": way, "road": road, "approach": approach,
 		"at_entrance": at_entrance, "entrances": _entrances,
 		"album": {"bookmark": archive_bookmark, "by_date": archive_by_date, "tab": archive_tab,
 				"reunion_photo": _reunion_photo, "reunion_meadow": _reunion_meadow},
@@ -997,6 +1002,7 @@ func load_progress() -> void:
 	last_epilogue = clean.epilogue
 	way = clean_way(d.get("way"))
 	road = clean_way(d.get("road"),true)
+	approach = clean_way(d.get("approach"),true,true)
 	archive_bookmark = clean.album.bookmark
 	archive_by_date = clean.album.by_date
 	archive_tab = clean.album.tab
@@ -1023,6 +1029,7 @@ func reset() -> void:
 	last_epilogue = {}
 	way = {}
 	road = {}
+	approach = {}
 	memories.clear()
 	_entrances.clear()
 	at_entrance = false
@@ -1485,6 +1492,8 @@ func start_fresh(i: int) -> void:
 		way = {}
 	elif i == 1:
 		road = {}
+	elif i == 2:
+		approach = {}
 
 
 func _checkpoint_for(i: int) -> Dictionary:
@@ -1508,6 +1517,8 @@ func continue_title() -> String:
 		return way_title()
 	if last_act==1 and run.is_empty() and not road.is_empty():
 		return road_title()
+	if last_act==2 and run.is_empty() and not approach.is_empty():
+		return approach_title()
 	var i := clampi(last_act, 0, maxi(reached - 1, 0))
 	return "Продолжить: " + (str(ACTS[i].title) if at_entrance else checkpoint_title(i))
 
@@ -1606,14 +1617,35 @@ func remember_road() -> void:
 		memories.append("path_ticket")
 
 
-static func clean_way(value: Variant, forest := false) -> Dictionary:
+func approach_title() -> String:
+	if approach.leg==9:
+		return "Продолжить · Гарнизон"
+	return "Продолжить · Отряд  %d/9" % (approach.leg+1)
+
+
+func remember_approach() -> void:
+	if approach.get("leg",-1)!=9:
+		return
+	for event in WOOD_EVENTS:
+		memories.erase(event)
+	for pair in [[6,"wood_home","wood_alive"],[8,"wood_road","wood_children"]]:
+		var digit: String = approach.choices[pair[0]]
+		if digit!="-":
+			memories.append(pair[1+int(digit)])
+	if approach.scraps[2]=="1" and approach.seen.contains("1"):
+		memories.append("wood_glass")
+	if approach.recall=="111":
+		memories.append("wood_recalled")
+
+
+static func clean_way(value: Variant, forest := false, third := false) -> Dictionary:
 	if not value is Dictionary or not value.has_all(["leg","step","seed","choices","scraps"]):
 		return {}
 	for key in ["leg","step","seed"]:
 		if typeof(value[key]) not in [TYPE_FLOAT,TYPE_INT] or value[key]<0 or value[key]>2147483647:
 			return {}
 	var n := int(value.leg)
-	var count := 8 if forest else 10
+	var count := 9 if third else (8 if forest else 10)
 	var stops := 7 if not forest and n==1 else 8
 	if n>count or value.step >= (1 if n==count else stops):
 		return {}
@@ -1625,10 +1657,19 @@ static func clean_way(value: Variant, forest := false) -> Dictionary:
 				return {}
 	var clean := {"leg":n,"step":int(value.step),"seed":int(value.seed),
 		"choices":str(value.choices),"scraps":str(value.scraps)}
+	if third:
+		for key in ["recall","seen"]:
+			var flags = value.get(key)
+			if not flags is String or flags.length()!=(3 if key=="recall" else 7):
+				return {}
+			for flag in flags:
+				if flag not in ["-","0","1"]:
+					return {}
+			clean[key] = flags
 	if forest and n<count:
 		# Reject impossible progress, including missing decisions used by
 		# alternate locations. Legs skipped from pause go directly to 8.
-		var choices_at := [4,3,4,3,3,4,3,4]
+		var choices_at := [4,3,4,4,4,4,3,4,5] if third else [4,3,4,3,3,4,3,4]
 		for i in count:
 			var answered: bool = i<n or i==n and clean.step>choices_at[i]
 			if answered!=(clean.choices[i]!="-"):

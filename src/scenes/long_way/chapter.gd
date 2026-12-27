@@ -3,6 +3,13 @@ extends Node3D
 ## interaction, never a timer, advances the story. Only the field clock runs
 ## during a patrol; captions, evidence cards and handwork stop the patrol.
 @export var road := false
+@export var approach := false
+const ForwardGround := preload("res://src/rendering/approach79_ground.gd")
+const ForwardHand := preload("res://src/ui/approach79_hand.gd")
+const ForwardLife := preload("res://src/rendering/approach79_life.gd")
+const Recall := preload("res://src/scenes/long_way/remember.gd")
+var observation := Recall.new()
+var incidents: Node3D
 const RoadGround := preload("res://src/rendering/road78_ground.gd")
 const RoadHand := preload("res://src/ui/road78_hand.gd")
 const RoadLife := preload("res://src/rendering/road78_life.gd")
@@ -73,10 +80,25 @@ const TOGETHER := {2:[0,3],3:[3,5],5:[3,7],8:[3,6],9:[4,6]}
 
 func _ready() -> void:
 	get_tree().paused = false
-	book = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/path78.json" if road else BOOK))
-	levels = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/path78_voice.json" if road else "res://assets/data/way_voice.json"))
+	var data_path := BOOK
+	var voice_path := "res://assets/data/way_voice.json"
+	if approach:
+		data_path = "res://assets/data/approach79.json"
+		voice_path = "res://assets/data/approach79_voice.json"
+	elif road:
+		data_path = "res://assets/data/path78.json"
+		voice_path = "res://assets/data/path78_voice.json"
+	book = JSON.parse_string(FileAccess.get_file_as_string(data_path))
+	levels = JSON.parse_string(FileAccess.get_file_as_string(voice_path))
 	state = (GameState.road if road else GameState.way).duplicate(true)
-	if road:
+	if approach:
+		state = GameState.approach.duplicate(true)
+		if state.is_empty() or state.leg>=9:
+			state = {"leg":0,"step":0,"seed":randi_range(1,2147483646),"choices":"---------",
+				"scraps":"---------","seen":"-------","recall":"---"}
+		GameState.approach = state.duplicate(true)
+		GameState.act_started(GameState.ACTS[2].scene)
+	elif road:
 		if state.is_empty() or state.leg>=8:
 			state = {"leg":0,"step":0,"seed":randi_range(1,2147483646),"choices":"--------","scraps":"--------"}
 		GameState.road = state.duplicate(true)
@@ -152,6 +174,9 @@ func _chapter() -> void:
 	add_child(area)
 	ep = book.episodes[state.leg]
 	var night: bool = state.leg in ([3,5,7] if road else [4,7,9])
+	if approach:
+		night = state.leg in [2,5,6,8]
+		observation.clear()
 	var war: bool = road or state.leg>=3
 	sun.rotation_degrees = Vector3(-24. if night else -43., -38. + state.leg*19,0.)
 	sun.light_energy = .59 if night else (1.32 if war else 1.55)
@@ -163,7 +188,22 @@ func _chapter() -> void:
 	env.fog_light_color = Color("808999") if night else Color("cfd0c6")
 	env.fog_light_energy = .68 if night else .94
 	env.adjustment_saturation = .5 if war else .89
-	if road:
+	if approach:
+		incidents = preload("res://src/scenes/long_way/approach_sound.gd").new()
+		area.add_child(incidents)
+		var place := ForwardGround.new()
+		area.add_child(place)
+		place.build(ep.zone,state.leg,state.seed)
+		soundscape = ForwardLife.new()
+		area.add_child(soundscape)
+		soundscape.build(ep.zone,state.leg,state.seed)
+		if state.leg in [0,4]:
+			env.fog_density = .009
+			sun.light_color = Color("ffe7cc")
+		if state.leg in [2,5]:
+			env.ambient_light_energy = .53
+			sun.light_color = Color("ffce9b")
+	elif road:
 		var ground := RoadGround.new()
 		area.add_child(ground)
 		ground.build(ep.zone,state.leg,state.seed)
@@ -200,10 +240,12 @@ func _chapter() -> void:
 	if state.get("done",false):
 		_set_mode("end")
 	_start = Time.get_ticks_msec()
-	GameState.log_line("%s chapter %d start at %d" % ["road" if road else "way",state.leg,state.step])
+	GameState.log_line("%s chapter %d start at %d" % ["approach" if approach else ("road" if road else "way"),state.leg,state.step])
 
 
 func header() -> String:
+	if approach:
+		return "АКТ III    /    ОТРЯД    /    %02d"%[state.leg+1]
 	if road:
 		return "АКТ II    /    ДОРОГА    /    %02d"%[state.leg+1]
 	return "ДО ВОЙНЫ    /    %02d"%[state.leg+1] if state.leg<3 else "АКТ I    /    ДЕРЕВНЯ    /    %02d"%[state.leg-2]
@@ -297,7 +339,9 @@ func _pick_step() -> void:
 	if not actors.has(state.step):
 		actors[state.step] = _spawn_actor(current.role,goal(),1 if current.role in ["little","visitor"] else 0)
 	actor = actors[state.step]
-	if road and state.leg==4 and state.step==4 and state.choices[4]=="1":
+	if approach and state.leg==4 and state.step==5 and state.choices[4]=="1":
+		_note("На бегу гремит жестянка. Переходите на шаг возле поста.",6.)
+	if not approach and road and state.leg==4 and state.step==4 and state.choices[4]=="1":
 		_note("На бегу посуда звенит. Идите шагом или пригнитесь.",6.)
 	_set_partner()
 	if not road and state.leg==3 and state.step==2:
@@ -311,7 +355,7 @@ func _set_partner() -> void:
 	partner = null
 	partner_walk = 0.
 	path.clear()
-	var escorts := ESCORT if road else TOGETHER
+	var escorts := Recall.FOLLOW if approach else (ESCORT if road else TOGETHER)
 	if not escorts.has(state.leg):
 		return
 	var pair: Array = escorts[state.leg]
@@ -348,11 +392,17 @@ func _follow(delta: float) -> void:
 
 
 func _spawn_watch() -> void:
-	if (road and state.leg not in [2,4,5,6]) or (not road and state.leg<4):
+	if approach and state.leg not in [2,4,5,6,7]:
+		return
+	if not approach and ((road and state.leg not in [2,4,5,6]) or (not road and state.leg<4)):
 		return
 	var seed_id: int = (int(state.seed)%701+state.leg*3)
 	var count := 2 if state.leg>=7 or road and state.leg==5 else 1
-	if road and state.leg==6 and state.choices[5]=="1":
+	if approach:
+		count = 2 if state.leg in [6,7] else 1
+		if state.leg==7 and state.choices[2]=="1":
+			seed_id += 1
+	elif road and state.leg==6 and state.choices[5]=="1":
 		# The station keeper warned the group of the waterside patrol.
 		seed_id = 4*(seed_id/4)+2
 	for i in count:
@@ -362,7 +412,7 @@ func _spawn_watch() -> void:
 		var start: int = (seed_id/7+i*2)%lane.size()
 		var shift := Vector3(1.37,0.,1.24)*(1 if i==0 else -1)
 		var g := _spawn_actor("guard",at(lane[start])+shift,i)
-		if road and state.leg==5:
+		if road and (state.leg==5 or approach and state.leg in [2,6]):
 			var lamp := SpotLight3D.new()
 			lamp.position = Vector3(.16,1.33,-.44)
 			lamp.light_color = Color("ffddac")
@@ -441,7 +491,10 @@ func _set_mode(to: String) -> void:
 
 
 func _remember() -> void:
-	if road:
+	if approach:
+		GameState.approach = state.duplicate(true)
+		GameState.remember_approach()
+	elif road:
 		GameState.road = state.duplicate(true)
 		GameState.remember_road()
 	else:
@@ -472,9 +525,18 @@ func _finish_step(answer: int) -> void:
 		state.choices[n] = str(answer)
 	if not current.game.is_empty():
 		_set_mode("hand")
-		hand = RoadHand.new() if road else Hand.new()
+		if approach:
+			hand = ForwardHand.new()
+		else:
+			hand = RoadHand.new() if road else Hand.new()
 		panel.add_child(hand)
 		var roll: int = state.seed%1000000+state.leg*71+state.step
+		if current.game=="wagons":
+			roll = 4*roll+2*int(state.leg==7)+int(Recall.has_column(state))
+		if current.game=="print":
+			roll = 2*roll+int(state.choices[6]=="1")
+		if current.game=="grain":
+			roll = 2*roll+int(state.leg==5)
 		if current.game=="bundle":
 			roll = 2*roll+int(state.choices[4]=="1")
 		if current.game=="light":
@@ -504,7 +566,7 @@ func _advance() -> void:
 		state.done = true
 		_remember()
 		_set_mode("end")
-		GameState.log_line("%s chapter %d finished after %.1f s" % ["road" if road else "way",state.leg,(Time.get_ticks_msec()-_start)*.001])
+		GameState.log_line("%s chapter %d finished after %.1f s" % ["approach" if approach else ("road" if road else "way"),state.leg,(Time.get_ticks_msec()-_start)*.001])
 		return
 	state.step += 1
 	_pick_step()
@@ -521,7 +583,7 @@ func _change(to: int) -> void:
 	_remember()
 	if to==book.episodes.size():
 		_set_mode("loading")
-		if get_tree().change_scene_to_file(GameState.ACTS[1 if road else 0].scene)!=OK:
+		if get_tree().change_scene_to_file(GameState.ACTS[2 if approach else (1 if road else 0)].scene)!=OK:
 			get_tree().change_scene_to_file(GameState.MENU_SCENE)
 	else:
 		_chapter()
@@ -567,6 +629,12 @@ func _caught() -> void:
 func noise_radius() -> float:
 	if held_low or Vector2(body.velocity.x,body.velocity.z).length()<4.2:
 		return 0.
+	if approach:
+		if ep.zone=="market" and soundscape.rolling():
+			return 0.
+		if state.leg in [4,5] and state.choices[4]=="1" and (state.leg==4 and state.step>4 or state.leg==5 and state.step<=1):
+			return 18.
+		return 12.
 	if road and ep.zone=="rail" and soundscape.rolling():
 		return 0.
 	if road and state.leg==6 and state.step in [5,6]:
@@ -636,6 +704,10 @@ func _ambience(delta: float) -> void:
 	if raid():
 		_cue("shell_fall_01",-8.)
 		next_sound = 6.
+	elif approach and ep.zone=="school":
+		_cue("dog_bark_0%d"%[1+_turns%2],-13.)
+	elif approach and ep.zone in ["camp","mill"]:
+		_cue("home_forest",-16.)
 	elif road and ep.zone=="haven":
 		_cue("home_forest",-13.)
 	elif road and ep.zone=="rail":
@@ -703,6 +775,10 @@ func _pose(delta: float) -> void:
 	for k in actors:
 		var obj: Node3D = actors[k]
 		var d := body.position.distance_to(obj.position)
+		if approach and obj is Actor:
+			# Walking companions can pass behind the player's shoulder.
+			# Keep the lens clear of nearby faces during a close-up.
+			obj.visible = d>.82 and (not speaking or obj==actor or d>2.1)
 		if d>57.:
 			continue
 		if d<11. and d>.25 and (obj!=partner or partner_walk<.2):
@@ -714,6 +790,8 @@ func _pose(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	wait_input = maxf(.0,wait_input-delta)
+	if approach:
+		incidents.tick(self,delta)
 	if road:
 		soundscape.pose(clock,camera.global_position,mode=="field")
 	elif is_instance_valid(soundscape):
@@ -728,6 +806,8 @@ func _physics_process(delta: float) -> void:
 		quiet = maxf(.0,quiet-delta)
 		notice_left = maxf(.0,notice_left-delta)
 		_walk(delta)
+		if approach:
+			observation.observe(self,delta)
 		_follow(delta)
 		_ambience(delta)
 		_watch(delta)
@@ -736,6 +816,8 @@ func _physics_process(delta: float) -> void:
 
 
 func echo_line() -> String:
+	if approach:
+		return Recall.echo(state,GameState.memories)
 	if road:
 		if state.leg==2 and state.step==3:
 			if "way_beats" in GameState.memories:
@@ -758,6 +840,7 @@ func echo_line() -> String:
 
 func card_title() -> String:
 	match mode:
+		"recall": return "Если закрыть глаза"
 		"confirm": return "Перейти дальше?"
 		"notes": return book.episodes[note_at].note[0]
 		"caught": return "Слишком близко"
@@ -768,16 +851,19 @@ func card_title() -> String:
 
 func card_text() -> String:
 	match mode:
+		"recall": return Recall.prompt(state)
 		"scrap": return ep.note[1]
 		"notes": return str(book.episodes[note_at].period)+"\n\n"+str(book.episodes[note_at].note[1])
 		"confirm":
+			if approach:
+				return "Перейти к заданию в гарнизоне 14 октября? Сохранится всё, что Коля уже успел сделать. Вернуться к пропущенным главам можно при новом прохождении."
 			if road:
 				return "Сразу выйти к ночной дороге и минному полю? Коля запомнит уже сделанный выбор. Вернуться к этим главам можно при новом прохождении."
 			return ("Перейти к лету 1941 года? Уже сделанные выборы сохранятся." if state.leg<3
 				else "Перейти к обыску в избе? Пройденные главы останутся в памяти Коли. К пропущенным можно будет вернуться при новом прохождении.")
 		"caught": return "Я услышал, как он окликнул второго.\n\nВернитесь к предыдущему месту. Рядом с обходом идите пригнувшись. Переждите за забором или за ящиками. На карте видны часовые."
 		"end":
-			var next: String = book.episodes[state.leg+1].title if state.leg+1<book.episodes.size() else ("Ночная дорога" if road else "Обыск в избе")
+			var next: String = book.episodes[state.leg+1].title if state.leg+1<book.episodes.size() else ("Задание в гарнизоне" if approach else ("Ночная дорога" if road else "Обыск в избе"))
 			var remembered: String = ep.note[1] if state.scraps[state.leg]=="1" else ep.after[int(state.choices[state.leg])]
 			return remembered+"\n\nДальше  ·  "+next
 	var msg := "Сохранено у последнего действия.   Находки  %d / %d"%[state.scraps.count("1"),book.episodes.size()]
@@ -794,10 +880,16 @@ func buttons() -> Array:
 		"intro": return ["Начать" if state.step==0 else "Продолжить","На чём основана глава"]
 		"pause": return ["Продолжить","План местности","Историческая справка",
 			"Скрыть указатель" if show_target else "Показывать указатель",
-			"К ночной дороге" if road else ("Пропустить пролог" if state.leg<3 else "Сразу к обыску"),"В главное меню"]
+			"К заданию 14 октября" if approach else ("К ночной дороге" if road else ("Пропустить пролог" if state.leg<3 else "Сразу к обыску")),"В главное меню"]
 		"confirm": return ["Остаться","Пропустить"]
 		"caught": return ["Попробовать снова","В главное меню"]
-		"end": return ["Следующая глава","Остаться и поискать" if scrap!=null else "Перечитать запись","Историческая справка"]
+		"recall": return Recall.answers(state)
+		"end":
+			var choices := ["К командиру" if approach and state.leg==8 else "Следующая глава",
+				"Остаться и поискать" if scrap!=null else "Перечитать запись","Историческая справка"]
+			if approach and state.leg in [2,5,8]:
+				choices.append("Вспомнить подробность" if state.recall[state.leg/3]=="-" else "Что запомнил Коля")
+			return choices
 		"talk": return current.get("options",["Дальше"])
 		"scrap": return ["Закрыть тетрадь"]
 	return []
@@ -819,7 +911,9 @@ func _activate(id: int) -> void:
 				_set_mode("field")
 				if not road and state.leg==3 and state.step==2:
 					_cue("shell_fall_01",-7.)
-				if road and state.leg==6 and state.choices[5]=="1":
+				if approach and state.leg in [2,7] and state.step<=3:
+					_note("Северная дорога. Задержите взгляд на каждой кабине, чтобы запомнить номера.",7.)
+				elif not approach and road and state.leg==6 and state.choices[5]=="1":
 					_note("Сторожиха предупредила об обходе на юге. Сверьтесь с картой.",7.)
 				elif road and ep.zone=="rail":
 					_note("Под грохот поезда часовой не слышит бега, но видит вас.",7.)
@@ -834,9 +928,18 @@ func _activate(id: int) -> void:
 					OS.shell_open(url)
 		"talk": _finish_step(id)
 		"scrap": _set_mode(previous if previous=="end" else "field")
+		"recall":
+			if id==2 or state.recall[state.leg/3]!="-":
+				_set_mode("end")
+			else:
+				state.recall[state.leg/3] = "1" if id==Recall.correct(state) else "0"
+				_remember()
+				_set_mode("recall")
 		"end":
 			if id==0:
 				_change(state.leg+1)
+			elif id==3 and approach and state.leg in [2,5,8]:
+				_set_mode("recall")
 			elif id==2:
 				_history()
 			elif scrap==null:
@@ -877,7 +980,7 @@ func _activate(id: int) -> void:
 			if id==0:
 				_set_mode("pause")
 			else:
-				_change(8 if road else (3 if state.leg<3 else 10))
+				_change(book.episodes.size() if road else (3 if state.leg<3 else 10))
 		"caught":
 			if id==0:
 				_rewind()
@@ -898,6 +1001,7 @@ func _back() -> void:
 		"field","intro": _set_mode("pause")
 		"talk","pause": _set_mode("field")
 		"end": _set_mode("pause")
+		"recall": _set_mode("end")
 
 
 func _input(e: InputEvent) -> void:

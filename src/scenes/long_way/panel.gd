@@ -74,7 +74,7 @@ func _draw() -> void:
 			if callback!="":
 				_slab(325,55,1270,115,.81)
 				_text(Vector2(366,101),callback,27,AMBER,1188,true)
-			_text(Vector2(227,802),str(episode.get("speaker","Лиза") if h.road and step.role=="visitor" else h.book.cast.get(step.role,"Коля")).to_upper(),23,AMBER)
+			_text(Vector2(227,802),str(episode.get("speaker","Лиза") if h.road and not h.approach and step.role=="visitor" else h.book.cast.get(step.role,"Коля")).to_upper(),23,AMBER)
 			_text(Vector2(227,855),step.speech,33,IVORY,1485)
 			if step.has("options"):
 				_buttons(step.options,220,935,1470,57)
@@ -82,7 +82,7 @@ func _draw() -> void:
 				_buttons(["За дело" if not str(step.game).is_empty() else "Дальше"],1220,964,480)
 		"map":
 			_map(h)
-		"pause","confirm","caught","scrap","end","notes":
+		"pause","confirm","caught","scrap","end","notes","recall":
 			_slab(0,0,1920,1080,.44)
 			_slab(470,135,980,810,.95)
 			_line(Vector2(470,135),Vector2(1450,135),AMBER,3)
@@ -117,7 +117,7 @@ func _draw() -> void:
 				_text(Vector2(1268,945),"Геймпад      A   действие      Y   карта",23,ASH)
 		"loading":
 			_slab(0,0,1920,1080,1.0)
-			_text(Vector2(110,922),"Октябрь 1942 года   /   Ночная дорога" if h.road else "Сентябрь 1942 года   /   В избе",30,ASH)
+			_text(Vector2(110,922),"14 октября 1942 года   /   Гарнизон" if h.approach else ("Октябрь 1942 года   /   Ночная дорога" if h.road else "Сентябрь 1942 года   /   В избе"),30,ASH)
 
 
 func _field(h) -> void:
@@ -138,7 +138,9 @@ func _field(h) -> void:
 	if h.patrols.size()>0:
 		msg = "Ctrl   Пригнуться    ·    Shift   Бежать    ·    M   Карта"
 	if h.road:
-		if h.ep.zone=="rail" and h.soundscape.rolling():
+		if h.approach and h.ep.zone=="market" and h.soundscape.rolling():
+			msg = "Гул моторов скрывает звук шагов"
+		elif h.ep.zone=="rail" and h.soundscape.rolling():
 			msg = "Поезд заглушает шаги. Держитесь вне поля зрения."
 		elif h.noise_radius()>=16.:
 			msg = "Слышно далеко   ·   Отпустите бег или пригнитесь"
@@ -150,6 +152,13 @@ func _field(h) -> void:
 	_text(Vector2(72,1010),msg,22,RED if h.raid() else ASH)
 	draw_circle(Vector2(960,540),4.3,Color(0,0,0,.54))
 	draw_circle(Vector2(960,540),2.6,IVORY)
+	if h.approach and h.state.leg in [2,7] and h.state.step<=3:
+		_slab(1435,47,431,92,.81)
+		var total := 3 if h.state.leg==2 else 4
+		_text(Vector2(1462,85),"Замечено машин    %d / %d"%[h.Recall.known(h.state),total],23,AMBER)
+		_text(Vector2(1462,117),"Удерживайте взгляд на кабине",20,IVORY)
+		if h.observation.held>0.:
+			draw_arc(Vector2(960,540),24.,-PI*.5,-PI*.5+TAU*h.observation.held/.34,36,AMBER,4.,true)
 	if h.notice_left>0.:
 		_slab(502,829,916,84,.82)
 		_text(Vector2(520,863),h.notice,23,AMBER,880,true)
@@ -199,6 +208,9 @@ func _map(h) -> void:
 		if int(h.current.place)==i:
 			draw_arc(pos,21,0,TAU,32,col,3.,true)
 		_text(pos + Vector2(-125,61),str(h.book.sites[h.ep.zone][i]),23,col,250,true)
+	if h.approach and h.ep.zone=="market":
+		_line(_pin(Vector3(-101,0,-76)),_pin(Vector3(101,0,-76)),Color(ASH,.51),9.)
+		_text(Vector2(402,144),"Дорога     ·     грузовики",19,IVORY,560,true)
 	if h.road and h.ep.zone=="rail":
 		_line(_pin(Vector3(-101,0,-76)),_pin(Vector3(101,0,-76)),ASH,2.)
 		_line(_pin(Vector3(-101,0,-78)),_pin(Vector3(101,0,-78)),ASH,2.)

@@ -706,7 +706,8 @@ func _on_reached_forest() -> void:
 
 func _advance_to_next_act(documents: Array, story: Dictionary) -> void:
 	var act := GameState.act_index(scene_file_path)
-	var err := get_tree().change_scene_to_file(next_level)
+	var destination := GameState.APPROACH if act==1 and next_level==GameState.ACTS[2].scene else next_level
+	var err := get_tree().change_scene_to_file(destination)
 	if err == OK:
 		GameState.carry_forward(act, documents, story)
 	else:
