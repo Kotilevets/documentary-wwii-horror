@@ -586,7 +586,9 @@ class Carving:
 			for i in n:
 				var u := 2.*i/(n-1)-1.
 				var x := 17.8*u*(1.-.39*pow(v,4.))
-				var y := -53.+9.56*v-2.27*u*u
+				# Curve in physical space so the narrowing tip cannot fold
+				# the outermost columns back on themselves.
+				var y := -53.+9.56*v-.00716*x*x
 				var z := z0+9.84+3.1*u*u+1.17*pow(v*2.-1.,2.)+.54*_g(x,1.56)
 				_point(Vector3(x,y,z),-.38,TONGUE89)
 		_grid(tongue,n,8)
