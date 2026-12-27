@@ -39,13 +39,14 @@ func sample(clock: float, line: int, speech: float, still: bool) -> void:
 		var i := floori(frame)
 		if i+1<levels.size():
 			voice = lerpf(levels[i],levels[i+1],frame-i)*.01
+		voice = preload("res://src/rendering/performance84.gd").speaker_level(self,voice)
 	# The eyes find each other before the heads turn. Both actors return
 	# to their continuous idle pose by the end of the line.
 	var call := phase if line==2 else .0
 	var turn := smoothstep(.03,.36,call)-smoothstep(.58,.96,call)
 	var glimpse := smoothstep(.0,.12,call)-smoothstep(.53,.73,call)
 	mother.pose(t,line,voice,still,served,phase)
-	boy.pose(t,voice if line==2 else 0.,age if line==17 else 0.,turn,glimpse)
+	boy.pose(t,voice if line==2 else 0.,age if line==17 else 0.,turn,glimpse,still)
 
 
 func serving_place() -> Vector3:
@@ -81,7 +82,7 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 		add_child(toy)
 		parcel.free()
 
-	func pose(t: float, voice: float, breath: float, turn := 0., glimpse := 0.) -> void:
+	func pose(t: float, voice: float, breath: float, turn := 0., glimpse := 0., still := false) -> void:
 		var lift := smoothstep(0.,.45,breath)*(1.-smoothstep(1.65,2.3,breath))
 		var inhale := sin(PI*lift)
 		var chest := Motion.breath(t,2.71,.56)
@@ -99,6 +100,7 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 		_skin.set_shader_parameter("speech",maxf(voice,.24*lift))
 		Portrait.Acting.react(self,_skin,t,voice,.46-.31*lift,.08,.51)
 		Hair.move_locks(_head,t,false,.77)
+		dress86(t,still or GameState.flag("reduce_motion"))
 		_skin.set_shader_parameter("smile",.79-.67*lift)
 		var look := Vector2(.26-2.38*glimpse,1.-2.6*lift+.53*glimpse)
 		_skin.set_shader_parameter("look",look+Motion.fixation(t,2.36)*.63)

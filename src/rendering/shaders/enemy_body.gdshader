@@ -31,6 +31,25 @@ vec2 pitch(vec2 yz, float a) {
 	return mat2(vec2(c,s),vec2(-s,c)) * yz;
 }
 
+// Excess cloth on a compressed meridian of length 2h. Keep this
+// analytic for patrols which share one immutable mesh at all distances.
+void flex_cloth(inout vec3 p, inout vec3 n, vec2 hinge, float radius, float h, float angle) {
+	float y = p.y - hinge.x;
+	if (abs(y) < h && abs(angle) > 0.0001) {
+		vec2 radial = p.xz - vec2(0.0, hinge.y);
+		float length_r = length(radial);
+		vec2 dir = radial / max(0.001, length_r);
+		float pressure = clamp(-angle * dir.y * radius / (2.0*h), 0.0, 0.73);
+		float slack = sqrt(pressure*(2.0-pressure));
+		float zone = 1.0 - (y*y)/(h*h);
+		float phase = 6.25*y/h + 1.24*dir.x;
+		float rise = radius * (0.086*slack*sin(phase) - 0.103*pressure);
+		float slope = (0.5375*radius*slack*cos(phase)*zone - 4.0*rise*y/h)*zone/h;
+		p.xz += dir*rise*zone*zone;
+		n = normalize(n - vec3(0.0, slope*dot(n.xz,dir), 0.0));
+	}
+}
+
 void vertex() {
 	rest_position = VERTEX;
 	rest_normal = NORMAL;
@@ -94,6 +113,7 @@ void vertex() {
 		// rotations, but each hinge has exactly one transformed centre.
 		vec2 ankle = vec2(-0.125, 0.0);
 		vec2 knee = vec2(0.25, 0.0);
+		flex_cloth(VERTEX, NORMAL, knee, 0.088, 0.117, joint.x-joint.z);
 		float boot = 1.0 - smoothstep(-0.15, -0.077, VERTEX.y);
 		float thigh = smoothstep(0.16, 0.32, VERTEX.y);
 		vec2 lower = pitch(VERTEX.yz - ankle, mix(joint.x, joint.y, boot));
@@ -102,12 +122,13 @@ void vertex() {
 		NORMAL.yz = pitch(NORMAL.yz, mix(mix(joint.x, joint.y, boot), joint.z, thigh));
 	} else if (fabric == 4.0) {
 		vec2 pivot = vec2(0.012, 0.023);
+		flex_cloth(VERTEX, NORMAL, pivot, 0.070, 0.102, joint.x);
 		float hinge = joint.x * (1.0 - smoothstep(-0.054, 0.071, VERTEX.y));
 		VERTEX.yz = pivot + pitch(VERTEX.yz - pivot, hinge);
 		NORMAL.yz = pitch(NORMAL.yz, hinge);
 		// Seat the existing palm and the five separate digits in the prop
 		// frame. Blend only the very end of the sleeve across the wrist.
-		float close_hand = grasp.y * (1.0 - smoothstep(-0.270, -0.222, rest_position.y));
+		float close_hand = grasp.y * (1.0 - smoothstep(-0.270, -0.191, rest_position.y));
 		if (close_hand > 0.0) {
 			float side = grasp.x;
 			vec3 p = rest_position;
@@ -136,6 +157,16 @@ void vertex() {
 			normal.xy = pitch(normal.xy, -bend);
 			normal += 2.0 * cross(q.xyz, cross(q.xyz, normal) + q.w * normal);
 			VERTEX = mix(VERTEX, joint.yzw + goal, close_hand);
+			if (p.y > -0.250 && COLOR.a > 0.75) {
+				// The two rotated radii can cancel when turning the hand.
+				// Restore the cross-section at the cuff, including its piping.
+				float rz = mix(-0.093, -0.075, clamp((p.y+0.238)/0.047,0.0,1.0));
+				vec3 ray = vec3(p.x,0.,p.z-rz);
+				vec3 turned = ray + 2.0*cross(q.xyz,cross(q.xyz,ray)+q.w*ray);
+				vec3 current = mix(vec3(ray.x,pitch(ray.yz,hinge)), turned, close_hand);
+				float target = length(ray);
+				VERTEX += current * clamp(target/max(0.001,length(current))-1.0,0.0,0.75);
+			}
 			NORMAL = normalize(mix(NORMAL, normal, close_hand));
 		}
 	} else if (fabric == 2.0) {

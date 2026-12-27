@@ -256,7 +256,7 @@ func _voice() -> float:
 	var i := floori(frame)
 	if i+1>=levels.size():
 		return 0.
-	return lerpf(levels[i],levels[i+1],frame-i)*.01
+	return preload("res://src/rendering/performance84.gd").speaker_level(self,lerpf(levels[i],levels[i+1],frame-i)*.01)
 
 
 func _present() -> void:

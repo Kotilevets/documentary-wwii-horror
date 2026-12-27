@@ -11,13 +11,24 @@ const SKIRT := Color(.094,.079,.064,.27)
 const GLOVE := Color(.218,.157,.108,.21)
 const TIMBER := Color(.196,.126,.074,.97)
 const FRINGE := Color(.57,.463,.329,.29)
+const SITTING86 := [Vector4(.588,.155,.162,.088),Vector4(.517,.18,.24,.115),
+		Vector4(.452,.18,.232,.145),Vector4(.341,.18,.141,.278),
+		Vector4(.222,.182,.139,.28),Vector4(.18,.182,.138,.275)]
+const UPRIGHT86 := [Vector4(.986,.17,.128,.25),Vector4(.832,.202,.168,.25),
+		Vector4(.617,.208,.164,.25),Vector4(.426,.214,.166,.25),
+		Vector4(.252,.222,.166,.25),Vector4(.202,.222,.163,.25)]
+const QUILT86 := [Vector4(.667,.154,.137,-.033),Vector4(.618,.172,.16,.004),
+		Vector4(.569,.19,.226,.048),Vector4(.52,.213,.276,.073),
+		Vector4(.471,.219,.222,.045),Vector4(.422,.191,.139,-.022)]
 const WEAVE := """
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 p;
 void vertex(){ p = VERTEX*1000.; }
 void fragment(){
+	NORMAL=cloth_normal86(VERTEX,NORMAL,.43);
 	float seed=fract(52.982*fract(dot(floor(p),vec3(.06711,.00583,.12615))))-.5;
 	float thread=sin(p.x*2.01+p.z*.55+.62*cos(p.y*1.64))*sin(p.y*1.32);
 	float rim=pow(1.-max(0.,dot(VIEW,NORMAL)),2.);
@@ -120,6 +131,8 @@ var _eyes := ShaderMaterial.new()
 var _hand := Node3D.new()
 var _travellers := Node3D.new()
 var _wave := Node3D.new()
+var _ties86: Array[Fabric86] = [Fabric86.new(false),Fabric86.new(false)]
+var _dress86 := Fabric86.new()
 var _skirt := Node3D.new()
 var _feet: Array[Node3D] = []
 var _wool := ShaderMaterial.new()
@@ -203,7 +216,12 @@ void vertex(){
 	vec3 shift85=flaps85;
 	shift85.z=min(.001,shift85.z);
 	shift85.y+=dot(shift85,shift85)*3.2;
-	VERTEX+=shift85*end85;
+	bool right86=VERTEX.x>.0;
+	float v86=clamp((-.109-VERTEX.y)/(right86?.181:.124),0.,1.);
+	float x86=mix(.008,right86?.069:-.069,min(1.,1.31*v86));
+	vec3 tie86=scarf86(vec2(.5+(VERTEX.x-x86)/.05,v86),right86);
+	VERTEX+=(tie86+.10*shift85)*smoothstep(.11,.155,-VERTEX.y)*smoothstep(.062,.092,-VERTEX.z);
+	VERTEX+=contact86(VERTEX,vec3(-.09,-.21,-.032),vec3(.09,-.21,-.032),.078)*end85;
 }""")
 	(_head.get_child(-1) as MeshInstance3D).material_override = _shawl
 
@@ -266,16 +284,26 @@ func _hem() -> void:
 			[.502,.189,.254,.123],[.539,.167,.217,.107],[.588,.155,.162,.088]]
 	var up := [[.202,.163],[.222,.172],[.272,.165],[.404,.166],[.515,.164],
 			[.644,.164],[.786,.168],[.902,.163],[.986,.128]]
-	var count := 52 if _fine else 37
+	var count := 72 if _fine else 52
 	_begin()
-	for j in seated.size():
-		var row: Array = seated[j]
+	# Long triangles bridging the top of a boot used to cut across the
+	# leather between two clear rows. Sample the cut at shaft height too.
+	var steps := 4 if _fine else 3
+	for k in 8*steps+1:
+		var j := float(k)/steps
+		var m := mini(7,floori(j))
+		var row := PackedFloat32Array()
+		for c in 4:
+			row.append(lerpf(seated[m][c],seated[m+1][c],j-m))
+		var rise_y := lerpf(up[m][0],up[m+1][0],j-m)
+		var rise_z := lerpf(up[m][1],up[m+1][1],j-m)
 		_st.set_color(SKIRT)
 		for i in count:
 			var a := TAU*i/count
 			var fold := .0071*sin(a*13.+j*.48)+.0036*cos(a*8.-j*.54)+.0021*sin(31.*a-.37*j)
 			var raise := .005*sin(5.*a+j)
-			_st.set_uv(Vector2(up[j][0]+raise,.25+(up[j][1]+fold)*cos(a)))
+			_st.set_uv2(Vector2(float(i)/count,float(8-j)/8.))
+			_st.set_uv(Vector2(rise_y+raise,.25+(rise_z+fold)*cos(a)))
 			_st.add_vertex(Vector3(-.065+(row[1]+fold)*sin(a),row[0]+raise,row[3]+(row[2]+fold)*cos(a)))
 		if j>0:
 			_skin_ring(count)
@@ -291,31 +319,33 @@ uniform vec2 hips;
 uniform vec3 edge85;
 uniform vec3 ankle_a85=vec3(-.157,.004,.275);
 uniform vec3 ankle_b85=vec3(.001,.004,.221);
+uniform vec2 toe86;
 float clearance85(vec3 at85, vec3 ankle85, vec2 radial85){
 	// Contact with the two moving boot shafts. A fixed
 	// radial direction keeps a pleat from flipping inside on a long step.
-	vec2 offset85=at85.xz-ankle85.xz-vec2(.0,.022);
-	float span85=1.-smoothstep(.252,.394,at85.y-ankle85.y);
+	float y86=at85.y-ankle85.y;
+	float roll86=ankle85.x<-.065?toe86.x:toe86.y;
+	vec2 offset85=at85.xz-ankle85.xz-vec2(.0,.022+roll86*clamp(y86,.0,.3));
+	float span85=1.-smoothstep(.265,.428,y86);
 	float along85=dot(offset85,radial85);
 	float side85=length(offset85-radial85*along85);
-	return clamp(.10-along85,.0,.117)*span85*(1.-smoothstep(.078,.158,side85));
+	return max(.0,.09-along85)*span85*(1.-smoothstep(.085,.193,side85));
 }
 void vertex(){
 	p=VERTEX*1000.;
 	float waist=smoothstep(.22,.58,VERTEX.y);
 	float side=VERTEX.x+.065;
 	float leg=mix(boots.x,boots.y,smoothstep(-.116,.116,side));
+	float tuck86=smoothstep(.401,.506,VERTEX.y)*rise;
 	VERTEX.yz=mix(VERTEX.yz,UV,rise);
 	VERTEX.z+=leg*(1.-waist)*.84;
 	VERTEX.x+=side*(.21-.115*waist)*rise+hips.x*waist;
 	VERTEX.y+=hips.y*waist+abs(leg)*.116*(1.-waist);
-	VERTEX+=(1.-waist)*edge85;
-	VERTEX.y+=.21*(1.-waist)*sin(54.*side+edge85.x*23.)*length(edge85);
+	VERTEX+=skirt86(UV2.x*6.2831853,UV2.y)+.13*(1.-waist)*edge85;
+	VERTEX.xz=mix(VERTEX.xz,vec2(-.065+hips.x,.25),.27*tuck86);
 	vec2 radial85=normalize(vec2(side,UV.y-.25));
 	VERTEX.xz+=radial85*max(clearance85(VERTEX,ankle_a85,radial85),clearance85(VERTEX,ankle_b85,radial85));
-}""").replace("void fragment(){","""void fragment(){
-	vec3 n=cross(dFdx(VERTEX),dFdy(VERTEX));
-	NORMAL=normalize(mix(NORMAL,normalize(n*sign(dot(n,NORMAL))),rise*.58));""")
+}""").replace("c,p,UV2,VERTEX","c,p,vec2(.0),VERTEX")
 	mesh.material_override = _wool
 
 
@@ -379,7 +409,10 @@ uniform vec3 edge85;
 void vertex(){
 	p=VERTEX*1000.;
 	VERTEX.z-=max(0.,VERTEX.z-.10)*.75*rise*(1.-smoothstep(.525,.66,VERTEX.y));
-	VERTEX+=edge85*(1.-smoothstep(.48,.69,VERTEX.y));
+	if(VERTEX.y<.667){
+		VERTEX+=skirt86(atan(VERTEX.x+.061,VERTEX.z+.025),(.667-VERTEX.y)/.245);
+		VERTEX+=.14*edge85*(1.-smoothstep(.48,.69,VERTEX.y));
+	}
 }""")
 	(_body.get_child(-1) as MeshInstance3D).material_override = _jacket
 	_begin()
@@ -509,14 +542,41 @@ func _blink(t: float, cycle: float) -> float:
 	return 1.-smoothstep(.013,.116,absf(fposmod(t,cycle)-cycle*.5))
 
 
-func _drape(t: float, still: bool, departure := .0, roadside := false) -> void:
+func _drape(t: float, still: bool, departure := .0, roadside := false,
+		legs := Vector2.ZERO, sway := Vector2.ZERO) -> void:
 	var head := _head.global_transform if is_inside_tree() else _body.transform*_head.transform
 	var torso := _body.global_transform if is_inside_tree() else _body.transform
 	var neck := head*Vector3(.0,-.139,-.116)
 	_coat_spring.advance(t,torso*Vector3(.0,.54,.0),neck,still,.34+.53*departure)
 	_shawl.set_shader_parameter(&"flaps85",head.basis.orthonormalized().transposed()*_coat_spring.knot)
+	for i in 2:
+		var side := float(2*i-1)
+		var knot := Vector3(.008,-.109,-.106)
+		var tip := Vector3(.069*side,-.26-.031*side,-.115)
+		var span := Vector3.RIGHT*.025
+		var tie := _ties86[i]
+		tie.strip(knot-span*.71,knot+span*.71,tip-span,tip+span,Vector3(0,0,-.006))
+		tie.clear_contacts()
+		tie.capsule(Vector3(-.09,-.21,-.032),Vector3(.09,-.21,-.032),.082)
+		tie.advance(t,head,still,1.47,.032)
+		_shawl.set_shader_parameter(&"sash86" if i==0 else &"end86",tie.shift)
 	if roadside:
 		return
+	_dress86.tube(SITTING86,-.065,UPRIGHT86,departure,legs,sway)
+	_dress86.clear_contacts()
+	for foot in _feet:
+		var base := foot.position-_skirt.position
+		_dress86.capsule(base+foot.basis*Vector3(.0,.103,.022),
+				base+foot.basis*Vector3(.0,.247,.022),.079)
+	_dress86.capsule(Vector3(-.64,.403,.153)-_skirt.position,
+			Vector3(.64,.403,.153)-_skirt.position,.045)
+	_dress86.advance(t,_skirt.global_transform if is_inside_tree() else _skirt.transform,still,.81)
+	_wool.set_shader_parameter(&"shell86",_dress86.shift)
+	_coat86.tube(QUILT86,-.061)
+	_coat86.clear_contacts()
+	_coat86.capsule(Vector3(-.061,.45,-.02),Vector3(-.061,.66,-.035),.134)
+	_coat86.advance(t,torso,still,.44,.022)
+	_jacket.set_shader_parameter(&"shell86",_coat86.shift)
 	var frame := _travellers.global_basis if is_inside_tree() else _travellers.basis
 	var edge := frame.orthonormalized().transposed()*_coat_spring.hem
 	edge.z = clampf(edge.z,-.022,.03)
@@ -564,7 +624,8 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	Hair.move_locks(_little,t,still,.7)
 	_eyes.set_shader_parameter("look",Vector2(1.36*watch+1.28*toward_boy,.44-1.31*watch-.86*look_spoon))
 	_taste(0.)
-	_drape(t,still)
+	if not _wave.visible:
+		_drape(t,still)
 
 
 func serve(holding: float, taste: float, who: String, voice: float, still: bool, sharing: bool) -> void:
@@ -717,6 +778,7 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	_wool.set_shader_parameter("boots",step_depth*rise)
 	_wool.set_shader_parameter(&"ankle_a85",_feet[0].position-offset)
 	_wool.set_shader_parameter(&"ankle_b85",_feet[1].position-offset)
+	_wool.set_shader_parameter(&"toe86",Vector2(_feet[0].basis.y.z,_feet[1].basis.y.z))
 	_jacket.set_shader_parameter("rise",rise)
 	# Lean from the pelvis before pushing up. All limbs and both heads
 	# share this rotation, so the girl's weight stays on the forearms.
@@ -740,7 +802,7 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	var steady := .046*sin(PI*u-.35)*moving
 	_head.rotation = Vector3(-.064-.15*glance+.092*rise+.18*pitch-.36*step_height,
 			PI+.45*glance-steady,-.072+.019*sin(2.28*t)+.35*sway)
-	_drape(t,still,rise)
+	_drape(t,still,rise,false,step_depth*rise,Vector2(sway,step_height))
 	_skin.set_shader_parameter("speech",line_m)
 	Portrait.Acting.react(self,_skin,t,line_m,.13*smile,.44,1.21)
 	Hair.move_locks(_head,t,still,.93)

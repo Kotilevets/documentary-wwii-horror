@@ -124,6 +124,7 @@ func stride(t: float, voice: float, gait: float, down: float, smile: float) -> v
 	child._head.position = child._body.transform*Vector3(.007,.486,.006)
 	child._head.rotate_x(.59*down+.019*sin(t*2.7))
 	child._skin.set_shader_parameter("speech",voice)
+	child.dress86(t,GameState.flag("reduce_motion"))
 	preload("res://src/rendering/performance84.gd").react(child,child._skin,t,voice,.33*smile,.14)
 	child._skin.set_shader_parameter("smile",smile)
 	child._skin.set_shader_parameter("look",Vector2(.32,-2.3*down+.61))
@@ -143,7 +144,7 @@ func _support(i: int, point: Vector3) -> void:
 	mitten.position = wrist
 	child._upper[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,shoulder.direction_to(elbow))),shoulder)
 	child._lower[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,elbow.direction_to(wrist))),elbow)
-	preload("res://src/rendering/joints85.gd").follow(child._upper[i],child._lower[i],.211,.047)
+	preload("res://src/rendering/joints85.gd").follow(child._upper[i],child._lower[i],.211,.047,false,child._body)
 
 
 func back() -> void:

@@ -378,7 +378,7 @@ func _sleeve(index: int, shoulder: Vector3, wrist: Vector3) -> void:
 		var align := Basis(Quaternion(Vector3.UP,run.normalized()))
 		align.y *= run.length()/float(pair[3])
 		bone.transform = Transform3D(align,pair[1])
-	Costume.Bend.follow(_upper[index],_lower[index],.31,.071)
+	Costume.Bend.follow(_upper[index],_lower[index],.31,.071,false,_body,.003)
 
 
 func _write(t: float) -> void:

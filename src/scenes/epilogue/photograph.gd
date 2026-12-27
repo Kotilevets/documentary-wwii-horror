@@ -239,6 +239,7 @@ func _shot(t: float) -> void:
 		var levels: Array = _voice.levels
 		var i := mini(levels.size()-1,int(frame))
 		mouth = lerpf(levels[i],levels[mini(i+1,levels.size()-1)],frame-i)*.01
+		mouth = preload("res://src/rendering/performance84.gd").speaker_level(self,mouth)
 	plate.pair.reply = mouth if line==628 else .0
 	var sit := smoothstep(.91,3.98,elapsed) if part==Beat.LOG else 1.
 	var reach := smoothstep(1.21,5.25,elapsed) if part==Beat.POCKET else float(part>Beat.POCKET)

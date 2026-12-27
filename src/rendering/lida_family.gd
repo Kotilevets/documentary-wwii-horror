@@ -42,6 +42,7 @@ func sample(t: float, toy: Vector3, give: float, lida: float, boy: float, look: 
 	var level := clampf(smile,.0,1.)
 	_lida.seat(t,share,exchange)
 	_boy.seat(t,share,exchange)
+	_boy.drape(t,still)
 	_lida.drape(t,still)
 	var gaze := toy+Vector3.UP*.096
 	# Both reference points are computed from this frame's neck poses.
@@ -75,17 +76,30 @@ class Relative extends "res://src/rendering/courier_boy.gd":
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 p;
 instance uniform vec4 skirt85;
+instance uniform vec3 waist86;
 void vertex(){
 	p=VERTEX*1000.;
 	if(skirt85.w>.0 && ((COLOR.a>.434 && COLOR.a<.454) || (COLOR.a>.37 && COLOR.a<.39))){
 		float loose85=1.-smoothstep(.20*skirt85.w,.50*skirt85.w,VERTEX.y);
-		VERTEX+=loose85*skirt85.xyz;
-		VERTEX.y+=loose85*.21*sin(58.*VERTEX.x)*length(skirt85.xyz);
+		bool seated86=skirt85.w<1.5;
+		float v86=seated86?(.629-VERTEX.y)/.413:(.953-VERTEX.y)/.607;
+		float center86=seated86?mix(.343,.013,smoothstep(.42,.64,VERTEX.y)):.009;
+		VERTEX+=skirt86(atan(VERTEX.x,VERTEX.z-center86),v86)+loose85*.12*skirt85.xyz;
+		if(seated86){
+			VERTEX+=contact86(VERTEX,vec3(-.081,.072,.334),vec3(-.081,.509,.354),.072);
+			VERTEX+=contact86(VERTEX,vec3(.081,.072,.334),vec3(.081,.509,.354),.072);
+		}
+	}else if(waist86.y>.0 && VERTEX.y<waist86.x){
+		float v86=(waist86.x-VERTEX.y)/waist86.y;
+		vec3 shift86=skirt86(atan(VERTEX.x,VERTEX.z),v86);
+		VERTEX+=vec3(.0,.113,.076)*smoothstep(-.068,.099,VERTEX.z)*v86*v86*waist86.z+shift86;
 	}
 }
 void fragment(){
+	NORMAL=cloth_normal86(VERTEX,NORMAL,.41*step(.01,skirt85.w+waist86.y));
 	float zone=COLOR.a;
 	vec3 c=COLOR.rgb;
 	float g=fract(52.982*fract(dot(floor(p*1.084),vec3(.06711,.00583,.12615))))-.5;
@@ -244,10 +258,50 @@ void fragment(){
 	var _waist := .631
 	var _at_table := true
 	var _skirt85: MeshInstance3D
+	var _lap86 := Fabric86.new()
+	var _hem86: ShaderMaterial
+	const SEAT86 := [Vector4(.629,.164,.141,.013),Vector4(.546,.172,.254,.16),
+			Vector4(.464,.187,.244,.201),Vector4(.381,.159,.101,.34),
+			Vector4(.299,.157,.096,.342),Vector4(.216,.149,.094,.343)]
+	const STAND86 := [Vector4(.953,.123,.082,0),Vector4(.832,.184,.134,.002),
+			Vector4(.71,.194,.141,.008),Vector4(.589,.201,.146,.01),
+			Vector4(.467,.209,.152,.01),Vector4(.346,.222,.154,.012)]
+	const KNIT86 := [Vector4(.206,.183,.143,.012),Vector4(.15,.17,.13,.005),
+			Vector4(.094,.166,.124,.002),Vector4(.038,.17,.123,.001),
+			Vector4(-.018,.176,.126,.0),Vector4(-.074,.187,.134,.0)]
+	const SHIRT86 := [Vector4(.146,.116,.094,.008),Vector4(.11,.117,.096,.006),
+			Vector4(.073,.118,.098,.005),Vector4(.036,.119,.099,.003),
+			Vector4(-.001,.12,.096,.001),Vector4(-.037,.122,.092,0)]
 
 	func drape(t: float, still: bool) -> void:
+		_coat86.tube(KNIT86 if _adult else SHIRT86)
+		if _adult and _at_table:
+			for j in range(1,Fabric86.ROWS):
+				var drop := float(j)/(Fabric86.ROWS-1)
+				for i in Fabric86.AROUND:
+					var k := j*Fabric86.AROUND+i
+					var front := smoothstep(-.068,.099,_coat86.rest[k].z)
+					_coat86.rest[k] += Vector3(.0,.113,.076)*front*drop*drop
+		_coat86.clear_contacts()
+		_coat86.capsule(Vector3(0,-.048,0),Vector3(0,.122,0),.122 if _adult else .092)
+		_coat86.advance(t,_body.global_transform,still,.56,.019)
+		_thread.set_shader_parameter(&"shell86",_coat86.shift)
 		if not _adult or not _skirt85:
 			return
+		if not _hem86:
+			_hem86 = ShaderMaterial.new()
+			_hem86.shader = _thread.shader
+			_skirt85.material_override = _hem86
+		_lap86.tube(SEAT86 if _at_table else STAND86)
+		_lap86.clear_contacts()
+		for s: float in [-1.,1.]:
+			if _at_table:
+				_lap86.capsule(Vector3(s*.081,.072,.334),Vector3(s*.081,.509,.354),.073)
+			else:
+				_lap86.capsule(Vector3(s*.096,.163,s*.035),Vector3(s*.096,.494,s*.035),.066)
+		_lap86.advance(t,Transform3D(global_basis,_body.global_position),still,
+				.21 if _at_table else .86,.021 if _at_table else .046)
+		_hem86.set_shader_parameter(&"shell86",_lap86.shift)
 		var axes := global_basis.orthonormalized().transposed()
 		_coat_spring.advance(t,_body.global_position,_head.global_position,still,.22 if _at_table else .87)
 		var drift := axes*_coat_spring.hem*(.37 if _at_table else .78)
@@ -390,6 +444,7 @@ void fragment(){
 		_oval(Vector3(0,.394,.130),Vector3(.019,.016,.006),GILT)
 		_oval(Vector3(0,.394,.135),Vector3(.014,.012,.005),Color(.027,.195,.19,.68))
 		_end(_body)
+		(_body.get_child(-1) as MeshInstance3D).set_instance_shader_parameter(&"waist86",Vector3(.206,.28,float(_at_table)))
 
 	func _sailor() -> void:
 		_begin()
@@ -406,6 +461,7 @@ void fragment(){
 			_rod(p,p+Vector3(.00126*(1+i),0,-.004),.0016,OCHRE)
 		_oval(pin+Vector3(.0,-.014,.009),Vector3(.021,.005,.003),OCHRE,Vector3(.0,.48,.0))
 		_end(_body)
+		(_body.get_child(-1) as MeshInstance3D).set_instance_shader_parameter(&"waist86",Vector3(.146,.183,0))
 
 	func _sleeve_pair(upper: Node3D, lower: Node3D) -> void:
 		var r := .066 if _adult else .047
@@ -502,7 +558,12 @@ void fragment(){
 			elbow.y = lerpf(maxf(elbow.y,clearance),elbow.y,.55*lift)
 		_limb(_upper[i],start,elbow,_length)
 		_limb(_lower[i],elbow,wrist,_fore)
-		Costume.Bend.follow(_upper[i],_lower[i],_length,.054 if _adult else .039)
+		var contact := -INF
+		if _at_table:
+			# The runner is 0.761 m high. Let an overhanging sleeve
+			# clear the rounded edge as the arm reaches forward.
+			contact = lerpf(.641,.762,smoothstep(-.236,-.173,elbow.z+position.z))
+		Costume.Bend.follow(_upper[i],_lower[i],_length,.054 if _adult else .039,false,_body,contact)
 
 	func offer(toy: Vector3, share: float) -> void:
 		const RELAX := Vector4(.047,.069,.096,.124)

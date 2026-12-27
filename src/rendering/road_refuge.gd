@@ -243,6 +243,17 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 	const WORK := Color(.23,.193,.162,.26)
 	const PLAIN := Color(.415,.374,.296,.26)
 	const WOOL := Color(.109,.098,.072,.35)
+	const ADULT86 := [Vector4(.552,.151,.131,.03),Vector4(.471,.193,.25,.136),
+			Vector4(.389,.193,.14,.334),Vector4(.308,.193,.134,.34),
+			Vector4(.226,.192,.131,.344),Vector4(.145,.193,.107,.345)]
+	const GIRL86 := [Vector4(.552,.11,.131,.066),Vector4(.496,.138,.162,.117),
+			Vector4(.44,.141,.174,.151),Vector4(.383,.141,.139,.29),
+			Vector4(.327,.14,.131,.299),Vector4(.271,.141,.107,.30)]
+	const ROAD86 := [Vector4(.146,.167,.136,.004),Vector4(.104,.173,.147,.014),
+			Vector4(.062,.178,.161,.024),Vector4(.02,.192,.179,.042),
+			Vector4(-.022,.192,.216,.074),Vector4(-.064,.162,.213,.08)]
+	var _child86 := Fabric86.new()
+	var _small86 := ShaderMaterial.new()
 
 	var _embrace := Node3D.new()
 	var _clasp := Node3D.new()
@@ -268,12 +279,67 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		_braids()
 		_begin()
 		_legs(Vector3(-.176,0,.0),false)
+		_end(self)
+		var hems := Shader.new()
+		hems.code = WEAVE.replace("void vertex(){ p = VERTEX*1000.; }","""
+uniform bool small86;
+void vertex(){
+	p=VERTEX*1000.;
+	if(abs(COLOR.a-(small86?.62:.27))<.005){
+		vec2 at86=small86?vec2(.183,.30):vec2(-.176,.345);
+		float z86=mix(at86.y,small86?.066:.03,smoothstep(.391,.54,VERTEX.y));
+		float v86=(.552-VERTEX.y)/(small86?.281:.407);
+		VERTEX+=skirt86(atan(VERTEX.x-at86.x,VERTEX.z-z86),v86);
+		float w86=(small86?.141:.193)*.487*sign(VERTEX.x-at86.x);
+		vec3 ankle86=vec3(at86.x+w86,small86?.182:.068,at86.y);
+		vec3 knee86=vec3(ankle86.x,.349,at86.y);
+		VERTEX+=contact86(VERTEX,ankle86,knee86,small86?.054:.072);
+		if(!small86){
+			vec3 leather86=ankle86+vec3(.0,.073,.034);
+			VERTEX+=contact86(VERTEX,leather86,leather86,.095);
+		}
+	}
+}""")
+		_wool.shader = hems
+		(get_child(-1) as MeshInstance3D).material_override = _wool
+		_begin()
 		_legs(Vector3(.183,0,.036),true)
 		_end(self)
+		_small86.shader = hems
+		_small86.set_shader_parameter(&"small86",true)
+		(get_child(-1) as MeshInstance3D).material_override = _small86
 		_begin()
 		_jackets()
 		_gesture()
 		_end(_body)
+
+	func _road_cloth(t: float, still: bool) -> void:
+		for i in 2:
+			var panel := _child86 if i else _dress86
+			var mat := _small86 if i else _wool
+			var x := .183 if i else -.176
+			var z := .30 if i else .345
+			panel.tube(GIRL86 if i else ADULT86,x)
+			panel.clear_contacts()
+			for s: float in [-1.,1.]:
+				var leg := x+(.141 if i else .193)*.487*s
+				panel.capsule(Vector3(leg,.182 if i else .068,z),Vector3(leg,.349,z),.055 if i else .072)
+				if not i:
+					var shoe := Vector3(leg,.141,z+.034)
+					panel.capsule(shoe,shoe,.098)
+			panel.advance(t,Transform3D(global_basis,_body.global_position),still,.78 if i else .61,.022)
+			mat.set_shader_parameter(&"shell86",panel.shift)
+		_coat86.tube(ROAD86,-.174)
+		_coat86.clear_contacts()
+		_coat86.capsule(Vector3(-.174,-.019,.003),Vector3(-.174,.149,.004),.133)
+		_coat86.advance(t,_body.global_transform,still,.61,.018)
+		_jacket.set_shader_parameter(&"shell86",_coat86.shift)
+		_scarf86.strip(Vector3(-.356,.49,.096),Vector3(-.192,.49,.203),
+				Vector3(-.283,.201,.159),Vector3(-.25,.201,.177),Vector3(-.005,0,.011))
+		_scarf86.clear_contacts()
+		_scarf86.capsule(Vector3(-.174,.171,.002),Vector3(-.174,.412,.004),.161)
+		_scarf86.advance(t,_body.global_transform,still,1.38,.029)
+		_jacket.set_shader_parameter(&"sash86",_scarf86.shift)
 
 	func _legs(at: Vector3,small: bool) -> void:
 		var width := .141 if small else .193
@@ -387,6 +453,20 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		var wrist := Vector3(-.089,.117,.344)
 		_sleeve(shoulder,elbow,false)
 		_end(_body)
+		_jacket.shader = Shader.new()
+		_jacket.shader.code = WEAVE.replace("void vertex(){ p = VERTEX*1000.; }","""
+void vertex(){
+	p=VERTEX*1000.;
+	if(VERTEX.y<.146 && VERTEX.x<.028 && abs(COLOR.a-.26)<.006){
+		VERTEX+=skirt86(atan(VERTEX.x+.174,VERTEX.z-.016),(.146-VERTEX.y)/.21);
+	}else if(abs(COLOR.a-.56)<.006 && VERTEX.z>.085 && VERTEX.x<-.15 && VERTEX.y<.49){
+		float d86=clamp((.49-VERTEX.y)/.29,.0,1.);
+		vec2 u86=vec2(.5+(VERTEX.x+.269)/mix(.164,.033,d86),d86);
+		VERTEX+=scarf86(u86,false);
+		VERTEX+=contact86(VERTEX,vec3(-.174,.171,.002),vec3(-.174,.412,.004),.159);
+	}
+}""")
+		(_body.get_child(-1) as MeshInstance3D).material_override = _jacket
 		_body.add_child(_clasp)
 		_body.add_child(_embrace)
 		_begin()
@@ -452,3 +532,4 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		_turn_about(_clasp,ELBOW,Vector3(-.087*pat,.032*pat,.026*pat))
 		_turn_about(_embrace,NEAR_SHOULDER,Vector3(.044*answer,-.067*alarm-.033*child,.09*alarm+.041*child))
 		_drape(t,strength==.0,.0,true)
+		_road_cloth(t,strength==.0)

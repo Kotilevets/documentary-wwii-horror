@@ -16,6 +16,7 @@ var text := ""
 var level := .0
 var title := ""
 var line := -1
+var _line_time := .0
 var _items: Array[int] = []
 var _starts: Array[float] = []
 var _voice := AudioStreamPlayer.new()
@@ -89,6 +90,7 @@ func _finish() -> void:
 
 
 func _clear() -> void:
+	_line_time = .0
 	text = ""
 	speaker = ""
 	level = .0
@@ -111,6 +113,11 @@ func topic_elapsed() -> float:
 	return elapsed-_starts[index] if playing else .0
 
 
+func mark_live(scene: Node) -> void:
+	var clip := str(_words.lines[line].clip) if playing and _live and line>=0 else ""
+	preload("res://src/rendering/performance84.gd").mark(scene,clip,_line_time,_voice)
+
+
 func advance(dt: float) -> void:
 	if not playing or paused:
 		return
@@ -129,6 +136,7 @@ func advance(dt: float) -> void:
 		if t<.0:
 			break
 		if t<float(cue.seconds):
+			_line_time = t
 			if line!=id:
 				line = id
 				speaker = cue.speaker

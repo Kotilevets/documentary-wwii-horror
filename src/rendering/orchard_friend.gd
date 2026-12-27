@@ -420,7 +420,7 @@ func _reach(side: int, wrist: Vector3) -> void:
 		var axes := Basis(Quaternion(Vector3.DOWN,y))*Basis(Vector3.LEFT,Vector3.DOWN,Vector3.BACK)
 		axes.y *= a.distance_to(b)/(.329 if j==0 else .298)
 		_arms[side*2+j].transform = Transform3D(axes,a)
-	Costume.Bend.follow(_arms[side*2],_arms[side*2+1],.329,.068)
+	Costume.Bend.follow(_arms[side*2],_arms[side*2+1],.329,.068,false,_chest)
 
 
 func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool, final_pose := true) -> void:

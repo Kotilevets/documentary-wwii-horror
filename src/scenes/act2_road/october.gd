@@ -1,6 +1,7 @@
 extends Node3D
 ## A composite road, autumn 1942. The references live separately in the album.
 const DATA := "res://assets/data/road_october.json"
+const Acting := preload("res://src/rendering/performance84.gd")
 const Captives := preload("res://src/rendering/road_captives.gd")
 const Refuge := preload("res://src/rendering/road_refuge.gd")
 const Ash := preload("res://src/rendering/road_ash.gd")
@@ -296,13 +297,16 @@ func advance(delta: float) -> void:
 	var alarm := _startle * smoothstep(.06, .34, since_shot) * (1. - smoothstep(.61, 2.4, since_shot))
 	people.visible = pos.z < -45.
 	if people.visible:
-		preload("res://src/rendering/performance84.gd").mark(people,"road_"+voice.line_id,voice.line_age())
-		people.pose(elapsed, _since, alarm, voice.level_at("ask") if data.levels.has("ask") else .0)
+		Acting.mark(people,"road_ask" if voice.line_id=="ask" else "",voice.line_age())
+		var call := Acting.speaker_level(people,voice.level_at("ask")) if data.levels.has("ask") else .0
+		people.pose(elapsed, _since, alarm, call)
 	refuge.visible = pos.z < -91.
 	if refuge.visible:
-		preload("res://src/rendering/performance84.gd").mark(refuge,"road_"+voice.line_id,voice.line_age())
+		Acting.mark(refuge,"road_"+voice.line_id,voice.line_age())
 		refuge.pose(elapsed, alarm, _daughter)
-		refuge.talk(voice.level_at("girl"), voice.level_at("mother"))
+		var girl := Acting.speaker_level(refuge,voice.level_at("girl")) if voice.line_id=="girl" else .0
+		var mother := Acting.speaker_level(refuge,voice.level_at("mother")) if voice.line_id=="mother" else .0
+		refuge.talk(girl,mother)
 	if level._ending:
 		_cancel()
 		return

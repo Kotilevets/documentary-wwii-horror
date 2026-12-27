@@ -233,7 +233,8 @@ func _mouth() -> float:
 	var levels: Array = _voice.levels
 	var frame := speech*20.
 	var i := mini(levels.size()-1,int(frame))
-	return lerpf(levels[i],levels[mini(i+1,levels.size()-1)],frame-i)*.01
+	var strength := lerpf(levels[i],levels[mini(i+1,levels.size()-1)],frame-i)*.01
+	return preload("res://src/rendering/performance84.gd").speaker_level(self,strength)
 
 
 func advance(delta: float, movement: Vector2) -> void:
@@ -263,6 +264,7 @@ func advance(delta: float, movement: Vector2) -> void:
 
 
 func _animate(before: float) -> void:
+	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",speech,sound.voice)
 	var move := .52 if still else smoothstep(.44,ready_at-.7,elapsed)
 	var look_other := .0
 	var smile := .51
@@ -308,7 +310,6 @@ func _animate(before: float) -> void:
 
 
 func _present() -> void:
-	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",speech,sound.voice)
 	if not finder.is_inside_tree():
 		return
 	var ready := _available()

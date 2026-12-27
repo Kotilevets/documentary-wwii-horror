@@ -42,6 +42,8 @@ func dress(as_job: Job) -> void:
 				_rod(center+Vector3.LEFT*.009,center+Vector3.LEFT*.054,.027,RUBBER,.043,20)
 				_oval(center+Vector3.LEFT*.053,Vector3(.008,.043,.043),METAL)
 	_end(_prop)
+	# Replace the courier's parcel pose before the first displayed frame.
+	work(.0,-1,.0,true)
 
 
 func _portrait() -> void:
@@ -126,6 +128,7 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 	var talk := 0.
 	if active:
 		talk = Portrait.Acting.aperture("camp_%02d"%line,elapsed)
+		talk = Portrait.Acting.speaker_level(self,talk)
 	if offering and not still:
 		talk = invitation_voice
 	var time := t+job*2.3

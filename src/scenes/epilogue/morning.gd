@@ -152,7 +152,9 @@ func _dialogue() -> float:
 			_caption.text = item.text
 			sound.say(line,item.clip,offset)
 	preload("res://src/rendering/performance84.gd").mark(self,str(words.lines[line].clip) if line>=0 and not still else "",offset,sound.voice)
-	return Sound.mouth(line,offset) if not still else 0.
+	if still or not Sound.ENVELOPE.has(line):
+		return .0
+	return preload("res://src/rendering/performance84.gd").speaker_level(self,Sound.mouth(line,offset))
 
 
 func _present() -> void:

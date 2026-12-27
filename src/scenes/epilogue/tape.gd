@@ -323,10 +323,15 @@ func _mouth() -> float:
 	var levels: Array = _voice.levels
 	var frame := speech*20.
 	var i := mini(levels.size()-1,int(frame))
-	return lerpf(levels[i],levels[mini(i+1,levels.size()-1)],frame-i)*.01
+	var strength := lerpf(levels[i],levels[mini(i+1,levels.size()-1)],frame-i)*.01
+	return preload("res://src/rendering/performance84.gd").speaker_level(self,strength)
 
 
 func _animate() -> void:
+	if not line and part==Beat.LIVE and not still:
+		monitor.mark_live(self)
+	else:
+		preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",speech,sound.voice)
 	var t := elapsed
 	var key := 0
 	var pinch := false
@@ -342,10 +347,11 @@ func _animate() -> void:
 		else:
 			mouth.y = _mouth()
 	elif part==Beat.LIVE and monitor.line>=0:
+		var live := preload("res://src/rendering/performance84.gd").speaker_level(self,level)
 		if words.lines[monitor.line].role=="lida":
-			mouth.x = level
+			mouth.x = live
 		else:
-			mouth.y = level
+			mouth.y = live
 	var ease := .64 if still else smoothstep(.16,WAIT[part]-.22,t) if WAIT[part]>.8 else .5
 	var x := _offset.x*.018
 	var y := _offset.y*.019
@@ -435,7 +441,6 @@ func _animate() -> void:
 
 
 func _present() -> void:
-	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",speech,sound.voice)
 	if not _hint:
 		return
 	var ready := _available()

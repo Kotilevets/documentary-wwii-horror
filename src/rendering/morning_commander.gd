@@ -102,7 +102,7 @@ func _bend(a: Vector3, b: Vector3, towards: Vector3, length_a: float, length_b: 
 		basis_y.y *= line.length()/float(pair[3])
 		bone.transform = Transform3D(basis_y,pair[1])
 	if desk:
-		Costume.Bend.follow(first,second,length_a,.071)
+		Costume.Bend.follow(first,second,length_a,.071,false,_body,.003)
 
 
 func _limbs(i: int, u: float, sit: float, receive: float) -> void:

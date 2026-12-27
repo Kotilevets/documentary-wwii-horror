@@ -3,6 +3,7 @@ extends Node3D
 ## observations. The street scene alone cannot add words to an interview.
 const Room := preload("res://src/rendering/garrison_dugout.gd")
 const Leaf := preload("res://src/rendering/garrison_leaf.gd")
+const Acting := preload("res://src/rendering/performance84.gd")
 const ORDER := ["order", "map", "pass", "aunt"]
 const REPORT := {"Trucks":"trucks", "Drums":"drums", "GunNest":"gun"}
 const DATA := "res://assets/data/act3/connection.json"
@@ -177,13 +178,14 @@ func advance(delta: float, stage: String) -> void:
 			else:
 				briefing = false
 	if room.visible:
-		preload("res://src/rendering/performance84.gd").mark(room,"post_"+voice.key,voice.speech_time())
-		room.pose(elapsed, voice.strength())
+		Acting.mark(room,"post_"+voice.key if voice.key in ORDER else "",voice.speech_time())
+		room.pose(elapsed, Acting.speaker_level(room,voice.strength()) if voice.key in ORDER else .0)
 	if leaf.visible:
 		_street(delta, free, pos)
-		preload("res://src/rendering/performance84.gd").mark(leaf,"post_"+voice.key,voice.speech_time())
-		leaf.pose(elapsed, action, voice.strength() if voice.key=="stove" else .0,
-				voice.strength() if voice.key=="hush" else .0)
+		Acting.mark(leaf,"post_"+voice.key,voice.speech_time())
+		var speaker := Acting.speaker_level(leaf,voice.strength())
+		leaf.pose(elapsed, action, speaker if voice.key=="stove" else .0,
+				speaker if voice.key=="hush" else .0)
 	if stage == "RELEASED" and not _release and free and not boy.is_seated and pos.z < -105. and level.subtitle.text.is_empty():
 		_release = true
 		voice.say(answer if answer != "" else "free")

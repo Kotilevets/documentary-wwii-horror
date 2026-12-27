@@ -1,7 +1,7 @@
 """Offline forced alignment for the game's Russian dialogue.
 
 python tools/align_speech85.py path/to/model_folder path/to/scratch [ffmpeg]
-Requires numpy, onnxruntime, and the pinned model & vocab in docs/SPEECH_85.md.
+Requires numpy, onnxruntime, and the pinned model & vocab in docs/SPEECH_86.md.
 The scratch cache contains local spectra and network outputs only.
 """
 import hashlib
@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 import numpy as np
+from syllables86 import POSE, gestures
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "assets/data"
@@ -92,13 +93,6 @@ def extract(model, temp, ffmpeg):
     return vocab
 
 
-# Indices of the ten poses in performance84.gd. Ignore signs, which have
-# no pose of their own, but keep them as CTC alignment states.
-GROUP = {c: n for n, letters in enumerate(('', 'пб', 'м', 'фв', 'сзшжщцч', 'тднлр',
-                                          'аяэе', 'оёую', 'иы', 'кгхй')) for c in letters}
-HEIGHT = np.array([0., .0, .0, .18, .16, .30, .98, .61, .38, .32])
-
-
 def align_ctc(score, text, vocab):
     """Monotonic CTC Viterbi alignment with blank and repeat constraints."""
     phrase = '|'.join(re.findall('[а-яё]+', text.lower()))
@@ -129,7 +123,7 @@ def align_ctc(score, text, vocab):
     spans = np.searchsorted(path, np.arange(1, len(seq)+1))
     phones = []
     for j,c in enumerate(phrase):
-        if c not in GROUP:
+        if c not in POSE:
             continue
         a, b = spans[j*2:j*2+2]
         peak = a + np.argmax(score[a:b, target[j]])
@@ -143,9 +137,8 @@ def smooth(a, width):
     return np.convolve(a, kernel/kernel.sum(), 'same')
 
 
-def bake(logits, bands, text, vocab):
+def bake(logits, bands, text, vocab, key=""):
     phones = align_ctc(logits, text, vocab)
-    n = len(bands)
     amp = np.linalg.norm(bands,axis=1)
     # Energy describes jaw excursion. Suppress the quiet reflections
     # after a word, which would otherwise animate a second syllable.
@@ -153,49 +146,8 @@ def bake(logits, bands, text, vocab):
     vol = np.clip(amp / ref, 0., 1.)
     energy = np.clip((20*np.log10(1.e-6+vol) + 41.) / 38., 0., 1.)
     hiss = np.linalg.norm(bands[:,5:],axis=1) / (amp+1.e-6)
-    labels = np.zeros(n, dtype=int)
-    anchor = np.array([t for c,t in phones])
-    for j, (c,t) in enumerate(phones):
-        # Split adjacent letters between their acoustic peaks. Long
-        # blank states do not imply that the preceding vowel is held.
-        a = (anchor[j-1]+t+1)//2 if j else 0
-        b = (t+anchor[j+1]+1)//2 if j+1<len(phones) else n
-        a, b = max(a,t-9), min(b,t+14)
-        pose = GROUP[c]
-        if c=='о':
-            # Reduce short, weak unstressed o. Avoid rounding every
-            # orthographic o in quick unstressed syllables.
-            if b-a<=6 and vol[a:b].max()<.74:
-                pose = 6
-        if c=='е' and b-a<7:
-            pose = 8
-        labels[a:b] = pose
-    labels[(energy < .13)] = 0
-    labels[(hiss > .64) & (energy>.24) & (labels!=3)] = 4
-    # /p/ and /b/ are closures BEFORE the release burst. Find the
-    # local energy rise instead of making lips close on the next vowel.
-    for j,(c,t) in enumerate(phones):
-        if c not in 'пбмфв':
-            continue
-        prev = anchor[j-1] if j else -30
-        nxt = anchor[j+1] if j+1<len(phones) else n+1
-        if c in 'пб':
-            lo, hi = max(1,t-2), min(n-1,nxt,t+5)
-            rise = vol[lo:hi] - vol[lo-1:hi-1] + .23*hiss[lo:hi]*energy[lo:hi]
-            stop = min(nxt, max(t+1, lo+int(rise.argmax())))
-            a = max(0,t-6,min(t-2,(prev+t)//2-1))
-            labels[a:stop] = 1
-            if stop<nxt and j+1<len(phones):
-                tail = labels[stop:min(t+14,nxt)]
-                tail[tail==1] = GROUP[phones[j+1][0]] if energy[stop]>.22 else 0
-        else:
-            a = max(0,t-5,min(t-1,(prev+t)//2))
-            b = min(n,t+7,max(t+2,(t+nxt+1)//2))
-            labels[a:b] = GROUP[c]
-    # Articulators move on different time scales. The jaw is slower
-    # than the lip seal, slightly leading the nucleus of a vowel.
-    base = HEIGHT[labels]*(.47+.53*np.sqrt(vol))
-    base[energy<.11] = 0.
+    labels, base = gestures(key,text,phones,vol,energy,hiss,bands)
+    # The jaw leads the vowel, the seal closes independently of it.
     jaw = smooth(base, 2)
     jaw = .62*jaw+.38*np.r_[jaw[1:],0.]
     jaw *= 1.-.91*np.isin(labels,(1,2))
@@ -204,14 +156,14 @@ def bake(logits, bands, text, vocab):
     jaw[-2:] = 0.
     def hexes(data):
         return ''.join('0123456789ABCDEF'[j] for j in np.rint(data*15).astype(int))
-    return [''.join(map(str,labels)), hexes(energy), hexes(jaw)]
+    return [''.join('0123456789ABCDEF'[j] for j in labels), hexes(energy), hexes(jaw)]
 
 
 def compile_all(temp, vocab):
     records = {}
     for key,text in sorted(scripts().items()):
         with np.load(temp/(key+'.npz')) as z:
-            records[key] = bake(z['logits'],z['bands'],text,vocab)
+            records[key] = bake(z['logits'],z['bands'],text,vocab,key)
     dest = DATA/'performance84.json'
     dest.write_text(json.dumps(records,indent=1)+'\n', encoding='utf-8',newline='\n')
     print(len(records),'clips,',sum(len(row[0]) for row in records.values()),'samples at 100 Hz')

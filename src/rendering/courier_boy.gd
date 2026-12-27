@@ -74,27 +74,42 @@ void fragment(){
 	c=portrait_tone(c,rest,UV*1000.,COLOR.b,seam,speech,blink,look,EMISSION);
 	ALBEDO=max(vec3(.005),c);
 }"""
+const Fabric86 := preload("res://src/rendering/stage_fabric86.gd")
+const BOY_CUT := [Vector4(.118,.124,.101,0),Vector4(.061,.143,.11,0),
+		Vector4(.004,.157,.122,.002),Vector4(-.052,.164,.134,.004),
+		Vector4(-.109,.168,.143,.006),Vector4(-.166,.176,.149,.007)]
 const KNIT := """
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 p;
+instance uniform float jacket86;
+uniform vec3 thighs86[4];
 instance uniform vec3 fringe85;
 instance uniform vec3 coat85;
 void vertex(){
 	p=VERTEX*1000.;
 	// The muffler lies forward of the chest. Its stripe and tassels
 	// use the identical field so the sewn edges cannot separate.
-	if(COLOR.a>.285 && COLOR.a<.47 && VERTEX.x<0. && VERTEX.z>.065){
+	if(jacket86>.5 && COLOR.a>.285 && COLOR.a<.47 && VERTEX.x<0. && VERTEX.z>.065){
 		float free85=1.-smoothstep(.085,.314,VERTEX.y);
 		vec3 tip85=fringe85;
 		tip85.z=max(.0,tip85.z-.27*tip85.x);
 		tip85.y+=2.4*dot(tip85,tip85);
-		VERTEX+=tip85*free85;
+		float v86=clamp((.323-VERTEX.y)/.237,0.,1.);
+		vec2 uv86=vec2((VERTEX.x+.087+.037*v86)/.061,v86);
+		VERTEX+=.12*tip85*free85+scarf86(uv86,false)*smoothstep(.0,.13,v86);
+		VERTEX+=contact86(VERTEX,vec3(0.,.07,0.),vec3(0.,.32,0.),.132)*free85;
+	}else if(jacket86>.5 && VERTEX.y<.118){
+		VERTEX+=skirt86(atan(VERTEX.x,VERTEX.z),(.118-VERTEX.y)/.284);
+		VERTEX+=.16*coat85*(1.-smoothstep(-.166,.021,VERTEX.y));
+		VERTEX+=contact86(VERTEX,thighs86[0],thighs86[1],.079);
+		VERTEX+=contact86(VERTEX,thighs86[2],thighs86[3],.079);
 	}
-	VERTEX+=coat85*(1.-smoothstep(-.166,.021,VERTEX.y));
 }
 void fragment(){
+	NORMAL=cloth_normal86(VERTEX,NORMAL,.55*jacket86);
 	float fuzz=fract(52.982*fract(dot(floor(p),vec3(.06711,.00583,.12615))))-.5;
 	float yarn=sin(p.x*1.84+p.z*.55+.62*cos(p.y*1.64))*sin(p.y*1.32);
 	float rim=pow(1.-max(0.,dot(VIEW,NORMAL)),2.);
@@ -122,6 +137,8 @@ var _head := Node3D.new()
 var _body := Node3D.new()
 var _coat_spring := preload("res://src/rendering/cloth85.gd").new()
 var _overcoat: MeshInstance3D
+var _coat86 := Fabric86.new()
+var _scarf86 := Fabric86.new(false)
 var _upper: Array[Node3D] = []
 var _lower: Array[Node3D] = []
 var _palms: Array[Node3D] = []
@@ -322,6 +339,7 @@ func _coat() -> void:
 		_rod(tip,tip+Vector3(.003*sin(i),-.031-.011*cos(i),-.002),.0035,KNITTING,.0015)
 	_end(_body)
 	_overcoat = _body.get_child(-1) as MeshInstance3D
+	_overcoat.set_instance_shader_parameter(&"jacket86",1.)
 
 
 func _arm(i: int) -> void:
@@ -368,7 +386,7 @@ func _pose_arm(i: int, reach: float) -> void:
 	var joint := start+axis*along+pole*sqrt(maxf(0.,.211*.211-along*along))
 	_upper[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,start.direction_to(joint))),start)
 	_lower[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,joint.direction_to(wrist))),joint)
-	Costume.Bend.follow(_upper[i],_lower[i],.211,.047)
+	Costume.Bend.follow(_upper[i],_lower[i],.211,.047,false,_body)
 	_palms[i].position = wrist
 	_palms[i].rotation = Vector3(.26-.43*reach,-.56*side-.34*reach,side*(.45-.19*reach))
 
@@ -408,8 +426,30 @@ func sample(t: float, speech: float, still: bool) -> void:
 	_skin.set_shader_parameter("look",look+Motion.fixation(t,.92)*.66)
 	_pose_arm(0,reach)
 	_pose_arm(1,0.)
+	dress86(t,still)
+
+
+func dress86(t: float, still: bool) -> void:
 	var xf := _body.global_transform if is_inside_tree() else _body.transform
 	_coat_spring.advance(t,xf.origin,xf*Vector3(-.06,.32,.151),still,.62)
 	var axes := xf.basis.orthonormalized().transposed()
 	_overcoat.set_instance_shader_parameter(&"fringe85",axes*(_coat_spring.knot+_coat_spring.middle*.54))
 	_overcoat.set_instance_shader_parameter(&"coat85",axes*_coat_spring.middle*.58)
+	_coat86.tube(BOY_CUT)
+	_coat86.clear_contacts()
+	var thighs := PackedVector3Array()
+	for i in 2:
+		var leg := _body.transform.affine_inverse()*hips[i].transform
+		var knee := leg*knees[i].position
+		_coat86.capsule(leg.origin,knee,.082)
+		thighs.append(leg.origin)
+		thighs.append(knee)
+	_coat86.advance(t,xf,still,.62,.034)
+	_thread.set_shader_parameter(&"shell86",_coat86.shift)
+	_thread.set_shader_parameter(&"thighs86",thighs)
+	_scarf86.strip(Vector3(-.087,.336,.143),Vector3(-.026,.319,.161),
+			Vector3(-.121,.092,.099),Vector3(-.062,.079,.122),Vector3(0.,0.,.006))
+	_scarf86.clear_contacts()
+	_scarf86.capsule(Vector3(0,.07,0),Vector3(0,.32,0),.136)
+	_scarf86.advance(t,xf,still,1.23,.043)
+	_thread.set_shader_parameter(&"sash86",_scarf86.shift)

@@ -284,6 +284,12 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 	func dress(index: int) -> void:
 		who = index
 		build(0)
+		(_body.get_child(0) as MeshInstance3D).set_instance_shader_parameter(&"coat86",2.)
+		# The waistband stays on the seat when the jacket folds forward.
+		_begin()
+		_form([[.437,.112,.088,.024],[.466,.163,.128,.035],[.529,.18,.146,.042],
+				[.587,.17,.141,.037],[.618,.148,.115,.021]],HEM,.61,42)
+		_end(self)
 		_thread.shader.code = WET.replace("float wet=smoothstep(-.62,.46,rain+.29*salt);","float wet=.0;").replace("EMISSION=vec3(.065);","EMISSION=vec3(.0);")
 
 	func _portrait() -> void:
@@ -315,11 +321,13 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 
 	func _jacket() -> void:
 		_begin()
-		_form([[-.118,.182,.136,0],[.012,.202,.17,0],[.084,.2,.17,.002],
+		_form([[-.118,.182,.136,0],[-.108,.185,.14,0],[-.067,.19,.148,0],
+				[-.027,.196,.16,0],[.012,.202,.17,0],[.05,.201,.17,.001],[.084,.2,.17,.002],
+				[.124,.195,.163,.002],
 				[.164,.19,.155,.001],[.288,.216,.148,0],[.389,.23,.149,.003],
 				[.468,.228,.119,0],[.511,.089,.092,0],[.514,.002,.002,0]],WOOL,1.12,45)
 		_oval(Vector3(0,.531,0),Vector3(.075,.09,.071),SKIN)
-		_curved(Vector3(.045,.018,.167),Vector3(.035,.465,.118),Vector3(0,0,.006),.008,HEM,.01)
+		_curved(Vector3(.045,.018,.167),Vector3(.035,.465,.118),Vector3(0,0,.006),.008,HEM,.01,16)
 		for j in 5:
 			_oval(Vector3(.024,.095+.077*j,.17-j*.006),Vector3(.01,.01,.004),BELT)
 		for j in 3:
@@ -410,3 +418,4 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 				hand += Vector3(-.047,0,.128)*sin(PI*pause)
 			_hands[i].position = hand
 			_solve(shoulder,hand,Vector3(.65*s,-1.,-.74),.324,.304,_sleeves[i],_arms[i],false)
+		_hem86(t,GameState.flag("reduce_motion"),true)

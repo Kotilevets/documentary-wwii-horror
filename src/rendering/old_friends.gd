@@ -448,7 +448,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		var elbow := _joint(start,wrist.position,.329,.298,Vector3(-.44,-1.,.32))
 		_limb(_arms[0],start,elbow,.329)
 		_limb(_arms[1],elbow,wrist.position,.298)
-		Costume.Bend.follow(_arms[0],_arms[1],.329,.068)
+		Costume.Bend.follow(_arms[0],_arms[1],.329,.068,false,_chest)
 
 	func embrace(chest: Transform3D, hug: float) -> void:
 		var target := transform.affine_inverse()*chest
@@ -467,4 +467,4 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		var elbow := _joint(start,wrist.origin,.329,.298,pole)
 		_limb(_arms[2],start,elbow,.329)
 		_limb(_arms[3],elbow,wrist.origin,.298)
-		Costume.Bend.follow(_arms[2],_arms[3],.329,.068)
+		Costume.Bend.follow(_arms[2],_arms[3],.329,.068,false,_chest)

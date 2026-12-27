@@ -41,18 +41,12 @@ var which := 0
 var light := false
 var name_tag := ""
 var head_wrap := false
-var sewing_hem := false
 var sewing_bow := false
 
 
 func point(at: Vector3, normal: Vector3, uv: Vector2, c: Color) -> void:
 	if sewing_bow:
 		uv.y += 4. if at.x<0. else 5.
-	if sewing_hem:
-		var drop := clampf((.042-at.y)*3.49,.0,1.)
-		var portion := drop*smoothstep(.019,.087,-at.z)
-		surface.set_bones(PackedInt32Array([0,2,0,0]))
-		surface.set_weights(PackedFloat32Array([1.-portion,portion,.0,.0]))
 	super.point(at,normal,uv,c)
 
 
@@ -78,13 +72,11 @@ func sew(id: String, cut: int, quality: int, wardrobe := "", summer := false) ->
 	scarf.a = .711 if head_wrap and person!="grandma" else .789 if person in ["boy","grandma"] else 1.
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_bind(0)
-	sewing_hem = not guard
 	if guard:
 		_jacket()
 		_webbing()
 	else:
 		_dress()
-	sewing_hem = false
 	_bind(1)
 	_head()
 	if guard:
@@ -92,7 +84,7 @@ func sew(id: String, cut: int, quality: int, wardrobe := "", summer := false) ->
 		_sling()
 	for j in 2:
 		_limb(j)
-	return surface.commit()
+	return finish_cut()
 
 
 func _loft(rows: Array, cloth: Color, steps: int, seam := -1, cut := Needle.Cut.BINDING) -> void:
@@ -112,6 +104,7 @@ func _dress() -> void:
 	var hem := (-.376 if young else -.461) if skirt else (-.113 if light else -.149)
 	var width := (.234 if young else .249) if skirt else .197
 	var depth := .203 if skirt else .164
+	profile = Vector4(hem,width,depth,float(head_wrap and not light and person in ["grandma","mother"]))
 	var trim := coat.darkened(.34)
 	var body := [[hem,width,depth,.016,.018],[hem+.009,width+.002,depth+.003,.016,.018],
 		[hem+.036,width-.003,depth,.015,.017]]
@@ -126,9 +119,8 @@ func _dress() -> void:
 		[.402,.195,.134,-.01,.003],[.427,.202,.128,-.009,.004],[.456,.213,.12,-.005,.004],
 		[.485,.212,.11,.0,.002],[.509,.189,.099,.0,.003],[.527,.14,.088,.0,.002],
 		[.54,.086,.07,.0,.0],[.541,.055,.056,.0,.0]])
-	_loft(body,coat,56,1,Needle.Cut.JACKET)
-	var under := coat.darkened(.66)
-	egg(Vector3(.0,hem+.01,.016),Vector3(width*.98,.013,depth),under,Vector3.ZERO,15)
+	body.push_front([hem+.009,width-.012,depth-.012,.016,.018])
+	_loft(sections(body),coat,56,2,Needle.Cut.JACKET)
 	Shape84.neck(self,HAND.darkened(.18))
 	var facing := LINEN.darkened(.19) if person=="teacher" or (young and light) else trim
 	_loft([[.477,.116,.111,-.015,.002],[.499,.11,.107,-.016,.002],
@@ -231,9 +223,9 @@ func _book() -> void:
 func _apron() -> void:
 	var linen := coat.lightened(.107 if person=="grandma" else .063)
 	linen.a = 1.
-	var rows := [[-.35,.188,.207,.008],[-.332,.188,.207,.008],
+	var rows := sections([[-.35,.188,.207,.008],[-.332,.188,.207,.008],
 		[-.326,.187,.209,.009],[-.288,.191,.202,.009],[-.088,.158,.17,.004],
-		[.044,.14,.158,.004],[.069,.135,.146,.002]]
+		[.044,.14,.158,.004],[.069,.135,.146,.002]])
 	var grid := []
 	var tones := []
 	var coords := []
@@ -249,7 +241,7 @@ func _apron() -> void:
 			if k==rows.size()-1:
 				p.z = -.159*sqrt(1.-.6*t*t)
 			else:
-				p.z -= .006
+				p.z -= .002
 			line.append(p)
 			var shade := scarf.darkened(.36) if k in [1,2] else linen
 			shade.a = 1.
@@ -258,7 +250,9 @@ func _apron() -> void:
 		grid.append(line)
 		tones.append(tint)
 		coords.append(pattern)
+	apron = true
 	Needle.panel(self,grid,tones,coords)
+	apron = false
 	_loft([[.039,.188,.19,.0,.001],[.044,.19,.195,.0,.001],[.071,.177,.169,.0,.002]],linen,37,0)
 	for s: float in [-1.,1.]:
 		rail(Vector3(.0,.061,.17),Vector3(s*.091,-.135,.194),.028,.014,linen)

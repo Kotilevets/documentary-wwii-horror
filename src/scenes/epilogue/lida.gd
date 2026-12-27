@@ -189,7 +189,8 @@ func _mouth() -> float:
 	var levels: Array = _voice.levels
 	var frame := speech*20.
 	var i := mini(levels.size()-1,int(frame))
-	return lerpf(levels[i],levels[mini(i+1,levels.size()-1)],frame-i)*.01
+	var strength := lerpf(levels[i],levels[mini(i+1,levels.size()-1)],frame-i)*.01
+	return preload("res://src/rendering/performance84.gd").speaker_level(self,strength)
 
 
 func advance(delta: float, movement: Vector2) -> void:
@@ -213,7 +214,6 @@ func advance(delta: float, movement: Vector2) -> void:
 
 
 func _present() -> void:
-	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",speech,sound.voice)
 	if not shop.is_inside_tree():
 		return
 	_chapter.modulate.a = 1.-smoothstep(3.43,4.57,clock)
@@ -294,6 +294,7 @@ func _wings() -> float:
 
 
 func _animate(dt: float) -> void:
+	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",speech,sound.voice)
 	var t := .0 if still else clock
 	home.sample(t)
 	var open := smoothstep(.44,2.88,elapsed) if part==Beat.OPEN else float(part>Beat.OPEN)

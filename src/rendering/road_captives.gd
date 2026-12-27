@@ -327,7 +327,7 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 			_bind(13+j)
 			_hand(s)
 			Family.Body.leg(self,s,coat.darkened(.27),Family.REED,Family.SOLE,.204,petite,true)
-		return surface.commit()
+		return finish_cut()
 
 
 	func _repairs() -> void:

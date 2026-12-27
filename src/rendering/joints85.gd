@@ -7,19 +7,25 @@ var near := .0
 var far := .0
 var radius := .0
 var joined: MeshInstance3D
+var sleeve := preload("res://src/rendering/sleeve86.gd").new()
+var _frames: Array[Transform3D] = []
 var _tool := SurfaceTool.new()
 var _count := 0
 var _last_width := 0
 
 
-static func follow(upper: Node3D, lower: Node3D, length: float, width: float, bare := false) -> void:
+static func follow(upper: Node3D, lower: Node3D, length: float, width: float, bare := false,
+		body: Node3D = null, desk := -INF, parcel: Variant = null) -> void:
 	var rig := upper.get_node_or_null(^"Flexure85") as Skeleton3D
 	if not rig:
 		rig = new()
 		rig.name = &"Flexure85"
 		upper.add_child(rig)
 		rig.call("_make_panel",upper,lower,length,width,bare)
-	rig.call("_follow",upper,lower,length)
+	var chest := Transform3D.IDENTITY
+	if body and body!=upper.get_parent():
+		chest = body.transform
+	rig.call("_follow",upper,lower,length,chest,desk,parcel)
 
 
 # Read only the first connected grid of triangles. Cuffs, trims and
@@ -110,6 +116,7 @@ func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare
 		return
 	for k in STEPS+1:
 		add_bone("Bend%d"%k)
+		_frames.append(Transform3D.IDENTITY)
 	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in i+1:
 		_ring(arm,k,.0,0)
@@ -117,6 +124,7 @@ func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare
 	# numbers of flutes on each side of the joint.
 	var shift := arm.uv[arm.rings[i][0]].y+1000.*(near+far)-fore.uv[fore.rings[j][0]].y
 	var n := maxi(arm.rings[i].size(),fore.rings[j].size())
+	var first := _count
 	for k in range(1,STEPS):
 		var t := float(k)/STEPS
 		_bone(k)
@@ -127,8 +135,7 @@ func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare
 			var v := arm.points[r0].lerp(fore.points[r1],t)
 			var theta := TAU*u
 			var fold := sin(t*PI)
-			var pleat := .024*sin(3.*theta+9.*t)+.026*cos(5.*theta-3.*t)
-			var rad := lerpf(Vector2(v.x,v.z).length(),radius*(1.+(.0 if bare else pleat)),fold)
+			var rad := lerpf(Vector2(v.x,v.z).length(),radius,fold)
 			_tool.set_color(arm.colors[r0].lerp(fore.colors[r1],t))
 			_tool.set_uv2(arm.uv[r0].lerp(fore.uv[r1]+Vector2(0.,shift),t))
 			_tool.add_vertex(Vector3(rad*sin(theta),length+lerpf(-near,far,t),rad*cos(theta)))
@@ -138,7 +145,8 @@ func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare
 	_tool.generate_normals()
 	joined = MeshInstance3D.new()
 	joined.name = &"Continuous"
-	joined.mesh = _tool.commit()
+	joined.mesh = _tool.commit(null,Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+	sleeve.configure(joined.mesh,first,arm.rings[i].size(),n,fore.rings[j].size(),width,bare)
 	joined.material_override = a.material_override
 	joined.skeleton = ^".."
 	joined.extra_cull_margin = .66
@@ -181,7 +189,8 @@ func _stitch(width: int) -> void:
 	_last_width = width
 
 
-func _follow(upper: Node3D, lower: Node3D, length: float) -> void:
+func _follow(upper: Node3D, lower: Node3D, length: float,
+		body: Transform3D, desk: float, parcel: Variant) -> void:
 	if not joined:
 		return
 	# Parallel transport around the actual hinge, ignoring arbitrary axial
@@ -202,7 +211,9 @@ func _follow(upper: Node3D, lower: Node3D, length: float) -> void:
 		var scale_r := 1.-.076*squeeze*w*w
 		var origin := length+lerpf(-near,far,t)
 		var axes := frame.scaled_local(Vector3(scale_r,lerpf(a.length(),b.length(),t),scale_r))
-		set_bone_pose(k,Transform3D(axes,center-axes.y*origin))
+		_frames[k] = Transform3D(axes,center-axes.y*origin)
+		set_bone_pose(k,_frames[k])
+	sleeve.solve(_frames,upper.transform,lower.transform,body,desk,parcel)
 
 
 ## For a limb that stays folded while the whole parent moves, bake
@@ -213,13 +224,19 @@ static func folded(tool: SurfaceTool, first: int, start: Vector3, pivot: Vector3
 	var a := start.direction_to(pivot)
 	var b := pivot.direction_to(end)
 	var lateral := a.cross(b).normalized()
-	var h := minf(1.7*width,minf(start.distance_to(pivot),pivot.distance_to(end))*.55)
+	if lateral.is_zero_approx():
+		lateral = a.cross(Vector3.RIGHT if absf(a.x)<.9 else Vector3.UP).normalized()
 	var d := start.distance_to(pivot)
 	var e := pivot.distance_to(end)
+	# Stop before the top of the boot. On short shins, the final hoop
+	# of the bend used to double back over the first leather row.
+	var h := minf(1.7*width,minf(.55*d,e*(.395 if leg else .55)))
+	var angle_bent := a.angle_to(b)
+	var strain := width*angle_bent/(2.*h)
 	var rows := [[-d-width,.07],[-d-.81*width,.68],[-d-.39*width,1.05],
 			[-d,1.24 if leg else 1.12],[-.81*d,1.27 if leg else 1.06],[-.62*d,1.13 if leg else 1.03]]
 	for i in 11:
-		rows.append([lerpf(-h,h,i*.1),1.+.034*sin(i*1.72)])
+		rows.append([lerpf(-h,h,i*.1),1.])
 	if leg:
 		rows.append_array([[.43*e,.94],[.54*e,.91],[.69*e,.85],[.754*e,.74],
 				[.806*e,.81],[.844*e,.89],[.91*e,.67]])
@@ -239,10 +256,17 @@ static func folded(tool: SurfaceTool, first: int, start: Vector3, pivot: Vector3
 			var x := sin(angle)
 			var z := cos(angle)
 			var weight := sin(t*PI)
-			var wrinkle := .019*sin(6.*angle+2.7*y/width)+.037*weight*sin(y*76.+2.*x)
+			var excess := clampf(z*strain,.0,.75)
+			var slack := sqrt(excess*(2.-excess))*h*.076/width
+			var wrinkle := .019*sin(6.*angle+2.7*y/width)+slack*weight*sin(t*21.+1.16*x)
 			var r := width*float(row[1])*(1.+wrinkle)
-			var bend := .19*weight*weight*minf(1.,a.angle_to(b))
+			var bend := .19*weight*weight*minf(1.,angle_bent)
 			var point := center+r*(lateral*x+inner*(z-bend*z*z))
+			if z>.36 and absf(y)<h:
+				var start_seam := pivot-h*a+width*(lateral*x+lateral.cross(a)*z)
+				var end_seam := pivot+h*b+width*(lateral*x+lateral.cross(b)*z)
+				var bridge := smoothstep(.72,1.52,strain)*smoothstep(.36,.98,z)
+				point = point.lerp(start_seam.lerp(end_seam,t),bridge*.94)
 			var c := color*(1.+wrinkle*1.62-.11*weight*maxf(0.,z))
 			c.a = color.a
 			tool.set_color(c)

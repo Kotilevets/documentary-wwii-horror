@@ -145,10 +145,18 @@ static func _fold(p: Vector3, centre_z: float, side: float) -> Vector3:
 	var t := clampf((elbow.y - p.y) / 0.25, 0.0, 1.0)
 	var centre := elbow.lerp(wrist, t)
 	var turn := Quaternion(Vector3.UP, wrist.direction_to(elbow))
+	var ray := Vector3(p.x,0.,p.z-centre_z)
 	# Rotate on both sides of the elbow. Twisting only the distal half
 	# used to fold the inside triangles back across the central loop.
 	if p.y>-.08:
 		var phase := inverse_lerp(.105,-.08,p.y)
+		# The forearm is held across the chest. Measure compression in
+		# its actual plane so a left and right sleeve fold towards each other.
+		var inner := (wrist-elbow).slide(Vector3.UP).normalized()
+		var strain := clampf(ray.dot(inner)*turn.get_angle()/.185,.0,.72)
+		var slack := sqrt(strain*(2.-strain))
+		var wave := sin(phase*12.4+side*ray.x*18.)
+		ray *= 1.+(.087*slack*wave-.15*strain)*pow(sin(phase*PI),2.)
 		var high := Vector3(0,.105,.004)
 		var low := elbow.lerp(wrist,.092/.25)
 		centre = high.lerp(elbow,phase).lerp(elbow.lerp(low,phase),phase)
@@ -157,7 +165,7 @@ static func _fold(p: Vector3, centre_z: float, side: float) -> Vector3:
 		var hand := clampf((-p.y - 0.238) / 0.127, 0.0, 1.0)
 		centre += Vector3(-side * 0.087, -0.008, -0.014) * hand
 		turn = turn.slerp(Quaternion(Vector3.UP, Vector3.RIGHT * side), hand)
-	return centre + Basis(turn) * Vector3(p.x, 0, p.z - centre_z)
+	return centre + Basis(turn) * ray
 
 
 static func _oval(vertices: PackedVector3Array, normals: PackedVector3Array,

@@ -201,7 +201,7 @@ class Walker extends Skeleton3D:
 	var escort := false
 	var parcel := false
 	var height := 1.
-	var garment := preload("res://src/rendering/cloth85.gd").new()
+	var garment := preload("res://src/rendering/garment86.gd").new()
 
 	func fit(index: int,cloth: Shader,quality: int,mesh: ArrayMesh) -> void:
 		role = index
@@ -217,6 +217,8 @@ class Walker extends Skeleton3D:
 			var id := add_bone(bone)
 			binds.add_bind(id,Transform3D(Basis.IDENTITY,-Body.REST[id]))
 		piece.mesh = mesh
+		if mesh.has_meta(&"cut86"):
+			garment.tailor(mesh.get_meta(&"cut86"),quality)
 		piece.name = "Clothes"
 		piece.material_override = fabric
 		add_child(piece)
@@ -404,7 +406,8 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 	var role := 0
 	var guard := false
 	var kerchief := false
-	var drape := false
+	var profile := Vector4.ZERO
+	var apron := false
 	var frame_width := 1.
 	var petite := false
 	var attachment := 0
@@ -424,9 +427,12 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			tag = Vector2(cloth_tag+at.x,at.y)
 		elif attachment==0 and at.y<.078:
 			tag = Vector2(1.+at.x,at.y)
-		if drape:
-			var front := smoothstep(-.042,.05,-at.z)*clampf((.067-at.y)*4.18,.0,1.)
-			_blend(0,2,front)
+		if tag.x!=.0 and cloth_tag!=2.:
+			# Keep the angular chart independent of the texture and the
+			# moving knee. The two sides of a seam share one sector.
+			tag.x = roundf(tag.x)+.125*atan2(at.x,-at.z)
+			if apron:
+				tag.y += 1.
 		if attachment==1 and c.a<.65 and uv.y< -103.:
 			# Short taper under the jaw. The neckline itself follows
 			# the clavicles, so turning the head cannot turn the shirt.
@@ -460,6 +466,27 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 	func _tone(tone: float) -> Color:
 		return Color(tone,tone,tone)
 
+	# Short spans near the free edge let the rendered cloth follow a
+	# bent row. Add only the rows needed below the waistband.
+	func sections(rows: Array) -> Array:
+		var out := [rows[0]]
+		for j in range(1,rows.size()):
+			var a: Array = rows[j-1]
+			var b: Array = rows[j]
+			var steps := ceili((b[0]-a[0])/(.034 if fine else .061)) if a[0]<.074 else 1
+			for k in range(1,steps):
+				var row := []
+				for i in a.size():
+					row.append(lerpf(a[i],b[i],float(k)/steps))
+				out.append(row)
+			out.append(b)
+		return out
+
+	func finish_cut() -> ArrayMesh:
+		var mesh := surface.commit()
+		mesh.set_meta(&"cut86",profile)
+		return mesh
+
 	func _bind(id: int) -> void:
 		attachment = id
 		surface.set_bones(PackedInt32Array([id,0,0,0]))
@@ -478,9 +505,7 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 		coat.a = .86 if not kerchief else 1.
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_bind(0)
-		drape = not guard and role not in [Role.BUNDLE, Role.FLEEING]
 		_jacket()
-		drape = false
 		_bind(1)
 		_profile()
 		_bind(2)
@@ -496,7 +521,7 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			var legs := coat.darkened(.32)
 			legs.a = 1.
 			Body.leg(self,side,legs,REED,SOLE,.091 if guard else .216,petite,true)
-		return surface.commit()
+		return finish_cut()
 
 	# One continuous outline from the skirt to the collar. Pleats project
 	# furthest at the hem. A little asymmetry breaks up identical contours.
@@ -504,6 +529,7 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 		var long := kerchief and role!=Role.FLEEING
 		var hem := -.334 if long else -.163
 		var foot := .252 if long else .207
+		profile = Vector4(hem,foot,.224,float(kerchief))
 		var loops := [[hem,foot,.224,.018,.012],[hem+.021,foot,.219,.016,.013]]
 		if long:
 			loops.append([-.166,.226,.199,.008,.01])
@@ -514,8 +540,10 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			[.412,.207,.149,-.005,.003],[.437,.211,.144,-.005,.005],[.476,.216,.13,.0,.002],
 			[.501,.211,.121,.0,.002],[.53,.168,.104,.0,.002],[.551,.108,.103,.0,.001],
 			[.562,.067,.067,.0,.0]])
-		Weave.shape(self,loops,coat,39 if fine else 18,1,Weave.Cut.JACKET,.47*role)
-		egg(Vector3(.0,hem+.01,.013),Vector3(foot*.983,.014,.219),coat.darkened(.56),Vector3.ZERO,15)
+		# The facing turns inwards instead of capping the entire skirt
+		# with a solid disk that intersects both legs.
+		loops.push_front([hem+.008,foot-.012,.212,.018,.012])
+		Weave.shape(self,sections(loops),coat,39 if fine else 18,2,Weave.Cut.JACKET,.47*role)
 		var trim := coat.darkened(.22)
 		rail(Vector3(.011,hem+.008,-.18),Vector3(.011,.09,-.145),.023,.008,trim)
 		rail(Vector3(.011,.09,-.145),Vector3(.011,.308,-.17),.022,.008,trim)

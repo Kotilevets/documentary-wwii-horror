@@ -58,6 +58,7 @@ func sample(t: float, put: float, lida: float, boy: float, look: float, smile: f
 	# While the boy is reaching, he can look round but his shoulders must
 	# remain square to the bough so his far wrist can still reach the toy.
 	_boy.stand(t,weight,exchange*(1.-weight))
+	_boy.drape(t,still)
 	_lida.stand(t,weight,exchange)
 	_lida.drape(t,still)
 	var gaze := toy_position()+Vector3.UP*.096

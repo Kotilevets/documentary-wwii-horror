@@ -167,6 +167,7 @@ func _present() -> void:
 		var levels: Array = _voice.levels
 		var i := mini(levels.size()-1,int(frame))
 		mouth = lerpf(levels[i],levels[mini(i+1,levels.size()-1)],frame-i)*.01
+		mouth = preload("res://src/rendering/performance84.gd").speaker_level(self,mouth)
 	visit.sample(part,elapsed,u,mouth,_angle)
 	light.sample(u,false,visit.distance,visit.blur)
 	_chapter.modulate.a = 1.-smoothstep(2.36,3.54,clock)

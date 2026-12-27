@@ -4,13 +4,17 @@ extends RefCounted
 const TRACKS := "res://assets/data/performance84.json"
 const FPS := 100.
 # Upper/lower lip seal, rounding (-spread), tooth/lower lip, tongue lift.
-# Order matches align_speech85.py. The two closed positions are
+# Order matches syllables86.py. The two closed positions are
 # distinguished acoustically (voiced m versus p/b) and in cheek tension.
 const KEYS := [
 	Vector4.ZERO, Vector4(1.,.04,0.,0.), Vector4(.91,.18,0.,0.),
-	Vector4(.0,-.17,1.,.0), Vector4(.0,-.66,.25,.19),
+	Vector4(.0,-.14,1.,.0), Vector4(.0,-.67,.11,.52),
 	Vector4(.0,-.16,.0,1.), Vector4(.0,-.17,.0,.0),
-	Vector4(.0,1.,.0,.0), Vector4(.0,-1.,.0,.15), Vector4(.0,.06,.0,.26)
+	Vector4(.0,.69,.0,.0), Vector4(.0,-1.,.0,.15), Vector4(.0,.06,.0,.26),
+	# Tight у, open е, postalveolar ш/ж and ч/щ, reduced а/о, back ы.
+	Vector4(.0,1.,.0,.0), Vector4(.0,-.61,.0,.21),
+	Vector4(.0,.57,.07,.45), Vector4(.0,.26,.12,.76),
+	Vector4(.0,-.03,.0,.06), Vector4(.0,-.30,.0,.08)
 ]
 static var _tracks: Dictionary = {}
 
@@ -24,7 +28,8 @@ static func tracks() -> Dictionary:
 static func _key(s: String, i: int) -> Vector4:
 	if i<0 or i>=s.length():
 		return Vector4.ZERO
-	return KEYS[s.unicode_at(i)-48]
+	var c := s.unicode_at(i)
+	return KEYS[c-48 if c<=57 else c-55]
 
 
 static func lips(id: String, seconds: float) -> Vector4:
@@ -47,7 +52,12 @@ static func lips(id: String, seconds: float) -> Vector4:
 	var next := _key(keys,i+3).lerp(_key(keys,i+4),alpha)
 	shape = .5*shape+.22*left+.22*right+.06*next
 	shape.x = smoothstep(.16,.76,shape.x)
-	shape.y = lerpf(shape.y,next.y,.19)
+	# The corners prepare the upcoming vowel. Avoid puckering through a
+	# complete seal or flattening a short hiss between two vowels.
+	# Don't anticipate a blank as though it were a neutral vowel.
+	var anticipatory := .19*(1.-shape.x)*(1.-.62*shape.w)*minf(1.,absf(next.y))
+	shape.y = lerpf(shape.y,next.y,anticipatory)
+	shape.z *= 1.-shape.x
 	return shape
 
 
@@ -136,6 +146,18 @@ static func _dialogue(actor: Node) -> Node:
 static func cue_for(actor: Node) -> Vector4:
 	var parent := _dialogue(actor)
 	return parent.get_meta(DIALOGUE) if parent else Vector4.ZERO
+
+
+static func speaker_level(scene: Node, envelope: float) -> float:
+	# Call only on the line assigned to the pictured speaker. A coarse
+	# envelope can hit zero in the middle of a consonant. The articulators
+	# still move, even before the first sound in a word is audible.
+	var source := _dialogue(scene)
+	if not source or source.get_meta(JAW,-1.)<.0:
+		return envelope
+	var cue: Vector4 = source.get_meta(DIALOGUE)
+	var jaw: float = source.get_meta(JAW)
+	return maxf(envelope,maxf(.16*cue.length(),jaw*.51))
 
 
 static func shape(actor: Node, mat: ShaderMaterial, voice: float, control := &"speech") -> void:

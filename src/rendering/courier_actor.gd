@@ -18,13 +18,43 @@ const BELT := Color(.057,.029,.017,.61)
 const HAIR := Color(.045,.021,.009,.78)
 const BRASS := Color(.286,.197,.095,.89)
 const DEW := Color(.62,.646,.689,.98)
+const Fabric86 := preload("res://src/rendering/stage_fabric86.gd")
+const BELTED86 := [Vector4(.064,.17,.127,0),Vector4(.02,.173,.131,0),
+		Vector4(-.023,.177,.137,0),Vector4(-.067,.187,.141,-.004),
+		Vector4(-.11,.195,.145,-.006),Vector4(-.154,.199,.14,-.006)]
+const SEATED86 := [Vector4(.164,.19,.155,.001),Vector4(.108,.197,.166,.002),
+		Vector4(.051,.201,.17,.001),Vector4(-.005,.2,.165,.0),
+		Vector4(-.062,.19,.15,.0),Vector4(-.118,.182,.136,.0)]
 const WET := """
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 local;
-void vertex(){local=VERTEX;}
+instance uniform float coat86;
+uniform vec3 leg86[4];
+void vertex(){
+	local=VERTEX;
+	bool seated86=coat86>1.5;
+	float pin86=seated86?.164:.064;
+	if(coat86>.5 && VERTEX.y<pin86){
+		float v86=(pin86-VERTEX.y)/(seated86?.282:.218);
+		vec3 delta86=skirt86(atan(VERTEX.x,VERTEX.z),v86);
+		if(seated86){
+			float lap86=smoothstep(-.088,.052,VERTEX.z)*v86;
+			VERTEX+=lap86*vec3(VERTEX.x*.31,.252,.12*v86);
+		}
+		VERTEX+=delta86;
+		VERTEX+=contact86(VERTEX,leg86[0],leg86[1],.112);
+		VERTEX+=contact86(VERTEX,leg86[2],leg86[3],.112);
+	}
+	if(coat86==1. && COLOR.a>.30 && COLOR.a<.32 && VERTEX.y>.32 && VERTEX.y<.458 && VERTEX.x>.039 && VERTEX.z>.105){
+		float v86=clamp((.458-VERTEX.y)/.112,.0,1.);
+		VERTEX+=scarf86(vec2(.5+(VERTEX.x-.06-.042*v86)/.053,v86),false);
+	}
+}
 void fragment(){
+	NORMAL=cloth_normal86(VERTEX,NORMAL,.41*step(.5,coat86));
 	vec3 p=local*1000.;
 	float salt=fract(52.982*fract(dot(floor(p),vec3(.06711,.00583,.12615))))-.5;
 	vec3 c=COLOR.rgb;
@@ -115,6 +145,8 @@ var _hands: Array[Node3D] = []
 var _load := Transform3D.IDENTITY
 var _skin := ShaderMaterial.new()
 var _thread := ShaderMaterial.new()
+var _coat86 := Fabric86.new()
+var _tie86 := Fabric86.new(false)
 var _st := SurfaceTool.new()
 var _first := 0
 var _fine := true
@@ -132,6 +164,7 @@ func build(quality: int) -> void:
 	_head.name = "Courier"
 	_portrait()
 	_jacket()
+	(_body.get_child(-1) as MeshInstance3D).set_instance_shader_parameter(&"coat86",1.)
 	for i in 2:
 		for group in [_sleeves,_arms,_thighs,_boots,_feet,_hands]:
 			var bone := Node3D.new()
@@ -181,9 +214,9 @@ func _form(rows: Array, color: Color, fold := 0., count := 24, base := Vector3.Z
 			_first += sewn
 			return
 	var steps := count if _fine else maxi(6,int(count*.71))
-	_st.set_color(color)
 	for j in rows.size():
 		var row: Array = rows[j]
+		_st.set_color(row[4] if row.size()>4 and row[4] is Color else color)
 		for i in steps:
 			var a := TAU*i/steps
 			var r := fold*(.0037*sin(a*13.+j*.48)+.0019*cos(a*8.-j*.54)+.0011*sin(31.*a-.37*j))
@@ -354,11 +387,13 @@ func _limbs(i: int) -> void:
 			[.444,.048,.04,.003],[.469,.01,.01,.003]],HEM,1.04,24)
 	_end(_thighs[i])
 	_begin()
+	# Sew the turned leather top directly to the cloth. A separate
+	# cylinder stayed straight as the knee flexed through it.
 	_form([[-.059,.011,.013,0],[-.023,.062,.068,0],[.03,.072,.069,0],
-			[.064,.069,.079,0],[.119,.072,.073,0],[.194,.07,.068,0],
+			[.064,.069,.079,0],[.119,.071,.072,0,HEM],
+			[.124,.076,.078,0],[.134,.076,.078,0],[.138,.073,.074,0],[.194,.07,.068,0],
 			[.246,.061,.064,.003],[.306,.048,.064,0],[.349,.055,.063,0],
 			[.366,.048,.063,0],[.405,.044,.064,0]],BELT,.61,23)
-	_form([[.066,.071,.08,0],[.092,.074,.081,0],[.099,.071,.079,0]],HEM,.41,24)
 	_end(_boots[i])
 	_begin()
 	_form([[-.091,.058,.148,.066],[-.08,.063,.154,.064],[-.073,.063,.154,.064],
@@ -397,7 +432,7 @@ func _finger(path: Array, r: float, side: float) -> void:
 # Two bone solution constrained by the tabletop. Raise any low elbow
 # along its feasible circle instead of stretching the upper arm.
 func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
-		first: Node3D, last: Node3D, arm: bool) -> void:
+		first: Node3D, last: Node3D, arm: bool, load_pose: Variant = null) -> void:
 	# The neighbours reuse the rig away from a table. Only run this
 	# correction on arms, including their unconstrained seated gestures.
 	if first in _sleeves:
@@ -409,6 +444,21 @@ func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
 	var radius := sqrt(maxf(0.,n*n-reach*reach))
 	var normal := pole.slide(axis).normalized()
 	var joint := centre+radius*normal
+	# A hand target can lie across the midline. Swivel the elbow on
+	# its IK circle before pressing the fabric against the jacket.
+	if first in _sleeves and radius>.001:
+		var side := _body.basis.x.normalized()*(-1. if first==_sleeves[0] else 1.)
+		var depth := absf((joint-_body.position).dot(_body.basis.z.normalized()))
+		var clearance := .207*(1.-smoothstep(.086,.197,depth))
+		var edge := side.slide(axis)
+		if depth<.197 and edge.length()>.001 and (joint-_body.position).dot(side)<clearance:
+			var outer := edge.normalized()
+			var turn := axis.cross(outer)
+			var lift := (clearance-(centre-_body.position).dot(side))/(radius*edge.length())
+			lift = clampf(lift,-1.,1.)
+			if turn.dot(normal)<.0:
+				turn = -turn
+			joint = centre+radius*(lift*outer+turn*sqrt(1.-lift*lift))
 	if arm and joint.y<.084:
 		var up := Vector3.UP.slide(axis).normalized()
 		var s := clampf((.084-centre.y)/maxf(.00001,radius*up.y),-1.,1.)
@@ -416,7 +466,10 @@ func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
 		joint = centre+radius*(s*up+across*signf(normal.dot(across))*sqrt(1.-s*s))
 	_bone(first,a,joint,n)
 	_bone(last,joint,b,m)
-	Costume.Bend.follow(first,last,n,.07 if first in _sleeves else .076)
+	if first in _sleeves:
+		Costume.Bend.follow(first,last,n,.07,false,_body,.003 if load_pose!=null else -INF,load_pose)
+	else:
+		Costume.Bend.follow(first,last,n,.076)
 
 
 func _bone(piece: Node3D, base: Vector3, tip: Vector3, size: float) -> void:
@@ -441,6 +494,41 @@ func _step(i: int, u: float, base: Vector3, angle: float) -> void:
 	_solve(hip,p,Vector3(1.+.25*side,0,.31),.406,.406,_thighs[i],_boots[i],false)
 
 
+func _hem86(t: float, still: bool, seated := false) -> void:
+	var inv := _body.transform.affine_inverse()
+	var legs := PackedVector3Array()
+	_coat86.tube(SEATED86 if seated else BELTED86)
+	if seated:
+		# Lift the front panels over both thighs. Rest lengths follow the
+		# seated cut before the constraints and animated legs are solved.
+		for j in range(1,Fabric86.ROWS):
+			var drop := float(j)/(Fabric86.ROWS-1)
+			for i in Fabric86.AROUND:
+				var k := j*Fabric86.AROUND+i
+				var p := _coat86.rest[k]
+				_coat86.rest[k] += Vector3(p.x*.31,.252,.12*drop)*smoothstep(-.088,.052,p.z)*drop
+	_coat86.clear_contacts()
+	for i in 2:
+		var hip := inv*_thighs[i].position
+		var knee := inv*_boots[i].position
+		_coat86.capsule(hip,knee,.114)
+		legs.append(hip)
+		legs.append(knee)
+	var torso := _body.global_transform if is_inside_tree() else _body.transform
+	if not seated:
+		var parcel := inv*_load
+		_coat86.capsule(parcel*Vector3(-.07,.058,0),parcel*Vector3(.07,.058,0),.094)
+		_tie86.strip(Vector3(.036,.458,.131),Vector3(.084,.458,.131),
+				Vector3(.083,.351,.142),Vector3(.121,.351,.129),Vector3(0,0,.008))
+		_tie86.clear_contacts()
+		_tie86.capsule(Vector3(0,.36,0),Vector3(0,.46,0),.156)
+		_tie86.advance(t,torso,still,.74,.015)
+		_thread.set_shader_parameter(&"sash86",_tie86.shift)
+	_coat86.advance(t,torso,still,.32 if seated else .84,.026)
+	_thread.set_shader_parameter(&"shell86",_coat86.shift)
+	_thread.set_shader_parameter(&"leg86",legs)
+
+
 func _grasp(i: int, pull: float) -> void:
 	var side := -1. if i==0 else 1.
 	var wrist := _load*Vector3(.117*side,.093,-.088)
@@ -450,7 +538,7 @@ func _grasp(i: int, pull: float) -> void:
 	var turn := Basis.from_euler(Vector3(.25,-.26*side,-.51*side))
 	_hands[i].transform = Transform3D(_load.basis.slerp(turn,pull),wrist)
 	var shoulder := _body.transform*Vector3(.195*side,.433,0)
-	_solve(shoulder,wrist,Vector3(.79*side,-1.,-.383),.324,.304,_sleeves[i],_arms[i],true)
+	_solve(shoulder,wrist,Vector3(.79*side,-1.,-.383),.324,.304,_sleeves[i],_arms[i],true,_load)
 
 
 func sample(t: float, arrive: float, give: float, speech: float, look: float, still: bool) -> void:
@@ -482,6 +570,7 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	for i in 2:
 		_step(i,u,base,angle)
 		_grasp(i,pull)
+	_hem86(t,still)
 	_head.position = _body.transform*Vector3(0,.605,.043)
 	var sight := clampf(look,-1.,1.)*(1.-.93*bend)
 	var aim := TABLE.lerp(BOY if sight>=0 else CAPTAIN,absf(sight))-_head.position

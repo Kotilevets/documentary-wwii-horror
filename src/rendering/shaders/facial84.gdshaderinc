@@ -48,6 +48,15 @@ vec3 muscles84(vec2 p84, float open84, float shut84, float alert84) {
 	d84.x-=lips84*p84.x*(.139*mouth84.y+.041*mouth84.x);
 	d84.y+=lips84*lower84*mouth84.z*2.35;
 	d84.z+=lips84*(2.47*lower84*mouth84.z-3.68*mouth84.y-.93*mouth84.x);
+	// Round from the corners, not only the lip centre. Keep the centre
+	// of a high vowel open, with the upper lip just ahead of the lower.
+	float purse86=max(mouth84.y,0.)*(1.-mouth84.x);
+	float spread86=max(-mouth84.y,0.)*(1.-mouth84.x);
+	float rim86=(1.-smoothstep(3.,11.,abs(gap84)))*(1.-smoothstep(12.,27.,x84));
+	d84.x+=side84*corner84*(1.68*spread86-2.86*purse86);
+	d84.y+=corner84*(.83*spread86-.62*purse86);
+	d84.z-=rim86*(1.95-.85*lower84)*purse86;
+	d84.y+=rim86*(.54*mouth84.z*(1.-lower84)+.35*lower84*spread86);
 	// The chin rolls back around the jaw joint on open vowels.
 	d84.z+=chin84*(1.61*open84*open84-.94*worry84);
 	d84.y+=chin84*(1.17*mouth84.x+.75*worry84);
@@ -71,7 +80,8 @@ vec3 tissue84(vec3 rgb84, vec2 p84, float z84, float seam84, float open84) {
 	float amount84=smoothstep(.03,.24,open84)*(1.-smoothstep(.07,.24,z84))*(1.-smoothstep(14.,29.,x84));
 	float arch84=seam84-.0012*x84*x84;
 	float dental84=smoothstep(.02,.31,arch84+.16*mouth84.z)*(1.-smoothstep(.59,.87,arch84));
-	float bite84=mix(.28,.92,max(mouth84.z,smoothstep(.22,.74,open84)));
+	float teeth86=max(.0,-mouth84.y)*mouth84.w*(1.-smoothstep(.19,.42,open84));
+	float bite84=mix(.28,.92,max(max(mouth84.z,teeth86),smoothstep(.22,.74,open84)));
 	float notch84=abs(fract(p84.x/7.9+.015)-.5);
 	float shine84=.95-.28*smoothstep(.38,.5,notch84)*near84;
 	vec3 gum84=vec3(.035,.007,.006);

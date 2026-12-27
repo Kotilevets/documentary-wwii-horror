@@ -23,7 +23,7 @@ func _tracks() -> void:
 	var all := Acting.tracks()
 	check(all.size()==558,"campaign and staged lines")
 	var bad: Array = []
-	var keys := RegEx.create_from_string("^[0-9]+$")
+	var keys := RegEx.create_from_string("^[0-9A-F]+$")
 	var energy := RegEx.create_from_string("^[0-9A-F]+$")
 	var frames := 0
 	for id: String in all:

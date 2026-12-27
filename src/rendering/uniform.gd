@@ -202,7 +202,9 @@ class Pattern:
 		var pivot := Vector3.ZERO
 		for i in steps:
 			var j := row * steps + i
-			pivot += (v[j] + v[j + steps]) * 0.5 / steps
+			# Narrow bindings sit near either edge of a tapered section.
+			# Compute their own centre instead of borrowing the midpoint.
+			pivot += v[j].lerp(v[j + steps],(low+high)*.5) / steps
 		for i in steps:
 			var j := row * steps + i
 			var k := row * steps + (i + 1) % steps
