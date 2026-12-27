@@ -45,6 +45,7 @@ func build(at: Vector3) -> void:
 		else:
 			var skin := man._head.material_override as ShaderMaterial
 			skin.set_shader_parameter(&"grooming", Vector4(23,0.16,0,1) if i == 1 else Vector4(38,0.73,2,0))
+			preload("res://src/rendering/patrol_roster.gd").finish94(skin, "queue/"+str(i))
 			skin.set_shader_parameter(&"physique", Vector4(-4,1,1,3) if i == 1 else Vector4(4,-2,3,-2))
 	add_child(ware)
 	ware.equip(men)

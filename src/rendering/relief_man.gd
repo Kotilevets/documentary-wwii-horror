@@ -50,6 +50,7 @@ static func _identity(head: MeshInstance3D, side: int, fresh: bool) -> Vector4:
 	skin.set_shader_parameter(&"features",profile[Roster.FEATURES])
 	skin.set_shader_parameter(&"grooming",profile[Roster.GROOMING])
 	skin.set_shader_parameter(&"scar",profile[Roster.SCAR])
+	Roster.finish94(skin, "relief/"+str(side))
 	head.material_override = skin
 	return profile[Roster.MANNER]
 

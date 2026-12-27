@@ -219,7 +219,7 @@ class Walker extends Skeleton3D:
 	var height := 1.
 	var garment := preload("res://src/rendering/garment86.gd").new()
 
-	func fit(index: int,cloth: Shader,quality: int,mesh: ArrayMesh) -> void:
+	func fit(index: int,cloth: Shader,quality: int,mesh: ArrayMesh,person94 := "") -> void:
 		role = index
 		running = role >= Role.FLEEING
 		escort = role == Role.ESCORT or role == Role.REAR
@@ -231,7 +231,7 @@ class Walker extends Skeleton3D:
 		if not escort:
 			preload("res://src/rendering/hand_maps91.gd").bind(fabric)
 			fabric.set_shader_parameter(&"hand_seed91",float(cast[role]))
-		Head.Portrait.bind_skin(fabric, cast[role])
+		Head.Portrait.bind_skin(fabric, cast[role],person94 if not person94.is_empty() else "village/"+str(index))
 		Head.Portrait.Cornea.track(self,fabric)
 		var binds := Skin.new()
 		for bone in BONE_NAMES:

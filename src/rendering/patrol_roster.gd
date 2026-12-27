@@ -51,6 +51,13 @@ const CAST := {
 }
 
 
+# An inherited costume can be fitted more than once. Read the final age
+# from this man's grooming profile after replacing the previous one.
+static func finish94(skin: ShaderMaterial, key: String) -> void:
+	var groom: Vector4 = skin.get_shader_parameter(&"grooming")
+	preload("res://src/rendering/portrait.gd").individualise94(skin, "patrol/"+key, clampf((groom.x-9.)/68.,.05,.95))
+
+
 static func dress(head: MeshInstance3D, id: StringName) -> Vector4:
 	var profile: Array = CAST[id]
 	# Only the small material parameter block is private. All actors of
@@ -60,5 +67,6 @@ static func dress(head: MeshInstance3D, id: StringName) -> Vector4:
 	skin.set_shader_parameter(&"features", profile[FEATURES])
 	skin.set_shader_parameter(&"grooming", profile[GROOMING])
 	skin.set_shader_parameter(&"scar", profile[SCAR] if profile.size() > SCAR else Vector4.ZERO)
+	finish94(skin, str(id))
 	head.material_override = skin
 	return profile[MANNER]

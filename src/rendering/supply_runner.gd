@@ -35,6 +35,7 @@ func _ready() -> void:
 	var skin := _head.material_override.duplicate() as ShaderMaterial
 	skin.set_shader_parameter(&"physique", Vector4(5,-3,1,1) if _index == 0 else Vector4(-4,5,0,3))
 	skin.set_shader_parameter(&"grooming", Vector4(34,0.72,1,-1) if _index == 0 else Vector4(24,0.17,0,2))
+	preload("res://src/rendering/patrol_roster.gd").finish94(skin, "supply/"+str(_index))
 	_head.material_override = skin
 	reset()
 

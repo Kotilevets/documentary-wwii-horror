@@ -3,6 +3,7 @@
 uniform sampler2D cast_atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 cast_eyes = vec4(0.);
 uniform vec4 cast_lips = vec4(0.);
+#include "res://src/rendering/shaders/likeness94.gdshaderinc"
 #include "res://src/rendering/shaders/facial84.gdshaderinc"
 #include "res://src/rendering/shaders/contour92.gdshaderinc"
 
@@ -94,12 +95,12 @@ vec3 filaments88(vec3 base,vec2 p,float zone,float width){
 }
 
 vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float voice, float blink) {
-	if(zone<.19) return oral_colour89(mm,zone,voice);
+	if(zone<.177) return oral_colour89(mm,zone,voice);
 	if (front < .001 || zone > .6) return base;
 	if (zone>.56) return mix(vec3(.021,.012,.008),base,.12);
 	float pixels87=length(fwidth(mm));
 	if(zone>.505) return filaments88(base,mm,zone,pixels87);
-	if (cast_eyes.z<1.) return mix(base,flush87(base,mm,seam,pixels87,zone,blink),front);
+	if (cast_eyes.z<1.) return inner_roll94(mix(base,flush87(base,mm,seam,pixels87,zone,blink),front),mm,zone,voice);
 	float x=abs(mm.x);
 	float y=mm.y;
 	float mouth=1.-smoothstep(20.,46.,x);
@@ -169,14 +170,13 @@ vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float 
 	float width=1.-smoothstep(14.,29.,x);
 	float parted=slit*width*smoothstep(.04,.31,voice)*(1.-mouth84.x);
 	tint=mix(tint,vec3(.068,.015,.012),parted);
-	tint=tissue84(tint,mm);
+	tint=cheek_colour94(tissue84(tint,mm),mm,pixels87);
 	tint=lip_tone93(tint,soft87*vec3(1.045,.978,.862),mm,seam,pixels87,zone);
-	tint=mix(vec3(.024,.0046,.0051),tint,smoothstep(.19,.22,zone));
 	if(zone>.186){
 		tint=nap88(tint,mm,seam,pixels87);
 		tint*=contact88(mm,seam,voice,blink,pixels87);
 	}
-	return mix(base,tint,blend*mix(.86,1.,brow));
+	return inner_roll94(mix(base,tint,blend*mix(.86,1.,brow)),mm,zone,voice);
 }
 
 #include "res://src/rendering/shaders/scatter89.gdshaderinc"

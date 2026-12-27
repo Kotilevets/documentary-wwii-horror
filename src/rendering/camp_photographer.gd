@@ -519,7 +519,7 @@ class Pavel extends Friends.Sitter:
 		profile[0] = [-.133,.028,.034,.011]
 		profile[1] = [-.112,.043,.049,.008]
 		features.mesh = carving.build(profile,0)
-		Portrait.bind_skin(_face, Portrait.Cast.SOLDIER)
+		Portrait.bind_skin(_face, Portrait.Cast.SOLDIER, "pavel")
 		Portrait.Cornea.track(_head,_face)
 		_face.set_shader_parameter(Portrait.Acting.TRAVEL,7.9)
 		Hair.new().stage(_head,Hair.Style.CAP,Color(.094,.047,.021),_detail)

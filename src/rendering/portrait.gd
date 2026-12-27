@@ -6,6 +6,7 @@ extends RefCounted
 const ATLAS := preload("res://assets/textures/cast/portraits83.png")
 const Cornea := preload("res://src/rendering/cornea90.gd")
 const Acting := preload("res://src/rendering/performance84.gd")
+const Likeness := preload("res://src/rendering/likeness94.gd")
 const RETURN := preload("res://assets/textures/cast/return83.png")
 # All landmarks refer to the unmodified sheet. Midpoint, eye height, half
 # eye span and nostril height, followed by lip seam, chin and mouth width.
@@ -77,7 +78,13 @@ static func grooming88(face: int) -> Vector4:
 	return Vector4(.0,.0,.08,.64)
 
 
-static func bind_skin(material: ShaderMaterial, face: int) -> void:
+static func individualise94(material: ShaderMaterial, key: String, age := -1.) -> void:
+	var tone: Vector3 = material.get_shader_parameter(&"complexion87")
+	var face := clampi(roundi(tone.y)-1,0,AGE87.size()-1)
+	Likeness.apply(material,face,key,AGE87[face] if age<0. else age)
+
+
+static func bind_skin(material: ShaderMaterial, face: int, role94 := "") -> void:
 	var row: Array = LANDMARKS[face]
 	# Resolve just this identity. ResourceLoader shares the two maps between
 	# skinned crowds, cutscenes and reflections while they are resident.
@@ -92,6 +99,7 @@ static func bind_skin(material: ShaderMaterial, face: int) -> void:
 	material.set_shader_parameter(&"cast_atlas", ATLAS if face < 9 else RETURN)
 	material.set_shader_parameter(&"cast_eyes", Vector4(row[0], row[1], row[2], row[3]))
 	material.set_shader_parameter(&"cast_lips", Vector4(row[4], row[5], row[6], face % 9))
+	Likeness.apply(material,face,role94,AGE87[face])
 
 
 # Geometry is read-only. Scene-local expression, complexion and outline
@@ -313,10 +321,19 @@ class Carving:
 				# The centre row follows the closed lip line. Keep the two
 				# neighbouring rings intact under the outer labial rolls.
 				var lip_y := y
+				var lining94 := .0
 				if front>.69 and absf(y+42.)<.01:
 					var cavity := 1.-smoothstep(12.,24.,absf(x))
 					lip_y = lerpf(y,_line89(x),cavity)
 					z += 17.4*cavity
+					# The skull folds behind the lower lip in open vowels.
+					# The lining behind the lip pocket has its own code
+					# above the rigid-tooth range of the motion mask.
+					lining94 = smoothstep(.08,.81,cavity)
+				elif front>.69 and absf(y+46.)<.01:
+					# Hidden support under the lower roll. Feather back
+					# into skin before the lateral edge can be exposed.
+					lining94 = .91*(1.-smoothstep(11.,20.,absf(x)))
 				var hair := _hairline(y, front)
 				var comb := sin(23.0 * a + y * 0.164 + 0.6 * sin(y * 0.21))
 				var length_mm := (2.12+.32*comb)*hair*(1.-smoothstep(80.,121.,y))
@@ -324,7 +341,7 @@ class Carving:
 				z -= front * length_mm
 				var tone := lerpf(relief.y, -0.945 + 0.041 * comb, hair)
 				var p := Cranial.side_planes(x,lip_y,z,front,_tired)
-				_point(p,tone,lerpf(SKIN,HAIR,hair))
+				_point(p,tone,lerpf(lerpf(SKIN,HAIR,hair),POCKET94,lining94))
 		_grid(0, steps, _profile.size(), true)
 		# A round crown needs no flat duplicate disc. Continue the loft
 		# through its last row and share one pole and its normal.
@@ -602,7 +619,22 @@ class Carving:
 	const GUM_HI89 := .092
 	const CROWN_LO89 := .119
 	const CROWN_HI89 := .144
+	const POCKET94 := .166
 	const LINING89 := .176
+
+
+	# Crown towards the gum, with the mesial edge facing the midline on
+	# both sides. Cutting edges on the lateral incisors sit a little higher
+	# than the centre pair. Keep the contact solver's two wall envelopes.
+	func _edge94(kind: int, distal: float, phase: float) -> float:
+		var u := absf(distal)
+		if kind<2:
+			var lobes := .032*(1.-cos(9.42*distal+phase))
+			var rounding := .36 if kind==0 else .58
+			return lobes+rounding*(1.+.32*distal)*u*u*u
+		var offset := absf(distal+.13)
+		var slope := 1.18 if kind==2 else .83
+		return slope*(sqrt(.034+offset*offset)-.184)
 
 
 	func _arches89(street: bool) -> void:
@@ -620,21 +652,32 @@ class Carving:
 				edge += pitch
 				for sign_x: float in [-1.,1.]:
 					var enamel := _points.size()
-					var offset := .106*sin(4.32*i+sign_x*1.72+_role*1.38)
-					var incisor := i<2
-					var bottom := (-2.47 if upper else -3.09)+offset
-					var height := (6.34 if upper else 5.84)-.39*i
+					var phase := 4.32*i+sign_x*1.72+_role*1.38+.51*sign_y
+					var offset := .044*(1.+sin(phase))
+					var inset := .46 if i==1 and upper else .0
+					var bottom := (-2.47 if upper else -3.09)+sign_y*(offset+inset)
+					var height := (6.53 if upper else 5.92)-.34*i+.19*cos(phase)
+					var lean := sign_x*(.11+.17*cos(phase*1.63))
+					var cusp := i>=2
 					for j in rings:
 						var v := float(j)/(rings-1)
 						var h := v if upper else 1.-v
-						var breadth := .992-.111*smoothstep(.5,1.,h)-.055*(1.-smoothstep(.0,.24,h))
+						var crown := 1.-smoothstep(.0,.28,h)
+						var breadth := .991-.169*smoothstep(.5,1.,h)-(.091 if cusp else .046)*crown
 						for k in columns:
 							var u := 2.*k/(columns-1)-1.
-							var x := middle*sign_x+pitch*.5*u*breadth+.13*(h-.5)*sign_x
-							var tip := (.53*u*u if incisor else 1.25*absf(u))*(1.-h)
+							var distal := u*sign_x
+							var x := middle*sign_x+pitch*.5*u*breadth+lean*(h-.28)
+							var tip := _edge94(i,distal,phase)*(1.-h)
 							var y := bottom+sign_y*(h*height+tip)+.0023*x*x
-							var z := z0+4.32+.0145*x*x+1.06*u*u+.89*pow(2.*h-1.,2.)
-							z += (.0 if upper else 2.32+2.56*h*h)+.18*sign_x*u+.08*i
+							# Rounded labial face with a ridge on the canine. The
+							# apron rolls back into the shadow between neighbours.
+							var ridge := .52 if cusp else .29
+							var shape := ridge*u*u+.62*pow(absf(u),4.)
+							shape += .041*(1.-cos(9.42*distal+phase))*crown
+							var z := z0+4.32+.0145*x*x+shape+.53*pow(2.*h-1.,2.)
+							z += (.0 if upper else 2.32+2.56*h*h)+.09*i
+							z += .08*(1.+sin(phase)*distal)+.093*maxf(0.,absf(x)-16.)
 							_point(Vector3(x,-42.+y,z),.14,CROWN_HI89 if upper else CROWN_LO89)
 					_grid(enamel,columns,rings)
 					# Gums come slightly forward at the neck of each tooth,
@@ -645,7 +688,7 @@ class Carving:
 						for k in columns:
 							var u := 2.*k/(columns-1)-1.
 							var x := middle*sign_x+pitch*.508*u
-							var scallop := height-.93-1.48*pow(absf(u),2.6)
+							var scallop := height-.89-1.48*pow(absf(u),2.6)+.13*u*sin(phase)
 							var y := bottom+sign_y*lerpf(scallop,10.6,h)+.0023*x*x
 							var z := z0+4.57+.0145*x*x+.72*u*u+2.1*h*h
 							z += .0 if upper else 3.86+3.62*h

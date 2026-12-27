@@ -199,8 +199,8 @@ func build(quality: int) -> void:
 		_body.add_child(part)
 	_wave.hide()
 	_spoon.add_child(_food)
-	_face_mesh(_head,_skin,FACE_ADULT,0)
-	_face_mesh(_little,_eyes,FACE,3)
+	_face_mesh(_head,_skin,FACE_ADULT,0,"lida_mother")
+	_face_mesh(_little,_eyes,FACE,3,"lida")
 	_kerchief()
 	_bonnet()
 	_seat()
@@ -208,10 +208,10 @@ func build(quality: int) -> void:
 	_sister()
 
 
-func _face_mesh(parent: Node3D, mat: ShaderMaterial, code: String, variant: int) -> void:
+func _face_mesh(parent: Node3D, mat: ShaderMaterial, code: String, variant: int, identity: String) -> void:
 	mat.shader = Shader.new()
 	mat.shader.code = code
-	Portrait.bind_skin(mat, Portrait.Cast.MOTHER if variant == 0 else Portrait.Cast.GIRL)
+	Portrait.bind_skin(mat, Portrait.Cast.MOTHER if variant == 0 else Portrait.Cast.GIRL,identity)
 	Portrait.Cornea.track(parent,mat)
 	mat.set_shader_parameter(Portrait.Acting.TRAVEL,8.6 if variant==0 else 7.55)
 	var head := MeshInstance3D.new()

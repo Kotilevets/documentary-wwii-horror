@@ -21,6 +21,7 @@ func fit(man: Runner) -> void:
 	face.set_shader_parameter(&"physique", Vector4(8,1,4,3))
 	face.set_shader_parameter(&"features", Vector4(-2,3,4,2))
 	face.set_shader_parameter(&"grooming", Vector4(47,0.44,2,-1))
+	preload("res://src/rendering/patrol_roster.gd").finish94(face, "mess_cook")
 	var cut := Uniform.Pattern.new()
 	_side_cap(cut)
 	_cap = _finish(cut, "SideCap", 0.32, 5.0)

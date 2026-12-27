@@ -26,6 +26,7 @@ func _ready() -> void:
 	var face := _head.material_override as ShaderMaterial
 	face.set_shader_parameter(&"physique",Vector4(7,3,4,0))
 	face.set_shader_parameter(&"grooming",Vector4(57,0.46,4,2))
+	preload("res://src/rendering/patrol_roster.gd").finish94(face, "depot_clerk")
 	face.set_shader_parameter(&"features",Vector4(55,0.87,1,-2))
 	gait._patrol.manner = Vector4(2.4,0.75,0.88,0.69)
 	lantern.name = "HandLamp"

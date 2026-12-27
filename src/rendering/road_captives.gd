@@ -79,7 +79,7 @@ func attach(level: Node3D) -> void:
 		var key := mini(1,_tier)*100+i
 		if not _cache.has(key):
 			_cache[key] = Tailor.new().cut(i, _tier,true)
-		person.fit(item[0],cloth,_tier,_cache[key])
+		person.fit(item[0],cloth,_tier,_cache[key],"column/"+str(i))
 		person.extend_rig()
 		person.position = Vector3(item[1],0.,item[2])
 		person.height = item[3]

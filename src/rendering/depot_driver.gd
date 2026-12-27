@@ -23,6 +23,7 @@ func _ready() -> void:
 	var face := _head.material_override as ShaderMaterial
 	face.set_shader_parameter(&"physique",Vector4(4,4,0,-2))
 	face.set_shader_parameter(&"grooming",Vector4(45,0.96,2,-1))
+	preload("res://src/rendering/patrol_roster.gd").finish94(face, "depot_driver")
 	gear.bottle.hide()
 	smoke = Smoke.new()
 	smoke.name = "SmokeBreak"

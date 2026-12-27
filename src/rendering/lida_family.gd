@@ -336,7 +336,8 @@ void fragment(){
 			_fore = .253
 		_skin.shader = Shader.new()
 		_skin.shader.code = FAMILY_FACE
-		Portrait.bind_skin(_skin, Portrait.Cast.ELDER if adult else Portrait.Cast.BOY)
+		Portrait.bind_skin(_skin, Portrait.Cast.ELDER if adult else Portrait.Cast.BOY,
+				"lida" if adult else "grandson")
 		Portrait.Cornea.track(_head,_skin)
 		_skin.set_shader_parameter(Portrait.Acting.TRAVEL,8.1)
 		_skin.set_shader_parameter(&"adult",float(adult))

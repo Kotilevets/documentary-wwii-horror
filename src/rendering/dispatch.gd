@@ -46,6 +46,7 @@ func build(level: LevelBase, truck: Truck) -> void:
 	for pouch in man.gear.bags:
 		pouch.hide()
 	man._head.material_override.set_shader_parameter(&"grooming",Vector4(29,0.22,0,1))
+	preload("res://src/rendering/patrol_roster.gd").finish94(man._head.material_override, "dispatch_runner")
 	door.build(officer)
 	descent.build(truck,man)
 	reset()

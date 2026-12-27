@@ -60,7 +60,8 @@ func dress(as_job: Job) -> void:
 func _portrait() -> void:
 	var head := MeshInstance3D.new()
 	head.mesh = Portrait.make(Shape.SECTIONS.Head,[1,3,4][job],job==Job.COOK)
-	Portrait.bind_skin(_skin, [Portrait.Cast.EGOR, Portrait.Cast.LIZA, Portrait.Cast.YOUTH][job])
+	Portrait.bind_skin(_skin, [Portrait.Cast.EGOR, Portrait.Cast.LIZA, Portrait.Cast.YOUTH][job],
+			["camp_cook", "camp_nurse", "camp_radio"][job])
 	Portrait.Cornea.track(_head,_skin)
 	if job==Job.COOK:
 		_skin.set_shader_parameter(&"groom88",Vector4(.52,.92,.11,.91))

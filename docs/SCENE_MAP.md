@@ -1,6 +1,6 @@
 # Карта сцен Godot 4
 
-Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **172**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **151**.
+Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **175**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **154**.
 
 Обновление — `python tools/scene_map.py`. Сверка без записи — `python tools/scene_map.py --check`. Список строится по файлам проекта, пропуская скрытые пути, `addons` и каталоги с `.gdignore`. Числа, входная сцена, именованные слои и таблицы сцен читаются с диска. Описание сборки в коде и значений после запуска требует ручной сверки в [генераторе](../tools/scene_map.py).
 
@@ -130,7 +130,7 @@
 | [tests/playthrough_runner.tscn](../tests/playthrough_runner.tscn) · [код](../tests/playthrough_runner.gd) | `PlaythroughRunner (Node)` | 2 | `RunGuard` |
 | [tests/test_runner.tscn](../tests/test_runner.tscn) · [код](../tests/test_runner.gd) | `TestRunner (Node)` | 2 | `RunGuard` |
 
-### Проверки и инструменты в tools (137)
+### Проверки и инструменты в tools (140)
 
 | Файл | Корень | Узлов |
 | --- | --- | ---: |
@@ -154,6 +154,7 @@
 | [tools/check_courier.tscn](../tools/check_courier.tscn) · [код](../tools/check_courier.gd) | `Courier (Node)` | 1 |
 | [tools/check_cushion88.tscn](../tools/check_cushion88.tscn) · [код](../tools/check_cushion88.gd) | `Cushion88 (Node3D)` | 2 |
 | [tools/check_damage.tscn](../tools/check_damage.tscn) · [код](../tools/check_damage.gd) | `Damage (Node)` | 1 |
+| [tools/check_dental94.tscn](../tools/check_dental94.tscn) · [код](../tools/check_dental94.gd) | `Dental94 (Node3D)` | 2 |
 | [tools/check_depot.tscn](../tools/check_depot.tscn) · [код](../tools/check_depot.gd) | `Unloading (Node)` | 1 |
 | [tools/check_digits92.tscn](../tools/check_digits92.tscn) · [код](../tools/check_digits92.gd) | `Digits92 (Node3D)` | 2 |
 | [tools/check_dispatch.tscn](../tools/check_dispatch.tscn) · [код](../tools/check_dispatch.gd) | `Dispatch (Node)` | 1 |
@@ -193,6 +194,7 @@
 | [tools/check_landscape.tscn](../tools/check_landscape.tscn) · [код](../tools/check_landscape.gd) | `LandscapeViews (Node)` | 1 |
 | [tools/check_letter.tscn](../tools/check_letter.tscn) · [код](../tools/check_letter.gd) | `RoadLetter (Node)` | 1 |
 | [tools/check_lida.tscn](../tools/check_lida.tscn) · [код](../tools/check_lida.gd) | `Lida (Node)` | 1 |
+| [tools/check_likeness94.tscn](../tools/check_likeness94.tscn) · [код](../tools/check_likeness94.gd) | `Likeness94 (Node3D)` | 2 |
 | [tools/check_lips93.tscn](../tools/check_lips93.tscn) · [код](../tools/check_lips93.gd) | `Lips93 (Node3D)` | 2 |
 | [tools/check_mess.tscn](../tools/check_mess.tscn) · [код](../tools/check_mess.gd) | `Mess (Node)` | 1 |
 | [tools/check_mill.tscn](../tools/check_mill.tscn) · [код](../tools/check_mill.gd) | `Mill (Node)` | 1 |
@@ -246,6 +248,7 @@
 | [tools/check_signal.tscn](../tools/check_signal.tscn) · [код](../tools/check_signal.gd) | `SignalPost (Node)` | 1 |
 | [tools/check_sleeves86.tscn](../tools/check_sleeves86.tscn) · [код](../tools/check_sleeves86.gd) | `Sleeves86 (Node)` | 2 |
 | [tools/check_socket93.tscn](../tools/check_socket93.tscn) · [код](../tools/check_socket93.gd) | `Socket93 (Node3D)` | 2 |
+| [tools/check_soft94.tscn](../tools/check_soft94.tscn) · [код](../tools/check_soft94.gd) | `Soft94 (Node3D)` | 2 |
 | [tools/check_speech85.tscn](../tools/check_speech85.tscn) · [код](../tools/check_speech85.gd) | `Speech85 (Node3D)` | 2 |
 | [tools/check_stage84.tscn](../tools/check_stage84.tscn) · [код](../tools/check_stage84.gd) | `StageChecks (Node)` | 2 |
 | [tools/check_stage86.tscn](../tools/check_stage86.tscn) · [код](../tools/check_stage86.gd) | `Stage86 (Node3D)` | 2 |

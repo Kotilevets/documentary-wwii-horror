@@ -79,7 +79,10 @@ func _fit(child: Brother, pattern: int, cloth: Shader) -> void:
 	var key := pattern + 10 * mini(1,tier)
 	if not _patterns.has(key):
 		_patterns[key] = Seamstress.new().cut(pattern, tier)
-	child.fit(Captives.PLACES[pattern][0], cloth, tier, _patterns[key])
+	child.fit(Captives.PLACES[pattern][0], cloth, tier, _patterns[key],"brother/"+str(pattern))
+	if pattern==1:
+		const Portrait94 := preload("res://src/rendering/portrait.gd")
+		Portrait94.bind_skin(child.fabric,Portrait94.Cast.BOY,"brother/1")
 	child.extend_rig()
 	child.height = .928 if pattern == 3 else .762
 	child.scale = Vector3.ONE * child.height

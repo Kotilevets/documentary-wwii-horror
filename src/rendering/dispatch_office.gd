@@ -38,6 +38,7 @@ func build(man: Runner) -> void:
 	var face := man._head.material_override as ShaderMaterial
 	face.set_shader_parameter(&"physique",Vector4(-2,3,-4,-1))
 	face.set_shader_parameter(&"grooming",Vector4(49,0.64,1,2))
+	preload("res://src/rendering/patrol_roster.gd").finish94(face, "dispatch_officer")
 	face.set_shader_parameter(&"features",Vector4(3,3,2,-2))
 	man._blink = 2.71
 	reset()

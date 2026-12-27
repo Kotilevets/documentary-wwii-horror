@@ -95,7 +95,7 @@ func build() -> void:
 	var cloth := Shader.new()
 	cloth.code = Rig.Captives.CLOTH.replace("vec3(m)", "vec3(.69,.544,.401)*m")
 	var tier := GameState.graphics_quality()
-	neighbor.fit(Rig.Captives.PLACES[0][0],cloth,tier,Rig.Captives.Tailor.new().cut(0,tier))
+	neighbor.fit(Rig.Captives.PLACES[0][0],cloth,tier,Rig.Captives.Tailor.new().cut(0,tier),"home_neighbor")
 	neighbor.extend_rig()
 	neighbor.scale = Vector3.ONE*.934
 	neighbor.reveal(1.)

@@ -27,6 +27,7 @@ func _ready() -> void:
 	var face := _head.material_override.duplicate() as ShaderMaterial
 	face.set_shader_parameter(&"physique",Vector4(-5,-1,-2,2))
 	face.set_shader_parameter(&"grooming",Vector4(22,0.12,0,-3))
+	preload("res://src/rendering/patrol_roster.gd").finish94(face, "depot_operator")
 	face.set_shader_parameter(&"features",Vector4(2,-1,-2,0))
 	_head.material_override = face
 	gait._patrol.manner = Vector4(1.7,0.91,1.14,0.68)

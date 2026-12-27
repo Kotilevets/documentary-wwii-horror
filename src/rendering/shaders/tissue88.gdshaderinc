@@ -3,6 +3,7 @@
 uniform vec4 living88 = vec4(0.);
 uniform vec3 follow88 = vec3(0.);
 uniform vec4 groom88 = vec4(0.); // stubble, moustache, silver, brow density
+#include "res://src/rendering/shaders/support94.gdshaderinc"
 
 float roll88(float x, float width) {
 	float k=x/width;
@@ -14,7 +15,6 @@ float roll88(float x, float width) {
 vec3 cushion88(vec2 p, float jaw, float shutter, float strain) {
 	float x=abs(p.x), y=p.y;
 	float side=sign(p.x);
-	float age=complexion87.x;
 	float release=follow88.z-jaw*.62;
 	float squeeze=clamp(.65*mouth84.x+.58*follow88.x+.29*strain,0.,1.);
 	float roundness=.65*follow88.y+.35*mouth84.y;
@@ -49,7 +49,7 @@ vec3 cushion88(vec2 p, float jaw, float shutter, float strain) {
 	float outer=roll88(x-62.,8.)*roll88(y-23.,7.)*smoothstep(56.,65.,x);
 	d.y+=outer*(shutter+raise)*.83;
 	d.z-=outer*(.68*shutter+.27*raise);
-	return d*.001;
+	return (d+soft_offset94(p))*.001;
 }
 
 vec2 target88(vec2 aim, float lid) {

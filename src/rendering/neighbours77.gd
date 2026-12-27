@@ -187,7 +187,7 @@ func build(role: String, variant: int) -> void:
 	_actor.fit(fit,_weave,quality,_models[key])
 	_actor.tresses.braided = _role=="girl" and tag not in ["Вера","Нюра","Дуня"]
 	var identity := Portrait.Portrait.identity(_role, tag)
-	Portrait.Portrait.bind_skin(_actor.fabric, identity)
+	Portrait.Portrait.bind_skin(_actor.fabric, identity, Portrait.Portrait.Likeness.role_key(tag,_role,variant))
 	if _role!="guard":
 		_actor.fabric.set_shader_parameter(&"hand_seed91",float(identity))
 	_actor.height = float(STATURE[_role])*(.989+.011*cut)

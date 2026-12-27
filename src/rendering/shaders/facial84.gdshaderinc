@@ -77,7 +77,7 @@ vec3 muscles84(vec2 p84, float open84, float shut84, float alert84) {
 		d84.y-=.697*neutral93*seal93;
 	}
 	d84.yz+=lip_motion90(p84,gap84);
-	return d84*.001+cushion88(p84,open84,shut84,worry84);
+	return (d84+landmarks94(p84))*.001+cushion88(p84,open84,shut84,worry84);
 }
 
 vec3 tissue84(vec3 rgb84, vec2 p84) {
@@ -91,5 +91,13 @@ vec3 tissue84(vec3 rgb84, vec2 p84) {
 	float knit84=(1.-smoothstep(.55,2.1,abs(x84-6.-.13*(y84-40.))))*(1.-smoothstep(3.,15.,abs(y84-44.)));
 	float fold84=(1.-smoothstep(.7,3.8,abs(x84-15.+y84*.495)))*(1.-smoothstep(5.,25.,abs(y84+33.)));
 	rgb84*=1.-near84*(.235*concern84*knit84+.21*brow84*abs(action84.z)+.23*fold84*max(.0,action84.x));
+	// Soft occlusion in the upper fold and below the lower orbital pad.
+	// Keep the shadow in the rest chart so it follows skin displacement.
+	float furrow94=roll88(x84-17.+.52*(y84+15.),2.4)*roll88(y84+21.,9.);
+	float trough94=roll88(y84-1.8-.012*eye84*eye84,2.7)*roll88(eye84,14.);
+	float depth94=support94.z*(1.+.13*sign(p84.x)*support94.w);
+	float facing94=smoothstep(8.,18.,x84)*(1.-smoothstep(54.,72.,x84));
+	float occlusion94=.092*furrow94*(1.+.41*action84.x)+.064*trough94;
+	rgb84*=1.-near84*facing94*occlusion94*depth94;
 	return rgb84;
 }

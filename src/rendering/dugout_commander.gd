@@ -214,7 +214,7 @@ func _portrait() -> void:
 	var face := _part(_head,mesh,Vector3.ZERO,0.61)
 	_face.shader = Shader.new()
 	_face.shader.code = FACE
-	Portrait.bind_skin(_face, Portrait.Cast.NEIGHBOUR)
+	Portrait.bind_skin(_face, Portrait.Cast.NEIGHBOUR, "commander")
 	Portrait.Cornea.track(_head,_face)
 	_face.set_shader_parameter(Portrait.Acting.TRAVEL,7.8)
 	face.material_override = _face

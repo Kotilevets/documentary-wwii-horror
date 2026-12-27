@@ -11,7 +11,7 @@ vec3 pad92(vec2 mm92,vec2 centre92,vec2 radius92) {
 }
 
 void contour92(inout vec3 pos92,inout vec3 norm92,vec3 p92,float tag92) {
-	if(tag92<.19 || tag92>.58 || p92.z>=-18. || p92.y>48.) return;
+	if(tag92<.19 || tag92>.58 || p92.z>=-18. || p92.y>68.) return;
 	float side92=sign(p92.x);
 	vec2 mm92=vec2(abs(p92.x),p92.y);
 	vec3 jaw92=pad92(mm92,vec2(63.,-55.),vec2(43.,49.))*sculpt92.x;
@@ -21,6 +21,18 @@ void contour92(inout vec3 pos92,inout vec3 norm92,vec3 p92,float tag92) {
 	vec3 sx92=side92*(jaw92+.54*cheek92);
 	vec3 sy92=-chin92;
 	vec3 sz92=-nose92-cheek92-.26*chin92;
+	// Each pad carries its local derivatives. Use signed centre offsets
+	// without mirroring the nose and chin together with jaw width.
+	vec3 mand94=pad92(mm92,vec2(64.,-52.),vec2(42.,43.));
+	vec3 malar94=pad92(mm92,vec2(56.,-13.),vec2(35.,27.));
+	vec3 temple94=pad92(mm92,vec2(76.,33.),vec2(18.,34.));
+	vec3 mental94=pad92(mm92,vec2(0.,-80.),vec2(43.,23.));
+	vec3 axis94=pad92(mm92,vec2(0.,-5.),vec2(26.,29.));
+	vec3 ala94=pad92(mm92,vec2(12.,-11.),vec2(12.,17.));
+	sx92+=side92*(frame94.x*mand94+frame94.y*malar94-frame94.z*temple94+relief94.y*ala94);
+	sx92+=bias94.x*axis94+bias94.z*mental94;
+	sy92+=side92*(bias94.w*mand94+.72*bias94.y*malar94);
+	sz92+=.48*frame94.z*temple94-frame94.w*mental94-.63*frame94.y*malar94;
 	float v92=clamp((-p92.z-18.)/54.,0.,1.);
 	float weight92=v92*v92*(3.-2.*v92);
 	vec3 delta92=vec3(sx92.x,sy92.x,sz92.x);
@@ -30,4 +42,5 @@ void contour92(inout vec3 pos92,inout vec3 norm92,vec3 p92,float tag92) {
 	vec3 tilt92=norm92.x*sx92+norm92.y*sy92+norm92.z*sz92;
 	norm92=normalize(norm92-vec3(side92*weight92*tilt92.y,weight92*tilt92.z,
 					-tilt92.x*v92*(1.-v92)/9.));
+	soft_normal94(norm92,p92.xy,weight92);
 }

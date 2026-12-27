@@ -30,6 +30,7 @@ func build(level: LevelBase) -> void:
 		var skin := man._head.material_override as ShaderMaterial
 		skin.set_shader_parameter(&"physique", Vector4(-2,3,4,0) if i == 0 else Vector4(2,-4,-1,4))
 		skin.set_shader_parameter(&"grooming", Vector4(39,0.64,-1,0) if i == 0 else Vector4(22,0.23,1,-1))
+		preload("res://src/rendering/patrol_roster.gd").finish94(skin, "loaders/"+str(i))
 		men.append(man)
 	delivery.name = "Unloading"
 	add_child(delivery)

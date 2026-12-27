@@ -170,7 +170,8 @@ func build(quality: int) -> void:
 	_fine = quality>0
 	_skin.shader = Shader.new()
 	_skin.shader.code = FACE
-	Portrait.bind_skin(_skin, Portrait.Cast.BOY)
+	# The boy at the threshold, the whistler and the man under the apple tree.
+	Portrait.bind_skin(_skin, Portrait.Cast.BOY, "lida_brother")
 	Portrait.Cornea.track(_head,_skin)
 	_skin.set_shader_parameter(Portrait.Acting.TRAVEL,7.55)
 	_thread.shader = Shader.new()

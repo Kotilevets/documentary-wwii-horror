@@ -126,7 +126,7 @@ static func fit(visual: Node3D, role := 0, equipped := false) -> void:
 			var skin := mi.material_override.duplicate() as ShaderMaterial
 			var cast := [Portrait.Cast.SOLDIER, Portrait.Cast.SENTRY, Portrait.Cast.NEIGHBOUR,
 					Portrait.Cast.YOUTH, Portrait.Cast.EGOR]
-			Portrait.bind_skin(skin,cast[clampi(role,0,4)])
+			Portrait.bind_skin(skin,cast[clampi(role,0,4)],"investigator" if shell!=null else "")
 			Portrait.Cornea.track(mi,skin)
 			mi.material_override = skin
 		if key == "Leg" or key == "Coat":

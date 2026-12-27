@@ -176,6 +176,7 @@ class CabDriver extends "res://src/rendering/depot_driver.gd":
 		var face := _head.material_override.duplicate() as ShaderMaterial
 		face.set_shader_parameter(&"physique",Vector4(1,2,-3,1))
 		face.set_shader_parameter(&"grooming",Vector4(38,0.56,0,2))
+		preload("res://src/rendering/patrol_roster.gd").finish94(face, "gate_driver")
 		face.set_shader_parameter(&"features",Vector4(5,-2,2,1))
 		_head.material_override = face
 		_blink = 1.83

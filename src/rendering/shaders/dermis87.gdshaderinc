@@ -135,9 +135,7 @@ void surface87(vec2 mm87,float front87,float zone87,vec3 viewPoint87,vec3 view87
 		return;
 	}
 	if(zone87<.19){
-		bool enamel=zone87>.105 && zone87<.16;
-		rough87=enamel?.36:.49;
-		shine87=enamel?.19:.115;
+		oral_finish94(mm87,zone87,rough87,shine87);
 		return;
 	}
 	if(zone87>.39) return;
@@ -166,7 +164,9 @@ void surface87(vec2 mm87,float front87,float zone87,vec3 viewPoint87,vec3 view87
 		rough87=mix(rough87,dry93-.094*film93+.026*verm93.y,weight93);
 		shine87=mix(shine87,.179+.047*film93,weight93);
 		// Avoid pinprick highlights in the deep cleft between wet lips.
-		shine87*=1.-.58*weight93*(1.-smoothstep(.19,.235,zone87));
+		float roll94=smoothstep(.19,.235,zone87);
+		shine87=mix(.02,shine87,roll94);
+		rough87=mix(.63,rough87,roll94);
 	}
 	// Skin just outside the seam carries a softer reflection than the
 	// tear meniscus. Gate by the unique rim tag and orbital position.

@@ -182,7 +182,7 @@ func build(quality: int) -> void:
 	_fine = quality>0
 	_skin.shader = Shader.new()
 	_skin.shader.code = FACE
-	Portrait.bind_skin(_skin, Portrait.Cast.YOUTH)
+	Portrait.bind_skin(_skin, Portrait.Cast.YOUTH, "courier")
 	Portrait.Cornea.track(_head,_skin)
 	_skin.set_shader_parameter(Portrait.Acting.TRAVEL,9.3)
 	_thread.shader = Shader.new()
