@@ -7,6 +7,21 @@ uniform vec4 pressure90 = vec4(0.);
 uniform float jaw90 = 0.;
 uniform float excursion90 = 8.35;
 
+// The tubercle indents the lower lip in repose. Move both wet margins
+// together, in their original chart, so the gap and the phoneme masks
+// remain intact. Yield to active dental contact and large jaw travel.
+float labial_curve99(float x99,float seam99){
+	float u99=abs(x99);
+	if(u99>=18. || abs(seam99)>=7.) return 0.;
+	float active99=max(max(mouth84.x,mouth84.z),max(pressure90.x,pressure90.y));
+	float free99=(1.-smoothstep(.0,.32,active99))*(1.-smoothstep(.0,.66,cheek98.x));
+	float age99=1.-.24*complexion87.x;
+	float rise99=1.-smoothstep(.0,7.4,abs(u99-7.9));
+	float dip99=1.-smoothstep(.0,6.65,u99);
+	float contour99=.46*rise99*(1.+.014*x99*support94.w)-.61*dip99;
+	return contour99*age99*free99*(1.-smoothstep(2.,7.,abs(seam99)));
+}
+
 vec2 lip_motion90(vec2 p90,float seam90){
 	if(abs(p90.x)>=27. || abs(seam90)>=8.) return vec2(0.);
 	float k90=clamp(.1*p90.x+2.,0.,4.);
@@ -18,7 +33,7 @@ vec2 lip_motion90(vec2 p90,float seam90){
 	// Keep the actual contact points on the solver's constrained surface.
 	float roll90=smoothstep(1.8,3.6,abs(seam90));
 	correction90.y-=roll90*(.31*pressure90.x+.2*pressure90.y*(1.-step(0.,seam90)));
-	return weight90*correction90;
+	return weight90*correction90+vec2(labial_curve99(p90.x,seam90),0.);
 }
 
 vec2 tongue_motion90(vec2 p90){

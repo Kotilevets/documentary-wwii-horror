@@ -103,9 +103,8 @@ vec3 person_surface(vec3 base, vec3 point, float detail, float noise, float pore
 		wear += temple * (0.32*crease_line(fan+(u-54.0)*0.43, 0.96)
 				+ 0.26*crease_line(fan-0.15*(u-54.0), 0.89)
 				+ 0.18*crease_line(fan+0.89*(u-54.0), 1.18));
-		float nasolabial = u - 14.0 + p.y*0.52 + 0.011*(p.y+31.0)*(p.y+31.0);
-		wear += (0.35*crease_line(nasolabial, 3.2) + 0.19*crease_line(nasolabial, 1.21))
-				* (1.0 - smoothstep(8.0, 27.0, abs(p.y+33.0)));
+		// Portrait skin already carries the moving fold in flush87.
+		if(cast_eyes.z<=1.) wear+=fold_detail99(p.xy,.4).z;
 		float forehead = p.y - 0.0016*u*u + 0.61*sin(p.x*0.18) + noise*0.42;
 		wear += (1.0-smoothstep(19.0,59.0,u)) * (0.14*crease_line(forehead-58.0,1.34)
 				+ 0.23*crease_line(forehead-64.0+1.6*sin(p.x*0.09+1.4),1.51)

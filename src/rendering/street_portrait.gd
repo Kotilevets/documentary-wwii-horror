@@ -191,11 +191,14 @@ static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl
 		# Use the common closed height for the cheek under the lids.
 		# Otherwise the same meridian receives unequal X/Z offsets.
 		var cheek_y := p.y+travel[i].x
-		var cheek := front*smoothstep(.018,.048,absf(p.x))*(1.-smoothstep(.004,.037,absf(cheek_y+.006)))
-		shape.x *= .91-(.092 if child or shawl else .012)*jaw+.068*cheek
+		# The continuous skull already carries a malar arch. Keep the
+		# extra fullness broad, with no second peak over the cheekbone.
+		var cheek := front*smoothstep(.018,.049,absf(p.x))*exp(-pow(absf(cheek_y+.006)/.031,2.))
+		var taper := .092-.014*smoothstep(-.110,-.080,p.y) if child or shawl else .012
+		shape.x *= .91-taper*jaw+.017*cheek
 		shape.y = p.y*(.875 if child else .949)-.012
 		shape.y += (.35 if child else .134)*lid*(p.y-.026)*front
-		shape.z += .003*jaw-.004*cheek
+		shape.z += .003*jaw-.0012*cheek
 		if child or shawl:
 			shape.z += (.005 if child else .003)*front*(1.-smoothstep(.006,.023,absf(p.x))) \
 					*(1.-smoothstep(.005,.035,absf(p.y+.006)))
@@ -205,7 +208,7 @@ static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl
 		var nose := front*(1.-smoothstep(.003,.026,absf(p.x)))*(1.-smoothstep(.003,.028,absf(p.y+.006)))
 		shape.z += nose*form.w
 		if child:
-			shape.z -= .0031*cheek
+			shape.z -= .0007*cheek
 		if tone.b > .39 and tone.b < .65:
 			luminance = .057 if style != 2 else .155 + .048*tone.r
 		var uv := eye[i]*1000. if tone.b>.65 else Vector2(p.x,p.y)*1000.

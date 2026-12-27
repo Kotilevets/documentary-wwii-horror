@@ -213,6 +213,19 @@ void surface87(vec2 mm87,float front87,float zone87,vec3 viewPoint87,vec3 view87
 		rough87=mix(rough87,.32,band97*.72);
 		shine87=mix(shine87,.306,band97*.67);
 	}
+	// Transform the narrow, inward roll from the rest chart into the
+	// current skin tangent plane. Keep grazing triangles well conditioned.
+	vec3 gather99=fold_detail99(mm87,span87)*visible87*(1.-mouth87);
+	if(gather99.z>.00001){
+		vec3 u99=cross(screenY97,normal87);
+		vec3 v99=cross(normal87,screenX97);
+		float jac99=dot(screenX97,u99);
+		vec3 tilt99=dot(u87,gather99.xy)*u99+dot(v87,gather99.xy)*v99;
+		float scale99=max(abs(jac99),max(.00001,3.1*length(tilt99)));
+		normal87=normalize(normal87+tilt99*(sign(jac99)/scale99));
+		rough87+=.19*gather99.z;
+		shine87*=1.-.73*gather99.z;
+	}
 	if(pore87>.002){
 		vec2 gradient87=grain87.xy*.047+detail87.xy*.059*(1.-smoothstep(.14,.46,span87));
 		if(mouth87>.001){
@@ -239,6 +252,7 @@ vec3 flush87(vec3 albedo87,vec2 mm87,float seam87,float span87,float zone87,floa
 	float fine87=variation87(here87*.672);
 	float warm87=.34*cheek87+.32*nose87+.22*lip87;
 	vec3 tint87=albedo87;
+	tint87*=1.-(1.-lip87)*fold_detail99(mm87,span87).z;
 	tint87*=1.+vec3(.146,-.046,-.074)*warm87;
 	tint87*=1.+near87*(vec3(.047,.064,.073)*patch87+fine87*.05);
 	// The dark lid margin is attached to the closing skin, not the iris.

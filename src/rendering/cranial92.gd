@@ -44,8 +44,8 @@ static func loft(profile: Array, street: bool) -> Array:
 		# The back of the old neck projected behind the occiput. Keep
 		# a gradual taper into the coat after the actor bends the neck.
 		rows[1] = [-.118,.058,.061,.008]
-	rows[2] = [-.096,.050 if narrow else .055,.080,-.002]
-	rows[3] = [-.085,.059,.091,-.010]
+	rows[2] = [-.096,.050 if narrow else .054,.080,-.002]
+	rows[3] = [-.085,.060,.091,-.009]
 	for i in range(4,rows.size()-3):
 		var y := float(rows[i][0])
 		# Remove the old concentric lip crease from the sides of the skull.
@@ -57,13 +57,19 @@ static func loft(profile: Array, street: bool) -> Array:
 	# gradually to the nape. Extra support at the submental turn.
 	rows.insert(2,[-.104,.046 if narrow else .053,.064 if narrow else .069,.005])
 	rows.insert(3,[-.100,.048 if narrow else .053,.072 if narrow else .074,.002])
-	rows.insert(5,[-.090,.054 if narrow else .056,.087,-.008])
+	rows.insert(5,[-.090,.055 if narrow else .0565,.087,-.007])
+	# A broad ramus narrows rapidly behind the chin, then slows down
+	# towards the hyoid. Avoid a straight diagonal from ear to collar.
+	rows[7] = [-.073,.0695,.0955,-.009]
+	rows[8] = [-.059,.0766,.099,-.0056]
+	rows[9] = [-.051,.0789,.101,-.0059]
 	# The calvarium turns onto the crown under every cap. A progressively
 	# narrower set of rings converges to a *single* pole (see _skull).
 	rows.pop_back()
 	rows.pop_back()
+	rows[-1] = [.093,.0946,.107,.009]
 	rows.append_array([
-		[.106,.084,.097,.0095],[.115,.069,.081,.0105],
+		[.106,.0848,.097,.0095],[.115,.069,.081,.0105],
 		[.121,.050,.059,.011],[.124,.033,.039,.0115],
 		[.1255,.017,.020,.0118]])
 	if not street:
@@ -97,14 +103,30 @@ static func side_planes(x: float, y: float, z: float, f: float, tired: float) ->
 	var hollow := exp(-pow(absf((y+30.)/21.),2.))
 	var jaw := exp(-pow(absf((y+61.)/17.),2.))
 	var malar := exp(-pow(absf((y-1.)/16.),2.))
-	var cheek := smoothstep(.02,.41,f)*(1.-smoothstep(.48,.69,f))
-	var breadth := -2.35*temple-(3.1+2.35*tired)*hollow+1.86*jaw+1.4*malar
-	var dx := (breadth*cheek-1.6*temple-.92*hollow)*lateral
+	# Carry the temporalis around the side wall without a ridge where
+	# two opposing smoothsteps used to meet. Keep the brow and lids fixed.
+	var cheek := _bell96((f-.38)/.34)*(1.-smoothstep(.48,.69,f))
+	var breadth := -1.65*temple-(1.26+1.38*tired)*hollow+1.36*jaw+.87*malar
+	var dx := (breadth*cheek-1.32*temple-.46*hollow)*lateral
 	# The jawline rises towards the ear while the chin drops centrally.
 	var mandible := exp(-pow(absf((y+78.)/21.),2.))
 	var dy := (3.45-5.67*smoothstep(.15,.96,f))*mandible*(1.-smoothstep(-61.,-48.,y))
 	var rear := 1.-smoothstep(-.83,.07,f)
 	var dz := rear*(4.9*exp(-pow(absf((y+22.)/32.),2.))-3.2*mandible)
+	# The angle of the jaw is below and in front of the ear. Trace
+	# its lower edge towards the symphysis. Displace the inner plane
+	# inwards, rather than pinching the entire neck at one height.
+	var ramus := smoothstep(-.35,.27,f)*(1.-smoothstep(.62,.95,f))
+	var level := y+57.+27.*smoothstep(.07,.96,f)
+	var shelf := _bell96(level/17.8)
+	var inset := _bell96((level+22.)/13.6)
+	var turn := ramus*((1.73+.54*tired)*shelf-1.49*inset)
+	dx += lateral*turn
+	dy += ramus*(1.71*inset-1.25*shelf)
+	dz -= f*turn
+	# A shallow occipital bulge eases into the parietal vault. Taper
+	# well before the shared crown pole and the collar.
+	dz += rear*(1.-smoothstep(66.,107.,y))*1.65*_bell96((y-28.)/39.)
 	if y< -58.:
 		var change := cervical(y,f,tired)
 		dx += change.x

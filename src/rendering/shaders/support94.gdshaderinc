@@ -10,6 +10,7 @@ vec3 soft_pad94(vec2 p, vec2 centre, vec2 span) {
 }
 
 #include "res://src/rendering/shaders/cheek98.gdshaderinc"
+#include "res://src/rendering/shaders/fold99.gdshaderinc"
 
 void support_field94(vec2 p, out vec3 sx, out vec3 sy, out vec3 sz) {
 	float side=sign(p.x);
@@ -20,13 +21,6 @@ void support_field94(vec2 p, out vec3 sx, out vec3 sy, out vec3 sz) {
 	vec3 pouch=soft_pad94(q,vec2(51.,-55.),vec2(18.,26.));
 	vec3 under=soft_pad94(q,vec2(39.,5.),vec2(22.,8.));
 	vec3 chin=soft_pad94(q,vec2(0.,-84.),vec2(46.,17.));
-	// A fixed upper furrow and the softer bank immediately outside it.
-	// Propagate the shear to dy for the corresponding lighting normal.
-	vec2 folded=vec2(q.x+.52*(p.y+15.),p.y);
-	vec3 fold=soft_pad94(folded,vec2(17.,-19.),vec2(5.,9.));
-	vec3 bank=soft_pad94(folded,vec2(24.,-19.),vec2(9.,9.));
-	fold.z+=.52*fold.y;
-	bank.z+=.52*bank.y;
 	float full=side*support94.w;
 	float raised=clamp(action84.x+response89.x+.15*side*action84.w,-.36,1.);
 	float open=clamp(follow88.z,0.,1.);
@@ -38,9 +32,10 @@ void support_field94(vec2 p, out vec3 sx, out vec3 sy, out vec3 sz) {
 	float jowl=support94.y*(1.+.178*full)*(1.-.29*open+.12*firm);
 	float relief=support94.z*(1.+.13*full)*(1.+.29*raised);
 	float bag=relief*(1.-.36*squint);
-	sx=side*(.56*jowl*pouch-.195*drop*cheek-.28*relief*bank);
-	sy=-drop*(cheek+.27*bank)-.83*jowl*pouch-.94*bag*under-.38*support94.y*chin;
-	sz=.31*drop*cheek-jowl*pouch-1.25*bag*under+relief*(.75*fold-1.08*bank)-.31*support94.y*chin;
+	sx=side*(.56*jowl*pouch-.195*drop*cheek);
+	sy=-drop*cheek-.83*jowl*pouch-.94*bag*under-.38*support94.y*chin;
+	sz=.31*drop*cheek-jowl*pouch-1.25*bag*under-.31*support94.y*chin;
+	fold_pads99(q,side,drop,sx,sy,sz);
 	speech_pads98(q,side,sx,sy,sz);
 }
 

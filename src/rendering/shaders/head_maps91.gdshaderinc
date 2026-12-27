@@ -88,6 +88,31 @@ void head_finish91(vec3 p,float zone,float pinna,vec3 grade91,vec3 view_position
 	// Use the full atlas around the temples, jaw, neck, scalp and ears.
 	float front91=(1.-smoothstep(54.,79.,abs(p.x)))*smoothstep(50.,79.,-p.z);
 	front91*=smoothstep(-86.,-62.,p.y)*(1.-smoothstep(64.,83.,p.y));
+	// The frontal portrait was also baked into the cylindrical preview.
+	// On the outer jaw both projections can bring the old silhouette
+	// (a piece of collar, a braid or a hard studio shadow) onto bare skin.
+	// Continue the same side's clean temple pigment around the mandible.
+	if(pinna<.5 && p.y< -14. && p.y> -96. && p.z<0.){
+		float radius99=abs(at.x-768.);
+		float down99=max(.0,-p.y-22.);
+		float edge99=radius99+.022*down99*down99;
+		float fade99=smoothstep(-93.,-76.,p.y)*(1.-smoothstep(-34.,-16.,p.y));
+		float jaw99=fade99*smoothstep(137.,201.,edge99)*smoothstep(53.,121.,radius99);
+		jaw99*=1.-smoothstep(242.,294.,radius99);
+		if(jaw99>.001){
+			// Reflect around a clean strip at full scale, with a small
+			// shear so the pores on either side cannot form a mirror pair.
+			float shift99=radius99-212.;
+			vec2 bed99=vec2(768.+sign(at.x-768.)*(284.+abs(shift99)),at.y+.22*shift99);
+			vec3 clean99=textureLod(head_colour91,bed99/size91,lod91).rgb;
+			// Preserve the character's stubble and the fine relief of
+			// the original skin. Roll off only the strongest impressions.
+			float wash99=jaw99*(1.-smoothstep(.0,.85,groom88.x)*.89);
+			front91*=1.-wash99;
+			paint=mix(paint,clean99,wash99);
+			bump*=1.-.24*wash99;
+		}
+	}
 	float blend91=1.-front91;
 	float hair91=smoothstep(.35,.47,zone)*(1.-front91);
 	float span91=max(length(du),length(dv));

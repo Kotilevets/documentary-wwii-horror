@@ -51,4 +51,5 @@ void contour92(inout vec3 pos92,inout vec3 norm92,vec3 p92,float tag92) {
 	norm92=normalize(norm92-vec3(side92*weight92*tilt92.y,weight92*tilt92.z,
 					-tilt92.x*v92*(1.-v92)/9.));
 	soft_normal94(norm92,p92.xy,weight92);
+	smile_normal99(norm92,p92.xy,smoothstep(49.,91.,-p92.z));
 }

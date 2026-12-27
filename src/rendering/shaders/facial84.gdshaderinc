@@ -10,6 +10,8 @@ uniform vec3 complexion87 = vec3(.38,0.,.35);
 #include "res://src/rendering/shaders/tissue88.gdshaderinc"
 #include "res://src/rendering/shaders/oral89.gdshaderinc"
 
+#include "res://src/rendering/shaders/smile99.gdshaderinc"
+
 // Coordinates in the undeformed head. The same field moves the continuous
 // skull, its eyelid loops, brows, cheeks and both lips. Return metres.
 vec3 muscles84(vec2 p84, float open84, float shut84, float alert84) {
@@ -47,10 +49,12 @@ vec3 muscles84(vec2 p84, float open84, float shut84, float alert84) {
 	float lower84=1.-smoothstep(-2.,1.,gap84);
 	float corner84=smoothstep(6.,32.,x84)*(1.-smoothstep(32.,53.,x84))*band84;
 	float chin84=(1.-smoothstep(-73.,-41.,y84))*(1.-smoothstep(25.,60.,x84))*smoothstep(-110.,-81.,y84);
-	// Corner pull and cheek raise are coupled, but independent of speech.
-	d84.y+=corner84*(5.1*pull84-2.74*worry84+1.17*bias84);
-	d84.x+=side84*corner84*(2.88*pull84+.75*bias84);
-	d84.z+=corner84*pull84*1.35;
+	// Keep the signed frown separate from the smile and speech tracks.
+	float down84=min(pull84,0.);
+	d84+=smile_pull99(p84);
+	d84.y+=corner84*(5.1*down84-2.74*worry84+.68*bias84);
+	d84.x+=side84*corner84*(2.88*down84+.46*bias84);
+	d84.z+=corner84*down84*1.35;
 	d84.x-=lips84*p84.x*(.139*mouth84.y+.041*mouth84.x);
 	d84.y+=lips84*lower84*mouth84.z*2.35;
 	d84.z+=lips84*(2.47*lower84*mouth84.z-3.68*mouth84.y-.93*mouth84.x);
@@ -89,15 +93,12 @@ vec3 tissue84(vec3 rgb84, vec2 p84) {
 	float crease84=abs(y84-57.-.003*eye84*eye84-1.63*action84.z);
 	float brow84=(1.-smoothstep(.36,1.36,crease84))*(1.-smoothstep(17.,31.,abs(eye84)));
 	float knit84=(1.-smoothstep(.55,2.1,abs(x84-6.-.13*(y84-40.))))*(1.-smoothstep(3.,15.,abs(y84-44.)));
-	float fold84=(1.-smoothstep(.7,3.8,abs(x84-15.+y84*.495)))*(1.-smoothstep(5.,25.,abs(y84+33.)));
-	rgb84*=1.-near84*(.235*concern84*knit84+.21*brow84*abs(action84.z)+.23*fold84*max(.0,action84.x));
-	// Soft occlusion in the upper fold and below the lower orbital pad.
-	// Keep the shadow in the rest chart so it follows skin displacement.
-	float furrow94=roll88(x84-17.+.52*(y84+15.),2.4)*roll88(y84+21.,9.);
+	rgb84*=1.-near84*(.235*concern84*knit84+.21*brow84*abs(action84.z));
+	// Soft occlusion below the lower orbital pad.
 	float trough94=roll88(y84-1.8-.012*eye84*eye84,2.7)*roll88(eye84,14.);
 	float depth94=support94.z*(1.+.13*sign(p84.x)*support94.w);
 	float facing94=smoothstep(8.,18.,x84)*(1.-smoothstep(54.,72.,x84));
-	float occlusion94=.092*furrow94*(1.+.41*action84.x)+.064*trough94;
+	float occlusion94=.064*trough94;
 	rgb84*=1.-near84*facing94*occlusion94*depth94;
 	return rgb84;
 }

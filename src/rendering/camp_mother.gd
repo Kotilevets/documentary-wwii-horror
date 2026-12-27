@@ -102,16 +102,15 @@ void vertex(){
 	float lip=mouth*exp(-pow(.071*abs(seam),2.));
 	float jaw=max(front*(1.-smoothstep(-87.,-56.,q.y)),lip*(1.-smoothstep(-1.,.9,seam)));
 	float cheek=front*exp(-pow(.037*abs(q.y+4.),2.))*smoothstep(21.,47.,x);
-	VERTEX.x*=.931-.183*(1.-smoothstep(-96.,-21.,q.y))+.052*cheek;
+	VERTEX.x*=.931-.183*(1.-smoothstep(-96.,-21.,q.y))+.018*cheek;
 	VERTEX.z*=.96;
-	VERTEX.z+=.006*front*exp(-pow(.038*abs(q.y+3.),2.))*(1.-smoothstep(7.,24.,x))-.002*cheek;
+	VERTEX.z+=.006*front*exp(-pow(.038*abs(q.y+3.),2.))*(1.-smoothstep(7.,24.,x))-.001*cheek;
 	VERTEX.y*=.92+.081*smoothstep(23.,92.,q.y);
 	VERTEX.y+=.005*front*exp(-pow(.085*abs(q.y-43.),2.));
 	vec3 arch89=VERTEX;
 	VERTEX.yz+=vec2(1.1,1.)*UV2*blink;
-	VERTEX.y+=.002*smile*cheek+.007*smile*lip*smoothstep(3.,31.,x);
 	VERTEX.y-=.011*speech*jaw;
-	VERTEX.x*=1.+lip*(.05*smile-.07*speech);
+	VERTEX.x*=1.-lip*.07*speech;
 	VERTEX.z+=.0016*speech*jaw;
 	family_features(VERTEX,NORMAL,q,0.);
 	if(COLOR.b<.16){

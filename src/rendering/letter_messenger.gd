@@ -20,9 +20,6 @@ func _ready() -> void:
 	# tunic have dried, and the runner has good news this time.
 	actor._thread.shader.code = Runner.WET.replace(
 			"float wet=smoothstep(-.62,.46,rain+.29*salt);","float wet=.07;")
-	actor._skin.shader.code = Runner.FACE.replace("uniform float jaw;",
-			"uniform float jaw;\nuniform float smile;").replace(
-			"+2.26*u*u;","+(2.26-6.1*smile)*u*u;")
 	_grip()
 	var spare := actor._hands[1]
 	for part in spare.get_children():
@@ -173,10 +170,10 @@ func sample(clock: float, approach: float, give: float, voice: float, still: boo
 	actor._head.scale = Vector3(.889,.96,.928)
 	var blink := 1.-smoothstep(.017,.119,absf(fposmod(u,4.19)-2.42))
 	actor._skin.set_shader_parameter("jaw",talk)
-	Runner.Portrait.Acting.react(self,actor._skin,u,talk,.19,.28,.0,&"jaw")
+	var relief := .25+.65*smoothstep(3.41,4.33,t)-.46*glance
+	Runner.Portrait.Acting.react(self,actor._skin,u,talk,relief,.28,.0,&"jaw")
 	Runner.Hair.move_locks(actor._head,t,still,.7)
 	preload("res://src/rendering/throat97.gd").bind_pose(actor._skin,actor._head,body,Vector3(.0,.473,.015),.058,.061,.061)
 	actor._skin.set_shader_parameter("blink",blink)
 	var focus := Runner.Motion.fixation(u,.92)*(.93-.68*glance)
 	actor._skin.set_shader_parameter("glance",Vector2(-.43,-.7-2.89*glance)+focus)
-	Runner.Portrait.Acting.Mood.accent(actor._skin,u,.25+.65*smoothstep(3.41,4.33,t)-.46*glance)

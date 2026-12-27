@@ -178,20 +178,19 @@ void vertex(){
 	float nose=front*soft(.034*(y+7.))*(1.-smoothstep(9.,23.,x));
 	float eyelid=1.-smoothstep(4.,22.,abs(y-26.));
 	float brow=soft((y-45.)*.087)*front*(1.-smoothstep(33.,71.,x));
-	float warm=sqrt(smile);
-	VERTEX.x*=.934-mix(.158,.129,adult)*(1.-smoothstep(-96.,-24.,y))+mix(.092,.061,adult)*cheek;
+	VERTEX.x*=.934-mix(.158,.129,adult)*(1.-smoothstep(-96.,-24.,y))+mix(.025,.019,adult)*cheek;
 	VERTEX.z*=mix(.923,.966,adult);
-	VERTEX.z+=mix(.010,.004,adult)*nose-.004*cheek;
+	VERTEX.z+=mix(.010,.004,adult)*nose-.0014*cheek;
 	VERTEX.y*=mix(.773,.936,adult)+mix(.33,.062,adult)*smoothstep(35.,109.,y);
 	VERTEX.y-=.0105*(1.-adult)*front*smoothstep(-32.,25.,y)*(1.-smoothstep(58.,88.,y));
 	VERTEX.y+=mix(.000612,.000192,adult)*(y-26.)*eyelid*front;
 	vec3 arch89=VERTEX;
-	VERTEX.yz+=vec2(mix(1.4,1.126,adult),.94)*UV2*clamp(blink+.119*warm,.0,1.);
-	VERTEX.y+=.0031*cheek*warm+.0038*brow*(.41+.36*smile+speech);
+	VERTEX.yz+=vec2(mix(1.4,1.126,adult),.94)*UV2*(blink+.071*max(0.,smile)*(1.-blink));
+	VERTEX.y+=.0038*brow*(.41+.36*smile+speech);
 	VERTEX.y-=.0103*speech*jaw;
 	VERTEX.z+=.0019*speech*jaw;
-	VERTEX.y+=(.0025+.0098*smile)*lips*smoothstep(3.,34.,x);
-	VERTEX.x*=1.+lips*(.125*smile-.075*speech);
+	VERTEX.y+=.00085*lips*smoothstep(3.,34.,x);
+	VERTEX.x*=1.-lips*.075*speech;
 	family_features(VERTEX,NORMAL,p,1.-adult);
 	if(COLOR.b<.16){
 		VERTEX=arch89+dental_pose89(p,COLOR.b,speech,excursion90,NORMAL);
@@ -227,11 +226,9 @@ void fragment(){
 	for(int i=-1;i<=1;i++){
 		fan+=soft((y-25.-(.216*float(i)-.192)*(temple+4.)+.006*temple*temple)*.94);
 	}
-	float fold=x-31.+.478*(y+32.)+.006*(y+34.)*(y+34.);
 	float shade=(soft(line*.857)+.754*soft((line-7.5)*.81))*soft(x*.018)*.174;
 	shade+=fan*.22*soft((temple-9.)*.097);
 	shade+=soft((y-12.-.013*(x-39.)*(x-39.))*.639)*soft((x-38.)*.052)*.205;
-	shade+=soft(fold*.426)*soft((y+34.)*.041)*(.172+.141*smile);
 	skin*=1.-front*shade*adult;
 	float mouth=front*(1.-smoothstep(23.,32.,x));
 	skin*=mix(vec3(1.),vec3(.868,.492,.503),mouth*soft(.191*gap));

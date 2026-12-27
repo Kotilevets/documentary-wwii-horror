@@ -16,7 +16,6 @@ float contact88(vec2 p,float seam,float voice,float blink,float width) {
 	float x=abs(p.x), y=p.y;
 	float mouth=1.-smoothstep(17.,31.,x);
 	float pressure=mouth84.x+.48*follow88.x;
-	float smile=max(.0,action84.x);
 	float stress=action84.y;
 	float aperture=voice*(1.-mouth84.x);
 	float occlusion=(.27+.11*pressure)*mouth*roll88(seam,.75+.32*pressure+.34*width);
@@ -30,8 +29,6 @@ float contact88(vec2 p,float seam,float voice,float blink,float width) {
 	occlusion+=lid*(.145+.088*stress-.095*blink)+shelf93;
 	float ridge=roll88(x-12.,5.73)*roll88(y+17.6,2.72);
 	occlusion+=.28*ridge+.15*roll88(x,12.)*roll88(y+20.,4.7);
-	float crease=x-17.+.51*(y+15.)+3.1*smile;
-	occlusion+=(.08+.22*smile+.091*stress)*roll88(crease,2.4)*roll88(y+27.,15.);
 	occlusion+=.21*groom88.y*roll88(y+32.1+.009*x*x,5.7)*(1.-smoothstep(29.,37.,x));
 	return clamp(1.-occlusion*(1.-.73*smoothstep(1.2,4.2,width)),.43,1.);
 }

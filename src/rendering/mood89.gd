@@ -7,6 +7,7 @@ extends RefCounted
 const MAIN := &"_expression89"
 const CHEEK := &"_cheek89"
 const ACCENT := &"_accent89"
+const SURPRISE := &"_surprise89"
 const ALERT := &"_alert89"
 const MAX_STEP := .46
 
@@ -67,7 +68,7 @@ static func _motion(mat: ShaderMaterial, channel: StringName) -> Motion:
 
 
 static func reset(mat: ShaderMaterial) -> void:
-	for key: StringName in [MAIN,CHEEK,ACCENT,ALERT]:
+	for key: StringName in [MAIN,CHEEK,ACCENT,SURPRISE,ALERT]:
 		if mat.has_meta(key):
 			mat.remove_meta(key)
 
@@ -78,26 +79,57 @@ static func direct(mat: ShaderMaterial, clock: float, target: Vector4, still: bo
 		# the authored expression and the normal speech track.
 		target.z = 0.
 		target.w = 0.
-	var main := _motion(mat,MAIN).sample(clock,target,
+	_motion(mat,MAIN).sample(clock,target,
 			Vector4(16.,28.,31.,16.),Vector4(10.,12.,16.,10.),still)
-	main.x = clampf(main.x,-1.,1.)
-	main.y = clampf(main.y,.0,1.)
 	# Lower lid engages before the corners on a startle. On a smile it
 	# follows the cheek. Eyelid closure still has priority in the shader.
 	var cheek := target.x*(1.-.26*target.y)
 	var lid := .52*maxf(0.,cheek)+.51*target.y-.16*maxf(0.,target.z)
-	var soft := _motion(mat,CHEEK).sample(clock,Vector4(cheek,lid,0.,0.),
+	_motion(mat,CHEEK).sample(clock,Vector4(cheek,lid,0.,0.),
 			Vector4(11.8,25.,1.,1.),Vector4(8.7,12.,1.,1.),still)
+	_apply(mat,clock)
+
+
+static func _current(mat: ShaderMaterial, channel: StringName, clock: float) -> Motion:
+	if mat.has_meta(channel):
+		var curve: Motion = mat.get_meta(channel)
+		if curve.owner_id==mat.get_instance_id() and curve.time==clock:
+			return curve
+	return null
+
+
+static func _apply(mat: ShaderMaterial, clock: float) -> void:
+	# Two directions can arrive in either order. Always read the original
+	# filtered samples. Never feed an already mixed value back into a track.
+	var body := _current(mat,MAIN,clock)
+	var detail := _current(mat,ACCENT,clock)
+	var main := body.value if body else Vector4.ZERO
+	var soft := _current(mat,CHEEK,clock).value if body else Vector4.ZERO
+	main.y = clampf(main.y,.0,1.)
+	if detail:
+		# Older close-ups pair a weak global smile with a full local one.
+		# Make them one expression, including the follow-through at the lid.
+		var eye := .52*maxf(0.,soft.x)
+		main.x = .48*main.x+.82*detail.value.x
+		soft.x = .48*soft.x+.82*detail.value.y*(1.-.26*main.y)
+		soft.y += .52*maxf(0.,soft.x)-eye
+	main.x = clampf(main.x,-1.,1.)
+	soft.x = clampf(soft.x,-1.,1.)
 	mat.set_shader_parameter(&"action84",main)
 	mat.set_shader_parameter(&"response89",Vector2(soft.x-main.x,soft.y))
 
 
 static func accent(mat: ShaderMaterial, clock: float, target: float, key := &"smile") -> void:
-	# Older close-ups also have a local expression sculpt on the head.
-	var rate := 25. if key==&"surprise" else 15.
-	var state := _motion(mat,ACCENT).sample(clock,Vector4(target,0.,0.,0.),
-			Vector4(rate,1.,1.,1.),Vector4(11.,1.,1.,1.),GameState.flag("reduce_motion"))
-	mat.set_shader_parameter(key,state.x)
+	var still := GameState.flag("reduce_motion")
+	if key==&"smile":
+		var state := _motion(mat,ACCENT).sample(clock,Vector4(target,target,0.,0.),
+				Vector4(15.,10.4,1.,1.),Vector4(11.,8.,1.,1.),still)
+		mat.set_shader_parameter(key,state.x)
+		_apply(mat,clock)
+	else:
+		var state := _motion(mat,SURPRISE).sample(clock,Vector4(target,0.,0.,0.),
+				Vector4(25.,1.,1.,1.),Vector4(11.,1.,1.,1.),still)
+		mat.set_shader_parameter(key,state.x)
 
 
 static func alarm(mat: ShaderMaterial, clock: float, target: float) -> float:

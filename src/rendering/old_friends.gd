@@ -196,7 +196,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		skull.mesh = carving.build(Shape.SECTIONS.Head,1,false,true)
 		# Broader jaw and lower contours on this portrait. Let the cheeks
 		# and lip corners rise above the moustache when he recognises them.
-		_face.shader.code = FACE.replace("2.694*u*u","3.167*u*u").replace(".0087+",".0124+")
+		_face.shader.code = FACE.replace("2.694*u*u","3.167*u*u")
 		# Older Nikolai retains the underlying asymmetry of his reflection.
 		Portrait.bind_skin(_face, Portrait.Cast.MILLER, "kolya")
 		Portrait.Cornea.track(_head,_face)

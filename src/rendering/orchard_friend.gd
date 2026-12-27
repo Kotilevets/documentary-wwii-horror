@@ -25,20 +25,15 @@ void vertex(){
 	float front=smoothstep(43.,89.,-p.z);
 	float u=p.x/32.67;
 	gap=p.y+42.+1.1*u+2.694*u*u;
-	// The eyes smile first. The lip corners rise and move apart, drawing
-	// the cheek up across the lower lid. A slight asymmetry remains.
-	float warmth=sqrt(smile);
-	float cheek=bell((x-48.)*.034)*bell((p.y+3.)*.047)*front;
 	float corner=bell(gap*.041)*smoothstep(4.,39.,x)*(1.-smoothstep(31.,63.,x))*front;
 	float brow=bell((p.y-45.)*.087)*bell((x-29.)*.039)*front;
 	float lower=(1.-smoothstep(-2.,1.,gap))*(1.-smoothstep(16.,40.,x));
 	float chin=1.-smoothstep(-91.,-60.,p.y);
 	float drop=jaw*front*max(lower,chin);
-	VERTEX.yz+=UV2*clamp(blink+warmth*.178,0.,1.);
-	VERTEX.y+=.0042*cheek*warmth+(.0032+smile*(.0087+.0011*u))*corner;
-	VERTEX.y+=.0031*brow*(.55*smile+jaw+.27)-.0101*drop;
-	VERTEX.x+=(.0043*smile-.0023*jaw)*sign(p.x)*corner;
-	VERTEX.z+=.0023*drop-.0036*cheek*warmth+.002*smile*corner;
+	VERTEX.yz+=UV2*(blink+.082*max(0.,smile)*(1.-blink));
+	VERTEX.y+=.0011*corner+.0031*brow*(.55*smile+jaw+.27)-.0101*drop;
+	VERTEX.x-=.0023*jaw*sign(p.x)*corner;
+	VERTEX.z+=.0023*drop;
 	if(COLOR.b<.16){
 		VERTEX=p*.001+dental_pose89(p,COLOR.b,jaw,excursion90,NORMAL);
 	}else{
@@ -70,11 +65,9 @@ void fragment(){
 		float slope=float(i)*.265-.23;
 		fan+=bell((y-25.4-slope*(temple+3.)+.005*temple*temple)*.967);
 	}
-	float fold=abs(x-31.+.492*(y+32.)+.005*(y+34.)*(y+34.));
 	float line=y-66.-1.74*sin(.063*p.x)-.00139*p.x*p.x;
 	float crease=bell(line*.83)+.73*bell((line-7.9)*.95)+.47*bell((line+6.6)*1.12);
-	float shade=bell(fold*.426)*bell((y+35.)*.041)*(.218+.242*smile);
-	shade+=fan*bell((temple-11.)*.091)*(.205+.135*smile);
+	float shade=fan*bell((temple-11.)*.091)*(.205+.135*smile);
 	shade+=crease*.248*bell(x*.0176);
 	float under=y-12.-.013*(x-39.)*(x-39.);
 	shade+=bell(under*.565)*bell((x-40.)*.047)*.22;

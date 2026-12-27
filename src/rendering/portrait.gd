@@ -207,6 +207,10 @@ class Carving:
 					# interval. Critical along the jaw and near the tip.
 					rise = (_points[above]-_points[at]).normalized()+(_points[at]-_points[below]).normalized()
 				var run := _points[right] - _points[left]
+				if first==0:
+					# Angular steps widen towards the nape. An ordinary
+					# chord biases the light towards the longer facet.
+					run = (_points[right]-_points[at]).normalized()+(_points[at]-_points[left]).normalized()
 				_normals[at] = rise.cross(run).normalized()
 				if j + 1 < rows and right != at:
 					_ids.append_array(PackedInt32Array([at, right, at + columns,
@@ -219,7 +223,10 @@ class Carving:
 
 
 	func _width(y: float) -> float:
-		return 1.0 + (_jaw - 1.0) * _g(y + 64.0, 31.0)
+		# Ease a wide mandibular angle into the masseter without adding
+		# a sharp point on the sparse cheek rings of the distant mesh.
+		var spread := 31.+5.6*smoothstep(.04,.09,_jaw-1.)
+		return 1.0 + (_jaw - 1.0) * _g(y + 64.0, spread)
 
 
 	# A swept temple, short sideburn in front of the ear and close-cut nape.
@@ -283,10 +290,10 @@ class Carving:
 		var orbit := _g(eye, 23.0) * _g(y - 27.0, 14.0)
 		var brow := _g(eye, 26.0) * _g(y - 44.0 + eye * 0.085, 10.0)
 		var bag := _g(eye, 24.0) * _g(y - 11.9 - eye * eye * 0.011, 5.8)
-		var cheek := _g(u - 51.0, 32.0) * _g(y + 4.0, 27.0)
+		var cheek := _g(u - 49.0, 35.0) * _g(y + 4.0, 31.0)
 		var hollow := _g(u - 59.0, 23.0) * _g(y + 34.0, 25.0)
 		var jowl := _g(u - 49.0, 21.0) * _g(y + 51.0, 24.0)
-		var z := 2.05 * orbit - 4.6 * brow - 8.6 * cheek + 2.1 * _tired * hollow
+		var z := 2.05 * orbit - 4.6 * brow - 5.2 * cheek + 1.52 * _tired * hollow
 		z += 1.62 * bag * _tired - 2.9 * _g(u - 39.0, 29.0) * _g(y - 18.0, 8.2)
 		# The frontal rim turns around the temple, then joins the malar
 		# eminence. The shallow oblique tear trough starts beside the nose.
@@ -301,7 +308,7 @@ class Carving:
 			var relief := (1.24+.32*_tired)*recess-1.42*outer-.91*ledge
 			relief += (.38+.77*_tired)*groove96
 			z += relief*taper*(1.-smoothstep(72.,84.,u))
-		z -= 4.2 * jowl
+		z -= (2.1+.92*_tired) * jowl
 		var shade := -0.175 + 0.093 * cheek - 0.51 * orbit - 0.13 * brow
 		shade -= 0.37 * _tired * bag + 0.11 * hollow + 0.077 * jowl
 		var nasal := _nose98(x,y)
@@ -314,12 +321,15 @@ class Carving:
 		var ridge := _g(u - 5.1 + .087*(y+27.), 3.3) * _g(y + 30., 9.)
 		z += .69*fold - 1.25*ridge
 		shade += .054*ridge - .11*fold
-		# Nasolabial crease, upper lip, philtrum, and the plane of the chin.
-		var furrow := _g(u - 13.0 + y * 0.52, 6.8) * _g(y + 34.0, 22.0)
+		# Broad bed of the nasolabial fold. The narrower, moving lip of
+		# the fold is evaluated on the same curve in sulcus99.
+		var t99 := (-y-14.)*.025
+		var course99 := 18.75+t99*(28.-11.35*t99)
+		var furrow := _g(u-course99,7.65)*_g(y+33.,18.7)*smoothstep(-60.,-48.,y)
 		var muzzle := _g(u, 36.0) * _g(y + 38.0, 17.0)
 		var chin := _g(u, 25.0) * _g(y + 72.0, 10.0)
 		var groove := _g(x, 3.8) * _g(y + 29.0, 9.0)
-		z += (1.72 + 1.12 * _tired) * furrow + 1.03 * groove - 3.42 * muzzle - 3.9 * chin
+		z += (.78 + .63 * _tired) * furrow + 1.03 * groove - 3.42 * muzzle - 3.9 * chin
 		var dimple := _g(u - 31.7, 5.3) * _g(y + 45. + .035*x, 4.7)
 		# A sublabial sulcus separates the vermilion roll from the paired
 		# mental pads. Retain the dental/inner lip clearance above it.
@@ -327,11 +337,10 @@ class Carving:
 		var mental := _g(u-9.2,17.)*_g(y+76.8,12.)
 		var cleft := _g(x-.34,4.4)*_g(y+73.,7.)
 		z += 1.32*sulcus-1.54*mental+.72*cleft+1.15*dimple
-		z += .84*_g(u-22.+.48*(y+16.),2.9)*_g(y+22.,10.)*_tired
 		z -= 1.16*_g(u-53.,22.)*_g(y-5.,17.)
 		z += .94*_g(u-65.,19.)*_g(y+25.,18.)
 		shade -= .19 * dimple
-		shade -= 0.24 * furrow + 0.16 * groove + 0.26 * _g(u, 23.0) * _g(y + 58.0, 6.2)
+		shade -= 0.061 * furrow + 0.16 * groove + 0.26 * _g(u, 23.0) * _g(y + 58.0, 6.2)
 		var jaw := 1.0 - smoothstep(-60.0, -15.0 - 20.0 * _g(u - 28.0, 18.0), y)
 		var whiskers := 0.5 + 0.25 * sin(x * 13.7 + y * 3.21) + 0.25 * cos(x * 8.19 - y * 8.3)
 		shade -= jaw * (0.13 + _stubble * (0.19 + 0.26 * whiskers))
@@ -762,6 +771,35 @@ class Carving:
 	const LIP_REDUCED93 := [1,3,5,7,9,19,21,23,26,28]
 
 
+	# Cross sections of the dry vermilion, in mm. Shift the rolls only,
+	# leaving the wet surfaces at the positions used for speech contacts.
+	# Return (height multiplier, extra projection) before the end taper.
+	func _pads99(x: float, offset: float) -> Vector2:
+		if absf(offset)<=1.25 or absf(offset)>=11.8:
+			return Vector2(1.,.0)
+		var u := absf(x)
+		var bias := float(BROW[_role])*x/11.
+		var fullness := 1.08-.31*_tired
+		var fade := smoothstep(1.25,2.4,absf(offset))*(1.-smoothstep(7.,11.8,absf(offset)))
+		if offset>0.:
+			# Central tubercle projects between the shorter lateral pads.
+			# The two crests above it continue the ridges of the philtrum.
+			var middle := _g(x-.36*_tired,4.6)
+			var crest := _g(u-6.7,3.8)*(1.+bias)
+			var bow := -.213*middle+.141*crest
+			var centre := .65*middle*_g(offset-2.94,1.96)
+			var side := .46*_g(u-12.,6.15)*_g(offset-3.85,2.64)*(1.-bias)
+			var ridge := (.19+.165*crest)*_g(offset-6.72,1.34)
+			return Vector2(1.+fade*bow,fade*fullness*(centre+side+ridge))
+		# The central notch on the lower lip receives the upper tubercle.
+		# Broader paired lobes turn underneath towards the mental crease.
+		var lobes := _g(u-8.37,6.3)*(1.-.86*bias)
+		var notch := _g(x+.29*_tired,4.7)
+		var volume := (.63*lobes-.27*notch)*_g(offset+4.18,2.39)
+		var rim := .24*lobes*_g(offset+7.13,1.87)
+		return Vector2(1.+fade*(.065*lobes-.028*notch),fade*fullness*(volume+rim))
+
+
 	func _lips(street: bool) -> void:
 		var first := _points.size()
 		var columns := 31 if street else 43
@@ -778,18 +816,13 @@ class Carving:
 				var u := absf(x)
 				var edge := 1.-t*t
 				var offset := section.x
-				# Soften the philtral peaks on the way out to the skin.
-				# Their height must not change the stations of the seal.
-				var arch := smoothstep(1.12,2.4,offset)*(1.-smoothstep(6.,12.53,offset))
-				var bow := 1.+arch*(-.235*_g(x,4.3)+.149*_g(u-7.,3.8))
-				var y := _line89(x)+offset*(.23+.77*edge)*bow
+				var pads := _pads99(x,offset)
+				var y := _line89(x)+offset*(.23+.77*edge)*pads.x
 				var projection := section.y
 				if absf(offset)<=1.12:
 					# The lining turns into the commissure in front of the cheek.
 					projection=maxf(projection,lerpf(-17.,.84,smoothstep(10.,21.,u)))
-				var upper := arch*(.147*_g(u-8.,6.)-.07*_g(x,4.))
-				var lower := _g(offset+4.9,1.96)*(.082*_g(u-9.2,7.3)-.043*_g(x,4.7))
-				var roll := projection*edge*(1.+upper+lower)
+				var roll := (projection+pads.y)*edge
 				# Sink the perimeter below the adjoining cheek. Attenuate the
 				# constant stand-off as well, or the corners remain visible
 				# as two vertical ledges in an oblique close-up.
@@ -802,7 +835,9 @@ class Carving:
 				var outer := maxf(smoothstep(2.5,4.7,absf(offset)),smoothstep(.59,.83,absf(t)))
 				return_normal.append(outer*(1.-smoothstep(.78,2.69,advance)))
 				var zone := lerpf(LINING89,SKIN,smoothstep(.79,1.5,absf(offset)))
-				zone = lerpf(zone,SKIN,smoothstep(.63,1.,absf(t)))
+				# Finish the lining before the last exposed column. The
+				# edge otherwise cuts the dark seam off at a straight line.
+				zone = lerpf(zone,SKIN,smoothstep(.61,.91,absf(t)))
 				_point(Vector3(x,y,z),section.z-absf(t)*.143,zone)
 		_grid(first,columns,rows)
 		for k in return_normal.size():

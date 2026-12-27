@@ -28,19 +28,18 @@ void vertex(){
 	// Short lower face, high cranium, round cheeks and a small bridge.
 	float cheek=front*exp(-pow(.036*abs(y+12.),2.))*smoothstep(19.,49.,x);
 	float bridge=front*exp(-pow(.038*abs(y+4.),2.))*(1.-smoothstep(8.,24.,x));
-	VERTEX.x*=.931-.16*(1.-smoothstep(-91.,-28.,y))+.091*cheek;
+	VERTEX.x*=.931-.16*(1.-smoothstep(-91.,-28.,y))+.026*cheek;
 	VERTEX.z*=.923;
-	VERTEX.z+=.010*bridge-.006*cheek;
+	VERTEX.z+=.010*bridge-.0019*cheek;
 	VERTEX.y*=.774+.33*smoothstep(35.,110.,y);
 	VERTEX.y-=.011*front*smoothstep(-32.,25.,y)*(1.-smoothstep(58.,87.,y));
 	float f=1.-smoothstep(4.,23.,abs(y-26.));
 	VERTEX.y+=.000635*(y-26.)*f*front;
 	vec3 arch89=VERTEX;
 	VERTEX.yz+=vec2(1.42,.90)*UV2*blink;
-	VERTEX.y+=.0034*smile*cheek+.0027*front*smile*exp(-pow(.058*abs(y-44.),2.));
+	VERTEX.y+=.00165*front*smile*exp(-pow(.058*abs(y-44.),2.));
 	VERTEX.y-=.0097*speech*jaw;
-	VERTEX.y+=.0052*smile*lip*smoothstep(3.,31.,x);
-	VERTEX.x*=1.+lip*(.061*smile-.06*speech);
+	VERTEX.x*=1.-lip*.06*speech;
 	VERTEX.z+=.0018*speech*jaw;
 	family_features(VERTEX,NORMAL,rest,1.);
 	if(COLOR.b<.16){

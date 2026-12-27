@@ -81,13 +81,11 @@ void vertex(){
 	float u=rest.x/.0327;
 	gap=y+.042+.0011*u+.00226*u*u;
 	float lip=exp(-pow(abs(gap)*56.,2.))*(1.-smoothstep(.031,.055,x))*front;
-	float corner=smoothstep(.002,.035,x);
-	float cheek=exp(-pow(abs(y+.009)*36.,2.))*smoothstep(.018,.048,x);
-	VERTEX.y+=lip*(.003+.010*smile)*corner;
-	VERTEX.x+=lip*rest.x*(.145*smile-.09*jaw);
-	VERTEX.yz+=UV2*clamp(blink+smile*.18,0.,1.);
-	VERTEX.y+=.0038*cheek*front*smile;
-	VERTEX.z-=.0032*cheek*front*smile;
+	// Keep the father's resting mouth shape. The shared motion now
+	// draws both corners, the cheek and the lower lid in one pass.
+	VERTEX.y+=lip*.0009*smoothstep(.002,.035,x);
+	VERTEX.x-=lip*rest.x*.09*jaw;
+	VERTEX.yz+=UV2*(blink+.067*max(0.,smile)*(1.-blink));
 	VERTEX.y+=.0031*front*smoothstep(.033,.041,y)*(1.-smoothstep(.046,.068,y))*(jaw+smile*.36);
 	float below=(1.-smoothstep(-.0016,.00091,gap))*(1.-smoothstep(.017,.04,x));
 	float chin=1.-smoothstep(-.103,-.058,y);
@@ -111,10 +109,8 @@ void fragment(){
 	float mouth=1.-smoothstep(24.1,31.1,x);
 	float opening=(1.-smoothstep(.00067,.00195,abs(gap)))*mouth*front;
 	float lip=(1.-smoothstep(.002,.007,abs(gap)))*front*mouth;
-	float crease=abs(x-30.+(p.y+31.)*.48);
-	float lines=(1.-smoothstep(.44,2.5,crease))*exp(-.0017*(p.y+35.)*(p.y+35.));
 	float stubble=(1.-smoothstep(-61.,-23.,p.y))*(.19+.33*grain);
-	tone*=1.-front*(lines*(.12+.21*smile)+stubble*(1.-lip));
+	tone*=1.-front*stubble*(1.-lip);
 	tone*=mix(vec3(1.),vec3(.79,.565,.55),lip);
 	tone=mix(tone,vec3(.032,.014,.009),opening*smoothstep(.0,.14,jaw));
 	ROUGHNESS=.67;
