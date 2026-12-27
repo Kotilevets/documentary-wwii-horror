@@ -100,7 +100,7 @@ static func socket(chest: Transform3D, rest: Vector3, wrist: Vector3,
 ## phalanx centre lines. Transport the dorsal direction around each bend.
 ## A single ring spans the bend so there is no sphere at the two joints.
 static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
-		dorsal: Vector3, skin: Color, fine: bool) -> int:
+		dorsal: Vector3, skin: Color, fine: bool, digit_id := 0, across := 1.) -> int:
 	var row := 0
 	var count := 14 if fine else 9
 	var end: Vector3 = path[3]
@@ -133,6 +133,9 @@ static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
 		beam = ray
 		frames.push_front(Basis(ray.cross(normal),ray,normal))
 	const WIDTH := [1.046,.914,.983,.901,.789,.838,.783,.751,.751,.735,.607,.373,.04]
+	# Hinge rings coincide with phases 1 and 2. Carry the dorsal direction
+	# all the way round the terminal cap, independent of the hook angle.
+	const PHASE := [.0,.78,1.,1.24,1.76,2.,2.25,2.54,2.85,3.,3.11,3.24,3.36]
 	for j in rails.size():
 		var axis := frames[j]
 		var r := radius*float(WIDTH[j])
@@ -154,6 +157,9 @@ static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
 			var h := r*z*(.943 if z>.0 else 1.087)
 			if nail:
 				h = r*(.92-.29*x*x)
+			if digit_id>0:
+				surface.set_uv(Vector2(across*x,z))
+				surface.set_uv2(Vector2(PHASE[j],digit_id))
 			surface.add_vertex(rails[j]+axis.x*x*r+axis.z*h)
 			if row>0:
 				var u := first+(row-1)*count+i
@@ -167,4 +173,7 @@ static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
 		for idx: int in [first,first+i,first+i+1,back,back+i+1,back+i]:
 			surface.add_index(idx)
 	surface.set_color(skin)
+	if digit_id>0:
+		surface.set_uv(Vector2.ZERO)
+		surface.set_uv2(Vector2.ZERO)
 	return row*count

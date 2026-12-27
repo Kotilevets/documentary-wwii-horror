@@ -69,6 +69,11 @@ static func grooming88(face: int) -> Vector4:
 
 static func bind_skin(material: ShaderMaterial, face: int) -> void:
 	var row: Array = LANDMARKS[face]
+	# Resolve just this identity. ResourceLoader shares the two maps between
+	# skinned crowds, cutscenes and reflections while they are resident.
+	var path := "res://assets/textures/cast/heads91/" + str(Cast.keys()[face]).to_lower()
+	material.set_shader_parameter(&"head_colour91",load(path + "_color.png"))
+	material.set_shader_parameter(&"head_surface91",load(path + "_surface.png"))
 	material.set_shader_parameter(&"groom88",grooming88(face))
 	material.set_shader_parameter(&"iris87",IRIS87[face])
 	material.set_shader_parameter(&"complexion87", Vector3(AGE87[face],float(face)+1.,
@@ -644,7 +649,9 @@ class Carving:
 				var w := cos(a) * float(section[0]) * (15.8 + 3.5 * h)
 				var p := origin + across * (side * (w + 5.7 * h)) + Vector3.UP * h * (32.0 + _tired)
 				p += normal * (float(section[1]) + 3.3 * _g(h + 0.72, 0.19))
-				_point(p, float(section[2]), SKIN)
+				# This UV channel otherwise holds eye offsets (<.03 metres).
+				# Keep both folds of each detached pinna on its own chart.
+				_point(p, float(section[2]), SKIN, Vector2(.5,0.))
 		_grid(first, 20, loops.size(), true)
 		# The axis sign cancels the mirroring in the ring traversal.
 		for i in range(1, 19):

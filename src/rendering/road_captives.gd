@@ -16,13 +16,15 @@ void fragment() {
 	float nap = fract(52.982 * fract(dot(floor(UV*1170.),vec2(.06711,.00583))))-.5;
 	float folds = sin(UV.y*161.+cos(UV.x*38.)*2.);
 	float m = COLOR.a < .65 ? silver_portrait(COLOR,UV,VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))) : COLOR.r*(.99+.12*nap+.055*folds);
+	float finish91=.96;
+	if(abs(palm91.w)>.5) m=silver_hand91(COLOR,complexion87.x,VERTEX,NORMAL,finish91);
 	float rim = 1.-abs(dot(NORMAL,VIEW));
 	if(crust88.x>=0. && COLOR.a>=.69 && COLOR.a<.88){
 		vec3 cover88=vec3(COLOR.gb,max(0.,(COLOR.a-.7)*4.));
 		m*=1.-min(.72,dot(cover88,crust88));
 	}
 	ALBEDO=vec3(m);
-	ROUGHNESS=.96;
+	ROUGHNESS=finish91;
 	vec3 transport89=street_transport89(COLOR,UV,complexion87.x,footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(.38,.38,.38,transport89.y);
@@ -30,10 +32,11 @@ void fragment() {
 	if(COLOR.a<.65){
 		float gloss87=.96,shine87=.17;
 		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss87,shine87);
+		street_head91(UV,COLOR,vec3(1.),VERTEX,ALBEDO,NORMAL,gloss87,shine87);
 		ROUGHNESS=gloss87;
 		SPECULAR=shine87;
 	}
-	EMISSION=vec3(m*(.057+.15*rim*rim*rim));
+	EMISSION=ALBEDO*(.057+.15*rim*rim*rim);
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
 }
@@ -434,6 +437,7 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 
 	func slice() -> ArrayMesh:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_clear_hand_chart91()
 		# Standalone props must skip the skirt collision pass. Attachment
 		# zero would tag every point below 78 mm as a moving hem, making
 		# the shader push the crust outwards and flatten its underside.

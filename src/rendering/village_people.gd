@@ -18,12 +18,14 @@ void fragment() {
 	if(edge < 1. && fract(52.982 * fract(dot(floor(FRAGCOORD.xy),vec2(.06711,.00583)))) > edge) discard;
 	float pixels = length(fwidth(UV*1000.));
 	float tint = COLOR.a < .65 ? silver_portrait(COLOR,UV,VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))) : threads(COLOR.rgb,UV,COLOR.a,.24,pixels).r;
+	float finish91=.91;
+	if(abs(palm91.w)>.5) tint=silver_hand91(COLOR,complexion87.x,VERTEX,NORMAL,finish91);
 	float grazing = 1.-abs(dot(NORMAL,VIEW));
 	ALBEDO = vec3(tint);
 	EMISSION = vec3(tint*(.031+.15*grazing*grazing*grazing));
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
-	ROUGHNESS = .91;
+	ROUGHNESS = finish91;
 	vec3 transport89=street_transport89(COLOR,UV,complexion87.x,footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(.38,.38,.38,transport89.y);
@@ -31,6 +33,8 @@ void fragment() {
 	if(COLOR.a<.65){
 		float gloss87=.91,shine87=.17;
 		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss87,shine87);
+		street_head91(UV,COLOR,vec3(1.),VERTEX,ALBEDO,NORMAL,gloss87,shine87);
+		EMISSION=ALBEDO*(.031+.15*grazing*grazing*grazing);
 		ROUGHNESS=gloss87;
 		SPECULAR=shine87;
 	}
@@ -223,6 +227,9 @@ class Walker extends Skeleton3D:
 		height = HEIGHT[role]
 		fabric.shader = cloth
 		var cast := [8,1,0,3,7,2,6,0,5,1]
+		if not escort:
+			preload("res://src/rendering/hand_maps91.gd").bind(fabric)
+			fabric.set_shader_parameter(&"hand_seed91",float(cast[role]))
 		Head.Portrait.bind_skin(fabric, cast[role])
 		Head.Portrait.Cornea.track(self,fabric)
 		var binds := Skin.new()
@@ -517,7 +524,13 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 		mesh.set_meta(&"cut86",profile)
 		return mesh
 
+	func _clear_hand_chart91() -> void:
+		surface.set_custom_format(0,SurfaceTool.CUSTOM_RGBA_HALF)
+		surface.set_custom(0,Color(0,0,0,0))
+
 	func _bind(id: int) -> void:
+		if count==0:
+			_clear_hand_chart91()
 		attachment = id
 		surface.set_bones(PackedInt32Array([id,0,0,0]))
 		surface.set_weights(PackedFloat32Array([1.,0.,0.,0.]))

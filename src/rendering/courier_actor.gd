@@ -29,6 +29,7 @@ const WET := """
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/forearm91.gdshaderinc"
 #include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 local;
 instance uniform float coat86;
@@ -81,6 +82,11 @@ void fragment(){
 		ROUGHNESS=.56;
 	}
 	ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
+	if(UV2.y<-.5 && abs(zone-.12)<.004) {
+		float wet_skin91=.56;
+		forearm91(p,VERTEX,NORMAL,ALBEDO,wet_skin91);
+		ROUGHNESS=wet_skin91;
+	}
 }"""
 const FACE := """
 shader_type spatial;
@@ -143,6 +149,7 @@ void fragment(){
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	head_finish91(anchor87,COLOR.b,step(.49,UV.x),vec3(-1.),VERTEX,c,NORMAL,finish87,shine87);
 	vec3 transport89=face_transport89(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),complexion87.x,footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
@@ -180,6 +187,9 @@ func build(quality: int) -> void:
 	_skin.set_shader_parameter(Portrait.Acting.TRAVEL,9.3)
 	_thread.shader = Shader.new()
 	_thread.shader.code = WET
+	preload("res://src/rendering/hand_maps91.gd").bind(_thread)
+	_thread.set_shader_parameter(&"arm_age91",Portrait.AGE87[Portrait.Cast.YOUTH])
+	_thread.set_shader_parameter(&"hand_seed91",float(Portrait.Cast.YOUTH))
 	add_child(_head)
 	add_child(_body)
 	_head.name = "Courier"
@@ -392,8 +402,10 @@ func _limbs(i: int) -> void:
 			[.278,.048,.046,0],[.282,.01,.01,0]],WOOL,1.27,26)
 	_form([[.243,.057,.057,0],[.257,.054,.055,0],[.289,.048,.048,0],
 			[.295,.034,.03,0]],HEM,.61,28)
+	_st.set_uv2(Vector2(0,-1))
 	_form([[.264,.034,.027,0],[.292,.032,.024,0],[.301,.029,.022,0],
 			[.309,.024,.017,0],[.318,.013,.008,0],[.321,.004,.003,0]],SKIN,.0,26)
+	_st.set_uv2(Vector2.ZERO)
 	_oval(Vector3(0,.264,.053),Vector3(.008,.008,.004),BRASS)
 	for j in 15:
 		var a := j*1.33

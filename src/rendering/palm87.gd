@@ -239,6 +239,9 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 	var fine: bool = batch.fine and not distant
 	var glove := form==Form.STOCK
 	var active := form in [Form.PAPER,Form.BREAD]
+	# Keep UV for finger curl, grip release and pressure. The half-float
+	# chart is fixed before contact projection. The thumb side is positive.
+	var hand_chart := PackedColorArray()
 	# Reserve two neighbouring UNORM8 codes in the animated .665 ± .005 band.
 	if not glove: skin.a=169./255.
 	var n := 40 if fine else 18
@@ -257,6 +260,8 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 			var a := TAU*j/n
 			var x: float = row[1]*sin(a)
 			var z: float = row[2]*cos(a)
+			if not glove:
+				hand_chart.append(Color(-side*sin(a),cos(a),(y+.066)/.101,-1.))
 			var back := smoothstep(.001,.012,z)
 			var reach := smoothstep(-.044,.022,y)
 			var channel := .0
@@ -288,7 +293,7 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 		grid.append(line)
 		tones.append(tint)
 		coords.append(chart)
-	Panels.panel(batch,grid,tones,coords,true,true)
+	Panels.panel(batch,grid,tones,coords,true,true,hand_chart)
 	for i in 5:
 		_digit(batch,xf,i,side,skin,form,fine,glove)
 
@@ -304,6 +309,7 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 	var tones := []
 	var coords := []
 	var thumb := i==4
+	var hand_chart := PackedColorArray()
 	var edge := Vector3(.62*side,.0,.78) if thumb else Vector3.BACK
 	var loops := [-.35,.0,.26,.68,.84,1.,1.16,1.37,1.78,1.91,2.,2.15,2.35,2.61,2.83,3.,3.18,3.33]
 	var size := [.64,1.04,.94,.863,.852,.97,.869,.82,.778,.813,.879,.798,.777,.77,.749,.686,.527,.025]
@@ -339,6 +345,8 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 			var a := TAU*l/n
 			var z := cos(a)
 			var x := sin(a)
+			if not glove:
+				hand_chart.append(Color(-side*x,z,maxf(-.2,t),i+1.))
 			var nail := not glove and t>=2.35 and t<=3. and absf(x)<(.51 if j==12 or j==15 else .77) and z>.0
 			var pad := (1.-smoothstep(.0,.8,absf(t-2.69)))*maxf(.0,-z)
 			var crease := .0
@@ -377,4 +385,4 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 		grid.append(line)
 		tones.append(tint)
 		coords.append(chart)
-	Panels.panel(batch,grid,tones,coords,true,true)
+	Panels.panel(batch,grid,tones,coords,true,true,hand_chart)

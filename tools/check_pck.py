@@ -68,6 +68,7 @@ def expected_files() -> list[str]:
     # Both the remap and the imported resource are required. Check the
     # installed Ogg takes, leaving unrecorded sound bank slots optional.
     for folder, pattern, suffix in (("assets/models/dust", "*.glb", ".scn"),
+                                    ("assets/textures/cast", "**/*.png", ".ctex"),
                                     ("assets/audio/sfx", "*.ogg", ".oggvorbisstr")):
         for path in sorted((ROOT / folder).glob(pattern)):
             source = path.relative_to(ROOT).as_posix()

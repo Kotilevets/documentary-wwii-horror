@@ -72,6 +72,9 @@ void fragment() {
 			gloss=.67-.15*nose;
 			shine=.145;
 		}
+	}else if(abs(palm91.w)>.5){
+		base=street_hand91(COLOR,complexion87.x,VERTEX,NORMAL,gloss);
+		shine=.14;
 	}else{
 		base=threads(base,UV,COLOR.a,wear,length(fwidth(UV*1000.)));
 		if(COLOR.a<.681){
@@ -87,6 +90,7 @@ void fragment() {
 	}
 	if(COLOR.a<.65){
 		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss,shine);
+		street_head91(UV,COLOR,vec3(-1.),VERTEX,base,NORMAL,gloss,shine);
 	}
 	float rim=1.-abs(dot(NORMAL,VIEW));
 	ALBEDO=base;
@@ -182,7 +186,10 @@ func build(role: String, variant: int) -> void:
 	var fit := People.Role.ESCORT if _role=="guard" else People.Role.KERCHIEF
 	_actor.fit(fit,_weave,quality,_models[key])
 	_actor.tresses.braided = _role=="girl" and tag not in ["Вера","Нюра","Дуня"]
-	Portrait.Portrait.bind_skin(_actor.fabric, Portrait.Portrait.identity(_role, tag))
+	var identity := Portrait.Portrait.identity(_role, tag)
+	Portrait.Portrait.bind_skin(_actor.fabric, identity)
+	if _role!="guard":
+		_actor.fabric.set_shader_parameter(&"hand_seed91",float(identity))
 	_actor.height = float(STATURE[_role])*(.989+.011*cut)
 	_actor.scale = Vector3.ONE*_actor.height
 	if _role in ["boy","girl","teacher"]:

@@ -38,7 +38,11 @@ void fragment() {
 		float diffuse89=max(0.,(dot(n,normalize(vec3(-.77,.42,.34)))+.32)/1.32);
 		shade+=amount89*.76*(diffuse89-key)*(1.-.85*hollow);
 		vec3 skin=living_skin(vec3(.3),at.xy*1000.,front,COLOR.b,at.y*1000.+42.,0.,0.);
-		shade*=mix(1.,clamp(dot(skin,vec3(.27,.61,.12))*3.4,.37,1.37),.68*front);
+		float rough91=.6,shine91=.2;
+		head_finish91(at*1000.,COLOR.b,step(.49,UV.x),vec3(1.),VERTEX,skin,n,rough91,shine91);
+		float side91=COLOR.b<.505?1.-front:0.;
+		shade=mix(shade,.21+.42*max(dot(n,normalize(vec3(-.77,.42,.34))),0.)+.28*rim,side91);
+		shade*=mix(1.,clamp(dot(skin,vec3(.27,.61,.12))*3.4,.22,1.37),.68*front+.86*side91);
 	}
 	ALBEDO = vec3(pow(clamp(shade, 0.02, 0.9), 2.2));
 	if(wool<=.0 && eye>=.5) ALBEDO+=(1.-.94*fear)*silver90(corneal90(

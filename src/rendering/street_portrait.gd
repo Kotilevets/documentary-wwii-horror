@@ -7,10 +7,11 @@ static var _heads: Dictionary = {}
 
 # Rest-space UV is in millimetres. Alpha below .65 tags the face and
 # interpolates the front mask. Green identifies skin, hair and the cornea.
-# Blue stores the vertical travel to the shared eyelid seam.
+# Blue stores globe travel on eyes and signed rest depth elsewhere.
 const MOTION := """
 #include "res://src/rendering/shaders/skin83.gdshaderinc"
 #include "res://src/rendering/shaders/drape85.gdshaderinc"
+#include "res://src/rendering/shaders/street_hands91.gdshaderinc"
 uniform vec4 gaze = vec4(0.);
 uniform float speech = 0.;
 uniform vec2 articulation = vec2(0.);
@@ -29,6 +30,7 @@ uniform vec3 right_mid85 = vec3(0.);
 uniform vec3 right_tip85 = vec3(0.);
 uniform vec3 lock85 = vec3(0.);
 void vertex(){
+	palm91=CUSTOM0;
 	drape85(VERTEX,NORMAL,UV2,head_right,head_up);
 	if (COLOR.a < .65) {
 		// Exact travel, including depth, is carried independently of the
@@ -211,7 +213,14 @@ static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl
 			batch.lid_motion87 = Vector2(seam_y*form.y-shape.y,travel[i].y)*size
 		if tone.b>.65:
 			luminance = .86 if p.x>.0 else .14
-		var ink := Color(luminance,tone.b,.50196+travel[i].x/.016,.6-.49*front)
+		# Disjoint charts have disjoint vertex ranges. Preserve UV2 for the
+		# eyelid seam and dental hinge. The hand stream remains independent.
+		var depth := .37+p.z*(.37/.14)
+		if eye[i].x>.49:
+			depth = .875+p.z*2.9
+		elif tone.b>.64:
+			depth = .50196+travel[i].x/.016
+		var ink := Color(luminance,tone.b,depth,.6-.49*front)
 		batch.point(shape*size,normals[i],uv,ink)
 	batch.lid_motion87 = Vector2.ZERO
 	for index in ids:

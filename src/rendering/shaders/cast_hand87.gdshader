@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, sss_mode_skin;
 #include "res://src/rendering/shaders/scatter89.gdshaderinc"
+#include "res://src/rendering/shaders/hand_maps91.gdshaderinc"
+uniform float hand_age91 : hint_range(0.,1.) = .4;
 uniform vec3 tint;
 uniform vec4 pressure88 = vec4(1.,1.,0.,0.);
 varying vec3 rest;
@@ -37,7 +39,7 @@ void fragment(){
 	float flush=.5+.24*sin(dot(rest,vec3(.127,.089,.056)))+.26*cos(rest.y*.127-rest.x*.051);
 	float crease=0.;
 	float spec=.31;
-	vec3 c=tint*(.94+.111*grain);
+	vec3 c=tint*(.94+.037*grain);
 	c*=mix(vec3(.949,.969,.992),vec3(1.055,1.023,.979),flush);
 	float nail=0.;
 	if (UV2.y>.0){
@@ -67,17 +69,13 @@ void fragment(){
 	}else{
 		float tendon=.5+.5*cos((x+.23)*PI*3.93);
 		c*=1.-.081*(1.-tendon)*max(z,0.)*smoothstep(.157,.76,t);
-		float vein=line87(x-.25+.161*sin(6.7*t),.048,.09)*smoothstep(.19,.62,t)*(1.-smoothstep(.69,.87,t));
-		c*=1.-vein*vec3(.106,.027,.009)*max(z,0.);
-		crease=max(-z,0.)*(line87(t-.44+.119*x,.008,aa)+.54*line87(t-.72+.075*x*x,.009,aa));
-		crease+=.47*line87(t-.241+.041*x,.009,aa);
 		c*=1.-.123*smoothstep(.868,1.,t);
 	}
 	// A compressed centre blanches while the displaced rim reddens.
 	// The broad occlusion lingers slightly longer than the pressure.
 	float contact88=pad88.g*(1.-nail);
 	c*=vec3(1.)+vec3(.113,.188,.166)*pad88.r+vec3(.107,-.085,-.089)*pad88.b;
-	c*=1.-.195*crease*dry;
+	c*=1.-.102*crease*dry;
 	float trapped=clamp(.65*contact88+.79*shade88,0.,1.);
 	c*=1.-vec3(.39,.45,.48)*trapped;
 	AO=1.-.69*trapped;
@@ -85,6 +83,7 @@ void fragment(){
 	float edge_light=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
 	ALBEDO=c+edge_light*tint*vec3(.039,.017,.010);
 	ROUGHNESS=.623-.274*nail+.044*grain+.07*crease-.058*pad88.r;
+	hand_maps91(UV,UV2,hand_age91,nail,VERTEX,NORMAL,ALBEDO,ROUGHNESS);
 	SPECULAR=spec;
 	vec3 transport89=hand_transport89(smoothstep(1.89,2.77,t),nail,max(pad88.r,trapped),footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;

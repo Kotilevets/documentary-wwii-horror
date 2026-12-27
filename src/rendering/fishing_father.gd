@@ -24,6 +24,7 @@ const CLOTH := """
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/forearm91.gdshaderinc"
 varying vec3 rest;
 void vertex() { rest = VERTEX; }
 float fleck(vec3 p){
@@ -55,6 +56,7 @@ void fragment(){
 		value+=.048*g;
 	}
 	ALBEDO=costume_panel(COLOR.rgb*value,p,UV2,VERTEX,NORMAL);
+	if(UV2.y<-.5 && abs(zone-.12)<.004) forearm91(p,VERTEX,NORMAL,ALBEDO,rough);
 	ROUGHNESS=rough;
 }
 """
@@ -133,6 +135,7 @@ void fragment(){
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	head_finish91(anchor87,COLOR.b,step(.49,UV.x),vec3(-1.),VERTEX,tone,NORMAL,finish87,shine87);
 	vec3 transport89=face_transport89(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),complexion87.x,footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
@@ -169,6 +172,9 @@ func build(quality: int) -> void:
 	_skin.set_shader_parameter(Portrait.Acting.TRAVEL,8.3)
 	_thread.shader = Shader.new()
 	_thread.shader.code = CLOTH
+	preload("res://src/rendering/hand_maps91.gd").bind(_thread)
+	_thread.set_shader_parameter(&"arm_age91",Portrait.AGE87[Portrait.Cast.FATHER])
+	_thread.set_shader_parameter(&"hand_seed91",float(Portrait.Cast.FATHER))
 	for n: Node3D in [_head,_chest,_pole,_bobber,_hand,_line]:
 		add_child(n)
 	_head.name = "Father"
@@ -362,10 +368,12 @@ func _arms() -> void:
 				[.294,.053,.051,0]],CUFF,.53,40)
 		_form([[.226,.088,.089,0],[.233,.09,.091,0],[.243,.09,.091,0],
 				[.255,.087,.089,0],[.259,.083,.086,0]],LINEN,.27,40)
+		_st.set_uv2(Vector2(0,-1))
 		_form([[.252,.043,.039,.001],[.281,.049,.048,0],[.314,.045,.046,-.003],
 				[.339,.042,.049,-.003],[.358,.028,.034,.002],[.366,.004,.006,.003]],SKIN,.0,26)
 		_end(upper)
 		_begin()
+		_st.set_uv2(Vector2(0,-1))
 		_form([[-.043,.011,.014,0],[-.03,.034,.036,-.006],[-.006,.045,.043,-.004],
 				[.024,.05,.046,-.003],[.056,.051,.046,.001],[.097,.047,.044,.005],
 				[.129,.042,.041,.006],[.178,.037,.034,.005],[.224,.032,.027,.003],

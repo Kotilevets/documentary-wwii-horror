@@ -3,6 +3,8 @@ extends RefCounted
 ## five centre lines from the knuckles to the pads. Measurements in mm,
 ## converted once on creation. A second pose contains relaxed tendons.
 const SKIN := preload("res://src/rendering/shaders/cast_hand87.gdshader")
+const Maps91 := preload("res://src/rendering/hand_maps91.gd")
+const Portrait91 := preload("res://src/rendering/portrait.gd")
 const HAND := &"Hand87"
 const Props := preload("res://src/rendering/study_props.gd")
 enum Support { AIR, CLOTH, BOWL, LINEN, PHONE, ROD, PAPER, PENCIL, MAP, CRUST }
@@ -45,6 +47,7 @@ var _knuckles := Vector3.ZERO
 var _n := 0
 var _s: SurfaceTool
 var _fine := true
+var _cast91 := Portrait91.Cast.NEIGHBOUR
 
 
 func digit(a: Vector3, b: Vector3, c: Vector3, d: Vector3, radius: float, nail: Vector3,
@@ -81,6 +84,9 @@ func place(parent: Node3D, skin: Color, fine := true) -> void:
 	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,rest,shapes,{},format)
 	var mat := ShaderMaterial.new()
 	mat.shader = SKIN
+	Maps91.bind(mat)
+	mat.set_shader_parameter(&"hand_seed91",float(_cast91))
+	mat.set_shader_parameter(&"hand_age91", Portrait91.AGE87[_cast91])
 	mat.set_shader_parameter("tint",Vector3(skin.r,skin.g,skin.b))
 	mesh = MeshInstance3D.new()
 	mesh.name = HAND
@@ -357,7 +363,7 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 			h += bump*(.064+.073*z*z)
 			h = lerpf(h,.929-.245*x*x,nail)
 			_s.set_uv(Vector2(x,z))
-			_s.set_uv2(Vector2(t,1.))
+			_s.set_uv2(Vector2(t,float(digit_id+1)))
 			var point := rail[j]+size*(axis.x*x+axis.z*h)
 			var delta := Vector3.ZERO
 			var shade := Color(.0,.0,.0,float(digit_id==4))
@@ -400,6 +406,7 @@ func _prop(a: Vector3,b: Vector3,c: Vector3,d: Vector3,r: float,dorsal: Vector3,
 
 
 func bundle(s: float) -> void:
+	_cast91 = Portrait91.Cast.YOUTH
 	_support = Support.CLOTH
 	var wrist := Vector3(117,93,-88)
 	back = Vector3(s,.36,.0)
@@ -413,6 +420,7 @@ func bundle(s: float) -> void:
 
 
 func dishes(s: float, linen: bool) -> void:
+	_cast91 = Portrait91.Cast.LIZA if linen else Portrait91.Cast.EGOR
 	_support = Support.LINEN if linen else Support.BOWL
 	width = .918
 	back = Vector3(s,-.27,.0)
@@ -440,6 +448,7 @@ func dishes(s: float, linen: bool) -> void:
 
 
 func handset() -> void:
+	_cast91 = Portrait91.Cast.YOUTH
 	_support = Support.PHONE
 	var wrist := Vector3(64,-19,78)
 	back = Vector3(1.,.17,.09)
@@ -453,6 +462,7 @@ func handset() -> void:
 
 
 func open(s: float) -> void:
+	_cast91 = Portrait91.Cast.YOUTH
 	back = Vector3(.21*s,1.,.05)
 	for i in 4:
 		var x := (i*20.8-31.)*s
@@ -466,6 +476,7 @@ func open(s: float) -> void:
 
 
 func point() -> void:
+	_cast91 = Portrait91.Cast.FATHER
 	for i in 4:
 		var x := i*21.6-33.
 		if i==0:
@@ -480,6 +491,7 @@ func point() -> void:
 
 
 func pole() -> void:
+	_cast91 = Portrait91.Cast.FATHER
 	_support = Support.ROD
 	base = Vector3(.031,.019,.11)
 	back = Vector3(.43,1.,.12)

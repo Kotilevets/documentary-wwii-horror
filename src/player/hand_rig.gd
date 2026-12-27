@@ -14,6 +14,7 @@ const WET_SLEEVE := preload("res://src/rendering/shaders/wet_sleeve.gdshader")
 const Wear := preload("res://src/rendering/road_wear.gd")
 
 const FLESH := preload("res://src/player/hand_skin87.gdshader")
+const Maps91 := preload("res://src/rendering/hand_maps91.gd")
 const RECEIVER := preload("res://src/player/hand_contact88.gdshader")
 const SIDES := 32
 static var _shared_skin: ArrayMesh
@@ -110,6 +111,8 @@ func mount(root: Node3D, other: HandRig = null) -> void:
 func tint_skin(tint: Color, maturity := .35, dirt := .12) -> void:
 	var custom := ShaderMaterial.new()
 	custom.shader = FLESH
+	Maps91.bind(custom)
+	custom.set_shader_parameter(&"hand_seed91",float(tint.r8*3+tint.g8*5+tint.b8*7)/17.)
 	custom.set_shader_parameter(&"complexion",tint)
 	custom.set_shader_parameter(&"age",maturity)
 	custom.set_shader_parameter(&"soil",dirt)

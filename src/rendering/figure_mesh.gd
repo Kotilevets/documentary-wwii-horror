@@ -78,6 +78,7 @@ static var _shared := {}
 
 static func fit(visual: Node3D, role := 0, equipped := false) -> void:
 	var shell := visual.get_node_or_null("Shell") as InvestigatorShell
+	var folded_skin: ShaderMaterial
 	if shell != null:
 		role = 4
 	for part in ["Coat", "LegL", "LegR", "ArmL", "ArmR", "Head", "Cap", "Helmet"]:
@@ -93,7 +94,13 @@ static func fit(visual: Node3D, role := 0, equipped := false) -> void:
 				# The seated boy sees bare hands folded at the waist. The
 				# sleeve and skin share a shader and a single draw surface.
 				folded = side
-				mi.material_override = (visual.get_node("Head") as MeshInstance3D).material_override
+				if not folded_skin:
+					var original := (visual.get_node("Head") as MeshInstance3D).material_override
+					folded_skin = original.duplicate() as ShaderMaterial
+					preload("res://src/rendering/hand_maps91.gd").bind(folded_skin)
+					folded_skin.set_shader_parameter(&"hand_age91",Portrait.AGE87[Portrait.Cast.EGOR])
+					folded_skin.set_shader_parameter(&"hand_seed91",float(Portrait.Cast.EGOR))
+				mi.material_override = folded_skin
 			else:
 				mi.rotation.z = -side * 0.046
 				mi.position.z = side * 0.018
@@ -188,7 +195,8 @@ static func _oval(vertices: PackedVector3Array, normals: PackedVector3Array,
 
 
 static func _fingers(vertices: PackedVector3Array, normals: PackedVector3Array,
-		colors: PackedColorArray, index: PackedInt32Array, side: float) -> void:
+		colors: PackedColorArray, index: PackedInt32Array, side: float,
+		chart: PackedVector2Array, phase: PackedVector2Array) -> void:
 	var palm := Vector3(-side * 0.251, -0.111 - side * 0.014, -0.239 + side * 0.031)
 	# Follow the back of each crossed hand around the other wrist.
 	# Convert the digit's nail and crease values to the two channels
@@ -202,16 +210,18 @@ static func _fingers(vertices: PackedVector3Array, normals: PackedVector3Array,
 		var at := palm+Vector3(side*.008,.028-.018*i,-.017)
 		var d := Vector3(-side*(.08-.004*i),-.004+.001*i,0.)
 		var path := [at,at+d*.42+Vector3.FORWARD*.004,at+d*.74,at+d+Vector3.BACK*.011]
-		first += Body.digit(s,first,path,.0103-.0005*i,Vector3.FORWARD,skin,true)
+		first += Body.digit(s,first,path,.0103-.0005*i,Vector3.FORWARD,skin,true,i+1,-side)
 	var thumb := palm+Vector3(side*.079,.021,-.021)
 	var thumb_path := [thumb,thumb+Vector3(-side*.027,.014,-.011),
 			thumb+Vector3(-side*.051,.023,-.01),thumb+Vector3(-side*.07,.021,-.004)]
-	Body.digit(s,first,thumb_path,.0145,Vector3.FORWARD,skin,true)
+	Body.digit(s,first,thumb_path,.0145,Vector3.FORWARD,skin,true,5,-side)
 	s.generate_normals()
 	var data := s.commit_to_arrays()
 	var offset := vertices.size()
 	vertices.append_array(data[Mesh.ARRAY_VERTEX])
 	normals.append_array(data[Mesh.ARRAY_NORMAL])
+	chart.append_array(data[Mesh.ARRAY_TEX_UV])
+	phase.append_array(data[Mesh.ARRAY_TEX_UV2])
 	for c: Color in data[Mesh.ARRAY_COLOR]:
 		colors.append(_tone(c.r-.842))
 	for j: int in data[Mesh.ARRAY_INDEX]:
@@ -220,6 +230,8 @@ static func _fingers(vertices: PackedVector3Array, normals: PackedVector3Array,
 
 static func _surface(key: String, sections: Array, steps: int, folded: float, role: int, hand: float,
 		equipped := false) -> ArrayMesh:
+	var chart := PackedVector2Array()
+	var phase := PackedVector2Array()
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -259,6 +271,10 @@ static func _surface(key: String, sections: Array, steps: int, folded: float, ro
 				relief = -0.38
 			var point := Vector3(x, y, z)
 			if folded != 0.0:
+				# The arms fold in opposite directions. Register the thenar
+				# side and the extensor surface before twisting the wrist.
+				chart.append(Vector2(-folded*sin(a),cos(a)))
+				phase.append(Vector2(clampf((-y-.246)/.119,.0,1.),-1. if y<=-.238 else .0))
 				point = _fold(point, float(row[3]), folded)
 				if y > -0.24:
 					relief = -0.92 + relief * 0.065
@@ -282,6 +298,9 @@ static func _surface(key: String, sections: Array, steps: int, folded: float, ro
 			vertices.append(vertices[int(end) * steps + i])
 			normals.append(Vector3.DOWN if end == 0 else Vector3.UP)
 			colors.append(colors[int(end) * steps + i])
+			if folded != 0.0:
+				chart.append(chart[int(end) * steps + i])
+				phase.append(phase[int(end) * steps + i])
 		for i in range(1, steps - 1):
 			if end == 0:
 				index.append_array(PackedInt32Array([origin, origin + i + 1, origin + i]))
@@ -293,7 +312,7 @@ static func _surface(key: String, sections: Array, steps: int, folded: float, ro
 			_oval(vertices, normals, colors, index, Vector3(0.013, 0.011, 0.007),
 					Vector3(0.024, 0.13 + i * 0.053, -0.146 - i * 0.008), 0.82)
 	elif folded != 0.0:
-		_fingers(vertices, normals, colors, index, folded)
+		_fingers(vertices, normals, colors, index, folded, chart, phase)
 	Uniform.tailor(key, role, folded, vertices, normals, colors, index, hand, equipped)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -301,6 +320,12 @@ static func _surface(key: String, sections: Array, steps: int, folded: float, ro
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = index
+	if folded != 0.0:
+		# Uniform.tailor appends buttons and piping after the fingers.
+		chart.resize(vertices.size())
+		phase.resize(vertices.size())
+		arrays[Mesh.ARRAY_TEX_UV] = chart
+		arrays[Mesh.ARRAY_TEX_UV2] = phase
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh

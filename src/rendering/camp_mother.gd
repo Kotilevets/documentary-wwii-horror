@@ -23,13 +23,19 @@ const QUILT86 := [Vector4(.667,.154,.137,-.033),Vector4(.618,.172,.16,.004),
 const WEAVE := """
 shader_type spatial;
 render_mode cull_disabled, sss_mode_skin;
+#ifdef REFUGE_HANDS91
+#include "res://src/rendering/shaders/stage_hands91.gdshaderinc"
+#endif
 #include "res://src/rendering/shaders/scatter89.gdshaderinc"
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
 #include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 p;
 void vertex(){ p = VERTEX*1000.; }
 void fragment(){
-	NORMAL=cloth_normal86(VERTEX,NORMAL,.43);
+	// The roadside mother and child share this surface with their clothes.
+	// Their digit IDs in UV2.y must never turn into stitched panel normals.
+	float skin89=1.-step(.004,abs(COLOR.a-.12));
+	NORMAL=cloth_normal86(VERTEX,NORMAL,.43*(1.-skin89));
 	float seed=fract(52.982*fract(dot(floor(p),vec3(.06711,.00583,.12615))))-.5;
 	float thread=sin(p.x*2.01+p.z*.55+.62*cos(p.y*1.64))*sin(p.y*1.32);
 	float rim=pow(1.-max(0.,dot(VIEW,NORMAL)),2.);
@@ -54,18 +60,27 @@ void fragment(){
 		float petals=cos(5.*atan(v.y,v.x));
 		c*=1.-.36*(1.-smoothstep(.1,.15,length(v)+.043*petals));
 	}else{ c*=1.+.29*rim; }
-	ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
-	// The roadside mother and child share this surface with their clothes.
-	float skin89=1.-step(.004,abs(COLOR.a-.12));
 	vec3 transport89=hand_transport89(.0,.0,.15,skin89*footprint89(VERTEX));
-	SSS_STRENGTH=transport89.x;
-	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
-	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	if (skin89>.5) {
 		ALBEDO=COLOR.rgb*(1.+seed*.057);
 		ROUGHNESS=.69;
 		SPECULAR=.24;
+#ifdef REFUGE_HANDS91
+		if(abs(UV2.y)>.5) {
+			vec3 tint91=COLOR.rgb;
+			float finish91=.69;
+			float nail91=stage_hand91(UV,UV2,VERTEX,NORMAL,tint91,finish91);
+			ALBEDO=tint91;
+			ROUGHNESS=finish91;
+			transport89=hand_transport89(smoothstep(1.89,2.77,UV2.x),nail91,.15,footprint89(VERTEX));
+		}
+#endif
+	} else {
+		ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
 	}
+	SSS_STRENGTH=transport89.x;
+	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
+	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 }"""
 const FACE_ADULT := """
 shader_type spatial;
@@ -136,6 +151,7 @@ void fragment(){
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	head_finish91(anchor87,COLOR.b,step(.49,UV.x),vec3(-1.),VERTEX,c,NORMAL,finish87,shine87);
 	vec3 transport89=face_transport89(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),complexion87.x,footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);

@@ -3,6 +3,7 @@ shader_type spatial;
 
 #include "res://src/rendering/shaders/enemy_distort.gdshaderinc"
 #include "res://src/rendering/shaders/skin83.gdshaderinc"
+#include "res://src/rendering/shaders/stage_hands91.gdshaderinc"
 
 uniform vec3 albedo : source_color = vec3(0.16, 0.16, 0.15);
 uniform float roughness_value : hint_range(0.0, 1.0) = 0.85;
@@ -348,6 +349,7 @@ void fragment() {
 			finish = 0.75 + beard * 0.09;
 			float oil87=.20;
 			surface87(p.xy*1000.,front,COLOR.b,VERTEX,VIEW,NORMAL,finish,oil87);
+			head_finish91(p*1000.,COLOR.b,step(.49,UV.x),albedo*2.85,VERTEX,base,NORMAL,finish,oil87);
 			SPECULAR=oil87;
 		}
 	} else if (fabric > 1.5) {
@@ -477,6 +479,15 @@ void fragment() {
 	if (fabric == 1.0) {
 		float exposed89=grooming.x>.0 ? 1.-smoothstep(-3.,.0,hairline(p*1000.)) : 1.;
 		transport89=face_transport89(p.xy*1000.,COLOR.b,smoothstep(.044,.086,-p.z),complexion87.x,close89*exposed89);
+	}
+	if (fabric == 7.0 && COLOR.g < .78 && abs(UV2.y) > .5) {
+		// Bare crossed hands in the interview only. Preserve the grade of
+		// the uniform, and the per-vertex shading below the nails.
+		vec3 response91=vec3(1.);
+		float nail91=stage_hand91(UV,UV2,VERTEX,NORMAL,response91,finish);
+		base*=dot(response91,vec3(.27,.61,.12));
+		SPECULAR=.21;
+		transport89=hand_transport89(smoothstep(1.89,2.77,UV2.x),nail91,.13,close89);
 	}
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(.38,.38,.38,transport89.y);

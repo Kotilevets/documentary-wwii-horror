@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/scatter89.gdshaderinc"
+#include "res://src/rendering/shaders/hand_maps91.gdshaderinc"
 // Rest coordinates (mm) survive skinning. Joint colour, nail beds and
 // creases should stay in place as the fingers curl around a prop.
 uniform vec3 complexion : source_color = vec3(.741,.546,.435);
@@ -100,31 +101,17 @@ void fragment() {
 	float fold=.0;
 	float blush=.0;
 	float distal89=.0;
-	float vein=.0;
 	float nail=.0;
 	float root=.0;
 	float rim=.0;
 	float edge=.0;
-	float ridge=.0;
 	float height=.0;
+	vec2 surface91=vec2(-p.x/36.,UV2.x);
+	vec2 joint91=vec2((p.y+24.)/103.,-1.);
 	if(index==0) {
 		float x=p.x;
 		float y=p.y;
-		// The three main palmar creases join the pads of the thumb and little finger.
-		float life=x+3.+.028*(y-25.)*(y-25.);
-		float head=y-42.+.12*x+.006*x*x;
-		float heart=y-55.-.17*x+.003*x*x;
-		float l=line(life+.59*broad,.73,pixel)*smoothstep(4.,24.,y);
-		l+=line(head+.4*broad,.58,pixel)*smoothstep(-30.,-13.,x);
-		l+=line(heart+.57*broad,.73,pixel)*smoothstep(-12.,9.,x);
-		l+=.67*line(y-8.-.09*x,.72,pixel);
-		fold=pad*l;
-		float strand=x-.176*y-2.18*sin(.117*y+1.)+6.;
-		float branch=strand+.53*(y-32.)+1.23*sin(.223*y);
-		vein=back*(.86*line(strand,2.4,pixel)+.62*line(branch,1.76,pixel)*smoothstep(32.,41.,y));
-		vein*=smoothstep(-2.,12.,y)*(1.-smoothstep(44.,63.,y))*(.21+.68*age);
 		blush=back*smoothstep(42.,66.,y)*(.75+.33*cos(.39*x));
-		ridge=.26*pad*sin(13.*(y+.013*x*x)+2.*broad);
 	} else {
 		int i=clamp(index-1,0,4);
 		float u=p.x/width[i];
@@ -135,7 +122,12 @@ void fragment() {
 		blush=.6*line(nearest,8.,pixel)+.46*smoothstep(.2,.8,v)+.31*line(p.y,6.,pixel);
 		fold=.59*line(offset,.58,pixel)+.29*line(offset+1.45,.49,pixel)+.27*line(offset-1.6,.6,pixel);
 		fold*=.44*back+.87*pad;
-		ridge=pad*sin(12.88*length(vec2(p.x*.8,(v-.67)*last[i]))+.81*broad);
+		// Fit the distal chart to this rig's sculpted root, free edge and tip.
+		float tip91=.394*clamp(v/.152,0.,1.)+.706*clamp((v-.152)/.75,0.,1.)
+			+.26*clamp((v-.902)/.098,0.,1.);
+		float phase91=min(p.y/mcp[i],1.)+clamp((p.y-mcp[i])/(dip[i]-mcp[i]),0.,1.);
+		surface91.x=u*(1.+.17*smoothstep(.0,.32,v));
+		joint91=vec2(phase91+tip91,float(index));
 		// Crown and cuticle follow the sculpted nail. The pale lunula is
 		// distinct from the lighter free edge, even on a thumbnail.
 		float a=(v-.527+.015*u)/.375;
@@ -149,19 +141,18 @@ void fragment() {
 		height+=.12*nail-.069*rim;
 	}
 	float rough=(cells(st*.74)-.5)*(1.-smoothstep(.47,1.3,pixel));
-	float dry=(.65*pore+.35*rough)+ridge*.23*fine;
+	float dry=.44*pore+.27*rough;
 	vec3 tint=complexion*skin*(.984+.083*broad+.086*dry);
 	tint*=vec3(1.+.059*blush,1.-.104*blush,1.-.054*blush);
 	tint=mix(tint,tint*vec3(1.127,1.088,1.15),pad);
-	tint*=vec3(1.-.28*vein,1.-.037*vein,1.+.04*vein);
-	tint*=1.-(.25+.14*age)*fold;
+	tint*=1.-(.14+.08*age)*fold;
 	tint*=1.-soil*(.073+.25*max(.0,rough)+.24*rim);
 	vec3 plate=complexion*vec3(1.07,1.08,1.26)+vec3(.024,.01,.014);
 	plate+=vec3(.069,.061,.055)*root;
 	plate=mix(plate,vec3(.674,.541,.415)*(.99-.35*soil),edge);
 	tint=mix(tint,plate,nail);
 	tint*=1.-rim*(.159+.291*soil);
-	height+=.062*dry*(1.-nail)+.061*vein-.105*fold;
+	height+=.023*dry*(1.-nail)-.048*fold;
 	// Finite surface gradient in view space, independent of UV seams
 	// and of the mirrored skeleton used by the left hand.
 	vec3 dx=dFdx(VERTEX)*1000.;
@@ -177,6 +168,7 @@ void fragment() {
 	AO=1.-response88.x;
 	AO_LIGHT_AFFECT=.21;
 	ROUGHNESS=mix(.649+.039*rough-.18*damp,.385,nail);
+	hand_maps91(surface91,joint91,age,nail,VERTEX,NORMAL,ALBEDO,ROUGHNESS);
 	SPECULAR=.302+.124*nail+.041*damp;
 	vec3 transport89=hand_transport89(distal89,nail,max(response88.y,response88.x),footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;

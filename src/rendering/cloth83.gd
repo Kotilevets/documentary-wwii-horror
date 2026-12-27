@@ -71,9 +71,11 @@ vec3 threads(vec3 cloth,vec2 st,float kind,float faded,float px) {
 
 # Smooth a connected panel in rest space. Winding and normals must agree
 # on both halves of a two-sided garment, including its folded-back edge.
-static func panel(batch, grid: Array, tones: Array, coords: Array, reverse := false, loop := false) -> void:
+static func panel(batch, grid: Array, tones: Array, coords: Array, reverse := false, loop := false,
+		hand_chart := PackedColorArray()) -> void:
 	var width: int = grid[0].size()
 	var start: int = batch.count
+	var mapped := not hand_chart.is_empty()
 	for j in grid.size():
 		var prev: PackedVector3Array = grid[maxi(0,j-1)]
 		var next: PackedVector3Array = grid[mini(grid.size()-1,j+1)]
@@ -84,6 +86,8 @@ static func panel(batch, grid: Array, tones: Array, coords: Array, reverse := fa
 			var u := row[right_idx]-row[left_idx]
 			var v := next[i]-prev[i]
 			var normal := (u.cross(v) if reverse else v.cross(u)).normalized()
+			if mapped:
+				batch.surface.set_custom(0,hand_chart[j*width+i])
 			batch.point(row[i],normal,coords[j][i],tones[j][i])
 			if i and j:
 				var k := start+j*width+i
@@ -91,6 +95,8 @@ static func panel(batch, grid: Array, tones: Array, coords: Array, reverse := fa
 				var right := k-width if reverse else k-1
 				for idx: int in [k-width-1,left,k,k-width-1,k,right]:
 					batch.surface.add_index(idx)
+	if mapped:
+		batch.surface.set_custom(0,Color(0,0,0,0))
 
 
 enum Cut { BINDING, JACKET, SLEEVE, CUFF, LEG }
@@ -164,7 +170,8 @@ static func shape(batch, rows: Array, tone: Color, n: int, seam: int, part: Cut,
 
 # A swept roll for side partings, finger joints and small piping.
 # A moving frame keeps tapered ends from turning inside out on a curve.
-static func cord(batch, path: PackedVector3Array, widths: Array, tone: Color, n: int, flat := 1.) -> void:
+static func cord(batch, path: PackedVector3Array, widths: Array, tone: Color, n: int, flat := 1.,
+		wrist_side := .0) -> void:
 	var axis := Vector3.BACK
 	var dist := .0
 	for j in path.size():
@@ -183,10 +190,15 @@ static func cord(batch, path: PackedVector3Array, widths: Array, tone: Color, n:
 			var radial := axis*cos(a)*flat+lateral*sin(a)
 			var color := tone.darkened(.102+.087*cos(a*3.+dist*16.))
 			var v: int = batch.count
+			if wrist_side!=.0:
+				# The short bare wrist between the cuff and the separate hand.
+				batch.surface.set_custom(0,Color(-radial.z,wrist_side*radial.x,dist*3.4,-1.))
 			batch.point(p+radial*w,normal,Vector2(a*widths[1],dist),color)
 			if i and j:
 				for idx: int in [v-n-2,v-1,v,v-n-2,v,v-n-1]:
 					batch.surface.add_index(idx)
+	if wrist_side!=.0:
+		batch.surface.set_custom(0,Color(0,0,0,0))
 
 
 

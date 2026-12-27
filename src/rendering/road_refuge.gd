@@ -436,19 +436,31 @@ void vertex(){
 		var d := p.direction_to(towards)
 		var b := Basis(Quaternion(Vector3.BACK,d))
 		var k := .77 if small else 1.
-		var palm := b*Basis(Vector3.RIGHT,PI*.5)
-		_form([[-.019,.024,.021,0],[.004,.032,.021,.0],[.034,.039,.021,.0],
-				[.056,.042,.019,.0],[.075,.039,.016,.0],[.083,.022,.011,.0]],
-				SKIN,.0,24,p,palm.scaled(Vector3.ONE*k))
+		# Same cross sections and winding as _form with a quarter turn.
+		# +b.x is the thenar side, +b.y the back, +b.z toward the nails.
+		const ROWS := [Vector3(-.019,.024,.021),Vector3(.004,.032,.021),Vector3(.034,.039,.021),
+				Vector3(.056,.042,.019),Vector3(.075,.039,.016),Vector3(.083,.022,.011)]
+		var count := 24 if _fine else 17
+		_st.set_color(SKIN)
+		for row: Vector3 in ROWS:
+			_st.set_uv2(Vector2((row.x+.019)/.102,-1.))
+			for i in count:
+				var a := TAU*i/count
+				var chart := Vector2(sin(a),-cos(a))
+				_st.set_uv(chart)
+				_st.add_vertex(p+b*Vector3(chart.x*row.y,chart.y*row.z,row.x)*k)
+			if row.x>ROWS[0].x:
+				_skin_ring(count)
+			_first+=count
 		for j in 4:
 			var a := p+b*Vector3((j-1.5)*.017,.0,.059)*k
 			var tip := a+d*(.089-.012*absf(j-1.38))*k
 			var path := [a,a.lerp(tip,.46)+b.y*.004*k,a.lerp(tip,.78)-b.y*.002*k,
 					tip-b.y*(.009+.003*absf(j-1.))*k]
-			_first += Costume.Body.digit(_st,_first,path,(.0098-j*.0004)*k,b.y,SKIN,_fine)
+			_first += Costume.Body.digit(_st,_first,path,(.0098-j*.0004)*k,b.y,SKIN,_fine,4-j,-1.)
 		var thumb := [p+b*Vector3(.021,0,.011)*k,p+b*Vector3(.039,.003,.036)*k,
 				p+b*Vector3(.054,.0,.061)*k,p+b*Vector3(.055,-.007,.079)*k]
-		_first += Costume.Body.digit(_st,_first,thumb,.012*k,b.x,SKIN,_fine)
+		_first += Costume.Body.digit(_st,_first,thumb,.012*k,b.x,SKIN,_fine,5,-1.)
 
 	func _gesture() -> void:
 		# The mother's left arm circles her daughter. Her other hand covers
@@ -474,7 +486,16 @@ void vertex(){
 		(_body.get_child(-1) as MeshInstance3D).material_override = _jacket
 		_body.add_child(_clasp)
 		_body.add_child(_embrace)
+		# Only these last three surfaces need the atlas. Keep both of the
+		# mother's sleeves on one material and reuse its maps for the child.
+		_thread = ShaderMaterial.new()
+		_thread.shader = Shader.new()
+		_thread.shader.code = "#define REFUGE_HANDS91\n"+WEAVE
+		preload("res://src/rendering/hand_maps91.gd").bind(_thread)
+		_thread.set_shader_parameter(&"hand_age91",Portrait.AGE87[Portrait.Cast.MOTHER])
+		_thread.set_shader_parameter(&"hand_seed91",float(Portrait.Cast.MOTHER))
 		_begin()
+		_st.set_uv(Vector2.ZERO)
 		_sleeve(elbow,wrist,true)
 		_palm(wrist,Vector3(.08,.106,.346),false)
 		_oval(elbow+Vector3(-.032,.037,.054),Vector3(.024,.04,.019),SEAM)
@@ -482,12 +503,17 @@ void vertex(){
 			_oval(elbow+Vector3(-.033,.013+.008*j,.067),Vector3(.014,.008,.01),PLAIN)
 		_end(_clasp)
 		_begin()
+		_st.set_uv(Vector2.ZERO)
 		var left := Vector3(.274,.364,-.037)
 		var grip := Vector3(.347,.254,.178)
 		_wrap_sleeve(NEAR_SHOULDER,left,grip)
 		_palm(grip,Vector3(.248,.282,.289),false)
 		_end(_embrace)
+		_thread = _thread.duplicate()
+		_thread.set_shader_parameter(&"hand_age91",Portrait.AGE87[Portrait.Cast.GIRL])
+		_thread.set_shader_parameter(&"hand_seed91",float(Portrait.Cast.GIRL))
 		_begin()
+		_st.set_uv(Vector2.ZERO)
 		for side: float in [-1.,1.]:
 			var start := Vector3(.171+.103*side,.324,.09)
 			var bend := Vector3(.168+.116*side,.094,.142)

@@ -74,7 +74,7 @@ static func arm(batch, side: float, cloth: Color, light: bool, patch: bool, dist
 	if wrist:
 		Cloth.cord(batch,[Vector3.DOWN*.249,Vector3.DOWN*.266,Vector3.DOWN*.298,
 				Vector3.DOWN*.316,Vector3.DOWN*.329,Vector3.DOWN*.335],
-				[.029,.026,.023,.021,.015,.001],Color(.344,.344,.344,.665),14)
+				[.029,.026,.023,.021,.015,.001],Color(.344,.344,.344,.665),14,1.,side)
 
 
 const Palm := preload("res://src/rendering/palm87.gd")
@@ -86,7 +86,8 @@ static func hand(batch, side: float, skin: Color, form: int, distant := false) -
 	if form in [Palm.Form.STOCK,Palm.Form.BUNDLE,Palm.Form.COVER]:
 		if form!=Palm.Form.COVER:
 			Cloth.cord(batch,[Vector3.DOWN*.25,Vector3.DOWN*.264,Vector3.DOWN*.275,
-					Vector3.DOWN*.284,Vector3.DOWN*.29],[.028,.026,.021,.013,.001],skin,12)
+					Vector3.DOWN*.284,Vector3.DOWN*.29],[.028,.026,.021,.013,.001],skin,12,1.,
+					side if form==Palm.Form.BUNDLE else .0)
 		batch._bind(0 if form==Palm.Form.COVER else 2)
 	Palm.build(batch,side,skin,form,distant)
 
