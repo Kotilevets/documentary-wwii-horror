@@ -7,10 +7,78 @@ uniform vec4 cast_lips = vec4(0.);
 
 #include "res://src/rendering/shaders/dermis87.gdshaderinc"
 
+// Shadow of the upper lip and underside of the nose, brow shelf, eyelid
+// folds and the rolling cheek. Width changes with compression and opening.
+float contact88(vec2 p,float seam,float voice,float blink,float width) {
+	float x=abs(p.x), y=p.y;
+	float mouth=1.-smoothstep(17.,31.,x);
+	float pressure=mouth84.x+.48*follow88.x;
+	float smile=max(.0,action84.x);
+	float stress=action84.y;
+	float aperture=voice*(1.-mouth84.x);
+	float occlusion=(.27+.11*pressure)*mouth*roll88(seam,.75+.32*pressure+.34*width);
+	occlusion+=mouth*(.134+.18*max(.0,mouth84.y)+.07*pressure)*roll88(seam+9.4+1.37*aperture,2.4);
+	float orbit=x-41.;
+	float lid=roll88(orbit,16.)*roll88(y-35.3+.012*orbit*orbit,4.35);
+	occlusion+=lid*(.19+.088*stress-.095*blink);
+	float ridge=roll88(x-12.,5.73)*roll88(y+17.6,2.72);
+	occlusion+=.28*ridge+.15*roll88(x,12.)*roll88(y+20.,4.7);
+	float crease=x-17.+.51*(y+15.)+3.1*smile;
+	occlusion+=(.08+.22*smile+.091*stress)*roll88(crease,2.4)*roll88(y+27.,15.);
+	occlusion+=.21*groom88.y*roll88(y+32.1+.009*x*x,5.7)*(1.-smoothstep(29.,37.,x));
+	return clamp(1.-occlusion*(1.-.73*smoothstep(1.2,4.2,width)),.43,1.);
+}
+
+// Short hair is sampled on the original skin. A finite, tapered fibre
+// inside each jittered follicle cell fades into a continuous beard tone.
+vec3 nap88(vec3 skin,vec2 p,float seam,float width) {
+	if(groom88.x<.01 || p.y>9. || p.y< -101.) return skin;
+	float x=abs(p.x);
+	float jaw=smoothstep(7.,38.,-p.y+max(0.,x-45.)*.78)*smoothstep(-96.,-75.,p.y);
+	float lip=smoothstep(3.1,10.4,abs(seam)+max(0.,x-25.)*.85);
+	float upper=smoothstep(2.,11.,x)*roll88(p.y+28.+x*x*.008,6.6);
+	float chin=smoothstep(45.,63.,-p.y);
+	float coverage=max(.95*upper,.3+.44*chin+.36*smoothstep(26.,49.,x));
+	float amount=jaw*lip*coverage*groom88.x;
+	amount*=1.-.83*roll88(x,21.)*roll88(p.y+15.,8.);
+	if(amount<.005) return skin;
+	vec3 tint=skin*mix(vec3(1.),vec3(.75,.789,.822),amount);
+	float close=1.-smoothstep(.21,.89,width);
+	if(close<.005) return tint;
+	vec2 pos=p*vec2(.887,.717)+complexion87.y*7.31;
+	vec2 box=floor(pos);
+	float q=seed87(box);
+	float r=seed87(box+vec2(2.6,.37));
+	vec2 local=fract(pos)-vec2(.33+.34*q,.34+.32*r);
+	float fan=sign(p.x)*(.13+.21*upper+.36*chin-.48*smoothstep(32.,55.,x));
+	vec2 axis=normalize(vec2(fan+.49*(q-.5),-1.));
+	float length88=.129+.226*r;
+	float u=clamp(dot(local,axis)/length88,-1.,1.);
+	float dist=length(local-axis*length88*u);
+	float shaft=1.-smoothstep(.014,.093+.25*width,dist+.027*u);
+	float silver=step(1.-.54*groom88.z,seed87(box+vec2(.31,16.9)));
+	vec3 hair=mix(vec3(.026,.015,.013),vec3(.289,.246,.197),silver);
+	return mix(tint,hair,clamp(amount*close*shaft*(.43+.58*q),0.,.86));
+}
+
+vec3 filaments88(vec3 base,vec2 p,float zone,float width){
+	bool brow=zone<.531;
+	float shade=clamp((zone-(brow?.510:.534))/.018,.0,1.);
+	float grey=smoothstep(.91-.65*groom88.z,1.,shade);
+	vec3 strand=mix(vec3(.027,.016,.011)*(.71+1.82*shade),vec3(.273,.234,.191),grey);
+	vec3 avg=mix(vec3(.051,.031,.023),vec3(.205,.182,.164),groom88.z);
+	if(brow){
+		strand=mix(strand,vec3(.127,.081,.049),1.-groom88.w);
+		avg=mix(avg,vec3(.122,.073,.042),1.-groom88.w);
+	}
+	return mix(strand,avg,smoothstep(.27,1.26,width));
+}
+
 vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float voice, float blink) {
 	if (front < .001 || zone > .6) return base;
 	if (zone>.56) return mix(vec3(.021,.012,.008),base,.12);
 	float pixels87=length(fwidth(mm));
+	if(zone>.505) return filaments88(base,mm,zone,pixels87);
 	if (cast_eyes.z<1.) return mix(base,flush87(base,mm,seam,pixels87,zone,blink),front);
 	float x=abs(mm.x);
 	float y=mm.y;
@@ -62,5 +130,9 @@ vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float 
 	float parted=slit*width*smoothstep(.04,.31,voice)*(1.-mouth84.x);
 	tint=mix(tint,vec3(.068,.015,.012),parted);
 	tint=tissue84(tint,mm,zone,seam,voice*(1.-mouth84.x));
+	if(zone>.186){
+		tint=nap88(tint,mm,seam,pixels87);
+		tint*=contact88(mm,seam,voice,blink,pixels87);
+	}
 	return mix(base,tint,blend*mix(.86,1.,brow));
 }

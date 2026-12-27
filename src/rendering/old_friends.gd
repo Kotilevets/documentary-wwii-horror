@@ -193,7 +193,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 			return
 		var carving := Portrait.Carving.new()
 		var skull := _head.get_child(0) as MeshInstance3D
-		skull.mesh = carving.build(Shape.SECTIONS.Head,1)
+		skull.mesh = carving.build(Shape.SECTIONS.Head,1,false,true)
 		# Broader jaw and lower contours on this portrait. Let the cheeks
 		# and lip corners rise above the moustache when he recognises them.
 		_face.shader.code = FACE.replace("2.694*u*u","3.167*u*u").replace(".0087+",".0124+")
@@ -214,17 +214,6 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 			_cord(joint,Vector3(.099*sign_x,.029,.008),.00158,STEEL)
 			_cord(Vector3(.099*sign_x,.029,.008),Vector3(.1*sign_x,.012,.027),.002,STEEL)
 			_cord(Vector3(.012*sign_x,.029,-.129),Vector3(0,.034,-.131),.00138,STEEL)
-			for i in 30:
-				var u := i/29.
-				var x := sign_x*(.0011+.032*u)
-				var y := -.021-.0042*u+.00146*sin(3.21*u)
-				var end_x := x+sign_x*(.003+.002*(1.-u))
-				var start := Vector3(x,y,.001*carving._depth(x*1000.,y*1000.))
-				var end_y := y-.010+.004*u*u-.00134*cos(2.61*i)
-				var tip := Vector3(end_x,end_y,.001*carving._depth(end_x*1000.,end_y*1000.)-.004)
-				var colour := .34+.079*cos(i*2.7)+.031*sin(i*1.41)
-				var tint := Color(colour,colour*.946,colour*.86,.74)
-				_cord(start,tip,.0027-.0013*u,tint)
 		_finish(_head)
 
 	func _cut(rows: Array, cloth: Color, folds := .0, steps := 32, at := Transform3D.IDENTITY) -> void:

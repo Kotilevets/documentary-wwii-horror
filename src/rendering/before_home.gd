@@ -143,6 +143,8 @@ func _settle(hand: Hand, amount: float) -> void:
 	var w := hand.wrist
 	var frame := w.get_parent_node_3d().transform*w.transform
 	var local := _slice.transform.affine_inverse()*frame
+	var crust := local.affine_inverse()
+	hand.touch_surface(crust*Vector3.UP*.023,crust.basis.y,amount)
 	for i in 4:
 		var j := 1+3*i
 		var mcp := w.get_bone_global_pose(j)

@@ -270,6 +270,8 @@ func _pose(hand: Hand, grip: float) -> void:
 			parent = aim
 			last += direction*Hand.LENGTH[digit][j]*.001
 	hand.aim_sleeve(wrist.position+Vector3(.13,-.063,.355))
+	var bowl := wrist.transform.affine_inverse()
+	hand.touch_oval(bowl*Vector3.UP*.081,Vector3(.106,.082,.106),1.-release,bowl.basis)
 
 
 func sample(at: Transform3D, grip: float, warmth: float, clock: float, still: bool) -> void:

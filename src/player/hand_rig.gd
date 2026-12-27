@@ -2,7 +2,7 @@ class_name HandRig
 extends RefCounted
 ## A palm and five continuous, skinned digits. The wrist points along -Z,
 ## the backs of the fingers face +Y. Profiles and rest offsets are in mm.
-## Only the bones move. The two arms share meshes and bind poses.
+## The arms share meshes and bind poses. Contact fields are per wrist.
 
 const BASE := [Vector3(-24, 0, -68), Vector3(-8, 1, -72), Vector3(8, 0, -69),
 		Vector3(23, -2, -62), Vector3(-19, -4, -26)]
@@ -14,6 +14,7 @@ const WET_SLEEVE := preload("res://src/rendering/shaders/wet_sleeve.gdshader")
 const Wear := preload("res://src/rendering/road_wear.gd")
 
 const FLESH := preload("res://src/player/hand_skin87.gdshader")
+const RECEIVER := preload("res://src/player/hand_contact88.gdshader")
 const SIDES := 32
 static var _shared_skin: ArrayMesh
 static var _shared_wool: ArrayMesh
@@ -24,6 +25,10 @@ var skin: MeshInstance3D
 var _player: Player
 var _dry: Material
 var _wet: ShaderMaterial
+var _shape := Vector4.ZERO
+var _space := Transform3D.IDENTITY
+var _pads := PackedVector4Array()
+var _receivers: Array[MeshInstance3D] = []
 
 
 ## Static vignette. Place the returned node at the centre of the base of
@@ -51,6 +56,9 @@ static func beside_cup(radius := 0.045) -> Node3D:
 		parent = aim
 		last += direction * LENGTH[4][i] * 0.001
 	hand.aim_sleeve(hand.wrist.position + Vector3(0.15, 0.028, 0.34))
+	hand.touch_axis(hand.wrist.transform.affine_inverse()*Vector3.ZERO,
+			hand.wrist.basis.inverse()*Vector3.UP,radius,.81)
+	hand._sample_pads()
 	root.rotation.y = deg_to_rad(20.0)
 	# Here the table, hand and light share one world. Only first-person
 	# meshes must not cast a shadow across the scene in front of the camera.
@@ -88,6 +96,7 @@ func mount(root: Node3D, other: HandRig = null) -> void:
 	skin.name = "Hand"
 	skin.skeleton = ^".."
 	skin.skin = binds
+	wrist.skeleton_updated.connect(_sample_pads)
 	skin.custom_aabb = AABB(Vector3(-0.13, -0.13, -0.18), Vector3(0.23, 0.20, 0.25))
 	sleeve = _part(root, _shared_wool)
 	sleeve.name = "Sleeve"
@@ -95,6 +104,7 @@ func mount(root: Node3D, other: HandRig = null) -> void:
 	while ancestor != null and not ancestor is Player:
 		ancestor = ancestor.get_parent()
 	_player = ancestor as Player
+	_sample_pads()
 
 
 func tint_skin(tint: Color, maturity := .35, dirt := .12) -> void:
@@ -104,6 +114,76 @@ func tint_skin(tint: Color, maturity := .35, dirt := .12) -> void:
 	custom.set_shader_parameter(&"age",maturity)
 	custom.set_shader_parameter(&"soil",dirt)
 	skin.material_override = custom
+	if not _pads.is_empty():
+		custom.set_shader_parameter(&"pads88",_pads)
+		_send_contact()
+
+
+## Capsule ends in posed wrist space. Capture AFTER all overrides, including
+## scenes which set the bone quaternions directly instead of using pose().
+func _sample_pads() -> void:
+	_pads.resize(15)
+	for d in 5:
+		var bone := 2+3*d
+		var a := wrist.get_bone_global_pose(bone).origin*1000.
+		var b := wrist.get_bone_global_pose(bone+1)
+		var end: Vector3 = b.origin*1000.-b.basis.z*(LENGTH[d].z*.69)-b.basis.y*.91
+		var mid := b.origin*1000.
+		var r: float = WIDTH[d]
+		_pads[d*3] = Vector4(a.x,a.y,a.z,r*.94)
+		_pads[d*3+1] = Vector4(mid.x,mid.y,mid.z,r*.80)
+		_pads[d*3+2] = Vector4(end.x,end.y,end.z,r*.73)
+	skin.material_override.set_shader_parameter(&"pads88",_pads)
+	for receiver in _receivers:
+		if is_instance_valid(receiver) and receiver.is_visible_in_tree():
+			_project(receiver)
+
+
+## Contact is local to the moving hand. Only the prop's visible mesh receives
+## the shadow, leaving its imported material, texture and UVs untouched.
+func shade_prop(prop: Node3D) -> void:
+	for receiver: MeshInstance3D in prop.find_children("*","MeshInstance3D",true,false):
+		if receiver.material_overlay:
+			continue
+		var mat := ShaderMaterial.new()
+		mat.shader = RECEIVER
+		receiver.material_overlay = mat
+		_receivers.append(receiver)
+		_project(receiver)
+
+
+func _project(receiver: MeshInstance3D) -> void:
+	var mat := receiver.material_overlay as ShaderMaterial
+	var frame := wrist.global_transform.affine_inverse()*receiver.global_transform
+	mat.set_shader_parameter(&"wrist88",frame)
+	mat.set_shader_parameter(&"pads88",_pads)
+
+
+func _send_contact() -> void:
+	skin.material_override.set_shader_parameter(&"contact88",_shape)
+	if _shape.w>0.:
+		skin.material_override.set_shader_parameter(&"frame88",_space)
+
+
+## Zero axes describe a plane (normal Y) or an elliptical shaft (axis X).
+## All inputs are in wrist space in metres. Mirroring and camera scaling
+## belong to the parent transform, outside the local distance calculation.
+func touch_surface(point: Vector3, normal: Vector3, amount: float, two_sided := false) -> void:
+	var y := normal.normalized()
+	var x := y.cross(Vector3.BACK if absf(y.z)<.95 else Vector3.RIGHT).normalized()
+	touch_oval(point,Vector3.DOWN*.0003 if two_sided else Vector3.ZERO,amount,Basis(x,y,x.cross(y)))
+
+
+func touch_axis(point: Vector3, axis: Vector3, radius: float, amount: float) -> void:
+	var x := axis.normalized()
+	var z := x.cross(Vector3.UP if absf(x.y)<.95 else Vector3.BACK).normalized()
+	touch_oval(point,Vector3(.0,radius,radius),amount,Basis(x,z.cross(x),z))
+
+
+func touch_oval(center: Vector3, radii: Vector3, amount: float, axes := Basis.IDENTITY) -> void:
+	_space = Transform3D(axes,center*1000.).inverse()
+	_shape = Vector4(radii.x*1000.,radii.y*1000.,radii.z*1000.,clampf(amount,.0,1.))
+	_send_contact()
 
 
 ## Override just this instance. Sleeves share a mesh and the shelter view
@@ -160,6 +240,9 @@ func bandage() -> MeshInstance3D:
 ## MCP, PIP and DIP joints curl in sequence. The little finger rotates
 ## into the palm. The thumb opposes the other fingers across the palm.
 func pose(curl: Vector4, thumb: float, spread: float) -> void:
+	if _shape.w>0.:
+		_shape.w = .0
+		_send_contact()
 	if is_instance_valid(_player):
 		set_wetness(_player.sleeve_wetness)
 	for digit in 4:
@@ -179,6 +262,7 @@ func pose(curl: Vector4, thumb: float, spread: float) -> void:
 ## the opposite edge. All five chains retain their rest lengths.
 func clasp(center: Vector3, cross_section: Vector2, amount: float, half_length := .0,
 		opposition := true) -> void:
+	touch_oval(center,Vector3(half_length,cross_section.x,cross_section.y),amount)
 	if amount<=.0:
 		return
 	var reach := clampf(amount,.0,1.)

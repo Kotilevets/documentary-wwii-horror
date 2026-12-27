@@ -25,7 +25,7 @@ void speaking_pose(inout vec3 pos, inout vec3 n, inout vec2 uv, vec2 seam,
 	// On a downward look the upper lid trails the pupil. Keep the two
 	// lid margins welded at full closure. Slide the UV across the cornea
 	// so the iris disappears behind a lid, instead of closing with it.
-	float follow = clamp(-aim.y * .056,-.063,.23)*(1.-lid);
+	float follow = clamp(-target88(aim,lid).y * .056,-.063,.23)*(1.-lid);
 	pos.yz += seam*follow;
 	uv.y += seam.x*(lid+follow);
 	float inner = 1.-smoothstep(14.,49.,x);

@@ -295,6 +295,7 @@ func _reach(hand: Hand, target: Vector3, yaw: float, grip: float, pitch: float) 
 	wrist.basis = Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
 	var tip := wrist.get_bone_global_pose(6)*Vector3(0,0,-.017)
 	wrist.position = target-wrist.basis*tip
+	hand.touch_surface(tip,wrist.basis.inverse()*Vector3.UP,grip)
 	hand.aim_sleeve(wrist.position+Vector3(.107,.025,.365))
 
 

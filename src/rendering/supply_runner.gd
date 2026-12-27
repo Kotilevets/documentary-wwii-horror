@@ -142,7 +142,9 @@ func _expression(dt: float, recoil: float, strain: float, aim: float) -> void:
 	_blink = fposmod(_blink+dt, 3.71+0.86*_index)
 	var lid := smoothstep(0.0,0.063,_blink)*(1.0-smoothstep(0.082,0.19,_blink))
 	var eyes := clampf(14.0*(gait.look_angles().x-aim)-2.5*aim,-5.1,5.1)
-	_head.set_instance_shader_parameter(&"eyes",Vector4(eyes,0,maxf(lid,recoil),0))
+	var shift := preload("res://src/rendering/performance84.gd").micro88(_blink,float(_index),strain,GameState.flag("reduce_motion"))
+	var open := 1.-maxf(lid,recoil)
+	_head.set_instance_shader_parameter(&"eyes",Vector4(eyes+open*shift.x,open*shift.y,1.-open,0))
 	_head.set_instance_shader_parameter(&"effort",Vector4(0.62*strain,0.39*strain,sin(gait._patrol._breath),1.0))
 
 

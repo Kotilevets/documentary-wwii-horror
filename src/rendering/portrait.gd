@@ -51,8 +51,24 @@ static func identity(role: String, tag: String) -> int:
 	return NAMED.get(tag, NEIGHBOURS.get(role, Cast.NEIGHBOUR))
 
 
+# Hair growth belongs to the identity, independent of the mesh variant.
+# Density of short hair, upper lip, proportion of silver, brow depth.
+static func grooming88(face: int) -> Vector4:
+	match face:
+		Cast.FATHER: return Vector4(.89,.18,.09,.83)
+		Cast.NEIGHBOUR: return Vector4(.67,.97,.36,.91)
+		Cast.SOLDIER: return Vector4(.41,.03,.0,.76)
+		Cast.EGOR: return Vector4(.52,.14,.08,.91)
+		Cast.SENTRY: return Vector4(.76,.11,.08,.85)
+		Cast.MILLER: return Vector4(.56,.87,.61,.89)
+		Cast.ELDER, Cast.POLYA: return Vector4(.0,.0,.62,.48)
+		Cast.GIRL, Cast.BOY, Cast.VERA, Cast.MITYA, Cast.SASHKA: return Vector4(.0,.0,.0,.35)
+	return Vector4(.0,.0,.08,.64)
+
+
 static func bind_skin(material: ShaderMaterial, face: int) -> void:
 	var row: Array = LANDMARKS[face]
+	material.set_shader_parameter(&"groom88",grooming88(face))
 	material.set_shader_parameter(&"iris87",IRIS87[face])
 	material.set_shader_parameter(&"complexion87", Vector3(AGE87[face],float(face)+1.,
 			.83 if face in [Cast.GIRL,Cast.BOY,Cast.MITYA,Cast.VERA] else .32))
@@ -61,8 +77,8 @@ static func bind_skin(material: ShaderMaterial, face: int) -> void:
 	material.set_shader_parameter(&"cast_lips", Vector4(row[4], row[5], row[6], face % 9))
 
 
-static func make(profile: Array, variant: int) -> ArrayMesh:
-	return Carving.new().build(profile, clampi(variant, 0, 4))
+static func make(profile: Array, variant: int, moustache := false) -> ArrayMesh:
+	return Carving.new().build(profile, clampi(variant, 0, 4), false, moustache)
 
 
 class Carving:
@@ -92,7 +108,7 @@ class Carving:
 	var _stubble: float
 
 
-	func build(profile: Array, role: int, street := false) -> ArrayMesh:
+	func build(profile: Array, role: int, street := false, moustache := false) -> ArrayMesh:
 		_role = role
 		_profile = _contour(profile)
 		_jaw = JAW[role]
@@ -105,6 +121,10 @@ class Carving:
 			_eye(float(side), 10 if street else (24 if role == 4 else 18))
 			_brow(float(side))
 			_ear(float(side))
+			if not street:
+				_filaments88(float(side),true,57)
+			if moustache:
+				_filaments88(float(side),false,51 if street else 142)
 		_lips()
 		var data := []
 		data.resize(Mesh.ARRAY_MAX)
@@ -435,6 +455,46 @@ class Carving:
 			for i in 17:
 				var ends := 1.0 - smoothstep(0.0, 2.45, mini(i, 16-i))
 				_blend(first + 17*j + i, maxf(ends, 0.89 if j == 0 or j == 4 else 0.0))
+
+
+	# Narrow tapered locks share the skin's vertex function, so there is no
+	# second rigid transform to detach under speech, frowns or a smile.
+	func _filaments88(side: float, brow: bool, number: int) -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 8121+_role*123+int(side)*17+int(brow)*51
+		for i in number:
+			var u := (float(i)+rng.randf())/number
+			var offset := rng.randf_range(-1.,1.)
+			var x := 1.4+30.7*u
+			var y := -23.6-2.7*u-6.1*u*u+offset*2.7
+			var run := lerpf(3.1,5.4,u)+rng.randf_range(-1.6,1.3)
+			var fall := -8.7-2.7*u*u+1.35*offset+rng.randf_range(-1.4,1.4)
+			var half_width := rng.randf_range(.15,.294) if number>60 else .35
+			if brow:
+				x = 17.+45.*u
+				y = 40.3+5.73*(1.-3.83*(u-.45)*(u-.45))+float(BROW[_role])*(u-.45)*51.
+				y += offset*(3.25-1.6*u)+1.08*side*_tired
+				run = 2.+4.4*u+rng.randf_range(-1.,1.)
+				fall = 3.8-6.75*u+1.51*offset
+				half_width = rng.randf_range(.081,.171)
+			var start := _points.size()
+			var normal := Vector3(fall,-run*side,0.).normalized()
+			var root := Vector2(side*x,y)
+			var end := root+Vector2(side*run,fall)
+			var base := _depth(root.x,root.y)-.16
+			var tip := _depth(end.x,end.y)-(1.01 if brow else 2.67)
+			var bend := rng.randf_range(.63,1.28) if brow else rng.randf_range(1.67,3.54)
+			var tone := rng.randf()
+			# B codes are separated from the scalp, lashes and cornea.
+			var region := (.510 if brow else .534)+.018*tone
+			for j in 4:
+				var t := j/3.
+				var along := root.lerp(end,t)+Vector2(side*.54,.38)*sin(t*PI)
+				var center := Vector3(along.x,along.y,lerpf(base,tip,t)-bend*sin(t*PI))
+				var r := half_width*lerpf(1.,.092,t*t)
+				_point(center-r*normal,-.85,region)
+				_point(center+r*normal,-.85,region)
+			_grid(start,2,4)
 
 
 	func _lips() -> void:

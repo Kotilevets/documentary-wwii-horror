@@ -77,6 +77,11 @@ func sample(point: Vector3, reach: float, pinch: float) -> void:
 	var leader := (index*Vector3(.0,-.0034,-.016)+thumb*Vector3(.0,-.004,-.019))*.5
 	_pad = button.lerp(leader,p)-hand.wrist.basis.inverse()*Vector3.BACK*.0017*p
 	hand.wrist.position = -(hand.wrist.basis*_pad)
+	if p<.5:
+		hand.touch_surface(_pad,hand.wrist.basis.inverse()*Vector3.BACK,
+				(1.-open)*(1.-smoothstep(.0,.5,p)))
+	else:
+		hand.touch_oval(_pad,Vector3.ONE*.002,(1.-open)*smoothstep(.5,.96,p))
 	var slide := Vector3(.233*away,-.326*away,.053*away+.063*lift)
 	grip.position = point+slide
 	var elbow := Vector3(.273,-.422,.203)+slide*.74

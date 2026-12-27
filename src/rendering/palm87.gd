@@ -56,18 +56,43 @@ static func frame(form: int, side: float) -> Transform3D:
 	return Transform3D.IDENTITY
 
 
-# Clamp the pads in the contact frame at modelling time. The book, stock
-# and bundle have constant dimensions. Their carrier's arm is re-solved
-# against the same frame at every pose, independent of walk or idle sway.
+# Use the contact angle for the transition from side to shoulder. A test
+# against Z alone could switch radii after projection, leaving a 3 mm step.
+static func _stock_radius(hit: Vector2) -> float:
+	return .026+.003*smoothstep(.43,.79,absf(hit.normalized().y))
+
+
+# Local separation in metres. Convert implicit surface values to lengths
+# using the gradient, including actor scale in the shared loaf frame.
+static func gap(p: Vector3, form: int, side: float, child: bool) -> float:
+	match form:
+		Form.COVER: return p.z+.0338
+		Form.STOCK:
+			var hit := Vector2(p.y-.026,p.z+.041)
+			return hit.length()-_stock_radius(hit)
+		Form.BUNDLE:
+			var q := (Basis.from_euler(Vector3(.0,.104,-.148)).transposed()*(frame(form,side)*p))/Vector3(.236,.147,.154)
+			return (q.length()-1.)/maxf(.001,(q.normalized()/Vector3(.236,.147,.154)).length())
+		Form.PAPER: return p.z+.0205
+		Form.BREAD:
+			var scale := .756 if child else .975
+			var q := ((loaf(child,side)*(p*scale))/BREAD_SIZE).abs()
+			var d := pow(q.dot(q*q),1./3.)
+			return (d-1.005)*d*d/maxf(.001,(q*q/BREAD_SIZE).length()*scale)
+		Form.CUP:
+			if p.y<.074: return p.z+.032-.015*clampf((p.y+.057)/.119,.0,1.)
+	return 1.
+
+
 static func _contact(p: Vector3, form: int, side: float, child := false) -> Vector3:
 	if form==Form.COVER:
 		p.z = maxf(p.z,-.0338)
 	elif form==Form.STOCK:
 		var d := p.y-.026
-		var radius := .029 if absf(p.z+.041)>.017 else .026
 		var hit := Vector2(d,p.z+.041)
+		var radius := _stock_radius(hit)
 		if hit.length()<radius:
-			hit = hit.normalized()*radius
+			hit = (hit.normalized() if hit.length_squared()>.0 else Vector2.RIGHT)*radius
 			p.y = hit.x+.026
 			p.z = hit.y-.041
 	elif form==Form.BUNDLE:
@@ -77,7 +102,7 @@ static func _contact(p: Vector3, form: int, side: float, child := false) -> Vect
 		var u := (wrap.transposed()*(hand*p))/size
 		if u.length()<1.:
 			p=hand.affine_inverse()*(wrap*(u.normalized()*size))
-	elif form==Form.PAPER and p.y>.023:
+	elif form==Form.PAPER:
 		p.z=maxf(p.z,-.0205)
 	elif form==Form.BREAD:
 		p=_crust(p,side,child,.0)
@@ -87,6 +112,51 @@ static func _contact(p: Vector3, form: int, side: float, child := false) -> Vect
 		if h<.131:
 			p.z=maxf(p.z,r-.126)
 	return p
+
+
+# In a monochrome hand R carries the actual pigment. Store self-occlusion
+# and the signed rebound distance independently of the opening animation.
+# Hands continuously holding a rigid object use the solved surface directly.
+static func imprint(c: Color, form: int, d: float, bulge: float, nail: bool) -> Color:
+	var occlusion := .39*(1.-smoothstep(.0,.0068,d))+.14*(1.-smoothstep(.0,.014,d))
+	var rebound := minf(.0026,maxf(.0,-d))-bulge
+	if form in [Form.PAPER,Form.BREAD]:
+		c.g=occlusion
+		c.b=clampf((128.+rebound*44000.)/255.,.0,1.)
+	elif occlusion>.0:
+		if not nail and form!=Form.STOCK:
+			c.g*=1.+.11*smoothstep(.0,.002,-d)
+			c.b*=1.+.09*smoothstep(.0,.002,-d)
+		c=c.darkened(occlusion)
+	return c
+
+
+# Receiver-side proximity masks. Precompute capsules in prop space from
+# the very same pad centres used to tessellate the closed hand.
+static func capsules(form: int, side: float, child: bool) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	var scale := .756 if child else .975
+	for i in 5:
+		var line := path(i,side,form)
+		for j in range(1,4):
+			var p := line[j]
+			if form==Form.BREAD:
+				var r := .0125 if i==4 else .0104-.00042*i
+				p=loaf(child,side)*(_crust(p,side,child,r*(1.-.084*j))*scale)
+			result.append(p)
+	return result
+
+
+static func shade_at(p: Vector3, pads: PackedVector3Array, scale: float) -> float:
+	var distance2 := INF
+	for j in range(0,pads.size(),3):
+		for k in 2:
+			var a := pads[j+k]
+			var b := pads[j+k+1]
+			var q := Geometry3D.get_closest_point_to_segment(p,a,b)
+			distance2=minf(distance2,p.distance_squared_to(q))
+	var d := sqrt(distance2)/scale
+	return .42*(1.-smoothstep(.007,.017,d))+.22*(1.-smoothstep(.009,.028,d))
 
 
 # Three phalanges. The index leads an opening grip, the little finger
@@ -168,6 +238,7 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 	var xf := frame(form,side)
 	var fine: bool = batch.fine and not distant
 	var glove := form==Form.STOCK
+	var active := form in [Form.PAPER,Form.BREAD]
 	if not glove: skin.a=.665
 	var n := 40 if fine else 18
 	var rows := [[-.066,.001,.001],[-.061,.014,.014],[-.055,.021,.019],[-.047,.026,.022],[-.035,.028,.021],
@@ -201,6 +272,9 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 				z += .014*(1.-smoothstep(.0,.034,y))
 			var heel := .017*smoothstep(.026,.066,-y) if form in [Form.CUP,Form.PAPER,Form.STOCK,Form.BUNDLE,Form.BREAD,Form.REACH] else .0
 			var p := Vector3(x,y+heel-.005*smoothstep(.009,.032,x*side)*reach,z)
+			var d := gap(p,form,side,batch.petite)
+			var bulge := .0013*pads*smoothstep(-.002,.002,d)*(1.-smoothstep(.002,.009,d))
+			p.x+=bulge*signf(x)*smoothstep(.0,.006,absf(x))
 			line.append(xf*_contact(p,form,side,batch.petite))
 			var shade := .135*back*reach*(1.-channel)+.078*pads+.081*knuckle
 			var colour := skin.darkened(shade)
@@ -208,8 +282,8 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 				colour.g*=1.-.093*knuckle
 				var vein := exp(-pow((x*side+.008+.004*sin(y*76.))*410.,2.))*back*(1.-reach)
 				colour.r*=1.-.18*vein
-			tint.append(colour)
-			chart.append(Vector2(a*.029,y))
+			tint.append(imprint(colour,form,d,bulge,false))
+			chart.append(Vector2(.0,side*9.) if active else Vector2(a*.029,y))
 		grid.append(line)
 		tones.append(tint)
 		coords.append(chart)
@@ -242,7 +316,7 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 		var k := clampi(floori(t),0,2)
 		var point := path87[k].lerp(path87[k+1],t-k)
 		if form==Form.BREAD:
-			point=_crust(point,side,batch.petite,r*float(size[j])*.97)
+			point=_crust(point,side,batch.petite,r*float(size[j])*.85)
 		var axis := path87[k].direction_to(path87[k+1])
 		if k>0 and t-k<.33:
 			axis=path87[k-1].direction_to(path87[k]).slerp(axis,.5+(t-k)*1.5)
@@ -258,6 +332,8 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 		var line := PackedVector3Array()
 		var tint := PackedColorArray()
 		var chart := PackedVector2Array()
+		var radius := r*float(size[j])
+		var load88 := smoothstep(.0,.0036,1.12*radius-gap(point,form,side,batch.petite))
 		for l in n+1:
 			var a := TAU*l/n
 			var z := cos(a)
@@ -269,7 +345,15 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 				crease=.105+.18*maxf(.0,-z)
 			if nail:
 				z=lerpf(z,.937,.61)
-			var p := point+(width*x+top*z*(1.+pad*.179))*r*float(size[j])
+			var p := point+(width*x+top*z*(1.+pad*.179))*radius
+			var d := gap(p,form,side,batch.petite)
+			# Redistribute part of the displaced pad around its contact
+			# patch. The nail bed and the tiny terminal cap stay stiff.
+			var bulge := .0
+			if load88>.0 and not nail:
+				var shoulder := smoothstep(-.002,.001,d)*(1.-smoothstep(.001,.010,d))
+				bulge=radius*load88*shoulder*(.086 if glove else .154)
+				p+=width*x*bulge
 			line.append(xf*_contact(p,form,side,batch.petite))
 			var shade := .049*(1.-z)+.19*maxf(.0,absf(x)-.54)+crease
 			var colour := tone.darkened(shade)
@@ -279,7 +363,7 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 				colour.b*=1.-warm*.78
 			if nail:
 				colour=tone.lightened(.073 if j<15 else .156)
-			tint.append(colour)
+			tint.append(imprint(colour,form,d,bulge*x*x,nail))
 			var uv := Vector2(a*.009,t*.022)
 			if form==Form.LOOSE:
 				var w := .0 if t<.0 else minf(1.,t/3.)*(.81+.061*i if not thumb else .26)

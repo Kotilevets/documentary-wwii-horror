@@ -1,9 +1,21 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform vec3 tint;
+uniform vec4 pressure88 = vec4(1.,1.,0.,0.);
 varying vec3 rest;
+varying vec3 pad88;
+varying float shade88;
 
-void vertex() { rest=VERTEX*1000.; }
+void vertex() {
+	float pressure=mix(pressure88.x,pressure88.y,COLOR.a);
+	float opening=mix(pressure88.z,pressure88.w,COLOR.a);
+	// The relative shape already contains (1 - opening) of the
+	// compressed pad. Recover its natural shape as contact breaks.
+	VERTEX+=CUSTOM0.xyz*.001*(pressure-(1.-opening));
+	rest=VERTEX*1000.;
+	pad88=COLOR.rgb*vec3(pressure,sqrt(pressure),pressure);
+	shade88=CUSTOM0.w*(1.-.38*opening);
+}
 
 float fleck87(vec3 p) {
 	p=fract(p*vec3(.1031,.1030,.0973));
@@ -60,9 +72,17 @@ void fragment(){
 		crease+=.47*line87(t-.241+.041*x,.009,aa);
 		c*=1.-.123*smoothstep(.868,1.,t);
 	}
+	// A compressed centre blanches while the displaced rim reddens.
+	// The broad occlusion lingers slightly longer than the pressure.
+	float contact88=pad88.g*(1.-nail);
+	c*=vec3(1.)+vec3(.113,.188,.166)*pad88.r+vec3(.107,-.085,-.089)*pad88.b;
 	c*=1.-.195*crease*dry;
+	float trapped=clamp(.65*contact88+.79*shade88,0.,1.);
+	c*=1.-vec3(.39,.45,.48)*trapped;
+	AO=1.-.69*trapped;
+	AO_LIGHT_AFFECT=.38;
 	float edge_light=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
 	ALBEDO=c+edge_light*tint*vec3(.071,.032,.019);
-	ROUGHNESS=.623-.274*nail+.044*grain+.07*crease;
+	ROUGHNESS=.623-.274*nail+.044*grain+.07*crease-.058*pad88.r;
 	SPECULAR=spec;
 }

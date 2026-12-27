@@ -4,6 +4,35 @@ extends RefCounted
 ## converted once on creation. A second pose contains relaxed tendons.
 const SKIN := preload("res://src/rendering/shaders/cast_hand87.gdshader")
 const HAND := &"Hand87"
+const Props := preload("res://src/rendering/study_props.gd")
+enum Support { AIR, CLOTH, BOWL, LINEN, PHONE, ROD, PAPER, PENCIL, MAP, CRUST }
+var _support := Support.AIR
+var _pads: Array[Pad] = []
+var _decals: Array[Decal] = []
+var _bearing := Vector2.ZERO
+
+
+# The tip and proxy are in the same frame as the moving object. The
+# closest point of a round handle depends on which side of it we touch.
+class Pad:
+	var center: Vector3
+	var normal: Vector3
+	var axis := Vector3.ZERO
+	var radius := .0
+	var weight := .0
+
+	func cylinder(line: Vector3, direction: Vector3, diameter: float, tip: Vector3) -> void:
+		axis = direction.normalized()
+		radius = diameter*.5
+		normal = (tip-line).slide(axis).normalized()
+		center = tip.slide(normal)+normal*(line.dot(normal)+radius)
+
+	func distance(p: Vector3) -> float:
+		if radius>0.:
+			return (p-center+radius*normal).slide(axis).length()-radius
+		return (p-center).dot(normal)
+
+
 var base := Vector3.ZERO
 var back := Vector3.UP
 var width := 1.
@@ -27,6 +56,8 @@ func digit(a: Vector3, b: Vector3, c: Vector3, d: Vector3, radius: float, nail: 
 
 func place(parent: Node3D, skin: Color, fine := true) -> void:
 	_fine = fine
+	for i in fingers.size():
+		_pads.append(_contact(i))
 	var body := ArrayMesh.new()
 	var rest := _surface(0.)
 	var shapes: Array[Array] = []
@@ -46,7 +77,8 @@ func place(parent: Node3D, skin: Color, fine := true) -> void:
 				pose[k] = null
 		shapes.append(pose)
 	body.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
-	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,rest,shapes)
+	var format := Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,rest,shapes,{},format)
 	var mat := ShaderMaterial.new()
 	mat.shader = SKIN
 	mat.set_shader_parameter("tint",Vector3(skin.r,skin.g,skin.b))
@@ -55,22 +87,102 @@ func place(parent: Node3D, skin: Color, fine := true) -> void:
 	mesh.mesh = body
 	mesh.material_override = mat
 	parent.add_child(mesh)
+	_mount_shadows()
+	spread(.0)
+
+
+func _contact(i: int) -> Pad:
+	var pad := Pad.new()
+	var row: Array = fingers[i]
+	var r: float = row[4]
+	var tip := tips[i]
+	var tangent: Vector3 = row[2].direction_to(tip)
+	pad.normal = row[5].slide(tangent).normalized()
+	pad.center = tip-pad.normal*r*.771
+	match _support:
+		Support.CLOTH:
+			pad.weight = .93 if i==4 else .84-.048*i
+		Support.BOWL:
+			pad.weight = .94 if i==4 else .82
+			if i==4:
+				pad.normal = Vector3.UP
+				pad.center = tip.lerp(row[2],.59)
+				pad.center.y = .081-.023
+		Support.LINEN:
+			pad.weight = .46
+		Support.ROD:
+			var dir := Vector3(.266,-.244,1.) if tip.z<0. else Vector3(.142,-.174,1.)
+			pad.cylinder(Vector3.ZERO,dir,.0242,tip)
+			pad.weight = .92
+		Support.PHONE:
+			var y := tip.y-.019
+			var p := Vector3(.023-4.089*(y+.003)*(y+.003),y,0.)-Vector3(.064,-.019,.078)
+			pad.cylinder(p,Vector3(-8.178*(y+.003),1.,0.),.035,tip)
+			pad.weight = .76
+		Support.PAPER:
+			pad.normal = Vector3.BACK if i==4 else Vector3.FORWARD
+			pad.center.z = .079+pad.normal.z*.00034
+			pad.weight = .42 if i==4 else .39-.07*i
+		Support.PENCIL:
+			if i in [0,1,4]:
+				pad.cylinder(Vector3.ZERO,Vector3(-.365,.839,-.404),.0096,tip)
+				pad.weight = .81 if i==4 else .95
+		Support.MAP, Support.CRUST:
+			pad.normal = Vector3.UP
+			pad.center.y = .0 if _support==Support.MAP else -.046+float(i==1)*.0016
+			pad.weight = .87 if _support==Support.MAP else .56
+	return pad
+
+
+func _mount_shadows() -> void:
+	if not _fine or _support==Support.AIR:
+		return
+	for i in _pads.size():
+		var pad := _pads[i]
+		if pad.weight==0.:
+			_decals.append(null)
+			continue
+		var r: float = fingers[i][4]
+		var z: Vector3 = (tips[i]-fingers[i][2]).slide(pad.normal).normalized()
+		if z.is_zero_approx():
+			z = Vector3.FORWARD.slide(pad.normal).normalized()
+		var shadow := Props.contact(mesh,"Pad%d"%i,pad.center,Vector2(3.21,4.14)*r)
+		if shadow:
+			shadow.basis = Basis(pad.normal.cross(z),pad.normal,z)
+			shadow.size.y = .016
+			shadow.distance_fade_begin = 1.5
+			shadow.distance_fade_length = 1.1
+		_decals.append(shadow)
 
 
 func spread(four: float, thumb := -1.) -> void:
 	release = clampf(four,.0,1.)
+	var opposed := release if thumb<0. else clampf(thumb,0.,1.)
 	mesh.set_blend_shape_value(0,release)
-	mesh.set_blend_shape_value(1,release if thumb<0. else clampf(thumb,0.,1.))
+	mesh.set_blend_shape_value(1,opposed)
+	# Large movements break contact in the first few mm. Short changes
+	# in a sustained grip (the rod, pencil or bowl) only soften it.
+	var stop := .32 if _support in [Support.PAPER,Support.CLOTH,Support.MAP,Support.CRUST] else .92
+	_bearing = Vector2(1.-smoothstep(.0,stop,release),1.-smoothstep(.0,stop,opposed))
+	var mat := mesh.material_override as ShaderMaterial
+	mat.set_shader_parameter("pressure88",Vector4(_bearing.x,_bearing.y,release,opposed))
+	for i in _decals.size():
+		var mark := _decals[i]
+		if mark:
+			var load_at_pad := _bearing.y if i==4 else _bearing.x
+			mark.albedo_mix = sqrt(load_at_pad)*(.47+.32*_pads[i].weight)
+			mark.visible = load_at_pad>.005
 
 
 func _surface(part: float) -> Array:
 	_s = SurfaceTool.new()
 	_s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_s.set_custom_format(0,SurfaceTool.CUSTOM_RGBA_HALF)
 	_n = 0
-	_palm()
+	_palm(int(part))
 	for i in fingers.size():
 		var loose := part==2. if i==4 else part==1.
-		_tube(fingers[i],loose)
+		_tube(fingers[i],loose,i)
 	_s.generate_normals()
 	var data := _s.commit_to_arrays()
 	_s = null
@@ -94,7 +206,7 @@ func _cap(n: int, begin: int) -> void:
 
 # The palm widens from the sleeve to four metacarpal heads. The ridge
 # on the back of each follows its own knuckle. Pad the opposing thumb.
-func _palm() -> void:
+func _palm(part: int) -> void:
 	var begin := _n
 	var end: Vector3 = (fingers[0][0]+fingers[1][0]+fingers[2][0]+fingers[3][0])*.25
 	_knuckles = end
@@ -130,15 +242,50 @@ func _palm() -> void:
 			var curve := (.004*edge-.006*edge*edge)*v
 			_s.set_uv(Vector2(edge,z))
 			_s.set_uv2(Vector2(u,-1.))
-			_s.add_vertex(p+side*(x*w*span)+normal*y+ray*curve)
+			# Thumb opposition thickens the thenar eminence, closing
+			# the fingers draws the opposite side up under the knuckles.
+			var cup := maxf(-z,.0)*arc*arc
+			var fan := 1.-smoothstep(.0,.54,absf(edge-.52))
+			var ball := cup*fan*(1.-smoothstep(.54,.91,u))
+			var heel := cup*(1.-fan)*smoothstep(.29,.72,u)
+			var squeeze := ball*(.42+.58*float(_support!=Support.AIR))
+			var high := (.00183*squeeze if part!=2 else .0)
+			high += .00119*heel if part!=1 else .0
+			_s.set_color(Color(.0,.32*cup,.38*ball,fan))
+			var valley := cup*(.27+.54*heel)
+			_s.set_custom(0,Color(.0,.0,.0,valley))
+			_s.add_vertex(p+side*(x*w*span)+normal*(y-high)+ray*curve)
 		if j>0: _ring(n)
 		_n += n
 	_cap(n,begin)
 
 
+# Resolve the nearest point of each adjacent digit once per ring.
+# XY stores the direction in ring coordinates, Z the width of the
+# occluding solid angle. A pointing index leaves the other fingers.
+func _neighbour(index: int, p: Vector3, r: float, frame: Basis) -> Vector3:
+	if index<0 or index>=4:
+		return Vector3.ZERO
+	var other: Array = fingers[index]
+	var nearest := Vector3.ZERO
+	var best := .053*.053
+	for k in 3:
+		var q := Geometry3D.get_closest_point_to_segment(p,other[k],other[k+1])-p
+		if q.length_squared()<best:
+			nearest = q
+			best = q.length_squared()
+	if nearest.is_zero_approx():
+		return Vector3.ZERO
+	var distance := sqrt(best)
+	var gap: float = distance-r-other[4]
+	var n := nearest/distance
+	return Vector3(n.dot(frame.x),n.dot(frame.z),1.-smoothstep(.0,.018,gap))
+
+
 # The angle bisectors are transported from the nail back to the base,
 # keeping a continuous back and a fleshy pad even on a tight grip.
-func _tube(row: Array, loose: bool) -> void:
+func _tube(row: Array, loose: bool, digit_id: int) -> void:
+	var pad := _pads[digit_id]
 	var a: Vector3 = row[0]
 	var b: Vector3 = row[1]
 	var c: Vector3 = row[2]
@@ -199,6 +346,8 @@ func _tube(row: Array, loose: bool) -> void:
 		size *= .46+.54*smoothstep(-.76,-.28,t)
 		size *= 1.+.118*(1.-smoothstep(-.13,.53,t))
 		size *= maxf(.036,cos(PI*.5*maxf(0.,t-3.)/.36))
+		var left := _neighbour(digit_id-1,rail[j],size,axis) if digit_id!=4 else Vector3.ZERO
+		var right := _neighbour(digit_id+1,rail[j],size,axis)
 		for i in n:
 			var angle := TAU*i/n
 			var x := sin(angle)
@@ -209,7 +358,32 @@ func _tube(row: Array, loose: bool) -> void:
 			h = lerpf(h,.929-.245*x*x,nail)
 			_s.set_uv(Vector2(x,z))
 			_s.set_uv2(Vector2(t,1.))
-			_s.add_vertex(rail[j]+size*(axis.x*x+axis.z*h))
+			var point := rail[j]+size*(axis.x*x+axis.z*h)
+			var delta := Vector3.ZERO
+			var shade := Color(.0,.0,.0,float(digit_id==4))
+			if not loose and t>1.82 and pad.weight>.0:
+				var nail_guard := smoothstep(.34,.84,z)*smoothstep(2.16,2.42,t)*(1.-smoothstep(3.12,3.28,t))
+				var zone := smoothstep(1.82,2.63,t)*(1.-nail_guard)
+				var gap := pad.distance(point)
+				var footprint := zone*(1.-smoothstep(.0003,r*.94,gap))
+				var peak := footprint*(1.-smoothstep(-.0003,r*.31,gap))
+				var brim := (footprint-peak)*pad.weight
+				# Press the cushion towards the bearing surface and
+				# flatten it at contact. Displaced flesh fills both sides.
+				var press := r*.148*pad.weight
+				var travel := clampf(.00004-gap,-press,.0024)*footprint
+				var bulge := axis.x*(x*r*.128*brim)
+				delta = pad.normal*travel+bulge.slide(pad.normal)
+				shade.r = peak*pad.weight
+				shade.g = footprint
+				shade.b = brim
+			_s.set_color(shade)
+			var occ_l := smoothstep(.02,.98,x*left.x+z*left.y)*left.z
+			var occ_r := smoothstep(.02,.98,x*right.x+z*right.y)*right.z
+			var web := 1.-smoothstep(-.31,.43,t)
+			var occluded := maxf(web*.84,maxf(occ_l,occ_r))
+			_s.set_custom(0,Color(delta.x*1000.,delta.y*1000.,delta.z*1000.,occluded))
+			_s.add_vertex(point+delta)
 		if j>0: _ring(n)
 		_n += n
 	_cap(n,begin)
@@ -226,6 +400,7 @@ func _prop(a: Vector3,b: Vector3,c: Vector3,d: Vector3,r: float,dorsal: Vector3,
 
 
 func bundle(s: float) -> void:
+	_support = Support.CLOTH
 	var wrist := Vector3(117,93,-88)
 	back = Vector3(s,.36,.0)
 	for i in 4:
@@ -238,6 +413,7 @@ func bundle(s: float) -> void:
 
 
 func dishes(s: float, linen: bool) -> void:
+	_support = Support.LINEN if linen else Support.BOWL
 	width = .918
 	back = Vector3(s,-.27,.0)
 	if linen:
@@ -259,11 +435,12 @@ func dishes(s: float, linen: bool) -> void:
 			_prop(Vector3(130.-10.*i,y,-5.-3.*i),Vector3(121.-11.*i,y-5.,25.-2.*i),
 					Vector3(x+9.,y-6.,44.-2.*i),Vector3(x-9.,y-11.,57.-4.*i),
 					10.2-.51*i,Vector3(.59,-.57,.79),Vector3(3.,-1.,1.),wrist,s)
-		_prop(Vector3(127,46,-46),Vector3(128,74,-32),Vector3(117,94,-27),Vector3(101,94,-17),
+		_prop(Vector3(127,46,-46),Vector3(128,74,-32),Vector3(123,92,-30),Vector3(110,92,-20),
 				12.1,Vector3(-.18,1.,.01),Vector3(3.,2.,1.),wrist,s)
 
 
 func handset() -> void:
+	_support = Support.PHONE
 	var wrist := Vector3(64,-19,78)
 	back = Vector3(1.,.17,.09)
 	for i in 4:
@@ -303,6 +480,7 @@ func point() -> void:
 
 
 func pole() -> void:
+	_support = Support.ROD
 	base = Vector3(.031,.019,.11)
 	back = Vector3(.43,1.,.12)
 	for i in 4:
@@ -318,6 +496,7 @@ func pole() -> void:
 
 
 func page() -> void:
+	_support = Support.PAPER
 	back = Vector3(0.,0.,-1.)
 	for i in 4:
 		var y := 32.-18.8*i
@@ -330,6 +509,7 @@ func page() -> void:
 
 
 func write() -> void:
+	_support = Support.PENCIL
 	base = Vector3(-.115,.067,-.111)
 	back = Vector3(-.42,1.,.49)
 	digit(Vector3(-81,75,-47),Vector3(-35,68,-11),Vector3(-27,45,-11),
@@ -344,6 +524,7 @@ func write() -> void:
 
 
 func map_grip() -> void:
+	_support = Support.MAP
 	base = Vector3(.026,.032,-.147)
 	for i in 4:
 		var x := 21.*i
@@ -355,6 +536,7 @@ func map_grip() -> void:
 
 
 func breakfast(s: float) -> void:
+	_support = Support.CRUST
 	for i in 4:
 		var x := s*(21.5*i-31.)
 		var reach := 167.-7.*absf(i-1.)-5.*i*i+4.*i

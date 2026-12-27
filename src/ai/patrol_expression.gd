@@ -14,16 +14,22 @@ var _seen := false
 var _age := 1.0
 var _glance := 1.0
 var _mouth := 0.0
+var _ocular_clock := .0
+var _tracking := Vector2.ZERO
+var _phase := .0
+const Acting := preload("res://src/rendering/performance84.gd")
 
 
 func _init(head: MeshInstance3D, guard: Enemy, glance := 1.0) -> void:
 	_glance = glance
 	_head = head
 	_rng.seed = hash([String(guard.name), guard.position, guard.kind])
+	_phase = float(_rng.seed % 1009)*.013
 	_rest()
 
 
 func _rest() -> void:
+	_ocular_clock = .0
 	_next = _rng.randf_range(0.65, 3.8)
 	_duration = 0.0
 	_shift = Vector2.ZERO
@@ -62,6 +68,7 @@ func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: f
 			_apply(Vector4.ZERO, Vector4.ZERO)
 		return
 	var contact := guard._attention.tracking()
+	_ocular_clock += delta
 	var focused := guard._attention.occupied() or guard.is_inspecting() or guard.is_listening()
 	_age = 0.0 if contact and not _seen else _age + delta
 	_seen = contact
@@ -79,7 +86,7 @@ func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: f
 	var aim := (goal - head) * Vector2(-14.0, 12.0) + _shift
 	aim += goal * Vector2(-2.3, 1.65) * (0.0 if contact else 1.0)
 	aim = aim.clamp(Vector2(-5.65, -2.05), Vector2(5.65, 2.05))
-	var iris := Vector2(eyes.x, eyes.y).lerp(aim, 1.0 - exp(-44.0 * delta))
+	var iris := _tracking.lerp(aim, 1.0 - exp(-44.0 * delta))
 	const LOAD := [0.0, 0.43, 0.68, 1.0]
 	var strain := maxf(LOAD[guard.state], guard.suspicion)
 	strain = maxf(strain, guard.gait.brace.y * 0.71)
@@ -89,7 +96,13 @@ func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: f
 
 
 func _apply(gaze: Vector4, muscles: Vector4) -> void:
+	_tracking = Vector2(gaze.x,gaze.y)
 	eyes = gaze
 	effort = muscles
+	# Don't feed tremor into the aiming filter, AI or pursuit target.
+	if muscles.w>.0:
+		var movement := Acting.micro88(_ocular_clock,_phase,muscles.x,GameState.flag("reduce_motion"))
+		eyes.x = clampf(eyes.x+movement.x*(1.-eyes.z),-5.65,5.65)
+		eyes.y = clampf(eyes.y+movement.y*(1.-eyes.z),-2.05,2.05)
 	_head.set_instance_shader_parameter(&"eyes", eyes)
 	_head.set_instance_shader_parameter(&"effort", effort)

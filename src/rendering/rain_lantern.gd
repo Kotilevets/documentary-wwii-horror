@@ -96,4 +96,6 @@ func set_at(base: Vector3, yaw: float, sway: float, reach: float, gain: float, t
 		hand.wrist.basis = Basis(Vector3.UP,.41)*Basis(Vector3.RIGHT,-.24)*Basis(Vector3.BACK,-.16)
 		var rest := at-hand.wrist.basis*Vector3(-.006,-.034,-.085)
 		hand.wrist.position = rest+Vector3(.322,.08,.42)*(1.-reach)+Vector3.UP*.065*sin(reach*PI)
+		hand.touch_axis(hand.wrist.transform.affine_inverse()*at,
+				hand.wrist.basis.inverse()*lamp.basis.x,.003,grip)
 		hand.aim_sleeve(hand.wrist.position+Vector3(.192,-.095,.307))

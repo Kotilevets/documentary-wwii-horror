@@ -280,3 +280,5 @@ func _pinch(hand: Hand, edge: Vector3, loose: float) -> void:
 		p += direction*Hand.LENGTH[4][i]*.001
 		parent = bone
 	hand.aim_sleeve(wrist.position+Vector3(.246,-.321,.305))
+	hand.touch_surface(wrist.transform.affine_inverse()*edge,
+			wrist.basis.inverse()*Vector3.BACK,1.-loose,true)

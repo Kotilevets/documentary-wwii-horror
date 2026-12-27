@@ -83,6 +83,9 @@ func _focus(breath: float) -> void:
 	var age := _elapsed-_last_keys
 	var look := smoothstep(.0,.093,age)-smoothstep(.56,.73,age)
 	var gaze := Motion.fixation(_elapsed,.92)*(.72-.55*look) if is_processing() else Vector2.ZERO
+	if is_processing():
+		var micro := preload("res://src/rendering/performance84.gd").micro88(_elapsed,.92,look,GameState.flag("reduce_motion"))
+		gaze += Vector2(micro.x,micro.y)*(1.-blink)
 	var x := gaze.x-3.21*look
 	var y := -.32+.17*breath-1.65*look+gaze.y
 	face.set_instance_shader_parameter(&"eyes",Vector4(x,y,blink,.07))

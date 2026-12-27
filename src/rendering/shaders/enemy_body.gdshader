@@ -50,7 +50,9 @@ void flex_cloth(inout vec3 p, inout vec3 n, vec2 hinge, float radius, float h, f
 	}
 }
 
+varying float leather_contact88;
 void vertex() {
+	leather_contact88=0.0;
 	rest_position = VERTEX;
 	rest_normal = NORMAL;
 	if (shepherd_hide && COLOR.a < 0.875) {
@@ -153,6 +155,14 @@ void vertex() {
 				curled = centre + rest_normal * thick;
 				bend = 0.0;
 			}
+			// The prop frame runs along Z. Shorten the inward surface
+			// and spread the compressed leather along the stock.
+			float load88=close_hand*(1.0-grasp.z)*smoothstep(0.224,0.271,-p.y);
+			float radius88=length(curled.xy);
+			float squeeze88=load88*(1.0-smoothstep(0.024,0.031,radius88));
+			curled.xy+=curled.xy/max(0.001,radius88)*clamp(0.026-radius88,0.0,0.003)*squeeze88;
+			curled.z+=0.00094*rest_normal.z*squeeze88;
+			leather_contact88=load88*(1.0-smoothstep(0.025,0.041,radius88));
 			// The idle pose seats a relaxed glove by its palm, fingers out.
 			vec3 open_hand = p + vec3(0.,0.300,0.120);
 			open_hand.x += side * (0.017 - outer87 * 0.007) * smoothstep(0.044, 0.086, finger);
@@ -456,6 +466,7 @@ void fragment() {
 	}
 	if (fabric == 4.0 && grasp.x != 0.0 && p.y < -0.240) {
 		// Dull, scuffed leather at the heel and knuckles.
+		base *= 1.0 - 0.48 * leather_contact88;
 		float sheen = 0.065 * nap * detail + 0.041 * sin(245.0 * p.y + p.z * 41.0);
 		finish = 0.64 + sheen - 0.15 * patrol_wetness;
 		SPECULAR = 0.30;

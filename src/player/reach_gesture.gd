@@ -235,6 +235,9 @@ func _pose(t: float) -> void:
 		wrist.rotation_degrees += Vector3(37.0, 0.0, -31.0) * reach
 	_right.aim_sleeve(Vector3(0.245, -0.405, -0.058))
 	_right.pose(fingers, thumb, 0.64)
+	if _action in [Action.OPEN_LATCH,Action.CLOSE_LATCH]:
+		var hook := wrist.get_bone_global_pose(3)*Vector3(.0,-.013,-.009)
+		_right.touch_axis(hook,wrist.get_bone_global_pose(3).basis.x,.006,grip)
 	if _carried != null:
 		var outgoing := _action in [Action.EAT,Action.OFFER]
 		_carried.visible = t < 0.42 if outgoing else t >= 0.32
@@ -253,6 +256,7 @@ func _cup_item(item: Node3D, amount: float) -> void:
 	var center := Vector3(-.004,-.0168-section.x,-.075 if not bite else -.082)
 	item.position = center+Vector3(.0,-.013,-.009)*(1.-amount)
 	_right.clasp(center,section,amount,.0 if roll else reach*1.14)
+	_right.touch_oval(item.position,Vector3(.0 if roll else reach*1.14,section.x,section.y),amount)
 
 
 ## Follow the actual distance through the wire in either direction. A palm
@@ -286,6 +290,8 @@ func _plant(hand: HandRig, floor_view: Transform3D, phase: float, amount: float,
 	var curl := 0.012 + 0.32 * lift + 0.33 * snag
 	hand.pose(Vector4(curl * 0.75, curl, curl * 1.08, curl * 1.21),
 			0.04 + 0.23 * lift + 0.31 * snag, 1.25 - 0.8 * lift)
+	var ground := hand.wrist.transform.affine_inverse()*floor_view
+	hand.touch_surface(ground.origin,ground.basis.y,amount*(1.-lift)*(1.-snag))
 
 
 func _wrap(t: float, fit: float) -> void:
@@ -321,6 +327,8 @@ func _wrap(t: float, fit: float) -> void:
 		var finger := _right.wrist.get_bone_global_pose(3)*Vector3(.0,-.0067,-.013)
 		var correction := point-_right.wrist.transform*finger
 		_right.wrist.position += correction*smoothstep(.0,1.,tuck)
+		var axis := _right.wrist.transform.affine_inverse()*wrap
+		_right.touch_axis(axis.origin,axis.basis.z,.038,tuck)
 		_right.aim_sleeve(Vector3(.39,-.32,-.071))
 
 
@@ -368,4 +376,5 @@ func _prop(id: String) -> Node3D:
 	if id == "bandage":
 		hold.rotation_degrees.z = 90.0
 	_props[id] = hold
+	_right.shade_prop(hold)
 	return hold

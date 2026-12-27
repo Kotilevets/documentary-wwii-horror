@@ -238,6 +238,7 @@ func _sow(t: float) -> void:
 	var tip := wrist.get_bone_global_pose(6)*Vector3(0,-.004,-.023)
 	wrist.position = Vector3(0,.174,0)-wrist.basis*tip+Vector3(.32,.08,.51)*away
 	_right.aim_sleeve(wrist.position+Vector3(.24,-.064,.41))
+	var nearest := INF
 	for i in _pips.size():
 		if not _pips[i].visible:
 			continue
@@ -247,6 +248,10 @@ func _sow(t: float) -> void:
 		var pip := home.lerp(mid,clampf(slide*2.,0.,1.))
 		pip = pip.lerp(tip,clampf(slide*2.-1.,0.,1.))
 		_pips[i].position = wrist.transform*pip
+		var distance := pip.distance_squared_to(tip)
+		if distance<nearest:
+			nearest = distance
+			_right.touch_oval(pip,Vector3.ONE*.0032,1.-away)
 		_pips[i].basis = wrist.basis*Basis(Vector3.UP,.82*i+PI*slide)
 
 
@@ -260,6 +265,8 @@ func _cover(t: float) -> void:
 	wrist.position = Vector3(.324-.233*push,.127-.004*push+.038*sin(PI*lift),.083-.052*lift)
 	wrist.position += Vector3(.35,.061,.49)*away
 	_left.aim_sleeve(wrist.position+Vector3(.18,.005,.45))
+	_left.touch_surface(wrist.transform.affine_inverse()*(Vector3.UP*.08),
+			wrist.basis.inverse()*Vector3.UP,1.-away)
 
 
 func _pour(t: float, still: bool) -> void:

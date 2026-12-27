@@ -21,6 +21,32 @@ var _older := Brother.new()
 var _younger := Brother.new()
 var _page := Node3D.new()
 var _folds: Array[Node3D] = []
+var _edge_shades: Array[ShaderMaterial] = []
+const SHEET := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 fingers88;
+varying vec3 paper88;
+void vertex(){paper88=VERTEX*1000.;}
+void fragment(){
+	float grain=fract(52.982*fract(dot(floor(paper88*1.83),vec3(.06711,.00583,.12615))))-.5;
+	vec3 paper=COLOR.rgb*(.94+.37*grain+.08*cos(4200.*UV.y)*sin(2940.*UV.x));
+	vec2 p=(paper88.xy-fingers88.xy)/.928;
+	float c=cos(fingers88.z),s=sin(fingers88.z);
+	p=mat2(vec2(c,-s),vec2(s,c))*p;
+	// Each grip belongs to one rigid quarter, even while the paper folds.
+	float d=length(vec2(p.x*.74,p.y+4.));
+	float shade=.24*(1.-smoothstep(8.,42.,d));
+	for(int i=0;i<4;i++){
+		float y=i==3?77.:i==1?109.:99.;
+		float x=(float(i)-1.5)*(18.4+.032*p.y);
+		vec2 q=vec2(p.x*sign(fingers88.z)-x,p.y-clamp(p.y,28.,y));
+		shade=max(shade,.53*(1.-smoothstep(4.,15.,length(q))));
+	}
+	ALBEDO=paper*(1.-fingers88.w*shade);
+	ROUGHNESS=.76;
+}
+"""
 static var _patterns: Dictionary = {}
 
 
@@ -117,6 +143,15 @@ func _quarter(b: Boards, i: int) -> void:
 			var pos := Vector3(side*(.023+.028*col),up*(.012+.013*row),.0015)
 			b.box(pos,Vector3(w,.0035,.001),INK.lightened(.12))
 	b.end(panel, "Print")
+	if i in [1,2]:
+		var contact := ShaderMaterial.new()
+		if _edge_shades.is_empty():
+			contact.shader=Shader.new()
+			contact.shader.code=SHEET
+		else:
+			contact.shader=_edge_shades[0].shader
+		_edge_shades.append(contact)
+		panel.get_child(0).material_override=contact
 
 
 func pose(time: float, action: float, elder_speech := 0., younger_speech := 0.) -> void:
@@ -190,8 +225,13 @@ func pose(time: float, action: float, elder_speech := 0., younger_speech := 0.) 
 	upper_sheet.basis*=Basis(Vector3.BACK,.145)
 	lower_sheet.basis*=Basis(Vector3.BACK,-.127)
 	var support87 := smoothstep(.77,1.63,a)*(1.-smoothstep(2.27,2.5,a))
-	_older.contact(1,upper_sheet,reach*(1.-smoothstep(3.34,3.65,a)),smoothstep(1.21,1.48,a)*(1.-smoothstep(3.37,3.69,a)))
-	_older.contact(0,lower_sheet,support87,smoothstep(1.43,1.72,a)*(1.-smoothstep(2.25,2.61,a)))
+	var upper_reach := reach*(1.-smoothstep(3.34,3.65,a))
+	var top_load := smoothstep(1.21,1.48,a)*(1.-smoothstep(3.37,3.69,a))
+	var low_load := smoothstep(1.43,1.72,a)*(1.-smoothstep(2.25,2.61,a))
+	_older.contact(1,upper_sheet,upper_reach,top_load)
+	_older.contact(0,lower_sheet,support87,low_load)
+	_edge_shades[0].set_shader_parameter(&"fingers88",Vector4(92.,66.,.145,upper_reach*top_load))
+	_edge_shades[1].set_shader_parameter(&"fingers88",Vector4(-93.,-133.,-.127,support87*low_load))
 	_older.garment.dress(_older,_older.fabric,time,still)
 	_younger.garment.dress(_younger,_younger.fabric,time,still)
 

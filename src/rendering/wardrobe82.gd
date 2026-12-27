@@ -213,7 +213,28 @@ func _pockets() -> void:
 func _book() -> void:
 	var axes := Basis.from_euler(Vector3(.19,.0,-.214))
 	var p := Vector3(.134,.252,-.167)
-	box(p,Vector3(.151,.216,.026),Color(.039,.071,.068),axes)
+	var cover := Color(.039,.071,.068)
+	box(p,Vector3(.151,.216,.026),cover,axes)
+	var palm := Shape84.Palm.frame(Shape84.Palm.Form.COVER,1.).affine_inverse()
+	var pads := Shape84.Palm.capsules(Shape84.Palm.Form.COVER,1.,false)
+	var grid := []
+	var tones := []
+	var chart := []
+	var n := 28 if fine else 14
+	for j in n+1:
+		var row := PackedVector3Array()
+		var tint := PackedColorArray()
+		var uv := PackedVector2Array()
+		for i in n+1:
+			var local := Vector3(.151*(float(i)/n-.5),.216*(float(j)/n-.5),-.01315)
+			var q := p+axes*local
+			row.append(q)
+			tint.append(cover.darkened(Shape84.Palm.shade_at(palm*q,pads,1.)))
+			uv.append(Vector2(local.x,local.y))
+		grid.append(row)
+		tones.append(tint)
+		chart.append(uv)
+	Needle.panel(self,grid,tones,chart)
 	box(p+axes*Vector3(.002,.0,-.002),Vector3(.151,.21,.019),LINEN,axes)
 	box(p+axes*Vector3(.0,.045,-.014),Vector3(.081,.042,.002),LINEN,axes)
 	for i in 3:
@@ -289,7 +310,7 @@ func _head() -> void:
 	if name_tag in ["Дуня","Митя","Вера","Лиза","Егор"]:
 		style = 0 if young else 1
 	var size := 1.106 if young else 1.
-	FACES.mount(self,style,size,young,kerchief,person,fine)
+	FACES.mount(self,style,size,young,kerchief,person,fine,name_tag)
 	var hair := HAIR.lightened(.011*which)
 	if name_tag in ["Митя","Сашка"]:
 		hair = Color(.163,.093,.041,.901)
@@ -322,16 +343,6 @@ func _head() -> void:
 			for k: float in [-1.,1.]:
 				egg(bow+Vector3(.021*k,.005*k,.0),Vector3(.026,.013,.014),scarf,Vector3(.0,.0,.4*k),10)
 			sewing_bow = false
-		elif person=="neighbour" and name_tag!="Мельник":
-			for i in 5:
-				var p := Vector3(.005+i*.0066,-.036-.0008*i-.00032*i*i,-.114+.00061*i*i)
-				p.x *= s
-				egg(p,Vector3(.011,.005,.006),hair,Vector3(.0,-.19*s,-.134*i*s),10)
-				if fine:
-					for k in 4:
-						var w := p+Vector3((k-2.)*.0019*s,.002,-.006)
-						Needle.cord(self,[w,w+Vector3(s*.004,-.003,.0),w+Vector3(s*.006,-.007,.001)],
-							[.0013,.001,.00032],hair.lightened(.006*k),4)
 		elif person=="teacher" and not head_wrap:
 			var ring := Vector3(.036*s,.012,-.122)
 			var last := ring+Vector3(.024*s,.0,.0)

@@ -496,7 +496,7 @@ class Pavel extends Friends.Sitter:
 		apple_hand.free()
 		_left.mount(self)
 		_left.sleeve.hide()
-		_left.skin.material_override = _right.skin.material_override
+		_left.tint_skin(Color("be8b6a"),.78,.11)
 		_left.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		_left.pose(Vector4(.0,.91,.915,.873),.27,.05)
 		var index := _left.wrist.get_bone_pose(1)*_left.wrist.get_bone_pose(2)*_left.wrist.get_bone_pose(3)
@@ -610,6 +610,7 @@ class Pavel extends Friends.Sitter:
 			_right.wrist.set_bone_pose_rotation(13+i,(parent.inverse()*aim).get_rotation_quaternion())
 			p += ray*Hand.LENGTH[4][i]*.00114
 			parent = aim
+		_right.touch_oval(_right.wrist.transform.affine_inverse()*(button-position),Vector3.ONE*.008,1.)
 		_reach(0,wrist)
 
 	func act(t: float, peek: float, lift: float, button: Vector3, pin: Vector3, mouth: float, still: bool) -> void:
@@ -637,4 +638,5 @@ class Pavel extends Friends.Sitter:
 		var base := Basis.looking_at(direction,Vector3.BACK)*Basis.from_scale(Vector3(-1.14,1.14,1.14))
 		var wrist := point-position-base*_thimble
 		_left.wrist.transform = Transform3D(base,wrist)
+		_left.touch_oval(_left.wrist.transform.affine_inverse()*(pin-position),Vector3.ONE*.005,raise)
 		_reach(1,wrist)

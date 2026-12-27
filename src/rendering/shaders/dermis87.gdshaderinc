@@ -1,7 +1,6 @@
 // Material in undeformed millimetres. Linear colour, real scale. The
 // artist controls melanin and age per actor without replacing the atlas.
 uniform vec4 iris87 = vec4(.094,.074,.042,2.4);
-uniform vec3 complexion87 = vec3(.38,0.,.35);
 
 float seed87(vec2 uv87) {
 	vec3 z87 = fract(vec3(uv87.xyx)*vec3(.1031,.1030,.0973));
@@ -22,12 +21,12 @@ float variation87(vec2 uv87){
 vec3 living_eye(vec3 base, vec2 uv, vec2 aim, float lid, float side87, vec2 sight87) {
 	float px87=clamp(.65*length(fwidth(uv)),.055,2.3);
 	float near87=1.-smoothstep(.42,1.51,px87);
-	vec2 look87=clamp(aim,vec2(-5.4,-3.45),vec2(5.4,3.45));
+	vec2 look87=clamp(target88(aim,lid),vec2(-5.4,-3.45),vec2(5.4,3.45));
 	vec2 d87=uv-look87-sight87*.81;
 	d87.x*=.95+.19*abs(sight87.x);
 	float r87=length(d87);
 	float angle87=atan(d87.y,d87.x+.0001);
-	float pupil87=clamp(iris87.w+.18+.21*action84.y-.1*action84.z,1.88,2.94);
+	float pupil87=clamp(iris87.w+.18+living88.z+.21*action84.y-.1*action84.z,1.88,2.94);
 	float radius87=6.01+.059*sin(complexion87.y*2.);
 	float irisMask87=1.-smoothstep(radius87-.21-px87,radius87+.22+px87,r87);
 	float rim87=smoothstep(radius87-1.23,radius87-.19,r87);
@@ -58,6 +57,11 @@ vec3 living_eye(vec3 base, vec2 uv, vec2 aim, float lid, float side87, vec2 sigh
 	float glintB87=1.-smoothstep(.06,.48+.4*px87,length(sky87+vec2(1.43,.14)));
 	float film87=1.-smoothstep(.3,2.9,length(sky87*vec2(.83,1.34)));
 	globe87+=vec3(.96,.979,1.)*(glint87*.78+glintB87*.19+film87*.048)*(.28+.72*near87)*(1.-.72*upper87);
+	// The tear film loses sky reflection under the moving upper lid.
+	float roof88=4.8-.016*uv.x*uv.x-6.25*lid;
+	float edge88=max(0.,roof88-uv.y);
+	float shade88=1.-smoothstep(.0,1.66+px87,edge88);
+	globe87*=1.-.31*shade88*(.34+.66*near87);
 	return mix(globe87,vec3(.091,.039,.028),smoothstep(.63,.99,lid));
 }
 

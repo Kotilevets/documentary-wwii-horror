@@ -172,3 +172,4 @@ func _pose(p: Vector3, turn: float, lower: float) -> void:
 	wrist.basis = Basis(Vector3.UP,.61)*Basis(Vector3.RIGHT,.076)*Basis(Vector3.BACK,PI-.049)
 	wrist.position = p-wrist.basis*Vector3(.0,-.026,-.058)+Vector3(.01,-.001,.0)
 	wrist.position += Vector3(.22,-.23,.26)*lower
+	hand.touch_axis(wrist.transform.affine_inverse()*p,wrist.basis.inverse()*quill.basis.y,.006,1.-lower)

@@ -481,6 +481,8 @@ func _grab(arm: Hand, at: Vector3, turn: Basis, local: Vector3, release: float) 
 	wrist.basis = turn*Basis(Vector3.BACK,-PI*.5+.34*release)
 	wrist.position = at+turn*(local+Vector3(.025,0.,.066))+Vector3(.045,.049,.052)*release
 	arm.pose(Vector4(.89,.93,.92,.89)*(1.-.86*release),.43-.29*release,.39*release)
+	arm.touch_axis(wrist.transform.affine_inverse()*(at+turn*local),
+			wrist.basis.inverse()*turn.y,.006,1.-release)
 	arm.aim_sleeve(wrist.position+Vector3(.153,-.072,.487))
 
 

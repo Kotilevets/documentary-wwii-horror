@@ -95,6 +95,8 @@ func unhook(u: float) -> void:
 	var touch := smoothstep(.0,.109,u)*(1.-smoothstep(.22,.47,u))
 	var p := box._clasp.to_global(Vector3(0,-.025,.008))
 	_finger(p+Vector3(.18,.026,.28)*(1.-touch),Vector3(-.76,.116,-.69),.096)
+	hand.touch_axis(hand.wrist.transform.affine_inverse()*(p-grip.position),
+			hand.wrist.basis.inverse()*Vector3.RIGHT,.004,touch)
 
 
 func carry(u: float) -> void:
@@ -106,6 +108,8 @@ func carry(u: float) -> void:
 	_finger(target+Vector3(.073,.25,.021)*(1.-touch),dir,.26,-.46)
 	var wrist := hand.wrist
 	_opposition(wrist,Vector3(-.012,-.009,-.048))
+	hand.touch_oval(wrist.transform.affine_inverse()*(target-grip.position+Vector3(-.006,-.009,-.022)),
+			Vector3(.024,.022,.023),touch)
 
 
 func _opposition(wrist: Skeleton3D, anchor: Vector3) -> void:
@@ -133,6 +137,8 @@ func support_wing(repair: float, weight: float) -> void:
 	var under := wing.to_global(Vector3(.034,-.025,.009))
 	_finger(under+Vector3(.085,-.027,.058)*(1.-weight)+Vector3(.002,-.006,.005),
 			Vector3(-.89,-.103,-.544),.036,-.74+.23*repair)
+	hand.touch_surface(hand.wrist.transform.affine_inverse()*(under-grip.position),
+			hand.wrist.basis.inverse()*Vector3.DOWN,weight)
 
 
 func press(u: float, pin: float) -> void:
@@ -147,6 +153,8 @@ func press(u: float, pin: float) -> void:
 		var at := place-Vector3.BACK*pin*.016
 		_finger(at+Vector3(.0,.004,.008)+Vector3(.132,.078,.073)*(1.-approach),Vector3(-.822,-.313,-.57),.184)
 		_opposition(hand.wrist,Vector3(.0,-.013,-.009))
+		hand.touch_axis(hand.wrist.transform.affine_inverse()*(at-grip.position),
+				hand.wrist.basis.inverse()*Vector3.BACK,.004,approach)
 
 
 func crank(wind: float, touch: float) -> void:
@@ -158,3 +166,5 @@ func crank(wind: float, touch: float) -> void:
 	var radial := Vector3(cos(theta),sin(theta),.0)
 	var contact := REST+Tit.KEY+radial*.009+Vector3(.0,.001,.008)
 	_finger(contact+Vector3(.137,.042,.071)*(1.-touch),Vector3(-.87,-.315,-.51),.108,.06-.27*cos(theta))
+	hand.touch_axis(hand.wrist.transform.affine_inverse()*(contact-grip.position),
+			hand.wrist.basis.inverse()*Vector3.BACK,.003,touch)

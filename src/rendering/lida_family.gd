@@ -546,6 +546,9 @@ void fragment(){
 		var mirror := Vector3(-s,1.,1.)*_hand_size
 		hand.wrist.transform = Transform3D(tilt*Basis.from_scale(mirror),wrist)
 		hand.pose(bend,thumb,fan)
+		if _at_table:
+			hand.touch_surface(hand.wrist.transform.affine_inverse()*Vector3(.0,.761,.0),
+					hand.wrist.basis.inverse()*Vector3.UP,.76)
 		var rest := Vector3(s*(.174 if _adult else .12),.359 if _adult else .271,.023)
 		var start := Costume.Body.socket(_body.transform,rest,wrist,_length+_fore)
 		var axis := start.direction_to(wrist)
@@ -593,6 +596,13 @@ void fragment(){
 		var turn := Basis(Vector3.RIGHT,.261*(1.-raised))*angle.slerp(open,raised)
 		var curl := RELAX.lerp(Vector4(.026,.041,.046,.09),raised)
 		_reach(1,wrist,turn,curl,.227+.102*under*(1.-release),.171)
+		if under>0. and release<1.:
+			_support(1,toy,under*(1.-release))
+
+	func _support(i: int, toy: Vector3, amount: float) -> void:
+		var hand := _hands[i]
+		var center := hand.wrist.transform.affine_inverse()*(toy+Vector3.UP*.034)
+		hand.touch_oval(center,Vector3(.042,.038,.045)/_hand_size,amount)
 
 	func receive(toy: Vector3, share: float) -> void:
 		for i in 2:
@@ -610,3 +620,5 @@ void fragment(){
 			turn = Basis(Vector3.RIGHT,.256*(1.-taking))*turn
 			var curl := Vector4(.059,.073,.102,.136).lerp(Vector4(.291,.304,.322,.363),close)
 			_reach(i,wrist,turn,curl,.174+.147*close,.128)
+			if close>0.:
+				_support(i,toy,close)

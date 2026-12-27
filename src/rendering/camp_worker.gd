@@ -59,8 +59,10 @@ func dress(as_job: Job) -> void:
 
 func _portrait() -> void:
 	var head := MeshInstance3D.new()
-	head.mesh = Portrait.make(Shape.SECTIONS.Head,[1,3,4][job])
+	head.mesh = Portrait.make(Shape.SECTIONS.Head,[1,3,4][job],job==Job.COOK)
 	Portrait.bind_skin(_skin, [Portrait.Cast.EGOR, Portrait.Cast.LIZA, Portrait.Cast.YOUTH][job])
+	if job==Job.COOK:
+		_skin.set_shader_parameter(&"groom88",Vector4(.52,.92,.11,.91))
 	head.material_override = _skin
 	_head.add_child(head)
 	_begin()
@@ -75,9 +77,6 @@ func _portrait() -> void:
 				var a := j*TAU/7
 				_curved(Vector3(.11*sin(a),.076,.131*cos(a)),Vector3(0,.16,.06),
 						Vector3(.017*sin(a),.031,.028*cos(a)),.0025,HEM,.002)
-			for s: float in [-1.,1.]:
-				_oval(Vector3(.021*s,-.033,-.101),Vector3(.026,.009,.011),
-						HAIR,Vector3(0,.316*s,-.29*s))
 		Job.NURSE:
 			_oval(Vector3(0,.083,.038),Vector3(.114,.092,.139),CREAM)
 			_form([[.048,.103,.124,.001],[.086,.113,.138,.009],

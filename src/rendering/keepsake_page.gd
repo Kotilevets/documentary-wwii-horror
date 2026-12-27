@@ -198,4 +198,6 @@ func _turn(q: float, hold: float) -> void:
 	_hand.wrist.position = -(_hand.wrist.basis*_tip)
 	var edge := card.transform*Vector3(-.116,-.046,.0035*air)
 	_grip.position = edge+Vector3(.0,.0,.0054)+Vector3(-.16,-.197,.052)*(1.-hold)
+	var print_space := (_grip.transform*_hand.wrist.transform).affine_inverse()
+	_hand.touch_surface(print_space*edge,print_space.basis*card.basis.z,hold,true)
 	_hand.aim_sleeve(_hand.wrist.position+Vector3(-.223,-.245,.114))

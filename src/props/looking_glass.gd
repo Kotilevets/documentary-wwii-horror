@@ -16,6 +16,7 @@ var _dream := false
 var _behind := Vector2.ZERO
 var _boy: Player
 var imprint := 0.0
+var _watch := .0
 
 
 static func hang(parent: Node3D, dream := false) -> void:
@@ -47,6 +48,7 @@ func _still() -> void:
 	imprint = 0.0
 	_glass.set_shader_parameter(&"print_amount", 0.0)
 	if _face:
+		_face.set_shader_parameter(&"living88", Vector4.ZERO)
 		_face.set_shader_parameter(&"fear", 0.0)
 
 
@@ -100,6 +102,8 @@ func _process(delta: float) -> void:
 	imprint = smoothstep(0.42, 0.985, k)
 	_glass.set_shader_parameter(&"print_amount", imprint)
 	_face.set_shader_parameter(&"fear", turn)
+	_watch += delta
+	Portrait.Acting.stage(_face,_watch,.0,turn,.67,1.58)
 
 
 func _in_view(camera: Camera3D) -> bool:

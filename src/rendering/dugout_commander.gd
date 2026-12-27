@@ -199,30 +199,13 @@ func _loft(parent: Node3D, profile: Array, tone: float, wrinkle := 0.0, steps :=
 
 func _portrait() -> void:
 	var carving := Portrait.Carving.new()
-	var mesh := carving.build(Shape.SECTIONS.Head,4)
+	var mesh := carving.build(Shape.SECTIONS.Head,4,false,true)
 	var face := _part(_head,mesh,Vector3.ZERO,0.61)
 	_face.shader = Shader.new()
 	_face.shader.code = FACE
 	Portrait.bind_skin(_face, Portrait.Cast.NEIGHBOUR)
 	face.material_override = _face
 	Hair.new().stage(_head,Hair.Style.CROPPED,Color(.111,.089,.073),GameState.graphics_quality()>0)
-	# Paired, greying moustache with individual drooping ends. The centre
-	# leaves the philtrum and the moving lower lip visible.
-	for side: float in [-1,1]:
-		for i in 28:
-			var u := (i+0.5)/28.0
-			var x := (1.0+u*33.6)*side
-			var y := -29.3-6.9*u-6.0*u*u+sin(i*2.7)
-			var z := carving._depth(x,y)-1.4
-			var size := Vector3(3.0-0.8*u,8.1-1.3*u+0.61*sin(i*8),5.2-1.4*u)
-			var hair := _oval(_head,Vector3(x,y,z)*0.001,size*0.001,0.19+0.036*(i%4))
-			hair.rotation.z = side*lerpf(0.63,0.19,u)
-		for i in 11:
-			var x := side*(6.0+2.55*i)
-			var y := -27.3-0.61*i-0.05*i*i
-			var z := carving._depth(x,y)-6.2
-			var start := Vector3(x,y,z)*0.001
-			_pin(_head,start,start+Vector3(side*0.003,-0.007,0.001),0.00058,0.42,0.00018,5)
 	# Soft ushanka, turned-up cheek guards, seam and small stamped star.
 	var cap := Node3D.new()
 	_head.add_child(cap)

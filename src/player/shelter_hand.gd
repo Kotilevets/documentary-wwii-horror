@@ -69,6 +69,8 @@ func present(strain: float, pressure: float, impact: float, leak: float, delta: 
 	var wrist := _rig.wrist
 	wrist.position = WRIST + Vector3(-0.006, -0.004, -0.005) * k + Vector3(0.002, 0, -0.003) * _start
 	wrist.rotation_degrees = Vector3(4 - 9 * k, (53 if vertical else 48) + 3 * k, 16 + 11 * k)
+	var hinge := wrist.get_bone_global_pose(5)
+	_rig.touch_surface(hinge*Vector3(.0,-.0079,.0),hinge.basis.y,.37+.63*k)
 	# Keep the cuff concentric around the forearm, including the portion
 	# inside the sleeve. The arm leaves through the bottom of the frame.
 	_rig.sleeve.transform = wrist.transform.translated_local(Vector3.FORWARD * 0.005)

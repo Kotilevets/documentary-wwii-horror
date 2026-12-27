@@ -10,12 +10,17 @@ const CLOTH := """
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 uniform float edge = 1.;
+uniform vec3 crust88=vec3(-1.);
 """ + Family.Head.MOTION + """
 void fragment() {
 	float nap = fract(52.982 * fract(dot(floor(UV*1170.),vec2(.06711,.00583))))-.5;
 	float folds = sin(UV.y*161.+cos(UV.x*38.)*2.);
 	float m = COLOR.a < .65 ? silver_portrait(COLOR,UV,VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))) : COLOR.r*(.99+.12*nap+.055*folds);
 	float rim = 1.-abs(dot(NORMAL,VIEW));
+	if(crust88.x>=0. && COLOR.a>=.69 && COLOR.a<.88){
+		vec3 cover88=vec3(COLOR.gb,max(0.,(COLOR.a-.7)*4.));
+		m*=1.-min(.72,dot(cover88,crust88));
+	}
 	ALBEDO=vec3(m);
 	ROUGHNESS=.96;
 	if(COLOR.a<.65){
@@ -116,11 +121,14 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 	var grasp := smoothstep(1.47,1.71,age)*(1.-smoothstep(3.59,3.83,age))
 	var loaf := _piece.global_transform
 	mother.contact(0,loaf*Palm.loaf(false,-1.),holding,grasp)
+	var loads := Vector3(holding*grasp,.0,.0)
 	for j in 2:
 		# A brief overlap avoids a weightless pause at the handoff.
 		var lift := smoothstep(2.84+.22*j,3.36+.19*j,age)
 		var pressure := smoothstep(3.24+.17*j,3.58+.18*j,age)
 		young.contact(j,loaf*Palm.loaf(true,j*2.-1.),lift,pressure)
+		loads[j+1]=lift*pressure
+	_piece.material_override.set_shader_parameter(&"crust88",loads)
 	var glance := smoothstep(1.98,2.46,age)
 	var watch := smoothstep(.18,.76,age)
 	var lower := smoothstep(3.22,4.43,age)
@@ -157,7 +165,7 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 			var pole := elbow-shoulder.lerp(current.origin,.5)
 			_elbow(j,shoulder,hand.origin,pole)
 			_joint(13+j,hand.origin,hand.basis)
-		var open := 1.-pressure
+		var open := 1.-pressure*reach
 		fabric.set_shader_parameter(&"spread_l87" if j==0 else &"spread_r87",hand.basis.x*(.033*open))
 		fabric.set_shader_parameter(&"open_l87" if j==0 else &"open_r87",hand.basis*Vector3(.0,.004,.024)*open)
 
@@ -420,8 +428,15 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 
 	func slice() -> ArrayMesh:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Standalone props must skip the skirt collision pass. Attachment
+		# zero would tag every point below 78 mm as a moving hem, making
+		# the shader push the crust outwards and flatten its underside.
+		attachment=2
 		var crust := _tone(.079)
 		var rye := _tone(.253)
+		var adult := Palm.capsules(Palm.Form.BREAD,-1.,false)
+		var left := Palm.capsules(Palm.Form.BREAD,-1.,true)
+		var right := Palm.capsules(Palm.Form.BREAD,1.,true)
 		# One continuous crust instead of overlapping bread and crumb shells.
 		var rows := []
 		var tones := []
@@ -436,8 +451,13 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 				var q := Vector3(sin(a)*cos(latitude),sin(latitude),cos(a)*cos(latitude))
 				for k in 3:
 					q[k]=signf(q[k])*pow(absf(q[k]),2./3.)
-				line.append(q*Palm.BREAD_SIZE)
-				tint.append(crust.lerp(rye,smoothstep(.854,.93,q.y)).darkened(.15*sin(j*7.323+i*5.61)))
+				var p := q*Palm.BREAD_SIZE
+				line.append(p)
+				var c := crust.lerp(rye,smoothstep(.854,.93,q.y)).darkened(.15*sin(j*7.323+i*5.61))
+				c.g=Palm.shade_at(p,adult,.975)
+				c.b=Palm.shade_at(p,left,.756)
+				c.a=.7+.25*Palm.shade_at(p,right,.756)
+				tint.append(c)
 				uv.append(Vector2(a*.072,latitude*.04))
 			rows.append(line)
 			tones.append(tint)

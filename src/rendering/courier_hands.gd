@@ -40,6 +40,7 @@ func sample(t: float, opened: float, holding: bool, whistle: float, still: bool,
 	if give>=0.:
 		wrist.position += Vector3(.032,.0,-.026)+part*Vector3(.204,-.11,.061)
 	_hand.aim_sleeve(wrist.position+Vector3(.238,-.17,.297))
+	_hand.touch_oval(wrist.transform.affine_inverse()*p,Vector3(.028,.024,.044),1.-part)
 	var turn := .71 if give>=0. else -.17-1.24*lift+.065*sin(.87*u)
 	_bird.global_transform = Transform3D(Basis(Vector3.UP,turn)*Basis(Vector3.RIGHT,-.11)*Basis(Vector3.BACK,.09*lift),p)
 
@@ -57,4 +58,5 @@ func _tug(u: float) -> void:
 	target = target.lerp(Vector3(.242,.204,.522),1.-reach+back)
 	target.y += .086*sin(reach*PI)+.061*sin(back*PI)
 	wrist.position = target-wrist.basis*tip
+	_hand.touch_axis(tip,wrist.basis.inverse()*Vector3.RIGHT,.0021,grip)
 	_hand.aim_sleeve(wrist.position+Vector3(.232,.018,.38))

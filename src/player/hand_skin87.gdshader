@@ -5,10 +5,69 @@ uniform vec3 complexion : source_color = vec3(.741,.546,.435);
 uniform float age : hint_range(0.,1.) = .14;
 uniform float soil : hint_range(0.,1.) = .33;
 uniform float damp : hint_range(0.,1.) = .0;
+#include "res://src/player/pads88.gdshaderinc"
+uniform mat4 frame88;
+uniform vec4 contact88;
+varying vec3 response88;
 const float mcp[5] = float[5](34.,37.,35.,28.,32.);
 const float dip[5] = float[5](56.,61.,57.,45.,56.);
 const float last[5] = float[5](17.,18.,17.,15.,20.);
 const float width[5] = float[5](8.4,8.6,8.,7.,10.1);
+
+vec4 obstacle88(vec3 p){
+	vec3 q=(frame88*vec4(p,1.)).xyz;
+	vec4 hit=vec4(0.,1.,0.,q.y);
+	if(contact88.y<.0){
+		hit.y=q.y<0. ? -1. : 1.;
+		hit.w=abs(q.y)+contact88.y;
+	}
+	if(contact88.y>.0){
+		vec3 ir=1./max(contact88.xyz,vec3(.001));
+		if(contact88.x<=.0) ir.x=0.;
+		vec3 scaled=q*ir;
+		vec3 gradient=scaled*ir;
+		float mag=max(.00001,length(gradient));
+		float rho=length(scaled);
+		hit=vec4(gradient/mag,(rho-1.)*rho/mag);
+	}
+	hit.xyz=transpose(mat3(frame88))*hit.xyz;
+	return hit;
+}
+
+void vertex(){
+	// Godot supplies the skinned position in the skeleton's local space.
+	vec3 p=VERTEX*1000.;
+	int own=int(round(UV2.y))-1;
+	vec4 other=neighbours88(p,own);
+	float soft=1.-.94*smoothstep(.04,.66,UV2.x);
+	float pad=own<0 ? .77 : .63+.37*smoothstep(.36,.79,-UV2.x);
+	float facing=smoothstep(-.07,.72,-dot(NORMAL,other.xyz));
+	float between=(1.-smoothstep(-.4,7.,other.w))*facing;
+	float squeeze=.5*clamp(-other.w,0.,1.44)*soft*facing;
+	vec3 shift=other.xyz*squeeze;
+	float shade=.46*between;
+	float pressure=.44*between;
+	float edge=0.;
+	if(contact88.w>.0){
+		vec4 obj=obstacle88(p);
+		float facingObj=smoothstep(-.12,.73,-dot(NORMAL,obj.xyz));
+		float load=contact88.w*facingObj;
+		// Flatten only the loaded side, displace tissue at the edges of
+		// the print and preserve the hard nail. Bound every correction.
+		float contact=load*(1.-smoothstep(.03,3.8,obj.w));
+		float falloff=load*(1.-smoothstep(.0,9.,obj.w));
+		float bulge=load*smoothstep(.0,2.1,obj.w)*(1.-smoothstep(2.1,5.7,obj.w));
+		float depth=clamp(-obj.w,0.,1.96);
+		shift*=1.-contact;
+		shift+=soft*pad*(obj.xyz*load*depth+NORMAL*bulge*.46);
+		pressure=max(pressure,contact*soft);
+		edge=bulge*soft;
+		shade=max(shade,.37*contact+.24*falloff);
+		NORMAL=normalize(mix(NORMAL,-obj.xyz,contact*soft*.43));
+	}
+	VERTEX+=shift*.001;
+	response88=vec3(shade,pressure,edge);
+}
 
 float grain(vec2 p) {
 	vec3 v=fract(p.xyx*vec3(.11369,.13787,.10987));
@@ -108,7 +167,11 @@ void fragment() {
 	float det=dot(dx,r1);
 	vec3 grad=(dFdx(height)*r1+dFdy(height)*r2)*sign(det)/max(1.e-6,abs(det));
 	NORMAL=normalize(NORMAL-clamp(grad,vec3(-.25),vec3(.25)));
-	ALBEDO=tint;
+	// Pressure blanches the loaded surface. A warmer rim surrounds it.
+	tint*=vec3(1.)+vec3(.07,.17,.13)*response88.y+vec3(.055,-.059,-.042)*response88.z;
+	ALBEDO=tint*(1.-.75*response88.x);
+	AO=1.-response88.x;
+	AO_LIGHT_AFFECT=.21;
 	ROUGHNESS=mix(.649+.039*rough-.18*damp,.385,nail);
 	SPECULAR=.302+.124*nail+.041*damp;
 	SSS_STRENGTH=.117*(1.-nail);

@@ -123,6 +123,8 @@ func _receive(give: float) -> void:
 		point -= b.z*Hand.LENGTH[4][j]*.001
 		parent = b
 	hand.aim_sleeve(wrist.position+Vector3(.191,-.114,.409))
+	var paper := wrist.transform.affine_inverse()*_page
+	hand.touch_surface(paper.origin,paper.basis.z,close,true)
 
 
 func sample(clock: float, approach: float, give: float, voice: float, still: bool) -> void:

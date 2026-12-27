@@ -42,6 +42,9 @@ func _ready() -> void:
 	_pin.wrist.position = Vector3(.215,-.109,.034)
 	_place(_write,GRIP)
 	_place(_pin,PRESS)
+	_write.shade_prop(pencil)
+	_pin.touch_surface(_pin.wrist.transform.affine_inverse()*Vector3.ZERO,
+			_pin.wrist.basis.inverse()*Vector3.BACK,.81)
 	_pin.aim_sleeve(Vector3(.369,-.531,.142))
 	sample(Vector3.ZERO,0.,true)
 
@@ -75,6 +78,8 @@ func _place(rig: Hand, targets: Array) -> void:
 func _fit_pencil() -> void:
 	var w := _write.wrist
 	var base := pencil.transform.affine_inverse()*w.transform
+	var frame := base.affine_inverse()
+	_write.touch_axis(frame.origin,frame.basis.z,.00395,1.)
 	for digit in [0,1,4]:
 		var j: int = 1+3*digit
 		var proximal := base*w.get_bone_global_pose(j)

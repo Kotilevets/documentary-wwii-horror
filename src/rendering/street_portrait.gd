@@ -46,7 +46,7 @@ void vertex(){
 		float alarm=clamp(gaze.w,0.,1.);
 		float inner=1.-smoothstep(18.,54.,x);
 		float rise=brow*inner*(.0038*alarm+.0018*voice+.00057*gaze.y-.00093*gaze.z);
-		float follow=clamp(-gaze.y*.051,-.071,.22)*(1.-gaze.z);
+		float follow=clamp(-target88(gaze.xy,gaze.z).y*.051,-.071,.22)*(1.-gaze.z);
 		float closed=clamp(gaze.z+follow,0.,1.);
 		float mouth=(1.-smoothstep(6.,21.,abs(line)))*(1.-smoothstep(20.,39.,x));
 		float roundness=2.2*voice*(1.-voice)+articulation.x*.84;
@@ -64,7 +64,15 @@ void vertex(){
 	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.y)>8.) {
 		// Palm-local opening. A firm contact returns to the solved shape.
 		float pad87=abs(UV.y)-9.;
-		VERTEX+=(UV.y<0.?open_l87:open_r87)*pad87+(UV.y<0.?spread_l87:spread_r87)*UV.x;
+		vec3 release88=UV.y<0.?open_l87:open_r87;
+		VERTEX+=release88*pad87+(UV.y<0.?spread_l87:spread_r87)*UV.x;
+		// Silver street scenes use G for occlusion and B for recovery
+		// along the skinned pad normal. Never drive this with frame time.
+		float open88=length(release88);
+		float unload88=smoothstep(.001,.018,open88);
+		VERTEX+=NORMAL*((COLOR.b*255.-128.)/44000.)*unload88;
+		COLOR.r*=1.-COLOR.g*(1.-smoothstep(.001,.013,open88));
+		COLOR.gb=COLOR.rr;
 		UV.y=pad87*.066;
 	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.x)>1.5) {
 		float pad=clamp(abs(UV.x)-2.,0.,1.);
@@ -127,11 +135,12 @@ float silver_portrait(vec4 paint, vec2 uv, vec3 to_view87) {
 """
 
 
-static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl: bool, identity := "", detailed := false) -> void:
-	var key := style+(5 if detailed else 0)
+static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl: bool, identity := "", detailed := false, tag := "") -> void:
+	var whiskers := identity=="neighbour" and Portrait.identity(identity,tag) in [Portrait.Cast.NEIGHBOUR,Portrait.Cast.MILLER]
+	var key := style+(5 if detailed else 0)+(10 if whiskers else 0)
 	if not _heads.has(key):
 		var carving := Portrait.Carving.new()
-		_heads[key] = carving.build(Figure.SECTIONS.Head,style,not detailed).surface_get_arrays(0)
+		_heads[key] = carving.build(Figure.SECTIONS.Head,style,not detailed,whiskers).surface_get_arrays(0)
 	var data: Array = _heads[key]
 	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]

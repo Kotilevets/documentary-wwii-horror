@@ -79,8 +79,40 @@ static func aperture(id: String, seconds: float) -> float:
 	return lerpf(_height(row,i),_height(row,i+1),t-i)
 
 
+# Small conjugate corrections between directed looks. The intervals vary
+# with the role. Sampling the same scene time twice gives the same fixation.
+# xy and z are millimetres on the cornea and pupil. w is quiet breathing.
+static func micro88(clock: float, phase: float, focus: float, still := false) -> Vector4:
+	if still:
+		return Vector4.ZERO
+	var t := clock+phase
+	var beat := 1.94*t+.162*sin(t*2.7+.61*phase)+.053*sin(t*4.38)
+	var k := floorf(beat)
+	var u := beat-k
+	var a := Vector2(sin((k-1.)*2.42+phase),sin((k-1.)*4.01-phase))
+	var b := Vector2(sin(k*2.42+phase),sin(k*4.01-phase))
+	var reach := smoothstep(.0,.088,u)
+	var settle := reach+.086*(reach-smoothstep(.115,.216,u))
+	var drift := Vector2(sin(4.41*t+phase),cos(3.84*t))*.026
+	var offset := (a.lerp(b,settle)*Vector2(.167,.092)+drift)*lerpf(1.,.51,clampf(focus,.0,1.))
+	return Vector4(offset.x,offset.y,.057*sin(1.81*t)+.024*sin(3.27*t+phase),sin(1.31*t+.28*sin(.74*t)))
+
+
+# Delayed compression and release at the cheek and chin only. Never feed
+# these values to the lip seal or shift the audio/viseme clock.
+static func follow88(id: String, seconds: float) -> Vector3:
+	if seconds<0. or id.is_empty() or not tracks().has(id) or seconds*FPS>=tracks()[id][0].length():
+		return Vector3.ZERO
+	var recent := lips(id,seconds-.032)
+	var old := lips(id,seconds-.083)
+	var delayed := recent.lerp(old,.31)
+	var jaw := lerpf(aperture(id,seconds-.032),aperture(id,seconds-.083),.31)
+	return Vector3(delayed.x,delayed.y,jaw)
+
+
 static func speak(mat: ShaderMaterial, id: String, seconds: float) -> void:
 	mat.set_shader_parameter(&"mouth84",lips(id,seconds))
+	mat.set_shader_parameter(&"follow88",follow88(id,seconds))
 
 
 static func expression(time: float, warmth: float, worry: float, focus: float, phase: float) -> Vector4:
@@ -98,6 +130,7 @@ static func expression(time: float, warmth: float, worry: float, focus: float, p
 
 static func stage(mat: ShaderMaterial, t: float, smile: float, worry: float, focus: float, phase := .0) -> void:
 	mat.set_shader_parameter(&"action84",expression(t,smile,worry,focus,phase))
+	mat.set_shader_parameter(&"living88",micro88(t,phase,focus,GameState.flag("reduce_motion")))
 
 
 # Scope each dialogue to its own scene, including SubViewports. The
@@ -106,6 +139,7 @@ const DIALOGUE := &"performance84"
 
 
 const JAW := &"aperture85"
+const FOLLOW := &"follow88"
 static var _delay := -1.
 
 
@@ -128,6 +162,9 @@ static func mark(scene: Node, id: String, moment: float, player: Node = null) ->
 	var at := playback(player,moment) if present else -.1
 	var cue := lips(id,at)
 	var jaw := aperture(id,at) if present else -1.
+	var delayed := follow88(id,at) if present else Vector3.ZERO
+	if not scene.has_meta(FOLLOW) or scene.get_meta(FOLLOW)!=delayed:
+		scene.set_meta(FOLLOW,delayed)
 	if not scene.has_meta(DIALOGUE) or scene.get_meta(DIALOGUE)!=cue:
 		scene.set_meta(DIALOGUE,cue)
 	if not scene.has_meta(JAW) or scene.get_meta(JAW)!=jaw:
@@ -165,6 +202,7 @@ static func shape(actor: Node, mat: ShaderMaterial, voice: float, control := &"s
 	# a whistle have their own jaw pose and do not belong to this track.
 	var parent := _dialogue(actor) if voice>.001 else null
 	mat.set_shader_parameter(&"mouth84",parent.get_meta(DIALOGUE) if parent else Vector4.ZERO)
+	mat.set_shader_parameter(&"follow88",parent.get_meta(FOLLOW,Vector3.ZERO) if parent else Vector3.ZERO)
 	if parent:
 		var jaw: float = parent.get_meta(JAW,-1.)
 		if jaw>=.0:

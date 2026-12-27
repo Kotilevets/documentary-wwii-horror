@@ -8,6 +8,7 @@ varying vec3 at;
 
 void vertex() {
 	at = VERTEX;
+	if (wool <= 0.) VERTEX+=smoothstep(.049,.091,-at.z)*muscles84(at.xy*1000.,0.,0.,fear);
 }
 
 void fragment() {

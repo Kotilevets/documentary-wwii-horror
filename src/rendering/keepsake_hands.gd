@@ -45,6 +45,9 @@ func sample(point: Vector3, appear: float, time: float, still: bool) -> void:
 	var reach := smoothstep(.16,1.,appear)
 	var q := 1.-reach
 	_grip.left.position = PIN+Vector3(-.138,-.131,.047)*(1.-seat)
+	var palm := _grip._pin.wrist
+	_grip._pin.touch_surface(palm.transform.affine_inverse()*Vector3.ZERO,
+			palm.basis.inverse()*Vector3.BACK,seat)
 	tip += Vector3(.236*q,-.194*q,.054*q+.017*sin(q*PI))
 	# The fingers take up the short changes of direction as the heel
 	# of the hand follows the line. All rotation is about the graphite.

@@ -294,7 +294,7 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 
 	func _portrait() -> void:
 		var skull := MeshInstance3D.new()
-		skull.mesh = Portrait.make(Shape.SECTIONS.Head,[4,1,2][who])
+		skull.mesh = Portrait.make(Shape.SECTIONS.Head,[4,1,2][who],who==0)
 		Portrait.bind_skin(_skin, [Portrait.Cast.NEIGHBOUR, Portrait.Cast.FATHER, Portrait.Cast.SOLDIER][who])
 		skull.material_override = _skin
 		_head.add_child(skull)
@@ -303,10 +303,6 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 		Hair.new().stage(_head,Hair.Style.PART if who==0 else Hair.Style.CAP,tint,_fine)
 		if who==0:
 			for s: float in [-1,1]:
-				_oval(Vector3(.022*s,-.035,-.106),Vector3(.031,.012,.014),HAIR,Vector3(0,-.24*s,-.19*s),20)
-				for k in 5:
-					_curved(Vector3(.004*s,-.03-k*.002,-.116),Vector3(.06*s,-.041-k*.004,-.094),
-							Vector3(.009*s,.003,-.012),.007,tint if k==1 else HAIR,.0024)
 				_oval(Vector3(.035*s,.033,-.092),Vector3(.033,.009,.009),tint,Vector3(0,-.21*s,.17*s))
 		elif who==1:
 			_form([[.046,.115,.129,.001],[.069,.117,.136,0],[.124,.131,.15,-.021],
