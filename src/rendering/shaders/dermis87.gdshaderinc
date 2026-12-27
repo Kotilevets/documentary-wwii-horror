@@ -148,10 +148,13 @@ vec3 pit87(vec2 p87){
 }
 
 #include "res://src/rendering/shaders/vermilion93.gdshaderinc"
+#include "res://src/rendering/shaders/lids97.gdshaderinc"
 
 void surface87(vec2 mm87,float front87,float zone87,vec3 viewPoint87,vec3 view87,
 		inout vec3 normal87,inout float rough87,inout float shine87) {
 	vec2 u87=dFdx(mm87),v87=dFdy(mm87);
+	vec3 screenX97=dFdx(viewPoint87)*1000.;
+	vec3 screenY97=dFdy(viewPoint87)*1000.;
 	if(zone87>.64){
 		wet_response89(zone87,rough87,shine87);
 		return;
@@ -192,11 +195,24 @@ void surface87(vec2 mm87,float front87,float zone87,vec3 viewPoint87,vec3 view87
 	}
 	// Skin just outside the seam carries a softer reflection than the
 	// tear meniscus. Gate by the unique rim tag and orbital position.
-	float rim89=smoothstep(.270,.363,zone87)*(1.-smoothstep(14.,21.,abs(x87-42.)));
+	float rim89=smoothstep(.29,.354,zone87)*(1.-smoothstep(14.,21.,abs(x87-42.)));
 	rim89*=1.-smoothstep(4.4,8.2,abs(y87-26.));
 	float wetSkin89=rim89*(1.-smoothstep(24.,28.,y87))*visible87;
 	rough87=mix(rough87,.287,wetSkin89);
 	shine87=mix(shine87,.293,wetSkin89);
+	// Keep the dry edge and the damp inner bevel distinct. Blend only a
+	// fraction of the displaced geometric normal into the smooth normal.
+	float lid97=smoothstep(.253,.266,zone87)*(1.-smoothstep(12.,19.,abs(x87-42.)));
+	lid97*=visible87*(1.-smoothstep(10.,16.,abs(y87-26.)));
+	if(lid97>.001){
+		vec3 moved97=cross(screenX97,screenY97);
+		moved97*=inversesqrt(max(dot(moved97,moved97),.0000000001));
+		if(dot(moved97,normal87)<0.) moved97=-moved97;
+		normal87=normalize(normal87+.163*lid97*moved97);
+		float band97=bell_lid97((zone87*255.-85.)/3.8)*lid97;
+		rough87=mix(rough87,.32,band97*.72);
+		shine87=mix(shine87,.306,band97*.67);
+	}
 	if(pore87>.002){
 		vec2 gradient87=grain87.xy*.047+detail87.xy*.059*(1.-smoothstep(.14,.46,span87));
 		if(mouth87>.001){
@@ -226,7 +242,7 @@ vec3 flush87(vec3 albedo87,vec2 mm87,float seam87,float span87,float zone87,floa
 	tint87*=1.+vec3(.146,-.046,-.074)*warm87;
 	tint87*=1.+near87*(vec3(.047,.064,.073)*patch87+fine87*.05);
 	// The dark lid margin is attached to the closing skin, not the iris.
-	float edge87=smoothstep(.252,.35,zone87)*orbit87;
+	float edge87=smoothstep(.286,.35,zone87)*orbit87;
 	float upper87=smoothstep(26.,29.,y87);
 	float lash87=.85+.15*sin(mm87.x*3.1+y87*.71);
 	// A warm waterline gives way to dry skin over two rows. Desaturate
@@ -240,5 +256,5 @@ vec3 flush87(vec3 albedo87,vec2 mm87,float seam87,float span87,float zone87,floa
 		float freckles87=smoothstep(.28,.479,fine87)*complexion87.z*cheek87;
 		tint87*=1.-near87*(1.-.90*lip87)*(freckles87*vec3(.16,.29,.36)+.129*pore87*(1.-smoothstep(.26,.9,span87)));
 	}
-	return tint87;
+	return lid_colour97(tint87,mm87,zone87,complexion87.x,complexion87.y,blink87,span87);
 }

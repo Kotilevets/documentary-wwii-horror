@@ -111,7 +111,12 @@ void fragment() {
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW);
 	if (COLOR.a>.881 && COLOR.a<.932){
-		EMISSION+=strand_gloss(UV,VERTEX,NORMAL,VIEW)*near_face*smoothstep(.0,.126,base.r);
+		vec3 coat97=strand_frame97(UV,VERTEX,NORMAL,TANGENT,BINORMAL);
+		gloss=coat97.x;
+		shine=coat97.y;
+		ANISOTROPY=coat97.z;
+		ANISOTROPY_FLOW=vec2(1.,0.);
+		EMISSION=vec3(0.);
 	}
 	ROUGHNESS=gloss;
 	SPECULAR=shine;

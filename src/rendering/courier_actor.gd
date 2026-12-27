@@ -333,8 +333,7 @@ func _jacket() -> void:
 			[.332,.194,.146,.004],[.396,.215,.142,.003],[.448,.226,.124,.01],
 			[.477,.216,.101,.008],[.516,.092,.081,.006],[.514,.001,.001,0]],WOOL,1.11,59)
 	_form([[.064,.17,.137,.005],[.077,.174,.139,.004],[.103,.178,.143,.003],[.113,.18,.14,.003]],BELT,.39,48)
-	_form([[.453,.09,.078,0],[.496,.07,.07,.003],[.514,.058,.061,.007],
-			[.539,.051,.055,.014],[.563,.048,.052,.019],[.579,.046,.049,.023]],SKIN,0.,32)
+	_form([[.453,.09,.078,0],[.496,.047,.048,.003],[.514,.023,.025,.007]],SKIN,0.,32)
 	for s: float in [-1,1]:
 		# Box pleats and turned-down flaps sewn to the curved chest.
 		var a := Vector3(.048*s,.206,.124)
@@ -602,6 +601,7 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	_skin.set_shader_parameter("jaw",talk)
 	Portrait.Acting.react(self,_skin,t,talk,.0,.36+.17*look,1.31,&"jaw")
 	Hair.move_locks(_head,t,still,.84)
+	preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,_body,Vector3(.0,.473,.015),.058,.061,.061)
 	_skin.set_shader_parameter("blink",blink)
 	var gaze := Vector2(-.8*sight,-.9-1.33*(1.-absf(sight))+.23*breath)
 	_skin.set_shader_parameter("glance",gaze+Motion.fixation(t,.92)*.81)

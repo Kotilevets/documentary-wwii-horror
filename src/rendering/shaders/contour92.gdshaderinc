@@ -1,6 +1,7 @@
 // Sculpt controls expressed in mm in the unposed portrait. X widens the
 // mandible, Y projects the dorsum, Z fills the cheeks, W lowers the chin.
 uniform vec4 sculpt92=vec4(0.);
+#include "res://src/rendering/shaders/throat97.gdshaderinc"
 
 // Elliptical pad and its two first derivatives, with compact support.
 // The derivative is zero at both extremities, including the mirror plane.

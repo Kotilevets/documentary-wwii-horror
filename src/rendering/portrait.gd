@@ -419,6 +419,9 @@ class Carving:
 	]
 	const LOWER_TONE93 := [-.54,-.34,-.16,-.21,-.37,-.62,-.51,-.42]
 	const UPPER_TONE93 := [-.95,-.68,-.34,-.31,-.85,-.54,-.31,-.26]
+	# Skin row codes in the existing UNORM8 channel. Interpolation gives
+	# the shader a material coordinate tied to the fold, even in profile.
+	const LID_CODE97 := [86,76,73,71,69,67,65,64]
 
 
 	# Resolve the curvature approaching the canthi without duplicating
@@ -528,9 +531,29 @@ class Carving:
 						roll -= form.w*_g(q-.36,.57)*_g(j-4.8,1.15)
 					z = lerpf(z,socket,weight)+roll*span
 					z = lerpf(socket+.76,z,smoothstep(.017,.154,arch))
-					var zone := .337 if j==0 else .279 if j==1 else SKIN
+					var zone := (float(LID_CODE97[j])+.125)/255.
+					var motion := travel*float(EDGE_FOLLOW93[j])
+					var padded := smoothstep(.058,.54,arch)
+					if upper:
+						# The tarsal plate rolls out under the hood. Release
+						# the trough into the corneal dome during a blink.
+						var furrow := _g(j-4.,.74)
+						var shelf := _g(j-5.31,.84)
+						var pad := _g(j-2.02,.92)
+						var relief := (.21+.31*hood+.14*_tired)*padded
+						z += relief*(furrow-.66*shelf-.45*pad)
+						motion.y += padded*(.36*shelf-.31*pad)-furrow*(.83*padded+relief)
+					else:
+						# Lower orbicularis gathers below the narrow dry edge.
+						var bolster := _g(j-2.86,1.07)*padded
+						var hollow := _g(j-4.4,.74)*padded
+						z += (.18+.34*_tired)*hollow-(.28+.28*form.w)*bolster
+						motion.y -= .31*bolster
+					if j==0:
+						# Keep the entire wet margin welded to the globe.
+						motion = travel
 					var edge_uv := (Vector2(x,y)-gaze)*.001 if j==0 else Vector2.ZERO
-					_point(Vector3(x,y,z),tone,zone,edge_uv,travel*float(EDGE_FOLLOW93[j]))
+					_point(Vector3(x,y,z),tone,zone,edge_uv,motion)
 		_grid(first,width,low+1)
 		_grid(first+(low+1)*width,width,WET_ROWS93)
 		_grid(first+high*width,width,LID_RINGS93+1)

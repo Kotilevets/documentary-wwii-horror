@@ -239,8 +239,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 			[.267,.192,.15,.002],[.34,.216,.159,-.002],[.396,.228,.151,-.006],
 			[.432,.23,.139,-.004],[.46,.21,.122,-.006],[.49,.16,.11,-.007],
 			[.507,.082,.07,.009],[.515,.053,.043,.01]],BLUE,.54,64)
-		_cut([[.481,.071,.073,.021],[.534,.057,.063,.029],[.584,.057,.056,.031],
-			[.603,.05,.052,.03],[.618,.046,.048,.03]],SKIN,.03,34)
+		_cut([[.481,.071,.073,.021],[.512,.043,.045,.021],[.538,.022,.027,.021]],SKIN,.03,34)
 		_cut([[.456,.104,.112,.0],[.49,.091,.088,.007],[.521,.075,.071,.011],
 			[.529,.061,.061,.011]],SAND,.13,38)
 		_panel(Vector3(-.014,.226,.166),Vector3(.014,.226,.166),
@@ -385,6 +384,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		var head_turn := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,tilt)
 		_head.basis = head_turn*Basis(Vector3.UP,PI)*Basis.from_scale(shape)
 		Hair.move_locks(_head,t,still,.89)
+		preload("res://src/rendering/throat97.gd").bind_pose(_face,_head,_chest,Vector3(.0,.487,.018),.059,.059,.071)
 		var look := (smoothstep(.0,.1,hug)-smoothstep(.33,.55,hug)) if not still else 0.
 		var glance := Vector2(side*(reading*1.19+1.61*look),-2.53*read+.18*look)
 		_face.set_shader_parameter(&"glance",glance+Motion.fixation(t,side*1.1)*.63)

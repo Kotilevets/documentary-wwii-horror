@@ -28,9 +28,11 @@ void vertex(){
 void fragment(){
 	vec3 tone=strand_pigment(COLOR.rgb,UV,VERTEX,NORMAL);
 	ALBEDO=tone;
-	ROUGHNESS=.54;
-	SPECULAR=.16;
-	EMISSION=strand_gloss(UV,VERTEX,NORMAL,VIEW)*smoothstep(.0,.155,tone.r);
+	vec3 coat97=strand_frame97(UV,VERTEX,NORMAL,TANGENT,BINORMAL);
+	ROUGHNESS=coat97.x;
+	SPECULAR=coat97.y;
+	ANISOTROPY=coat97.z;
+	ANISOTROPY_FLOW=vec2(1.,0.);
 }
 """
 static var _meshes := {}
@@ -51,6 +53,7 @@ var _depth := 1.
 var _height := 1.
 var _offset := .0
 var _phase96 := .0
+var _street_cut97 := false
 
 
 # The hair can be a separate cached mesh or a section of a single skinned
@@ -148,6 +151,7 @@ func _grow(style: Style, tint: Color, fine: bool, walk: bool) -> void:
 	_fine = fine
 	_short = style in [Style.CAP,Style.CROPPED,Style.BONNET,Style.STRAW]
 	_wrap = style == Style.SCARF
+	_street_cut97 = walk
 	_width = .916 if walk else (.932 if style in [Style.SCARF,Style.BONNET,Style.ROAD,Style.BOY,Style.SILVER] else 1.)
 	_depth = .963 if style in [Style.SCARF,Style.BONNET,Style.ROAD,Style.BOY] else 1.
 	_height = .992 if walk else 1.
@@ -176,7 +180,40 @@ func _grow(style: Style, tint: Color, fine: bool, walk: bool) -> void:
 		_knot()
 
 
+# Four supporting cones fit the sewn kerchief, in skull coordinates (mm).
+# Columns are the radius at z = 0 and the change in radius per mm of depth.
+# The tighter rear allowance also clears the folded strip at the nape.
+const STREET97 := [Vector2(118.35,.51),Vector2(97.,.154),Vector2(99.,-.17),Vector2(217.,-1.48)]
+const STAGE97 := [Vector2(132.98,.54),Vector2(109.,.079),Vector2(99.,-.17),Vector2(217.,-1.48)]
+const TILT97 := Vector2(.244,.18)
+const BACK97 := 101.
+const BASE97 := -66.
+
+
+func _under_scarf97(p: Vector3, weight: float) -> Vector3:
+	# Reserve the full spring travel after UNORM8 packing. The maximum
+	# gradient of a cone is below 2.2. The set is convex so interpolated
+	# triangle interiors remain tucked when the tips move independently.
+	var margin := .36+2.2*4.5*weight
+	p.z = minf(p.z,BACK97-margin)
+	p.y = maxf(p.y,BASE97+margin)
+	var y := p.y+12.
+	var radius := Vector2(p.x,y*(.84 if y>=0. else 1.30)).length()
+	var tilt := TILT97.x if _street_cut97 else TILT97.y
+	var shrink := 2.
+	for cone: Vector2 in (STREET97 if _street_cut97 else STAGE97):
+		var span := maxf(.001,radius-cone.y*tilt*y)
+		shrink = minf(shrink,(cone.x+cone.y*p.z-margin)/span)
+	# Ease the last few mm below the limit so adjacent locks keep their
+	# own relief and the silhouette does not trace a hard crease.
+	var join := maxf(.0,.052-absf(1.-shrink))
+	shrink = minf(1.,shrink)-.25*join*join/.052
+	return Vector3(p.x*shrink,y*shrink-12.,p.z)
+
+
 func _put(p: Vector3, n: Vector3, chart: Vector2, shade: float, free := .0) -> void:
+	if _wrap:
+		p = _under_scarf97(p,roundf(free*11.)/11.)
 	_points.append(.001*p)
 	_normals.append(n.normalized())
 	_uv.append(.001*chart)

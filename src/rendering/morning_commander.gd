@@ -172,6 +172,7 @@ func sample(t: float, sitting: float, speech: float, attention: float, nod: floa
 	_face.set_shader_parameter(&"jaw",talk)
 	Portrait.Acting.react(self,_face,t,talk,.06,.24+.25*look,.39,&"jaw")
 	Hair.move_locks(_head,t,still)
+	preload("res://src/rendering/throat97.gd").bind_pose(_face,_head,_body,Vector3(.0,.402,.015),.06,.062,.058)
 	_face.set_shader_parameter(&"blink",maxf(blink,.54*bow))
 	Portrait.Acting.Mood.accent(_face,t,.27*look+.31*talk-.15*bow,&"surprise")
 	var focus := Motion.fixation(t,.62)+Vector2(.38*cos(t*.62),-2.42*(1.-look)+.6*bow)

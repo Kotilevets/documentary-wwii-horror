@@ -51,6 +51,7 @@ void speaking_pose(inout vec3 pos, inout vec3 n, inout vec2 uv, vec2 seam,
 	n.y -= upper*lip*roundness*.159;
 	n.x += corner*voice*.122*sign(p.x);
 	n = normalize(n);
+	throat97(pos,n,p);
 }
 
 vec3 portrait_tone(vec3 colour, vec3 p, vec2 uv, float zone, float line,

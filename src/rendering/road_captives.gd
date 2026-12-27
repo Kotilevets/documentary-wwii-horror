@@ -8,7 +8,7 @@ const PASS := 3.45
 const Palm := preload("res://src/rendering/palm87.gd")
 const CLOTH := """
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
+render_mode cull_disabled;
 uniform float edge = 1.;
 uniform vec3 crust88=vec3(-1.);
 #include "res://src/rendering/shaders/hair84.gdshaderinc"
@@ -40,6 +40,16 @@ void fragment() {
 		SPECULAR=shine87;
 	}
 	EMISSION=ALBEDO*(.057+.15*rim*rim*rim)*sky_fill95(COLOR,UV);
+	// Preserve the matte monochrome print outside the hair.
+	SPECULAR=.0;
+	if(COLOR.a>.881 && COLOR.a<.932){
+		vec3 coat97=strand_frame97(UV,VERTEX,NORMAL,TANGENT,BINORMAL);
+		ROUGHNESS=coat97.x;
+		SPECULAR=coat97.y*.6;
+		ANISOTROPY=coat97.z;
+		ANISOTROPY_FLOW=vec2(1.,0.);
+		EMISSION=vec3(0.);
+	}
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
 }

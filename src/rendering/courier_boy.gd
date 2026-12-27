@@ -441,6 +441,7 @@ func sample(t: float, speech: float, still: bool) -> void:
 	_skin.set_shader_parameter("speech",clampf(speech,0.,1.))
 	Portrait.Acting.react(self,_skin,t,speech,.39*smile,.05,.79)
 	Hair.move_locks(_head,t,still,.84)
+	preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,_body,Vector3(.007,.344,.008),.05,.052,.072)
 	Portrait.Acting.Mood.accent(_skin,t,smile)
 	var look := Vector2(.81-.52*peek,-2.08+1.83*smile-.92*reach-.61*shift)
 	_skin.set_shader_parameter("look",look+Motion.fixation(t,.92)*.66)

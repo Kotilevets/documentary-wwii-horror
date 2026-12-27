@@ -123,6 +123,7 @@ func stride(t: float, voice: float, gait: float, down: float, smile: float) -> v
 	child._body.rotation.y += .091*sway
 	child._head.position = child._body.transform*Vector3(.007,.486,.006)
 	child._head.rotate_x(.59*down+.019*sin(t*2.7))
+	preload("res://src/rendering/throat97.gd").bind_pose(child._skin,child._head,child._body,Vector3(.007,.344,.008),.05,.052,.072)
 	child._skin.set_shader_parameter("speech",voice)
 	child.dress86(t,GameState.flag("reduce_motion"))
 	preload("res://src/rendering/performance84.gd").react(child,child._skin,t,voice,.33*smile,.14)

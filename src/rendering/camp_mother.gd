@@ -659,6 +659,7 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	Portrait.Acting.Mood.accent(_skin,t,.312+.17*watch+.11*toward_boy-.284*fear)
 	Portrait.Acting.react(self,_skin,t,reply,.19*watch,.23+.49*fear,1.21)
 	Hair.move_locks(_head,t,still,.7)
+	preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,null,Vector3(-.056,1.023,.011),.057,.059,.072)
 	var focus := Vector2(.12-1.17*watch-.85*look_spoon+1.97*eyes_to_boy,.57-1.2*watch-1.18*look_spoon-.92*fear)
 	_skin.set_shader_parameter("look",focus+Motion.fixation(t,.51)*.65)
 	var child_breath := Motion.breath(t,2.74,.23)
@@ -672,6 +673,7 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	Portrait.Acting.Mood.accent(_eyes,t,.61+.23*watch)
 	Portrait.Acting.react(self,_eyes,t,voice if line==7 else .0,.24,.31*fear,.17)
 	Hair.move_locks(_little,t,still,.7)
+	preload("res://src/rendering/throat97.gd").bind_pose(_eyes,_little,null,Vector3(.185,.92,.242),.045,.047,.061)
 	_eyes.set_shader_parameter("look",Vector2(1.36*watch+1.28*toward_boy,.44-1.31*watch-.86*look_spoon))
 	_taste(0.)
 	if not _wave.visible:
@@ -856,6 +858,7 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	_skin.set_shader_parameter("speech",line_m)
 	Portrait.Acting.react(self,_skin,t,line_m,.13*smile,.44,1.21)
 	Hair.move_locks(_head,t,still,.93)
+	preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,null,Vector3(-.056,1.023,.011),.057,.059,.072)
 	Portrait.Acting.Mood.accent(_skin,t,.14+.145*smile)
 	_skin.set_shader_parameter("look",Vector2(.12-2.3*glance,.37-2.8*glance))
 	var trailing := sin(PI*u-.79)*moving
@@ -866,5 +869,6 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	_eyes.set_shader_parameter("speech",line_g)
 	Portrait.Acting.react(self,_eyes,t,line_g,.37*smile,.27,.12)
 	Hair.move_locks(_little,t,still,.93)
+	preload("res://src/rendering/throat97.gd").bind_pose(_eyes,_little,null,Vector3(.185,.92,.242),.045,.047,.061)
 	Portrait.Acting.Mood.accent(_eyes,t,.47+.31*smile)
 	_eyes.set_shader_parameter("look",Vector2(.67-.36*smile,.28+.44*smile))

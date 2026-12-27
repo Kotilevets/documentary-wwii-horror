@@ -324,7 +324,7 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 				[.124,.195,.163,.002],
 				[.164,.19,.155,.001],[.288,.216,.148,0],[.389,.23,.149,.003],
 				[.468,.228,.119,0],[.511,.089,.092,0],[.514,.002,.002,0]],WOOL,1.12,45)
-		_oval(Vector3(0,.531,0),Vector3(.075,.09,.071),SKIN)
+		_oval(Vector3(0,.479,.012),Vector3(.048,.059,.047),SKIN)
 		_curved(Vector3(.045,.018,.167),Vector3(.035,.465,.118),Vector3(0,0,.006),.008,HEM,.01,16)
 		for j in 5:
 			_oval(Vector3(.024,.095+.077*j,.17-j*.006),Vector3(.01,.01,.004),BELT)
@@ -397,6 +397,7 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 		_skin.set_shader_parameter("jaw",jaw)
 		Portrait.Acting.react(self,_skin,t,jaw,.92*laugh,.25*listen_in,who*.7,&"jaw")
 		Hair.move_locks(_head,t,false,1.)
+		preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,_body,Vector3(.0,.462,.015),.061,.061,.072)
 		_skin.set_shader_parameter("blink",maxf(blink,.25*laugh))
 		var gaze := Vector2(1.51*lead if speaker else .82*look_down,-1.42*look_down+.24*breath)
 		_skin.set_shader_parameter("glance",gaze+Motion.fixation(t,who*1.41)*.79)

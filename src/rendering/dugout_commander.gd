@@ -422,6 +422,7 @@ func pose(t: float, speech: float, still: bool) -> void:
 	_face.set_shader_parameter(&"jaw",clampf(speech,0.0,1.0))
 	Portrait.Acting.react(self,_face,t,speech,-.06,.38+.32*question,2.81,&"jaw")
 	Hair.move_locks(_head,t,still)
+	preload("res://src/rendering/throat97.gd").bind_pose(_face,_head,_body,Vector3(.0,.404,.015),.06,.062,.058)
 	_face.set_shader_parameter(&"blink",blink)
 	Portrait.Acting.Mood.accent(_face,t,surprised+0.33*question,&"surprise")
 	# Eyes move to the sheet before the chin drops. The pupil follows

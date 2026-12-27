@@ -516,7 +516,7 @@ class Pavel extends Friends.Sitter:
 		var features := _head.get_child(0) as MeshInstance3D
 		var profile: Array = Shape.SECTIONS.Head.duplicate(true)
 		# Taper the underside into the independent collar during a lean.
-		profile[0] = [-.133,.028,.034,.011]
+		profile[0] = [-.154,.053,.056,.012]
 		profile[1] = [-.112,.043,.049,.008]
 		features.mesh = carving.build(profile,0)
 		Portrait.bind_skin(_face, Portrait.Cast.SOLDIER, "pavel")
@@ -556,8 +556,7 @@ class Pavel extends Friends.Sitter:
 			[.341,.208,.16,.0],[.399,.218,.153,-.004],[.434,.216,.139,-.004],
 			[.469,.199,.122,-.006],[.495,.151,.09,-.006],[.502,.056,.073,.012]],
 			VEST,.58,54)
-		_cut([[.469,.057,.051,.023],[.51,.059,.058,.016],[.55,.058,.059,.018],
-			[.58,.052,.054,.021],[.605,.048,.051,.021],[.625,.044,.047,.021]],SKIN,.03,36)
+		_cut([[.469,.057,.051,.023],[.51,.044,.042,.016],[.544,.023,.024,.018]],SKIN,.03,36)
 		_cut([[.483,.089,.092,.008],[.518,.08,.079,.011],[.537,.066,.071,.015]],FLANNEL,.091,40)
 		_panel(Vector3(-.011,.252,.166),Vector3(.011,.252,.166),Vector3(-.099,.398,.143),
 				Vector3(.099,.398,.143),FLANNEL,.026)
@@ -632,6 +631,7 @@ class Pavel extends Friends.Sitter:
 		_head.basis = Basis.from_euler(Vector3(tilt,yaw,roll))*Basis(Vector3.UP,PI)
 		_head.scale = Vector3(.899,.96,.96)
 		Hair.move_locks(_head,t,still,.78)
+		preload("res://src/rendering/throat97.gd").bind_pose(_face,_head,_chest,Vector3(.0,.481,.018),.059,.061,.074)
 		_face.set_shader_parameter(&"glance",Vector2(-.37*peek-1.96*lift+.14*sin(3.2*t),-.21))
 		_grip(button)
 		var raise := smoothstep(.09,.92,peek)

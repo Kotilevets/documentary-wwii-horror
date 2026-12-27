@@ -283,6 +283,7 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 		_face.set_shader_parameter("jaw",speech)
 		Portrait.Acting.react(self,_face,t,speech,-.06,.56-.24*wait,2.81,&"jaw")
 		Hair.move_locks(_head,t)
+		preload("res://src/rendering/throat97.gd").bind_pose(_face,_head,_body,Vector3(.0,.403,.016),.06,.062,.057)
 		_face.set_shader_parameter("blink",blink)
 		Portrait.Acting.Mood.accent(_face,t,.364*wait+.14*check,&"surprise")
 		var lead := _window(t,3.43,3.66,5.08,5.44)+_window(t,10.36,10.59,12.55,12.81)

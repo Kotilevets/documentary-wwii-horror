@@ -10,7 +10,7 @@ const Body := preload("res://src/rendering/anatomy84.gd")
 const Hair := preload("res://src/rendering/hair84.gd")
 const Cloth := """
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
+render_mode cull_disabled;
 uniform float edge = 1.;
 """ + Head.MOTION + Weave.SHADER + """
 void fragment() {
@@ -36,6 +36,16 @@ void fragment() {
 		SPECULAR=shine87;
 	}
 	EMISSION=ALBEDO*(.031+.15*grazing*grazing*grazing)*sky_fill95(COLOR,UV);
+	// Preserve the matte monochrome print outside the hair.
+	SPECULAR=.0;
+	if(COLOR.a>.881 && COLOR.a<.932){
+		vec3 coat97=strand_frame97(UV,VERTEX,NORMAL,TANGENT,BINORMAL);
+		ROUGHNESS=coat97.x;
+		SPECULAR=coat97.y*.6;
+		ANISOTROPY=coat97.z;
+		ANISOTROPY_FLOW=vec2(1.,0.);
+		EMISSION=vec3(0.);
+	}
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
 }
@@ -209,6 +219,7 @@ func _flight(person: Walker, time: float, quiet: bool) -> void:
 ## allow level feet, and two different figures to share a world-space grip.
 class Walker extends Skeleton3D:
 	var tresses := Hair.Dynamics.new()
+	var collar_width97 := 1.
 	var role := 0
 	var opacity := -1.
 	var fabric := ShaderMaterial.new()
@@ -237,6 +248,7 @@ class Walker extends Skeleton3D:
 		for bone in BONE_NAMES:
 			var id := add_bone(bone)
 			binds.add_bind(id,Transform3D(Basis.IDENTITY,-Body.REST[id]))
+		collar_width97 = float(mesh.get_meta(&"neck_width97",1.))
 		piece.mesh = mesh
 		if mesh.has_meta(&"cut86"):
 			garment.tailor(mesh.get_meta(&"cut86"),quality)
@@ -296,6 +308,7 @@ class Walker extends Skeleton3D:
 		if id==1:
 			fabric.set_shader_parameter("head_up",axes.y)
 			fabric.set_shader_parameter("head_right",axes.x)
+			preload("res://src/rendering/throat97.gd").street(fabric,get_bone_pose(0),collar_width97)
 		set_bone_pose_position(id,at)
 		set_bone_pose_rotation(id,axes.get_rotation_quaternion())
 
@@ -520,6 +533,7 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 	func finish_cut() -> ArrayMesh:
 		var mesh := surface.commit()
 		mesh.set_meta(&"cut86",profile)
+		mesh.set_meta(&"neck_width97",frame_width)
 		return mesh
 
 	func _clear_hand_chart91() -> void:

@@ -175,6 +175,7 @@ func sample(clock: float, approach: float, give: float, voice: float, still: boo
 	actor._skin.set_shader_parameter("jaw",talk)
 	Runner.Portrait.Acting.react(self,actor._skin,u,talk,.19,.28,.0,&"jaw")
 	Runner.Hair.move_locks(actor._head,t,still,.7)
+	preload("res://src/rendering/throat97.gd").bind_pose(actor._skin,actor._head,body,Vector3(.0,.473,.015),.058,.061,.061)
 	actor._skin.set_shader_parameter("blink",blink)
 	var focus := Runner.Motion.fixation(u,.92)*(.93-.68*glance)
 	actor._skin.set_shader_parameter("glance",Vector2(-.43,-.7-2.89*glance)+focus)

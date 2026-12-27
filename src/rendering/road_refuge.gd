@@ -405,8 +405,7 @@ void vertex(){
 		for j in 5:
 			var p := base+Vector3(.016,.076+.076*j,.182-.011*j)
 			_oval(p,Vector3(.014,.014,.006),BOOT)
-		_form([[.431,.073,.069,.014],[.498,.061,.063,.029],[.554,.05,.058,.043],
-				[.598,.048,.056,.053],[.621,.046,.052,.06],[.641,.044,.05,.063]],SKIN,0.,30,base)
+		_form([[.431,.073,.069,.014],[.498,.053,.054,.029],[.542,.031,.034,.033]],SKIN,0.,30,base)
 		_oval(base+Vector3(0,.496,.031),Vector3(.178,.068,.15),SHAWL)
 		# A faded woven point hangs below the knot. Thin concentric folds
 		# keep the cloth close to the underlying quilted panels.
@@ -426,8 +425,7 @@ void vertex(){
 		var girl := Vector3(.185,0,.052)
 		_form([[-.047,.139,.147,.085],[.056,.124,.113,.048],[.239,.119,.096,.018],
 				[.319,.139,.107,.013],[.365,.126,.083,.0],[.416,.059,.059,.0]],DRESS,1.23,36,girl)
-		_form([[-.024,.053,.054,.014],[.004,.048,.045,.02],[.037,.039,.042,.022],
-				[.095,.044,.046,.026]],SKIN,0.,24,girl+Vector3(0,.399,.0),Basis(Vector3.BACK,.173))
+		_form([[-.024,.053,.054,.014],[.004,.036,.035,.02],[.025,.023,.024,.022]],SKIN,0.,24,girl+Vector3(0,.399,.0),Basis(Vector3.BACK,.173))
 		_oval(girl+Vector3(-.013,.388,.023),Vector3(.128,.051,.118),PLAIN)
 		for i in 3:
 			_oval(girl+Vector3(-.015,.143+.066*i,.138-i*.005),Vector3(.011,.011,.005),BOOT)
@@ -569,7 +567,9 @@ void vertex(){
 				PI-.26+.103*lean-.56*child,.174+.038*lean+.14*alarm+.058*relax)
 		_little.scale = Vector3.ONE*.88
 		Hair.move_locks(_head,t,false,.32)
+		preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,null,Vector3(-.163,.512,.026),.057,.058,.068)
 		Hair.move_locks(_little,t,false,.32)
+		preload("res://src/rendering/throat97.gd").bind_pose(_eyes,_little,null,Vector3(.176,.386,.073),.045,.047,.059)
 		var spring: Hair.Dynamics = _locks.get_meta(&"dynamics85")
 		for i in 2:
 			_bows[i].position = spring.tip[i]

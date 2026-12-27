@@ -105,7 +105,7 @@ func _jacket() -> void:
 			[.11,.177,.133,0],[.17,.178,.124,0],[.34,.211,.152,.002],
 			[.424,.226,.132,.004],[.464,.218,.104,0],[.498,.108,.081,0],
 			[.513,.001,.001,0]],cloth,.98,42)
-	_oval(Vector3(0,.517,.012),Vector3(.069,.101,.061),SKIN)
+	_oval(Vector3(0,.478,.012),Vector3(.041,.045,.04),SKIN)
 	for s: float in [-1.,1.]:
 		_oval(Vector3(.052*s,.463,.062),Vector3(.065,.033,.057),
 				HEM if job==Job.COOK else CREAM,Vector3(.27,-.3*s,.42*s))
@@ -161,6 +161,7 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 	_skin.set_shader_parameter("jaw",talk)
 	Portrait.Acting.react(self,_skin,time,talk,.18*float(offering),.19,float(job),&"jaw")
 	Hair.move_locks(_head,time,still,.56)
+	preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,_body,Vector3(.0,.449,.014),.059,.06,.076)
 	_skin.set_shader_parameter("blink",1.-smoothstep(.017,.125,absf(fposmod(time,3.74)-1.02)))
 	_skin.set_shader_parameter("glance",Vector2(-2.*yaw,-1.8*gesture+1.1*engagement))
 	if job==Job.RADIO:

@@ -313,14 +313,13 @@ func _clothes() -> void:
 		[.445,.228,.136,-.005],[.471,.212,.12,-.009],[.494,.156,.101,-.008],
 		[.512,.086,.084,-.006],[.516,.064,.061,-.006]],SHIRT,.95,70)
 	# Collar stand, neck and the glimpse of undershirt inside the open V.
-	_cut([[.463,.063,.071,.037],[.491,.061,.071,.032],[.536,.055,.062,.026],
-		[.563,.05,.056,.023],[.584,.047,.052,.021],[.622,.045,.048,.025]],SKIN,.045,34)
+	_cut([[.463,.063,.071,.037],[.491,.053,.057,.032],[.519,.027,.028,.026]],SKIN,.045,34)
 	_cut([[.465,.094,.084,.004],[.496,.091,.076,.008],[.516,.077,.051,.003],
 		[.526,.058,.042,.003]],SEAM,.39,46)
-	# The vest and the throat share the same curved edge inside the collar.
+	# Continue the portrait into the open collar, including its normals.
+	_face.set_shader_parameter(&"open_collar97",true)
 	var a_neck := Vector3(-.021,.449,.134)
 	var b_neck := Vector3(.021,.449,.134)
-	_panel(a_neck,b_neck,Vector3(-.048,.523,.085),Vector3(.048,.523,.085),SKIN,.005)
 	_panel(Vector3(-.009,.416,.155),Vector3(.009,.416,.155),
 			a_neck,b_neck,Color(.317,.286,.213,.45),.005)
 	for side: float in [-1,1]:
@@ -468,6 +467,7 @@ func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool, 
 	Portrait.Acting.Mood.accent(_face,t,smile)
 	_face.set_shader_parameter(&"jaw",speech)
 	Portrait.Acting.react(self,_face,t,speech,.42*smile,.18*(1.-smile),.57,&"jaw")
+	preload("res://src/rendering/throat97.gd").bind_pose(_face,_head,_chest,Vector3(.0,.471,.029),.063,.068,.084)
 	if final_pose:
 		Hair.move_locks(_head,t,still,.98)
 	var rest := Vector3(-.273-.006*sin(1.36*t),.823+.002*breath,.103+.011*sin(1.71*t))

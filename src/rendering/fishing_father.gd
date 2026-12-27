@@ -326,8 +326,7 @@ func _shirt() -> void:
 			[.44,.224,.142,0],[.481,.23,.126,.006],[.506,.184,.111,.007],
 			[.527,.134,.099,.007],[.541,.066,.059,.009]],
 			LINEN,1.04,62)
-	_form([[.495,.088,.082,.0],[.521,.072,.073,-.003],[.556,.061,.061,-.008],
-			[.579,.052,.053,-.017],[.603,.049,.054,-.025],[.642,.046,.051,-.027]],SKIN,.0,40)
+	_form([[.495,.088,.082,.0],[.521,.051,.053,-.003],[.556,.024,.024,-.008]],SKIN,.0,40)
 	_form([[.037,.191,.152,0],[.045,.194,.155,0],[.079,.193,.149,0],
 			[.087,.191,.146,0]],Color(.168,.103,.065,.22),.56,42)
 	_form([[.493,.096,.104,-.002],[.545,.089,.091,-.009],[.567,.078,.083,-.011],
@@ -475,6 +474,7 @@ func sample(t: float, speech: float, attention: float, gesture: float, smile: fl
 	_skin.set_shader_parameter(&"jaw",clampf(speech,0.,1.))
 	Portrait.Acting.react(self,_skin,t,speech,.33*smile,.13*attention,2.4,&"jaw")
 	Hair.move_locks(_head,t,still,1.1)
+	preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,_chest,Vector3(.0,.512,-.008),.065,.066,.087,false)
 	Portrait.Acting.Mood.accent(_skin,t,clampf(smile,0.,1.))
 	_skin.set_shader_parameter(&"blink",blink)
 	var sight := Vector2(1.4*face_boy,-1.1+.81*face_boy-.63*point)

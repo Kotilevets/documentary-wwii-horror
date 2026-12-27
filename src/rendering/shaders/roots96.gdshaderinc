@@ -30,5 +30,13 @@ void hair_roots96(inout vec3 colour,vec3 p,float zone,float pinna,vec3 tone,floa
 	float shaft96=sin(s96*10.34+.42*group96+.031*h96*h96)+.53*cos(s96*19.72-.11*h96+phase96);
 	float cover96=.078*smoothstep(-14.,3.,shift96)*(1.-smoothstep(6.,22.,h96));
 	cover96+=tips96*(.055+.045*group96+.38*fine96*smoothstep(.65,1.42,shaft96));
-	colour*=1.-clamp(cover96*fade96,.0,.58);
+	// Fine vellus hair fans out from the temple. The two rows
+	// have independent length, curl and root spacing in scalp space.
+	float fine97=1.-smoothstep(.12,.72,span);
+	float axis97=s96+.19*h96*(side96-.5)+.78*cos(phase96+s96*.51+h96*.16);
+	float groove97=sin(9.54*axis97+.33*cos(1.7*axis97)+.021*h96*h96);
+	float tip97=smoothstep(-13.,-4.,h96+3.1*cos(s96*1.53+phase96))*(1.-smoothstep(3.,16.,h96));
+	float shadow97=tip97*(.055+.285*fine97*smoothstep(.44,.974,groove97));
+	float opacity97=clamp((cover96+shadow97)*fade96,.0,.71);
+	colour*=vec3(1.)-vec3(.97,1.,1.02)*opacity97;
 }

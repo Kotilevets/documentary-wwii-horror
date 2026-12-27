@@ -100,6 +100,7 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 		_skin.set_shader_parameter("speech",maxf(voice,.24*lift))
 		Portrait.Acting.react(self,_skin,t,voice,.46-.31*lift,.08,.51)
 		Hair.move_locks(_head,t,false,.77)
+		preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,_body,Vector3(.007,.344,.008),.05,.052,.072)
 		dress86(t,still or GameState.flag("reduce_motion"))
 		Portrait.Acting.Mood.accent(_skin,t,.79-.67*lift)
 		var look := Vector2(.26-2.38*glimpse,1.-2.6*lift+.53*glimpse)

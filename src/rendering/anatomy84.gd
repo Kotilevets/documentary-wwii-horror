@@ -39,8 +39,11 @@ static func neck(batch, skin: Color) -> void:
 		[.582,.050,.054,-.015,.0],[.603,.048,.052,-.015,.0],
 		[.623,.046,.048,-.014,.0],[.646,.042,.044,-.014,.0]]
 	for row in rows:
-		row[1] *= scale
-		row[2] *= .27+.73*scale
+		# Leave only the lining inside the collar. The animated skin now
+		# reaches into this opening from the single head surface.
+		var lining := 1.-.68*smoothstep(.494,.573,float(row[0]))
+		row[1] *= scale*lining
+		row[2] *= (.27+.73*scale)*lining
 	# Reserve a separate UNORM8 slot from the hand, nail and shirt.
 	skin.a=173./255.
 	Cloth.shape(batch,rows,skin,30 if batch.fine else 16,-1,Cloth.Cut.BINDING,.0)
