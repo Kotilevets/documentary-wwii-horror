@@ -43,6 +43,16 @@ vec3 nap88(vec3 skin,vec2 p,float seam,float width) {
 	amount*=1.-.83*roll88(x,21.)*roll88(p.y+15.,8.);
 	if(amount<.005) return skin;
 	vec3 tint=skin*mix(vec3(1.),vec3(.75,.789,.822),amount);
+	// A soft underlayer under the free strands keeps light skin from
+	// showing between the roots, particularly when a lock is subpixel.
+	if(groom88.y>.55 && p.y> -55. && p.y< -14. && x<43.) {
+		float along=p.y+28.6+.0088*x*x;
+		float fringe=variation87(vec2(x+.48*along,along*.21)+complexion87.y)*2.1;
+		float bed=1.-smoothstep(2.1,7.6+width,abs(along+.58*fringe));
+		bed*=smoothstep(.0,4.7,x)*(1.-smoothstep(26.,38.,x))*smoothstep(1.7,6.,seam);
+		vec3 roots=mix(vec3(.051,.031,.023),vec3(.132,.109,.089),groom88.z);
+		tint=mix(tint,roots*(1.+.21*fringe),.91*bed);
+	}
 	float close=1.-smoothstep(.21,.89,width);
 	if(close<.005) return tint;
 	vec2 pos=p*vec2(.887,.717)+complexion87.y*7.31;
@@ -64,14 +74,16 @@ vec3 nap88(vec3 skin,vec2 p,float seam,float width) {
 vec3 filaments88(vec3 base,vec2 p,float zone,float width){
 	bool brow=zone<.531;
 	float shade=clamp((zone-(brow?.510:.534))/.018,.0,1.);
-	float grey=smoothstep(.91-.65*groom88.z,1.,shade);
-	vec3 strand=mix(vec3(.027,.016,.011)*(.71+1.82*shade),vec3(.273,.234,.191),grey);
+	float grey=smoothstep(.79-.78*groom88.z,.93,shade);
+	vec3 strand=mix(vec3(.076,.047,.034)*(.84+1.28*shade),vec3(.339,.293,.255),grey);
 	vec3 avg=mix(vec3(.051,.031,.023),vec3(.205,.182,.164),groom88.z);
 	if(brow){
 		strand=mix(strand,vec3(.127,.081,.049),1.-groom88.w);
 		avg=mix(avg,vec3(.122,.073,.042),1.-groom88.w);
 	}
-	return mix(strand,avg,smoothstep(.27,1.26,width));
+	float variation=.5+.5*sin(p.x*3.13+p.y*1.72+3.46*shade);
+	strand*=.96+.34*variation;
+	return mix(strand,avg,smoothstep(.32,1.33,width));
 }
 
 vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float voice, float blink) {

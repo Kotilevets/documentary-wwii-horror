@@ -465,11 +465,11 @@ class Carving:
 		for i in number:
 			var u := (float(i)+rng.randf())/number
 			var offset := rng.randf_range(-1.,1.)
-			var x := 1.4+30.7*u
-			var y := -23.6-2.7*u-6.1*u*u+offset*2.7
-			var run := lerpf(3.1,5.4,u)+rng.randf_range(-1.6,1.3)
-			var fall := -8.7-2.7*u*u+1.35*offset+rng.randf_range(-1.4,1.4)
-			var half_width := rng.randf_range(.15,.294) if number>60 else .35
+			var x := 1.1+30.3*u
+			var y := -23.3-2.7*u-6.3*u*u+offset*3.37
+			var run := lerpf(2.,6.1,u)+rng.randf_range(-2.21,2.1)
+			var fall := -9.82-3.1*u*u+.48*offset+rng.randf_range(-2.2,2.2)
+			var half_width := rng.randf_range(.13,.239) if number>60 else .35
 			if brow:
 				x = 17.+45.*u
 				y = 40.3+5.73*(1.-3.83*(u-.45)*(u-.45))+float(BROW[_role])*(u-.45)*51.
@@ -489,7 +489,7 @@ class Carving:
 			var region := (.510 if brow else .534)+.018*tone
 			for j in 4:
 				var t := j/3.
-				var along := root.lerp(end,t)+Vector2(side*.54,.38)*sin(t*PI)
+				var along := root.lerp(end,t)+Vector2(side*(.91+.43*offset),.27+.54*offset)*sin(t*PI)
 				var center := Vector3(along.x,along.y,lerpf(base,tip,t)-bend*sin(t*PI))
 				var r := half_width*lerpf(1.,.092,t*t)
 				_point(center-r*normal,-.85,region)
