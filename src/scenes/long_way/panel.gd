@@ -197,6 +197,12 @@ func _pin(p: Vector3) -> Vector2:
 func _map(h) -> void:
 	_slab(0,0,1920,1080,.92)
 	_text(Vector2(102,106),h.header()+"   /   "+str(h.ep.title),31,IVORY)
+	if h.ep.zone in ["bridge","class"]:
+		var water := _pin(Vector3(0,0,27)).y
+		_line(Vector2(121,water),Vector2(1251,water),Color(SKY,.43),23.)
+		for crossing in 4:
+			var x := _pin(h.at(crossing)).x
+			_line(Vector2(x,water-18),Vector2(x,water+18),ASH,11.)
 	for i in 12:
 		var pos: Vector2 = _pin(h.at(i))
 		for adj in [i+1,i+4]:
@@ -235,7 +241,7 @@ func _map(h) -> void:
 	_text(Vector2(1330,319),h.current.prompt,26,IVORY,487)
 	_text(Vector2(1330,489),"Голубая точка    ·    Коля",22,SKY)
 	_text(Vector2(1330,544),"Золотое кольцо    ·    цель",22,AMBER)
-	_text(Vector2(1330,599),"Красный сектор    ·    взгляд" if h.road else "Красная точка    ·    обход",22,RED)
+	_text(Vector2(1330,599),h.map_legend(),22,RED if not h.patrols.is_empty() else SKY)
 	_text(Vector2(1330,654),"?    ·    личная находка",22,IVORY)
 	_text(Vector2(1330,759),"В тетради    %d / %d"%[h.state.scraps.count("1"),h.book.episodes.size()],24,ASH)
 	_buttons(h.buttons(),1328,809,490)

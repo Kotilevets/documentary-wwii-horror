@@ -39,7 +39,9 @@ func _read(h: Home, bird: bool) -> void:
 	h.set_process(false)
 	h.choose()
 	check(h.part==S.DATE and h.words.city.contains("17 сентября") and h.words.village.contains("20 сентября"),"two places and dates, cannot double press")
-	_finish_step(h)
+	h.advance(1.5)
+	check(h._short.visible,"compact reading available")
+	h._short.pressed.emit()
 	h.advance(3.4)
 	check(h.part==S.FLIGHT and h.world.flight.craft.size()==5 and not h.world.yard.visible,"separate illustration of Sanniki")
 	var fifth: Node3D = h.world.flight.craft[4]
@@ -87,13 +89,14 @@ func _read(h: Home, bird: bool) -> void:
 	h.advance(3.62)
 	check(h.spoken==("bird" if bird else "end") and h.world.notebook._strokes.back().visible,"the mark returns on the desk")
 	_finish_step(h)
-	for i in 4:
+	check(h.words.cards.size()==6,"six witness pages")
+	for i in h.words.cards.size():
 		await get_tree().process_frame
 		check(h.part==S.LIVES+i and h._name.text==h.words.cards[i][0] and h._body.get_rect().end.y<=h._card.size.y and not h._voice.playing,"documentary page fits "+str(i))
 		if i==0:
 			h._open.pressed.emit()
 			var arc := h._journal
-			check(arc._epilogue_notes and arc._road_ids.size()==7 and get_tree().paused,"sources without collectibles")
+			check(arc._epilogue_notes and arc._road_ids.size()==9 and get_tree().paused,"sources without collectibles")
 			var at := h.age
 			for id in arc._road_ids:
 				await get_tree().process_frame
@@ -106,7 +109,7 @@ func _read(h: Home, bird: bool) -> void:
 			arc._road_button.pressed.emit()
 			check(arc._road_ids.size()==4 and not arc._epilogue_notes,"return to road")
 			arc._epilogue_button.pressed.emit()
-			check(arc._road_ids.size()==7 and arc._epilogue_notes,"reopen epilogue sources")
+			check(arc._road_ids.size()==9 and arc._epilogue_notes,"reopen epilogue sources")
 			arc.close()
 			check(not get_tree().paused and h.age==at,"resume the same page")
 		_finish_step(h)

@@ -1,6 +1,17 @@
 extends Control
-## A short playable coda. Frozen facts from the completed run come in,
-## nothing is written back. An inscription is local to a single reading.
+## Both the compact reading and the four walks read a sealed campaign.
+## Only the longer version writes a separate bookmark between scenes.
+const Walk := preload("res://src/scenes/epilogue/return_walk.gd")
+const Bookmark := preload("res://src/scenes/epilogue/bookmark80.gd")
+const WALKS := [Part.FLIGHT,Part.SIGN,Part.NIGHT,Part.WRITING]
+var walk_scene: Walk
+var extended := true
+var second_name := false
+var journey: Dictionary = {}
+var _screen: SubViewportContainer
+var _short: Button
+var _continue: Button
+var _duration: Label
 signal closed
 const SetPiece := preload("res://src/rendering/homecoming_view.gd")
 const PATH := "res://assets/data/homecoming.json"
@@ -48,8 +59,8 @@ const CLOCK := [
 	[12.26,"home_drop",-11.],[12.79,"home_drop",-15.]
 ]
 enum Part { DATE, FLIGHT, GATE, PATHWAY, CHOICE, SIGN, CELLAR, BOARDS, NIGHT, DESKS, ROLL, HERE, PAGE, WRITING, LIVES }
-const ACTIONS := [0,1,2,3,4,6,7,-1,8,9,10,11,12,14,15,15,15,16]
-const WAIT := [1.25,10.64,1.22,5.46,2.77,3.04,1.08,3.,3.85,1.3,1.1,1.6,2.78,3.04,1.,1.,1.,1.]
+const ACTIONS := [0,1,2,3,4,6,7,-1,8,9,10,11,12,14]
+const WAIT := [1.25,10.64,1.22,5.46,2.77,3.04,1.08,3.,3.85,1.3,1.1,1.6,2.78,3.04]
 var memories: Array = []
 var words: Dictionary
 var world := SetPiece.new()
@@ -134,6 +145,7 @@ func _ready() -> void:
 	_wind.stream = wind
 	_wind.volume_db = -22.
 	_wind.play()
+	journey = Bookmark.read(memories)
 	_interface()
 	_begin(Part.DATE)
 
@@ -209,6 +221,13 @@ func _interface() -> void:
 	_open = _button(105,944,256,words.source,_references,24)
 	_forward = _button(650,944,620,"",choose.bind(false))
 	_other = _button(988,944,635,words.button[5],choose.bind(true))
+	_short = _button(820,944,375,"Короткая версия",_short_reading,23)
+	_continue = _button(1224,944,534,"",_continue_walk,23)
+	_duration = _text(_sheet,Vector2(171,817),Vector2(1550,87),24,OCHRE)
+	_duration.text = "Четыре главы   ·   около 25 минут   ·   можно отложить на паузе"
+	if not journey.is_empty():
+		_continue.text = "Продолжить с главы %d из 4"%(journey.leg+1)
+		_duration.text += "\nПри новом прохождении первая глава заменит закладку."
 	_fade.color = Color(.016,.014,.013)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.size = Vector2(1920,1080)
@@ -269,7 +288,7 @@ func _begin(value: int) -> void:
 	_target = Vector2.ZERO
 	_pan = Vector2.ZERO
 	_held = false
-	ready_at = WAIT[part]
+	ready_at = 1. if part>=Part.LIVES else WAIT[part]
 	_events.clear()
 	_beat = 0
 	_steps.stop()
@@ -278,7 +297,11 @@ func _begin(value: int) -> void:
 	_voice.stop()
 	_noise.stop()
 	_words.text = ""
+	_words.position.y = 121 if second_name else 763
 	_effect.text = ""
+	_short.hide()
+	_continue.hide()
+	_duration.visible = part==Part.DATE
 	_title.visible = part==Part.DATE
 	_shade.set_shader_parameter("tone",.83 if part==Part.DATE else .0)
 	_shade.set_shader_parameter("edge",.71 if part<Part.GATE else .5 if part>=Part.LIVES else .36)
@@ -300,7 +323,7 @@ func _begin(value: int) -> void:
 	_forward.hide()
 	_other.hide()
 	_forward.position.x = 317 if part==Part.CHOICE else 650
-	var action: int = ACTIONS[part]
+	var action: int = ACTIONS[part] if part<Part.LIVES else (16 if part+1==Part.LIVES+words.cards.size() else 15)
 	if part==Part.PAGE and bird:
 		action = 13
 	if action>=0:
@@ -308,16 +331,21 @@ func _begin(value: int) -> void:
 	match part:
 		Part.DATE:
 			_forward.position.x = 171
+			_forward.text = "Начать эпилог" if journey.is_empty() else "Начать заново"
 			_brief.text = words.city
 			_footer.text = words.village
 		Part.FLIGHT:
 			_sound(_noise,"home_air",-12.,0)
 			_footer.text = words.credit
+			if extended:
+				_forward.text = "К дороге в деревню Коли"
 		Part.GATE:
 			_events = [[.82,_memory([[GameState.FIRE_SEEN,"fire"],[GameState.RETURN_SEEN,"hide"]],"here")]]
 		Part.PATHWAY:
 			_events = [[2.28,_memory([[GameState.FOREST_VOICES,"forest"],[GameState.BREAD_SHARED,"share"]],"mother")]]
 		Part.SIGN:
+			if extended:
+				_forward.text = "Выйти на улицу с Нюрой"
 			world.board.choose(bird)
 			_sound(_noise,"home_scratch",-13.,2)
 			_events = [[2.32,"nest" if bird else "name"]]
@@ -339,9 +367,15 @@ func _begin(value: int) -> void:
 		Part.HERE:
 			_events = [[.62,"answer"]]
 		Part.WRITING:
-			world.notebook.choose(bird)
 			_sound(_noise,"home_nib",-15.,5)
-			_events = [[2.16,"bird" if bird else "end"]]
+			if second_name:
+				world.notebook.second_hand(bird)
+				_events = [[2.16,ending_line(journey)]]
+			else:
+				world.notebook.choose(bird)
+				_events = [[2.16,"bird" if bird else "end"]]
+				if extended:
+					_forward.text = "Выйти во двор после уроков"
 	if part>=Part.LIVES:
 		var i := part-Part.LIVES
 		var record: Array = words.cards[i]
@@ -357,11 +391,99 @@ func _begin(value: int) -> void:
 	advance(0.)
 
 
+static func ending_line(route: Dictionary) -> String:
+	if route.scraps[3]=="1":
+		return "nyura_pocket"
+	if route.bird:
+		return "nyura_bird"
+	return "nyura_gate" if route.choices[7]=="0" else "nyura_tie"
+
+
+func _short_reading() -> void:
+	if part==Part.DATE and _forward.visible and not ended:
+		extended = false
+		_begin(Part.FLIGHT)
+
+
+func _continue_walk() -> void:
+	if part!=Part.DATE or not _forward.visible or ended or journey.is_empty():
+		return
+	bird = journey.bird
+	world.board.choose(bird)
+	world.notebook.choose(bird)
+	_start_walk(journey.leg,true)
+
+
+func _start_walk(n: int, continuing := false) -> void:
+	if walk_scene:
+		return
+	if not continuing:
+		if n==0:
+			journey = Bookmark.fresh()
+		journey.leg = n
+		journey.step = 0
+		journey.done = false
+		journey.bird = bird
+	_held = false
+	_sheet.hide()
+	for sound in [_wind,_rain,_noise,_steps,_voice]:
+		sound.stop()
+	_screen = SubViewportContainer.new()
+	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_screen)
+	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_screen.stretch = true
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.gui_disable_input = true
+	view.audio_listener_enable_3d = true
+	view.scaling_3d_scale = .72 if GameState.graphics_quality()==0 else 1.
+	_screen.add_child(view)
+	walk_scene = Walk.new()
+	walk_scene.stage = view
+	walk_scene.state = journey
+	walk_scene.memories = memories
+	walk_scene.returned.connect(_return_from_walk,CONNECT_ONE_SHOT)
+	add_child(walk_scene)
+
+
+func _return_from_walk(destination: String) -> void:
+	var n: int = journey.leg
+	walk_scene.layer.hide()
+	walk_scene.process_mode = Node.PROCESS_MODE_DISABLED
+	walk_scene.queue_free()
+	walk_scene = null
+	_screen.hide()
+	_screen.queue_free()
+	_screen = null
+	if not Player.is_scripted_run():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if destination=="exit":
+		finish()
+		return
+	_sheet.show()
+	_wind.volume_db = -22. if n<2 else -34.
+	_wind.play()
+	if destination=="records":
+		_begin(Part.LIVES)
+	else:
+		second_name = n==3
+		_begin([Part.GATE,Part.CELLAR,Part.DESKS,Part.WRITING][n])
+
+
 func choose(second := false) -> void:
-	if ended or not _forward.visible or (_journal and _journal.is_open):
+	if walk_scene or ended or not _forward.visible or (_journal and _journal.is_open):
 		return
 	if part==Part.CHOICE:
 		bird = second
+	if second_name:
+		second_name = false
+		Bookmark.write(memories,{})
+		_begin(Part.LIVES)
+		return
+	if extended and part in WALKS:
+		_start_walk(WALKS.find(part))
+		return
 	if part+1==Part.LIVES+words.cards.size():
 		finish()
 	else:
@@ -389,7 +511,7 @@ func _night_sound() -> void:
 
 
 func advance(delta: float) -> void:
-	if ended or (_journal and _journal.is_open):
+	if walk_scene or ended or (_journal and _journal.is_open):
 		return
 	var before := age
 	age += delta
@@ -411,7 +533,12 @@ func advance(delta: float) -> void:
 	if part!=Part.BOARDS and age>=ready_at and _events.is_empty() and not _forward.visible:
 		_forward.show()
 		_other.visible = part==Part.CHOICE
-		_forward.grab_focus()
+		_short.visible = part==Part.DATE
+		_continue.visible = part==Part.DATE and not journey.is_empty()
+		if _continue.visible:
+			_continue.grab_focus()
+		else:
+			_forward.grab_focus()
 	var blend := part in [Part.DATE,Part.GATE,Part.CELLAR,Part.DESKS,Part.LIVES]
 	_fade.modulate.a = 1.-smoothstep(.0,.78,age) if blend else .0
 	if part>=Part.GATE and part<Part.LIVES:
@@ -425,7 +552,7 @@ func advance(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if ended or (_journal and _journal.is_open):
+	if walk_scene or ended or (_journal and _journal.is_open):
 		return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
 		_held = event.pressed
@@ -436,7 +563,11 @@ func _input(event: InputEvent) -> void:
 		finish()
 	elif event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
-		if _open.has_focus():
+		if _short.has_focus():
+			_short_reading()
+		elif _continue.has_focus():
+			_continue_walk()
+		elif _open.has_focus():
 			_references()
 		elif _back.has_focus():
 			finish()

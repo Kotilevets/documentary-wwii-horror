@@ -149,6 +149,23 @@ func choose(bird: bool) -> void:
 	draw_to(0.)
 
 
+## Leave the first inscription on the page. Only the fresh strokes below
+## it belong to the second animation, including after a resumed walk.
+func second_hand(bird: bool) -> void:
+	choose(bird)
+	draw_to(1.)
+	_strokes.clear()
+	_points.clear()
+	var name_lines := [
+		[.0,.03,.03,1.02],[.72,.02,.7,.95],[.03,.49,.71,.46],
+		[1.02,.04,1.04,1.],[1.03,.54,1.32,.52],
+		[1.61,.015,1.42,.07,1.31,.36,1.36,.83,1.53,.97,1.81,.94,1.95,.62,1.94,.24,1.84,.04,1.6,.01],
+		[2.23,1.03,2.21,.08,2.64,.055,2.81,.2,2.81,.46,2.67,.61,2.22,.61],
+		[3.03,1.04,3.42,.01,3.83,1.01],[3.17,.64,3.67,.65]]
+	_trace(name_lines,.032,Vector2(-1.99,1.91 if bird else 1.13),.00119)
+	draw_to(0.)
+
+
 func draw_to(progress: float) -> void:
 	var cursor := smoothstep(.081,.92,progress)*_strokes.size()
 	var count := roundi(cursor)

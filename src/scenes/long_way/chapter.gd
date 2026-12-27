@@ -344,21 +344,29 @@ func _pick_step() -> void:
 	if not approach and road and state.leg==4 and state.step==4 and state.choices[4]=="1":
 		_note("На бегу посуда звенит. Идите шагом или пригнитесь.",6.)
 	_set_partner()
-	if not road and state.leg==3 and state.step==2:
+	if _starts_raid():
 		raid_time = 20.
 		next_sound = 6.
 		_cue("shell_fall_01",-6.)
 		_note("Над рекой самолёты. Пригнитесь и доберитесь до Вари.",5.)
 
 
+func _starts_raid() -> bool:
+	return not road and state.leg==3 and state.step==2
+
+
+func _escort() -> Array:
+	var escorts := Recall.FOLLOW if approach else (ESCORT if road else TOGETHER)
+	return escorts.get(state.leg,[])
+
+
 func _set_partner() -> void:
 	partner = null
 	partner_walk = 0.
 	path.clear()
-	var escorts := Recall.FOLLOW if approach else (ESCORT if road else TOGETHER)
-	if not escorts.has(state.leg):
+	var pair := _escort()
+	if pair.is_empty():
 		return
-	var pair: Array = escorts[state.leg]
 	if state.step<=pair[0] or state.step>pair[1]:
 		return
 	var entry := _resolved(pair[0])
@@ -872,6 +880,10 @@ func card_text() -> String:
 	return msg+"\n\nЗадача     "+str(current.prompt)+"\nМесто       "+site()
 
 
+func map_legend() -> String:
+	return "Красный сектор    ·    взгляд" if road else "Красная точка    ·    обход"
+
+
 func buttons() -> Array:
 	match mode:
 		"map": return ["Вернуться","Историческая справка","Мои записи"]
@@ -909,7 +921,7 @@ func _activate(id: int) -> void:
 				_history()
 			else:
 				_set_mode("field")
-				if not road and state.leg==3 and state.step==2:
+				if _starts_raid():
 					_cue("shell_fall_01",-7.)
 				if approach and state.leg in [2,7] and state.step<=3:
 					_note("Северная дорога. Задержите взгляд на каждой кабине, чтобы запомнить номера.",7.)
