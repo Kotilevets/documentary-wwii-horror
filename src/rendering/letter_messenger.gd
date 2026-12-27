@@ -148,7 +148,7 @@ func sample(clock: float, approach: float, give: float, voice: float, still: boo
 	var phase := PI*(t-.41)/.46
 	var stepping := smoothstep(.0,.3,t)*(1.-smoothstep(3.68,4.29,t))
 	var wave := cos(phase)*stepping
-	var breath := sin(2.26*u+.21*cos(1.71*u))
+	var breath := Runner.Motion.breath(u,2.26,1.08)
 	var out := smoothstep(.027,.467,give)
 	var lean := out*(1.-smoothstep(.618,.99,give))
 	var height := .912+.004*breath-.019*stepping-.026*wave*wave-.018*lean
@@ -177,11 +177,12 @@ func sample(clock: float, approach: float, give: float, voice: float, still: boo
 	var look := Vector3(.05,1.374,1.76)-actor._head.position
 	var yaw := atan2(look.x,look.z)-.094*glance+.013*sin(1.37*u)
 	var pitch := .77*atan2(-look.y,Vector2(look.x,look.z).length())+.197*glance
-	actor._head.basis = Basis.from_euler(Vector3(pitch+.016*talk+.01*breath+nod,
+	actor._head.basis = Basis.from_euler(Vector3(pitch+.023*wave+.01*breath+nod,
 			yaw,-.031-.04*out+.013*wave))*Basis(Vector3.UP,PI)
 	actor._head.scale = Vector3(.889,.96,.928)
 	var blink := 1.-smoothstep(.017,.119,absf(fposmod(u,4.19)-2.42))
 	actor._skin.set_shader_parameter("jaw",talk)
 	actor._skin.set_shader_parameter("blink",blink)
-	actor._skin.set_shader_parameter("glance",Vector2(-.43+.42*sin(1.79*u),-.7-2.89*glance))
+	var focus := Runner.Motion.fixation(u,.92)*(.93-.68*glance)
+	actor._skin.set_shader_parameter("glance",Vector2(-.43,-.7-2.89*glance)+focus)
 	actor._skin.set_shader_parameter("smile",.25+.65*smoothstep(3.41,4.33,t)-.46*glance)

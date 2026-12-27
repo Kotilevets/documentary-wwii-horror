@@ -260,7 +260,7 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 		_materials[.61].albedo_color = Color(.486,.376,.291)
 
 	func brief(t: float, speech: float) -> void:
-		var breath := sin(1.71*t)
+		var breath := Motion.breath(t,1.71,.67)
 		var point := _window(t,3.62,4.49,5.23,6.4)+_window(t,10.51,11.58,12.71,13.91)
 		var wait := _window(t,6.85,7.49,8.64,9.58)+_window(t,16.83,17.73,18.41,19.18)
 		var nod := _window(t,1.68,1.95,2.06,2.37)+_window(t,14.08,14.41,14.55,14.84)
@@ -270,7 +270,7 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 		_body.position = Vector3(.007*sin(.61*t),.806+.004*breath,.0)
 		_body.rotation = Vector3(.19+.057*wait+.037*point+.013*breath,aim,roll)
 		_head.position = _body.transform*Vector3(0,.535,.029)
-		var tilt := .042+.028*speech+.18*nod+.143*point+.013*breath
+		var tilt := .042-.032*wait+.18*nod+.143*point+.013*breath
 		var turn := -.402+.632*point+.025*wait+.037*sin(t*1.32)
 		_head.basis = Basis.from_euler(Vector3(tilt,turn,.017-.056*wait+roll))*Basis(Vector3.UP,PI)
 		_head.scale = Vector3(.925,.994,.967)
@@ -279,10 +279,13 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 		_face.set_shader_parameter("jaw",speech)
 		_face.set_shader_parameter("blink",blink)
 		_face.set_shader_parameter("surprise",.364*wait+.14*check)
-		_face.set_shader_parameter("glance",Vector2(.33-1.83*point+.24*sin(1.7*t),.047-.71*point+.2*breath))
-		var sweep := .039*point*cos(5.24*t)
+		var lead := _window(t,3.43,3.66,5.08,5.44)+_window(t,10.36,10.59,12.55,12.81)
+		var gaze := Vector2(.33-1.41*point-.93*lead,.047-.71*point+.2*breath)
+		_face.set_shader_parameter("glance",gaze+Motion.fixation(t,.62)*.64)
+		var sweep := .035*point*cos(5.24*t)
 		_writing.position = Vector3(-.112,.652,.44).lerp(Vector3(.067,1.035+sweep,.587),point)
 		_writing.position.y += .018*check+.106*point*(1.-point)
+		_writing.position.x -= .071*sin(PI*point)
 		_writing.rotation = Vector3(.054-.5*point,.007+point*.435,-.042+.038*breath)
 		_arm(0,_writing.transform*WRIST)
 		_folding.position = Vector3(.168,.611,.432).lerp(Vector3(.133,1.031,.521),wait)

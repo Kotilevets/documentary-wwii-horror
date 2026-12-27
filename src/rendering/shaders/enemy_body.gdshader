@@ -2,6 +2,7 @@
 shader_type spatial;
 
 #include "res://src/rendering/shaders/enemy_distort.gdshaderinc"
+#include "res://src/rendering/shaders/skin83.gdshaderinc"
 
 uniform vec3 albedo : source_color = vec3(0.16, 0.16, 0.15);
 uniform float roughness_value : hint_range(0.0, 1.0) = 0.85;
@@ -286,6 +287,14 @@ void fragment() {
 				float strand = sin(6.7 * (cheek.y + (0.031*cheek.x-1.42)*cheek.x*0.28 + fleck*0.71));
 				base += albedo * 0.036 * fine * (1.0 + strand);
 			}
+			// Retain individual scars, the plaster mask and panic distortion.
+			// Only the underlying exposed skin receives the monochrome albedo.
+			float gap83=cheek.y+42.+.035*p.x*1000.+.0026*cheek.x*cheek.x;
+			if (cast_eyes.z>1. && front>.0) {
+				vec3 tint83=living_skin(vec3(.29),p.xy*1000.,front,COLOR.b,gap83,joint.x,eyes.z);
+				float grey83=dot(tint83,vec3(.27,.61,.12));
+				base=mix(base,albedo*clamp(grey83*2.85,.034,1.58),.79*front);
+			}
 			if (grooming.x > 0.0) {
 				base *= 1.0 - 0.26*growth;
 				base = person_surface(base, p, detail, fleck, pores);
@@ -322,6 +331,24 @@ void fragment() {
 			fold += 0.068 * sin(76.0*p.y + 2.5 * sin(u*30.0)) * (1.0 - abs(rest_normal.y));
 			float gain = 1.27 + 0.073*weave + detail*(0.30 * nap + 0.39 * fleck);
 			base *= gain + fold;
+			// Rest-space side seams stay with the wool during a reach or
+			// a turn. Fade the stitches before they become subpixel.
+			if (fabric == 2.0 || fabric == 4.0) {
+				float sleeve = fabric == 4.0 ? 1.0 : 0.0;
+				float bend = sin(17.0*p.y+.4)+.48*cos(28.0*p.y);
+				float across = p.z + mix(-.008,.014,sleeve)+.006*bend;
+				float hem = p.y + mix(.507,.215,sleeve);
+				float seam = min(abs(hem),abs(across));
+				float line_width = min(.005,span);
+				float stitch = 1.0-smoothstep(.001,.002+line_width,seam);
+				float lip = 1.0-smoothstep(.001,.002+line_width,abs(seam-.004));
+				float point = .5+.5*cos((abs(hem)<abs(across)?u:p.y)*1280.0);
+				float thread = point*(1.0-smoothstep(.001,.004,span));
+				float tension = exp(-abs(p.y-mix(.144,.014,sleeve))*19.0);
+				float ripple = sin(134.0*p.y+sin(28.0*u)+2.64*cos(15.0*p.x));
+				base *= 1.0+.135*tension*ripple+
+						(-.44*stitch+lip*(.16+.22*thread))*(1.0-smoothstep(.003,.018,span));
+			}
 			finish = 0.92;
 		}
 	}

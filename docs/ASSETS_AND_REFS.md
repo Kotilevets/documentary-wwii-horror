@@ -1,5 +1,9 @@
 # Visual References & Free Assets Manifest (33 Sources + собственные заглушки)
 
+## Персонажи, версия 83
+
+Два листа текстур `assets/textures/cast/portraits83.png` и `assets/textures/cast/return83.png` созданы в OpenAI Imagegen для этого проекта. Все 18 лиц вымышлены. При подготовке текстур не использовали портреты свидетелей. Привязка к персонажам, расчёт движений и ограничения описаны в [заметке о портретах](PORTRAITS_83.md). Данные `assets/data/articulation83.json` рассчитаны по уже имеющимся в игре записям. Звуковые файлы и 21 модель Dust остались прежними.
+
 ## Part 1: Historical Photo Archives (Environment, Uniforms, Prop References)
 1. **Военный альбом (Waralbum):** https://waralbum.ru/ — теги: *оккупация*, *партизаны*, *полевая жандармерия*, *сожженная деревня*, *пленные*.
 2. **PastVu (Ретроспектива среды обитания):** https://pastvu.com/ — архитектура деревень Беларуси, Псковской, Смоленской и Брянской областей 1930–1940-х гг.

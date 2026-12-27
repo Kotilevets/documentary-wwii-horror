@@ -13,7 +13,7 @@ uniform float edge = 1.;
 void fragment() {
 	float nap = fract(52.982 * fract(dot(floor(UV*1170.),vec2(.06711,.00583))))-.5;
 	float folds = sin(UV.y*161.+cos(UV.x*38.)*2.);
-	float m = COLOR.a < .65 ? portrait(COLOR,UV) : COLOR.r*(.99+.12*nap+.055*folds);
+	float m = COLOR.a < .65 ? silver_portrait(COLOR,UV) : COLOR.r*(.99+.12*nap+.055*folds);
 	float rim = 1.-abs(dot(NORMAL,VIEW));
 	ALBEDO=vec3(m);
 	ROUGHNESS=.96;
@@ -176,7 +176,12 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		var signal_up := smoothstep(.1,.98,wave_time)*(1.-smoothstep(3.14,4.15,wave_time))
 		signal_up *= (1.-smoothstep(0.,.89,age))*(1.-alarm)
 		var sign := .0 if quiet else sin(wave_time*4.3)*signal_up
-		var breath := .0 if quiet else .009*sin(t*2.09+.21*sin(t*.63))
+		var breath := .0 if quiet else .009*Family.Locomotion.breath(t,2.09,.73)
+		# Hold her breath as she commits to the descent, then let the
+		# shoulders relax only after the nearer hand has taken the bread.
+		var brace_down := smoothstep(.1,.45,age)-smoothstep(.72,1.31,age)
+		var exhale := smoothstep(3.55,3.98,age)-smoothstep(4.21,4.91,age)
+		breath *= 1.-.86*brace_down
 		var shift := smoothstep(.06,.43,age)*(1.-smoothstep(.49,1.27,age))
 		var glance := smoothstep(2.02,2.78,age)
 		var stoop := smoothstep(.0,.42,age)*(1.-smoothstep(.45,1.55,age))
@@ -196,9 +201,9 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		var supported := knee.y+sqrt(maxf(.0,.412*.412-across.length_squared()))
 		root.y = lerpf(root.y,supported,seated)
 		var face := -.068+.17*signal_up-.96*down+.6*rise-.17*rest-.22*alarm
-		_body(root,-.151-.948*down+.907*rise-.071*rest+breath-.084*shift,
+		_body(root,-.151-.948*down+.907*rise-.071*rest+breath-.084*shift-.044*exhale,
 			-.15*signal_up-.41*give-.23*rest, .04*signal_up-.12*give-.047*shift,
-			face-.47*stoop+.183*(glance-give),-.18*signal_up-.71*glance-.21*give)
+			face-.47*stoop+.183*(glance-give)-.108*exhale,-.18*signal_up-.71*glance-.21*give)
 		for j in 2:
 			var s := j*2.-1.
 			var ankle := Vector3(.122*s,.081,.075*s)
@@ -231,9 +236,11 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		var move := smoothstep(2.65,3.46,age)
 		var lean := smoothstep(2.27,3.25,age)*(1.-smoothstep(3.64,4.77,age))
 		var flinch := smoothstep(.1,.54,age)*(1.-smoothstep(.67,1.58,age))
-		var breath := sin(t*2.35)
-		_body(Vector3(-.027*look-.021*lean,.192,-.044*lean),-.251+.129*look-.206*close+.012*breath-.105*lean,
-			.13+.14*move,.048,.12+.17*look-.881*close+.021*breath-.28*alarm-.42*flinch,.29+.419*look-.731*close)
+		var breath := Family.Locomotion.breath(t,2.35,1.91)
+		var start := smoothstep(2.16,2.41,age)-smoothstep(2.56,3.17,age)
+		var gather := smoothstep(3.43,3.84,age)-smoothstep(4.18,4.83,age)
+		_body(Vector3(-.027*look-.021*lean,.192,-.044*lean+.011*start),-.251+.129*look-.206*close+.012*breath-.105*lean+.048*start,
+			.13+.14*move-.054*start,.048-.038*gather,.12+.17*look-.881*close+.021*breath-.28*alarm-.42*flinch-.084*gather,.29+.419*look-.731*close)
 		_sit(.018)
 		for j in 2:
 			var s := j*2.-1.
@@ -242,8 +249,8 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 			# The near hand goes first. The second stays back on the knee
 			# until the woman actually offers the bread.
 			var reach := smoothstep(2.39,3.38,age) if j==0 else smoothstep(2.94,3.57,age)
-			hand.y += (.054+.018*s)*sin(PI*reach)
-			_arm(j,hand.lerp(to,reach),.0,reach)
+			var arc := Vector3(.031*s,.054+.018*s,.016)*sin(PI*reach)
+			_arm(j,hand.lerp(to,reach)+arc,.0,reach)
 
 	func wait_in_yard(t: float,i: int,alarm: float) -> void:
 		var phase := i*1.23
@@ -312,14 +319,11 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 		for j in 2:
 			var s := j*2.-1.
 			_bind(3+j*2)
-			tube(Vector3.UP*.021,Vector3.DOWN*.31,.069,coat,.055,10)
+			_sleeve(s,false)
 			egg(Vector3.UP*.002,Vector3(.069,.067,.071),coat,Vector3.ZERO,10)
-			for k in 3:
-				var p := Vector3.DOWN*(.223+.022*k)
-				tube(p,p+.017*Vector3.DOWN,.06,coat.darkened(.076*k),.059,9)
 			_bind(4+j*2)
 			egg(Vector3.ZERO,Vector3(.063,.061,.061),coat,Vector3.ZERO,9)
-			tube(Vector3.UP*.022,Vector3.DOWN*.252,.061,coat,.046,10)
+			_sleeve(s,true)
 			tube(Vector3.DOWN*.227,Vector3.DOWN*.26,.049,cuffs,.048,10)
 			tube(Vector3.DOWN*.258,Vector3.DOWN*.324,.033,Family.SKIN,.029,10)
 			_bind(13+j)
@@ -339,6 +343,35 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 			egg(Vector3(.0,-.061,-.059),Vector3(.071,.021,.141),Family.SOLE,Vector3.ZERO,10)
 			box(Vector3(.0,-.067,.014),Vector3(.112,.023,.1),Family.SOLE)
 		return surface.commit()
+
+	# Frayed cuffs and elbow folds follow the two existing arm bones. The
+	# palms must still meet the same piece of bread across the wire.
+	func _sleeve(side: float, lower: bool) -> void:
+		var rows := [[-.021,.068],[.029,.073],[.113,.065],[.202,.059],[.229,.066],
+				[.247,.057],[.264,.064],[.289,.056],[.31,.055]]
+		if lower:
+			rows = [[-.022,.061],[.022,.066],[.044,.059],[.063,.065],[.097,.058],
+					[.159,.053],[.208,.055],[.225,.046],[.252,.044]]
+		var n := 16 if fine else 8
+		for j in rows.size():
+			var y := float(rows[j][0])
+			var radius := float(rows[j][1])
+			var before: Array = rows[maxi(0,j-1)]
+			var after: Array = rows[mini(rows.size()-1,j+1)]
+			var slope := float(after[1]-before[1])/float(after[0]-before[0])
+			for i in n+1:
+				var a := TAU*i/n
+				var norm := Vector3(cos(a),0,sin(a))
+				var wave := sin(5.*a+.43*j+actor)*.0024
+				var p := norm*(radius+wave)
+				p.y = -y+.0045*sin(2.*a+.51*j+actor)
+				var seam := absf(cos(a)-.17*side)
+				var wear := .13*(1.-smoothstep(.0,.37,seam))+.08*sin(.94*j+actor)
+				point(p,(norm+Vector3.UP*slope).normalized(),Vector2(y,a*.056),coat.darkened(wear))
+				if i>0 and j>0:
+					var k := count-1
+					for idx: int in [k-n-2,k-1,k-n-1,k-n-1,k-1,k]:
+						surface.add_index(idx)
 
 	func _repairs() -> void:
 		var tint := coat.darkened(.41)

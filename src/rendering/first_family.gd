@@ -126,7 +126,7 @@ class Standing extends "res://src/rendering/lida_family.gd".Relative:
 			_curved(at+axes*start,at+axes*end,Vector3.UP*.008,.0024,LINEN,.0024,4)
 
 	func stand(t: float, weight: float, exchange: float) -> void:
-		var breath := sin(t*1.72) if _adult else sin(2.186*t+.534)
+		var breath := Motion.breath(t,1.72) if _adult else Motion.breath(t,2.186,.534)
 		var turn := .31+.16*exchange
 		var lean := .085+.085*exchange
 		var roll := -.033-.034*exchange

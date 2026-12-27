@@ -5,6 +5,7 @@ const TIMBER := preload("res://assets/materials/wood.tres")
 const LOG := preload("res://assets/materials/log.tres")
 const CLAY := preload("res://assets/materials/stove.tres")
 const CHAR := preload("res://assets/materials/charred.tres")
+const Motion := preload("res://src/rendering/motion83.gd")
 var _eye := Camera3D.new()
 var _hearth := OmniLight3D.new()
 var _men: Array[Neighbor] = []
@@ -288,6 +289,7 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 	func _portrait() -> void:
 		var skull := MeshInstance3D.new()
 		skull.mesh = Portrait.make(Shape.SECTIONS.Head,[4,1,2][who])
+		Portrait.bind_skin(_skin, [Portrait.Cast.NEIGHBOUR, Portrait.Cast.FATHER, Portrait.Cast.SOLDIER][who])
 		skull.material_override = _skin
 		_head.add_child(skull)
 		_begin()
@@ -342,7 +344,7 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 		# He tells the story to the man opposite him, then turns to the
 		# nearer listener. Their reactions lag his by different amounts.
 		var speaker := who==0
-		var breath := sin(t*(1.72+.18*who)+who*4.+.22*sin(.92*t))
+		var breath := Motion.breath(t,1.72+.18*who,who*4.)
 		var pause := _beat(t,12.53,13.23,14.03,14.84) if speaker else 0.
 		var sweep := _beat(t,4.82,5.77,7.95,8.94)
 		var explain := .43*_beat(t,1.82,2.48,2.91,3.66)+.71*sweep
@@ -358,10 +360,16 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 		var jaw := (.37+.184*sin(t*16.1)+.155*sin(t*29.)) if speaker else 0.
 		jaw *= 1.-maxf(look_down,pause)
 		jaw += (.25+.37*chuckle)*laugh
-		_body.position = Vector3(0,.565+.003*breath+.01*chuckle,0)
+		# The listeners shift on the bench before leaning in. The speaker
+		# starts each sweep at the shoulder before the wrist unrolls.
+		var lead_arm := .0
+		if speaker:
+			lead_arm = _beat(t,4.59,5.5,7.77,8.69)+_beat(t,14.99,15.92,16.79,17.4)
+		var settle := _beat(beat,12.41,13.43,16.29,17.43) if not speaker else .0
+		_body.position = Vector3(.019*lead_arm-.027*settle,.565+.003*breath+.01*chuckle,.016*settle)
 		var lean := .19+.08*who+.01*breath+.017*chuckle
 		lean += -.078*explain if speaker else .104*listen_in-.091*laugh
-		_body.rotation = Vector3(lean,.048*nod-.095*aside,.012*breath+.037*pause)
+		_body.rotation = Vector3(lean,.048*nod-.095*aside-.072*lead_arm,.012*breath+.037*pause+.042*settle)
 		_head.position = _body.transform*Vector3(0,.609,.043)
 		var dip := .04+.022*breath+.112*nod+.27*look_down-.069*laugh+.074*chuckle
 		var yaw: float = [.243-.652*aside,-.059-.31*laugh,.24-.32*look_down][who]
@@ -376,7 +384,8 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 		var lead := _beat(t,5.69,5.86,6.15,6.43)-_beat(t,8.69,8.82,9.08,9.34)
 		_skin.set_shader_parameter("jaw",jaw)
 		_skin.set_shader_parameter("blink",maxf(blink,.25*laugh))
-		_skin.set_shader_parameter("glance",Vector2(1.51*lead if speaker else .82*look_down,-1.42*look_down+.24*breath))
+		var gaze := Vector2(1.51*lead if speaker else .82*look_down,-1.42*look_down+.24*breath)
+		_skin.set_shader_parameter("glance",gaze+Motion.fixation(t,who*1.41)*.79)
 		for i in 2:
 			var s := -1. if i==0 else 1.
 			var ankle := Vector3(.218*s,.091,.488+.047*s)
@@ -386,12 +395,14 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 			var shoulder := _body.transform*Vector3(.206*s,.433,0)
 			var lift := explain if speaker and i==1 else 0.
 			var hand := Vector3(.163*s,.598,.369)+Vector3(.033,.479,.101)*lift
+			hand += Vector3(.067,.017,.041)*sin(PI*lift)
 			hand += Vector3(-.23,.031,.092)*sweep*smoothstep(5.87,7.56,t)*lift
 			if not speaker:
 				hand += Vector3(.018*s,.011,-.043)*listen_in
 				if who==1 and i==0:
 					hand += Vector3(.029,.085,.014)*_beat(t,19.21,19.61,19.74,19.99)
-			_hands[i].rotation = Vector3(.285-.833*lift,-.31*s-.21*sweep*lift,.66*s-1.42*lift)
+			var wrist := lift*smoothstep(.03,.44,lift)
+			_hands[i].rotation = Vector3(.285-.833*wrist,-.31*s-.21*sweep*wrist,.66*s-1.42*wrist)
 			# The near hand follows the moustache as his head turns.
 			if i==0 and pause>0.:
 				var brush := smoothstep(13.23,14.03,t)

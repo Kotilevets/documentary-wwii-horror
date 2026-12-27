@@ -71,6 +71,8 @@ var next_sound := 0.
 var voice_time := 0.
 var wait_input := 0.
 var clip: Array = []
+static var _mouth_tracks: Dictionary = {}
+var _articulation := ""
 var field_seconds := 0.
 var _turns := 0
 var _start := 0
@@ -515,6 +517,9 @@ func _talk() -> void:
 		if body.position.distance_to(g.actor.position)<6.:
 			g.actor.visible = false
 	clip = levels[current.clip]
+	if _mouth_tracks.is_empty():
+		_mouth_tracks = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/articulation83.json"))
+	_articulation = _mouth_tracks.get(current.clip,"")
 	voice_time = 0.
 	voice.stream = load(AUDIO+current.clip+".ogg")
 	voice.volume_linear = GameState.world_volume()
@@ -764,6 +769,7 @@ func _look(delta: Vector2) -> void:
 func _pose(delta: float) -> void:
 	var speaking := mode=="talk"
 	var strength := .0
+	var shape := Vector2.ZERO
 	if speaking:
 		voice_time += delta
 		if voice.playing:
@@ -772,6 +778,9 @@ func _pose(delta: float) -> void:
 			var item := int(sample)
 			if item+1<clip.size():
 				strength = lerpf(clip[item],clip[item+1],sample-item)*.01
+				# Anticipate a vowel slightly. Derive every pose from clip
+				# time so a seek, pause or muted playback needs no audio tap.
+				shape = Actor.lip_cue(_articulation,sample+.32)*smoothstep(.0,.22,strength)
 		camera.fov = move_toward(camera.fov,clampf((91. if book.cast.has(current.role) else 112.)/maxf(1.,dist()),27.,GameState.fov()),delta*58.)
 	else:
 		camera.fov = move_toward(camera.fov,GameState.fov(),delta*85.)
@@ -788,6 +797,7 @@ func _pose(delta: float) -> void:
 			var look := obj.position - body.position
 			obj.rotation.y = lerp_angle(obj.rotation.y,atan2(look.x,look.z),minf(1.,delta*5.5))
 		if obj is Actor:
+			obj.articulate(shape if obj==actor else Vector2.ZERO)
 			obj.pose(clock,partner_walk if obj==partner and not speaking else 0.,strength if obj==actor else 0.,maxf(alert,.49 if road or state.leg>=3 else .01),camera.global_position)
 
 

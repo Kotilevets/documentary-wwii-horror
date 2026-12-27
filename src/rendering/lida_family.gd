@@ -72,6 +72,7 @@ class Relative extends "res://src/rendering/courier_boy.gd":
 	const KNITTED := """
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://src/rendering/shaders/costume83.gdshaderinc"
 varying vec3 p;
 void vertex(){p=VERTEX*1000.;}
 void fragment(){
@@ -113,13 +114,13 @@ void fragment(){
 		float yarn=cos(course*1.69+.99*wale);
 		float ribs=.113*cos(x*2.27+y*.048)+.053*sin(.592*x);
 		float weave=zone>.33?ribs:.116*yarn-.059*wale+.035*sin(needle*3.1+course);
-		c*=1.+weave*soft+.248*g+.33*edge;
+		c*=1.+weave*soft+.248*g*thread_visibility(p)+.33*edge;
 		ROUGHNESS=.922;
 	}else{
 		c*=.982+.069*g;
 		ROUGHNESS=.676;
 	}
-	ALBEDO=c;
+	ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
 }
 """
 	const FAMILY_FACE := """
@@ -220,7 +221,7 @@ void fragment(){
 		skin=mix(skin,vec3(.473,.437,.384),temple_fade);
 		skin*=.931+.647*grain+.134*cos(p.x*1.73+.461*y);
 	}
-	skin=portrait_tone(skin,p,UV*1000.,COLOR.b,gap,speech,blink,EMISSION);
+	skin=portrait_tone(skin,p,UV*1000.,COLOR.b,gap,speech,blink,glance,EMISSION);
 	ALBEDO=max(vec3(.004),skin);
 }
 """
@@ -245,6 +246,7 @@ void fragment(){
 			_fore = .253
 		_skin.shader = Shader.new()
 		_skin.shader.code = FAMILY_FACE
+		Portrait.bind_skin(_skin, Portrait.Cast.ELDER if adult else Portrait.Cast.BOY)
 		_skin.set_shader_parameter(&"adult",float(adult))
 		_thread.shader = Shader.new()
 		_thread.shader.code = KNITTED
@@ -478,7 +480,7 @@ void fragment(){
 		var taking := smoothstep(.404,.685,share)*(1.-smoothstep(.79,1.,share))
 		var impulse := passing if _adult else taking
 		var side := 1. if _adult else -1.
-		var breath := sin(t*1.72) if _adult else sin(t*2.186+.534)
+		var breath := Motion.breath(t,1.72) if _adult else Motion.breath(t,2.186,.534)
 		var lean := (.136 if _adult else .148)+.055*impulse+.009*breath-.063*exchange
 		var turn := .061+.159*exchange+.037*impulse
 		_body.position = Vector3(side*.016*impulse,_waist+.002*breath,.019 if _adult else .012)
@@ -513,7 +515,7 @@ void fragment(){
 		var focus := atan2(sight.x,sight.z)
 		var down := atan2(-sight.y,Vector2(sight.x,sight.z).length())
 		var glance := Vector2(-8.04*(focus-yaw),-10.87*(down-pitch))
-		glance += Vector2(.137*sin(phase*7.121),.152*sin(phase*5.617))
+		glance += Motion.fixation(phase,1.31 if _adult else 2.71)*.81
 		glance = glance.limit_length(3.28)
 		_skin.set_shader_parameter(&"glance",glance)
 		_skin.set_shader_parameter(&"blink",lid)

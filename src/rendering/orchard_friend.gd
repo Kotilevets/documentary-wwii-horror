@@ -1,8 +1,10 @@
 extends Node3D
+const Motion := preload("res://src/rendering/motion83.gd")
 ## The boy at the cart, now roughly the same age as Kolya. Local +Z looks
 ## towards the camera. The open left hand is shared with the object rig.
 const Portrait := preload("res://src/rendering/portrait.gd")
 const Shape := preload("res://src/rendering/figure_mesh.gd")
+const Costume := preload("res://src/rendering/costume83.gd")
 const Hand := preload("res://src/player/hand_rig.gd")
 const FACE := """
 shader_type spatial;
@@ -98,13 +100,14 @@ void fragment(){
 		vec3 grey=vec3(.356,.347,.319)*(.89+speckle*.37+.17*tuft);
 		c=mix(grey,brow,front);
 	}
-	c=portrait_tone(c,p,UV*1000.,COLOR.b,gap,jaw,blink,EMISSION);
+	c=portrait_tone(c,p,UV*1000.,COLOR.b,gap,jaw,blink,glance,EMISSION);
 	ALBEDO=max(vec3(.004),c);
 }
 """
 const CLOTH := """
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://src/rendering/shaders/costume83.gdshaderinc"
 varying vec3 p;
 void vertex(){p=VERTEX*1000.;}
 float stripe(float v,float width){
@@ -131,7 +134,7 @@ void fragment(){
 		ROUGHNESS=.46;
 		c*=1.+.37*speckle;
 	}else if(fabric>.35){
-		c*=.98+.26*speckle+.038*sin(.97*p.y+.15*p.x);
+		c*=.98+(.26*speckle+.038*sin(.97*p.y+.15*p.x))*thread_visibility(p);
 	}else if(fabric>.19){
 		// Narrow cream overcheck on a very faded blue cotton ground.
 		float x=p.x+p.z*.47+1.6*sin(.049*p.y+.019*p.x);
@@ -139,12 +142,12 @@ void fragment(){
 		c*=1.-.19*(stripe(x,8.5)+stripe(y,8.5));
 		c*=1.-.21*(stripe(x+10.2,1.14)+stripe(y-10.2,1.14));
 		c=mix(c,vec3(.431,.405,.306),.31*(stripe(x,.97)+stripe(y,.97)));
-		c*=1.+.153*speckle+.034*cos(.088*p.z+.058*p.y);
+		c*=1.+.153*speckle*thread_visibility(p)+.034*cos(.088*p.z+.058*p.y);
 	}else{
 		c*=1.+.069*speckle;
 		ROUGHNESS=.66;
 	}
-	ALBEDO=c;
+	ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
 }
 """
 const SHIRT := Color(.115,.211,.214,.23)
@@ -173,6 +176,7 @@ func build(quality: int) -> void:
 	_detail = quality>0
 	_face.shader = Shader.new()
 	_face.shader.code = FACE
+	Portrait.bind_skin(_face, Portrait.Cast.NEIGHBOUR)
 	_garment.shader = Shader.new()
 	_garment.shader.code = CLOTH
 	add_child(_head)
@@ -203,6 +207,7 @@ func eyes() -> Vector3:
 
 func _start() -> void:
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_surface.set_uv2(Vector2.ZERO)
 	_surface.set_uv(Vector2.ZERO)
 	_total = 0
 
@@ -225,6 +230,11 @@ func _join(count: int) -> void:
 
 # Rings expressed as height, half-width, half-depth and fore/aft offset.
 func _cut(rows: Array, cloth: Color, folds := .0, steps := 32, at := Transform3D.IDENTITY) -> void:
+	if cloth.a>.19 and cloth.a<.56:
+		var sewn := Costume.sew(_surface,_total,rows,cloth,folds,steps,at,_detail)
+		if sewn>0:
+			_total += sewn
+			return
 	_surface.set_color(cloth)
 	var n := steps if _detail else maxi(7,roundi(.62*steps))
 	for j in rows.size():
@@ -469,20 +479,20 @@ func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool) 
 	speech = clampf(speech,.0,1.)
 	smile = clampf(smile,.0,1.)
 	var look := clampf(gaze,.0,1.)
-	var breath := sin(t*1.78)+.17*sin(t*3.23)
+	var breath := Motion.breath(t,1.78,.53)
 	var reach := smoothstep(.16,.54,wrist.z)
 	_chest.position = WAIST+Vector3(.003*sin(t*.71),.0032*breath,.0021*breath)
 	_chest.rotation = Vector3(.039+.04*reach+.006*breath,-.019-.082*reach,-.023+.008*sin(.89*t))
 	_head.position = _chest.transform*Vector3(0,.633,.017)
 	var yaw := .022*sin(1.37*t)+.157*look+.015*smile
-	var tilt := .016+.364*look+.024*speech-.027*smile+.012*sin(2.07*t)
+	var tilt := .016+.364*look+.026*sin(PI*reach)-.027*smile+.012*breath
 	var roll := -.021-.064*smile+.034*sin(1.01*t)
 	var direction := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,tilt)*Basis(Vector3.BACK,roll)
 	_head.basis = direction*Basis(Vector3.UP,PI)*Basis.from_scale(Vector3(.845,.945,.932))
 	var left := absf(fposmod(t+.008,4.27)-2.135)
 	var right := absf(fposmod(t+1.23,9.58)-4.79)
 	var blink := 1.-smoothstep(.014,.105,minf(left,right))
-	var fixation := Vector2(.31*sin(1.31*t)+.19*tanh(4.*sin(2.34*t)),.1*sin(1.7*t)-.023)
+	var fixation := Motion.fixation(t,.72)*(.96-.72*look)
 	_face.set_shader_parameter(&"glance",fixation+Vector2(-1.01,-3.06)*look)
 	_face.set_shader_parameter(&"blink",blink)
 	_face.set_shader_parameter(&"smile",smile)

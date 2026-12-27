@@ -406,7 +406,7 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 	func listen(t: float,alarm: float,exchange: float) -> void:
 		var strength := 0. if GameState.flag("reduce_motion") else 1.
 		var lean := strength*sin(t*1.83)*(1.-alarm)
-		var breath := strength*sin(t*2.39+.12*sin(t*.76))
+		var breath := strength*Motion.breath(t,2.39,.71)
 		# Her mother turns away from the road, listens, then gives a small nod.
 		var child := smoothstep(.0,.49,exchange)*(1.-smoothstep(4.67,6.36,exchange))
 		var answer := smoothstep(.73,1.93,exchange)*(1.-smoothstep(5.38,6.78,exchange))
@@ -419,9 +419,14 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		_head.rotation = Vector3(.062-.23*turn-.12*alarm-.099*nod,PI+.049+.41*turn+.21*answer,-.108+.031*lean-.1*alarm)
 		_skin.set_shader_parameter("blink",maxf(_blink(t+.94,4.84),.71*alarm))
 		_skin.set_shader_parameter("smile",-.13+.091*answer)
-		_skin.set_shader_parameter("look",Vector2(1.13-2.67*turn,.45-2.66*turn))
+		var hear := (smoothstep(.49,.65,exchange)-smoothstep(.83,1.92,exchange))*strength
+		var glance := Vector2(1.13-2.67*turn-.94*hear,.45-2.66*turn-.61*hear)
+		_skin.set_shader_parameter("look",glance+Motion.fixation(t,.64)*.58*strength)
 		_little.position = Vector3(.141-.027*alarm-.012*child,.511-.023*alarm,.112)
-		_little.rotation = Vector3(.042+.079*turn-.27*alarm+.17*child,PI-.26+.103*lean-.56*child,.174+.038*lean+.14*alarm)
+		# A short delayed response to the touch, after the mother nods.
+		var relax := (smoothstep(3.88,4.49,exchange)-smoothstep(4.78,5.91,exchange))*strength
+		_little.rotation = Vector3(.042+.079*turn-.27*alarm+.17*child-.092*relax,
+				PI-.26+.103*lean-.56*child,.174+.038*lean+.14*alarm+.058*relax)
 		_little.scale = Vector3.ONE*.88
 		_eyes.set_shader_parameter("blink",maxf(_blink(t+.17,3.98),alarm))
 		_eyes.set_shader_parameter("smile",-.15+.037*answer)

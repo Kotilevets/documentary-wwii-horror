@@ -83,11 +83,13 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 	func pose(t: float, voice: float, breath: float, turn := 0., glimpse := 0.) -> void:
 		var lift := smoothstep(0.,.45,breath)*(1.-smoothstep(1.65,2.3,breath))
 		var inhale := sin(PI*lift)
-		var rock := .01*sin(t*2.71)
-		_body.position = Vector3(0,.607+.004*sin(t*3.),0)
+		var chest := Motion.breath(t,2.71,.56)
+		var draw := smoothstep(.0,.32,breath)-smoothstep(.48,1.48,breath)
+		var rock := .01*chest
+		_body.position = Vector3(-.007*inhale,.607+.004*chest+.009*draw,-.009*draw)
 		_body.rotation = Vector3(.05+rock-.036*lift,.033+.197*turn,-.037+.035*turn)
 		_head.position = _body.transform*Vector3(.007,.486,.006)
-		var pitch := -.115+.043*sin(t*1.09)+.022*voice+.262*lift-.086*turn
+		var pitch := -.115+.043*sin(t*1.09)-.042*draw+.262*lift-.086*turn
 		var yaw := -.04+.065*sin(t*.94)-.13*lift+.633*turn
 		_head.basis = Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,-.068+rock)*Basis(Vector3.UP,PI)
 		_head.scale = Vector3(.88,.869,.878)
@@ -95,7 +97,8 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 		_skin.set_shader_parameter("blink",blink)
 		_skin.set_shader_parameter("speech",maxf(voice,.24*lift))
 		_skin.set_shader_parameter("smile",.79-.67*lift)
-		_skin.set_shader_parameter("look",Vector2(.26-2.38*glimpse,1.-2.6*lift+.53*glimpse))
+		var look := Vector2(.26-2.38*glimpse,1.-2.6*lift+.53*glimpse)
+		_skin.set_shader_parameter("look",look+Motion.fixation(t,2.36)*.63)
 		# The vent at the very end of the tapered tail must meet the lips.
 		var rest := _body.transform*Vector3(.018,.245+.057*turn,.191+.031*turn)
 		toy.rotation = Vector3(-.095,lerpf(.16,1.42,lift),.058+rock+.065*lift)

@@ -519,6 +519,7 @@ class Pavel extends Friends.Sitter:
 		profile[0] = [-.133,.028,.034,.011]
 		profile[1] = [-.112,.043,.049,.008]
 		features.mesh = carving.build(profile,0)
+		Portrait.bind_skin(_face, Portrait.Cast.SOLDIER)
 		_face.shader.code = FACE.replace("2.694*u*u","2.26*u*u").replace(".0087+",".0121+").replace(
 				"vec3(.356,.347,.319)","vec3(.079,.042,.024)").replace(
 				"vec3(.082,.152,.172)","vec3(.123,.067,.028)").replace("front*shade","front*.43*shade")

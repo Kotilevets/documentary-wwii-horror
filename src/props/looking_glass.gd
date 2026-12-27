@@ -182,6 +182,7 @@ func _mount() -> void:
 	room.add_child(_shoulders)
 	_face = ShaderMaterial.new()
 	_face.shader = preload("res://src/rendering/shaders/reflected_face.gdshader")
+	Portrait.bind_skin(_face, Portrait.Cast.YOUTH)
 	_head = _piece(_shoulders, Portrait.make(Shape.SECTIONS.Head, 0), _face, Vector3.ZERO)
 	_head.scale = Vector3(0.905, 0.83, 0.92)
 	_hair()

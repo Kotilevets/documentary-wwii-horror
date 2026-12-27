@@ -3,6 +3,46 @@ extends RefCounted
 ## Local measurements in millimetres. Forward is -Z. The caller retains
 ## the original Head transform, material, animation, and per-role cache.
 
+const ATLAS := preload("res://assets/textures/cast/portraits83.png")
+const RETURN := preload("res://assets/textures/cast/return83.png")
+# All landmarks refer to the unmodified sheet. Midpoint, eye height, half
+# eye span and nostril height, followed by lip seam, chin and mouth width.
+enum Cast { MOTHER, TEACHER, ELDER, GIRL, BOY, YOUTH, FATHER, NEIGHBOUR, SOLDIER,
+	LIZA, ANNA, POLYA, VERA, SASHKA, MITYA, EGOR, SENTRY, MILLER }
+const LANDMARKS := [
+	[216,174,66,261,318,404,53], [629,160,64,256,314,400,51],
+	[1051,170,65,257,310,394,54], [218,575,63,654,712,795,47],
+	[631,561,63,634,695,789,49], [1052,557,64,641,699,789,49],
+	[216,989,68,1072,1136,1232,57], [633,988,66,1070,1129,1222,57],
+	[1051,992,65,1081,1140,1232,50],
+	[221,171,63,258,309,386,47], [633,168,65,256,306,387,53],
+	[1053,167,61,246,297,384,52], [222,586,58,664,709,784,43],
+	[632,569,61,650,704,785,46], [1053,584,57,651,704,786,44],
+	[220,990,66,1080,1140,1222,57], [633,982,63,1068,1124,1216,55],
+	[1057,986,63,1073,1128,1213,56]
+]
+const NEIGHBOURS := {
+	"mother":Cast.MOTHER, "teacher":Cast.TEACHER, "grandma":Cast.ELDER, "girl":Cast.GIRL,
+	"boy":Cast.BOY, "father":Cast.FATHER, "neighbour":Cast.NEIGHBOUR, "guard":Cast.SOLDIER
+}
+const NAMED := {
+	"Лиза":Cast.LIZA, "Митя":Cast.MITYA, "Анна Павловна":Cast.ANNA, "Тётя Поля":Cast.POLYA,
+	"Вера":Cast.VERA, "Сашка":Cast.SASHKA, "Егор":Cast.EGOR, "Мельник":Cast.MILLER,
+	"Сторожиха":Cast.POLYA, "Женщина из шалаша":Cast.ANNA,
+	"Женщина с рынка":Cast.TEACHER, "Женщина с подводы":Cast.LIZA
+}
+
+
+static func identity(role: String, tag: String) -> int:
+	return NAMED.get(tag, NEIGHBOURS.get(role, Cast.NEIGHBOUR))
+
+
+static func bind_skin(material: ShaderMaterial, face: int) -> void:
+	var row: Array = LANDMARKS[face]
+	material.set_shader_parameter(&"cast_atlas", ATLAS if face < 9 else RETURN)
+	material.set_shader_parameter(&"cast_eyes", Vector4(row[0], row[1], row[2], row[3]))
+	material.set_shader_parameter(&"cast_lips", Vector4(row[4], row[5], row[6], face % 9))
+
 
 static func make(profile: Array, variant: int) -> ArrayMesh:
 	return Carving.new().build(profile, clampi(variant, 0, 4))
@@ -329,7 +369,7 @@ class Carving:
 				h += _tired * 1.08 * side + 0.33 * cos(i * 3.62 + side)
 				var y := h + (j - 2) * (0.6 + 1.87 * (1.0 - t) + 0.64 * arch)
 				var taper := smoothstep(0.0, 0.093, t) * (1.0 - smoothstep(0.83, 1.0, t))
-				var z := _depth(x, y) + absf(j - 2) * 1.04 + 0.89 - 2.52 * taper
+				var z := _depth(x, y) + absf(j - 2) * .63 + .58 - 1.01 * taper
 				var tone := -0.96 + 0.26 * (j - 2) * (j - 2) * 0.51 + 0.07 * sin(i * 3.77)
 				_point(Vector3(x, y, z), tone, HAIR)
 		_grid(first, 17, 5)

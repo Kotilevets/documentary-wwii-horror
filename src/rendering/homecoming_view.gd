@@ -7,6 +7,7 @@ const Shelter := preload("res://src/rendering/homecoming_shelter.gd")
 const School := preload("res://src/rendering/homecoming_school.gd")
 const Mark := preload("res://src/rendering/homecoming_mark.gd")
 const Rig := preload("res://src/rendering/garrison_leaf.gd")
+const Motion := preload("res://src/rendering/motion83.gd")
 const ROOM := Vector3(100.,0.,0.)
 const HUT := Vector3(5.,0.,-1.)
 const SKY_CODE := """
@@ -122,22 +123,30 @@ func _waiting(stage: int, t: float) -> void:
 	var nod := (smoothstep(2.29,2.73,t)-smoothstep(2.73,3.37,t)) if walking else 0.
 	var shift := (smoothstep(1.37,3.49,t) if walking else (0. if gate else 1.))*_motion
 	var clock := (t if gate else 1.48+t) if stage<4 else 6.92+t
-	var breath := .005*sin(1.73*clock+.16*sin(2.53*clock))*_motion
-	var weight := Vector3(-.007*shift,.882+breath,.013-.038*shift)
+	var hesitate := (smoothstep(.72,1.22,t)-smoothstep(1.41,2.1,t))*_motion if walking else .0
+	var release := (smoothstep(3.47,3.98,t)-smoothstep(4.14,5.25,t))*_motion if walking else .0
+	var breath := .005*Motion.breath(clock,1.73)*(1.-.86*hesitate)*_motion
+	var weight := Vector3(-.007*shift,.876+breath-.009*release,.013-.038*shift+.019*hesitate)
 	var turn := 1.55+.78*listen-.32*approach-.39*attend
 	var eyes := (smoothstep(.53,.69,t)-listen) if gate else 0.
 	var watch := (smoothstep(3.92,4.08,t)-attend) if walking else 0.
-	var chin := -.22+.178*listen-.151*nod-.203*attend
-	neighbor.stand(weight,-.084+.034*listen-.046*attend,1.58+.18*listen-.156*attend,chin,turn)
+	var chin := -.22+.178*listen-.151*nod-.203*attend+.044*hesitate-.039*release
+	neighbor.stand(weight,-.084+.034*listen-.046*attend-.02*release,1.58+.18*listen-.156*attend,chin,turn)
 	neighbor.expression(clock,0.,Vector2(-1.24*eyes+1.1*watch,-1.6*watch-.48*attend))
-	for i in 2:
-		var target := Vector3(.059*(2.*i-1.),.24+breath,-.201)
-		var reach := 0.
-		if i==1:
-			reach = touch
-			target = target.lerp(Vector3(.086,.511,-.156),touch)
-			target += Vector3(.047,.011,-.117)*sin(PI*touch)
-		neighbor.hold(i,neighbor.hips+neighbor.spine*target,.26+.28*reach)
+	# Rather than reaching for a fixed point on the chest, follow the
+	# kerchief knot under her chin throughout the nod. The finger pad is
+	# measured in the palm mesh's local coordinates.
+	var chest := Transform3D(neighbor.spine,neighbor.hips)
+	var head := neighbor.get_bone_pose(1)
+	var reach := head.basis*Basis(Vector3.RIGHT,.29)
+	var grip := reach*Basis(Vector3.FORWARD,-.25)
+	var tip := head*Vector3(.013-.012*nod,-.128,-.134)
+	var rest := chest*Vector3(.059+.028*hesitate,.196+breath+.024*hesitate,-.201-.023*hesitate)
+	var palm := rest.lerp(tip-grip*Vector3(-.00976,.094,-.013),touch)
+	palm += neighbor.spine*Vector3(.076,.023,-.113)*sin(PI*touch)
+	neighbor.hold(1,palm,.26+.74*touch,neighbor.spine.slerp(reach,touch))
+	var other := chest*Vector3(-.059+.033*touch,.24+breath-.023*release,-.213)
+	neighbor.hold(0,other,.26+.21*touch,neighbor.spine)
 
 
 func pose(stage: int, t: float, pan: Vector2) -> void:

@@ -14,13 +14,14 @@ const FRINGE := Color(.57,.463,.329,.29)
 const WEAVE := """
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://src/rendering/shaders/costume83.gdshaderinc"
 varying vec3 p;
 void vertex(){ p = VERTEX*1000.; }
 void fragment(){
 	float seed=fract(52.982*fract(dot(floor(p),vec3(.06711,.00583,.12615))))-.5;
 	float thread=sin(p.x*2.01+p.z*.55+.62*cos(p.y*1.64))*sin(p.y*1.32);
 	float rim=pow(1.-max(0.,dot(VIEW,NORMAL)),2.);
-	vec3 c=COLOR.rgb*(1.+seed*.19+thread*.084);
+	vec3 c=COLOR.rgb*(1.+(seed*.19+thread*.084)*thread_visibility(p));
 	ROUGHNESS=.88;
 	if(COLOR.a>.94){
 		float knot=p.z+sin(p.x*.022)*2.+sin(p.y*.07)*3.;
@@ -41,7 +42,7 @@ void fragment(){
 		float petals=cos(5.*atan(v.y,v.x));
 		c*=1.-.36*(1.-smoothstep(.1,.15,length(v)+.043*petals));
 	}else{ c*=1.+.29*rim; }
-	ALBEDO=c;
+	ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
 }"""
 const FACE_ADULT := """
 shader_type spatial;
@@ -99,7 +100,7 @@ void fragment(){
 	}else if(COLOR.b>.39){
 		c=vec3(.064,.037,.024)*(.47+grain);
 	}
-	c=portrait_tone(c,q,UV*1000.,COLOR.b,seam,speech,blink,EMISSION);
+	c=portrait_tone(c,q,UV*1000.,COLOR.b,seam,speech,blink,look,EMISSION);
 	ALBEDO=max(vec3(.005),c);
 }"""
 const BOWL := Vector3(.035,.726,.505)
@@ -149,6 +150,7 @@ func build(quality: int) -> void:
 func _face_mesh(parent: Node3D, mat: ShaderMaterial, code: String, variant: int) -> void:
 	mat.shader = Shader.new()
 	mat.shader.code = code
+	Portrait.bind_skin(mat, Portrait.Cast.MOTHER if variant == 0 else Portrait.Cast.GIRL)
 	var head := MeshInstance3D.new()
 	head.mesh = Portrait.make(Shape.SECTIONS.Head,variant)
 	head.material_override = mat
@@ -159,11 +161,11 @@ func _kerchief() -> void:
 	_begin()
 	# Two waves of hair escaping a tied, patterned square of cotton.
 	for side: float in [-1.,1.]:
-		_oval(Vector3(.063*side,.051,-.059),Vector3(.027,.041,.055),HAIR,Vector3(.17,0,.42*side))
+		_oval(Vector3(.068*side,.059,-.048),Vector3(.021,.034,.047),HAIR,Vector3(.17,0,.29*side))
 		for j in 13:
 			var start := Vector3(-.007*side,.063+.00195*j,-.097+.0014*j)
 			var tip := Vector3((.081+j*.001)*side,.016+.003*j,-.057)
-			_curved(start,tip,Vector3(.014*side,.019,-.026),.009,HAIR.lightened(.009*(j%3)),.004)
+			_curved(start,tip,Vector3(.013*side,.014,-.023),.0051,HAIR.lightened(.009*(j%3)),.0016)
 		_curved(Vector3(.073*side,.043,-.059),Vector3(.083*side,-.061,-.051),
 				Vector3(.017*side,-.008,-.027),.011,HAIR,.001)
 	# Concentric hoops start at the frame of the face and close at the nape.
@@ -306,8 +308,9 @@ func _sleeve(a: Vector3, b: Vector3, cuff: bool) -> void:
 			[d*.61,.067,.069,0],[d-.057,.063,.064,0],[d-.046,.07,.067,0],
 			[d-.014,.063,.058,0],[d,.061,.057,0],[d,.012,.012,0]],JACKET,1.19,31,a,axes)
 	if cuff:
-		_form([[d-.052,.069,.067,0],[d-.007,.065,.061,0],[d,.056,.053,0]],
-				SEAM,.64,29,a,axes)
+		_form([[d-.057,.067,.067,0],[d-.052,.077,.075,0],[d-.039,.076,.074,0],
+				[d-.008,.072,.069,0],[d,.068,.064,0],[d+.003,.055,.053,0]],
+				SEAM,.42,36,a,axes)
 
 
 func _winter_coat() -> void:
@@ -481,7 +484,7 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	var reply := voice if mother_talking else 0.
 	# Each movement has its own lead and release. Syllables open the jaw
 	# but never drive the whole head up and down.
-	var breath := sin(t*1.83+.27*sin(t*.69))
+	var breath := Motion.breath(t,1.83,.43)
 	var toward_boy := smoothstep(.14,.46,phase)-smoothstep(.68,.98,phase) if line==2 else 0.
 	var eyes_to_boy := smoothstep(.055,.142,phase)-smoothstep(.59,.82,phase) if line==2 else 0.
 	var show_spoon := smoothstep(.26,.47,phase)-smoothstep(.81,.98,phase) if line==5 else 0.
@@ -490,15 +493,18 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	var fear := smoothstep(.08,.49,phase)-smoothstep(.76,.98,phase) if line==3 else 0.
 	var watch := (.135-.135*cos(t*.74))*(1.-maxf(toward_boy,show_spoon)) if not still else 0.
 	watch += show_spoon
-	_body.position = Vector3(.002*sin(t*1.63)-.012*toward_boy,.004*breath-.006*nod,.008*show_spoon)
+	var recoil := smoothstep(.08,.27,phase)-smoothstep(.31,.67,phase) if line==3 else .0
+	_body.position = Vector3(.002*sin(t*1.63)-.012*toward_boy,.004*breath-.006*nod+.012*recoil,
+			.008*show_spoon-.018*recoil)
 	_support(t,1. if holding else 0.)
 	_head.position = Vector3(-.056,1.172+.001*breath,.013)
 	_head.rotation = Vector3(-.067-.228*watch-.091*nod-.069*fear,.01+watch*.403+PI-.403*toward_boy,-.069+.022*breath+.077*toward_boy)
 	_skin.set_shader_parameter("blink",_blink(t+1.04,4.1))
 	_skin.set_shader_parameter("speech",reply)
 	_skin.set_shader_parameter("smile",.312+.17*watch+.11*toward_boy-.284*fear)
-	_skin.set_shader_parameter("look",Vector2(.12-1.17*watch-.85*look_spoon+1.97*eyes_to_boy,.57-1.2*watch-1.18*look_spoon-.92*fear))
-	var child_breath := sin(t*2.74+.23)
+	var focus := Vector2(.12-1.17*watch-.85*look_spoon+1.97*eyes_to_boy,.57-1.2*watch-1.18*look_spoon-.92*fear)
+	_skin.set_shader_parameter("look",focus+Motion.fixation(t,.51)*.65)
+	var child_breath := Motion.breath(t,2.74,.23)
 	var seek := smoothstep(.34,.62,phase)-smoothstep(.83,1.,phase) if line in [2,5] else 0.
 	_little.position = Vector3(.185-.008*seek,1.042+.003*child_breath,.254+.006*seek)
 	_little.basis = Basis(Vector3.UP,-.135-.26*watch-.235*seek)*Basis(Vector3.RIGHT,-.073+.251*watch-.103*toward_boy)
@@ -588,7 +594,7 @@ func _step_foot(i: int, stride: float, still: bool) -> void:
 	var landing := start+1.
 	var phase := smoothstep(maxf(0.,start),minf(STEPS,landing),stride) if landing>0. else 1.
 	var ankle := _contact(i,start-.5).lerp(_contact(i,landing+.5),phase)
-	var lift := sin(PI*phase)
+	var lift := sin(PI*phase)*(1.+.23*cos(PI*phase))
 	var tip := .18*lift*cos(PI*phase)
 	if not still:
 		ankle.y += .093*lift
@@ -647,7 +653,7 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	var step_height := (.013+.016*cos(TAU*u))*moving
 	var rise := smoothstep(.33,1.79,depart)
 	var pitch := smoothstep(.0,.63,depart)*(1.-smoothstep(.77,1.79,depart))
-	var breath := .004*sin(t*1.83+.27*sin(t*.69))
+	var breath := .004*Motion.breath(t,1.83,.43)
 	var offset := feet-FACES
 	for i in 2:
 		_step_foot(i,u,still)
@@ -660,8 +666,10 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	# Lean from the pelvis before pushing up. All limbs and both heads
 	# share this rotation, so the girl's weight stays on the forearms.
 	var pivot := Vector3(-.061,.554,-.019)
-	var tilt := .232*pitch+.04*moving
-	var turn := .049*sin(PI*u)*moving
+	# Counterbalance the child at the hip. The upper body follows each
+	# transfer of weight with a shorter, delayed counter-rotation.
+	var tilt := .232*pitch+.04*moving+.013*sin(TAU*u-.51)*moving
+	var turn := .049*sin(PI*u-.22)*moving
 	_body.rotation = Vector3(tilt,turn,-.59*sway)
 	_body.position = offset+Vector3(sway,.426*rise+step_height+breath,.28*rise+.068*pitch)
 	_body.position += pivot-_body.basis*pivot
@@ -677,7 +685,8 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	_skin.set_shader_parameter("speech",line_m)
 	_skin.set_shader_parameter("smile",.14+.145*smile)
 	_skin.set_shader_parameter("look",Vector2(.12-2.3*glance,.37-2.8*glance))
-	_little.basis = Basis(Vector3.UP,-.14+.085*smile+.52*steady)*Basis(Vector3.RIGHT,-.074+.15*rise-.10*pitch)
+	var trailing := sin(PI*u-.79)*moving
+	_little.basis = Basis(Vector3.UP,-.14+.085*smile+.037*trailing)*Basis(Vector3.RIGHT,-.074+.15*rise-.10*pitch-.021*trailing)
 	_little.basis *= Basis(Vector3.BACK,.099+.031*sin(2.28*t))*Basis(Vector3.UP,PI)
 	_little.scale = Vector3(.79,.785,.783)
 	_eyes.set_shader_parameter("speech",line_g)

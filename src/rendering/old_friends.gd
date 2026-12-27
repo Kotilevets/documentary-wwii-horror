@@ -197,6 +197,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		# Broader jaw and lower contours on this portrait. Let the cheeks
 		# and lip corners rise above the moustache when he recognises them.
 		_face.shader.code = FACE.replace("2.694*u*u","3.167*u*u").replace(".0087+",".0124+")
+		Portrait.bind_skin(_face, Portrait.Cast.MILLER)
 		_start()
 		var n := 176 if _detail else 90
 		for j in 17:
@@ -394,7 +395,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		var warmth := .46+.19*reading+.52*hug
 		gaze = reading
 		sample(t,voice,warmth,Vector3(.27,.861,.144),still)
-		var breath := sin(t*1.77)
+		var breath := Motion.breath(t,1.77,.53+side*1.26)
 		var settle := sin(sit*PI)
 		var waist := Vector3.ZERO
 		waist.y = 1.019-.366*pow(sit,1.36)
@@ -420,7 +421,8 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		var head_turn := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,tilt)
 		_head.basis = head_turn*Basis(Vector3.UP,PI)*Basis.from_scale(shape)
 		var look := (smoothstep(.0,.1,hug)-smoothstep(.33,.55,hug)) if not still else 0.
-		_face.set_shader_parameter(&"glance",Vector2(side*(reading*1.19+1.61*look)+.19*sin(1.4*t),-2.53*read+.18*look))
+		var glance := Vector2(side*(reading*1.19+1.61*look),-2.53*read+.18*look)
+		_face.set_shader_parameter(&"glance",glance+Motion.fixation(t,side*1.1)*.63)
 		_hold_apple(waist,sit,hug,reading)
 		var rest := Vector3(-.263*side,.834,.541)
 		var knee_rest := Vector3(-.169*side,.669,.257)

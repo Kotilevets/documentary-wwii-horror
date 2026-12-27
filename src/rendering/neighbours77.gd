@@ -2,12 +2,14 @@ extends Node3D
 ## Single-surface close-up figures. Clothes, boots and eyes use the village
 ## rig. The caller owns world motion and the timebase (including pause).
 const People := preload("res://src/rendering/village_people.gd")
+const Motion := preload("res://src/rendering/motion83.gd")
 const Portrait := preload("res://src/rendering/street_portrait.gd")
 const STATURE := {
 	"grandma":.947, "mother":.987, "teacher":1.056, "girl":.763,
 	"boy":.817, "neighbour":1.022, "guard":1.084, "father":1.067
 }
 const Tailor := preload("res://src/rendering/wardrobe82.gd")
+const Loom := preload("res://src/rendering/cloth83.gd")
 const FABRIC := """
 shader_type spatial;
 render_mode cull_disabled;
@@ -18,7 +20,7 @@ uniform vec3 iris=vec3(.69,.66,.57);
 uniform float freckle=0.;
 uniform float wear=0.;
 uniform vec2 stain=vec2(0.);
-""" + Portrait.MOTION + """
+""" + Portrait.MOTION + Loom.SHADER + """
 float grain(vec2 xy){
 	return fract(52.982*fract(dot(floor(xy),vec2(.06711,.00583))));
 }
@@ -39,11 +41,13 @@ void fragment() {
 			float r=length(UV-gaze.xy);
 			vec3 tint=mix(iris,vec3(.96,.887,.835),smoothstep(5.,7.,r));
 			base=l*mix(tint,vec3(1.),smoothstep(.3,.59,l));
+			base=living_eye(base,UV,gaze.xy,gaze.z);
 			gloss=.34;
-			shine=.33;
+			shine=.145;
 		}else if(COLOR.g>.39){
 			float brush=.88+.16*sin(.54*UV.x+.22*y+sin(y*.42));
 			base=l*vec3(.892,.657,.49)*(brush+(.11*fleck-.06)*detail);
+			base=portrait_skin(base,COLOR,UV);
 		}else{
 			float front=1.-smoothstep(.23,.59,COLOR.a);
 			float lip=strip(y+42.+.035*UV.x+.0025*x*x,5.4)*(1.-smoothstep(12.,32.,x));
@@ -63,44 +67,20 @@ void fragment() {
 			skin*=1.-front*(maturity*.295*wrinkles+.34*dots);
 			float soot=strip(UV.x-stain.x+.31*(y-stain.y),10.)*strip(y-stain.y,17.);
 			float grime=soot*wear*front*(.15+.18*grain(UV*.22)+.081*fleck);
-			base=skin*l*(1.+detail*.105*(fleck-.5))*(1.-grime);
+			base=portrait_skin(skin*l*(1.+detail*.105*(fleck-.5)),COLOR,UV)*(1.-grime);
 			gloss=.67-.15*nose;
 			shine=.145;
 		}
 	}else{
-		vec2 rest=UV*1000.;
-		float detail=1.-smoothstep(.66,3.71,length(fwidth(rest)));
-		float weave=sin(2.6*rest.x)*cos(2.7*rest.y);
-		float nap=grain(rest*1.42)-.5;
-		base*=.984+detail*(.051*weave+.17*nap);
-		float scuff=smoothstep(.72,1.8,sin(.074*rest.x)+.26*sin(.88*rest.x)+sin(.123*rest.y+.9*sin(.21*rest.x)));
-		base=mix(base,vec3(.11,.076,.049),wear*.213*scuff);
-		if(COLOR.a<.745){
-			// Printed kerchief. Stagger block repeats, lifting the print
-			// together with the folds instead of sliding it in world space.
-			vec2 repeat=rest/34.;
-			repeat.x+=.5*mod(floor(repeat.y),2.);
-			vec2 p=fract(repeat)-.5;
-			float radius=length(p);
-			float theta=atan(p.y,p.x+.00001);
-			float bud=strip(radius-.086-.032*cos(theta*5.),.036);
-			float leaf=strip(radius-.232,.047)*smoothstep(.5,.91,sin(3.*theta+1.));
-			float fade=1.-smoothstep(3.,10.,length(fwidth(rest)));
-			base=mix(base,vec3(.68,.492,.276),bud*fade*.59);
-			base*=1.-.432*leaf*fade;
-		}else if(COLOR.a<.819){
-			vec2 check=abs(fract(rest/39.)-.5);
-			base*=1.-.152*(strip(check.x,.089)+strip(check.y,.089));
-			base+=.047*vec3(1.,.839,.671)*(strip(check.x-.17,.026)+strip(check.y-.17,.026));
-		}else if(COLOR.a<.879){
-			float rib=sin(.177*rest.x+.072*sin(.244*rest.y));
-			base*=.979+.048*rib+.034*sin(.124*rest.y+.63*dot(rest,vec2(.042,.07)));
-			base*=1.-.225*strip(1.-rib,.051);
-		}else if(COLOR.a<.936){
-			base*=.945+.076*sin(.845*rest.x+.83*sin(.086*rest.y));
-			gloss=.673;
-		}else if(COLOR.a<.984){
-			gloss=.497;
+		base=threads(base,UV,COLOR.a,wear,length(fwidth(UV*1000.)));
+		if(COLOR.a<.681){
+			gloss=.73;
+			shine=.14;
+		}else if(COLOR.a>.881 && COLOR.a<.932){
+			gloss=.62;
+			shine=.23;
+		}else if(COLOR.a>=.932 && COLOR.a<.98){
+			gloss=.49;
 			shine=.29;
 		}
 	}
@@ -120,7 +100,7 @@ static var _weave: Shader
 var _actor: People.Walker
 var _role := ""
 var _has_book := false
-var _phase := .0
+var _balance := Motion.Balance.new()
 var _stride := .0
 var _shift := .0
 var _previous := Vector3.ZERO
@@ -128,6 +108,24 @@ var _last_time := -1.
 var _voice := .0
 var _gesture := .0
 var _gaze := Vector2.ZERO
+var _emphasis := .0
+var _last_accent := -2.
+var _ease := 1.
+
+
+static func lip_cue(blocks: String, sample: float) -> Vector2:
+	if sample<0. or sample>=blocks.length():
+		return Vector2.ZERO
+	var i := int(sample)
+	var a := blocks.unicode_at(i)-65
+	var b := blocks.unicode_at(i+1)-65 if i+1<blocks.length() else 2
+	var from := Vector2((a%5-2)*.5,floori(a*.2)*.25)
+	var to := Vector2((b%5-2)*.5,floori(b*.2)*.25)
+	return from.lerp(to,smoothstep(0.,1.,sample-i))
+
+
+func articulate(cue: Vector2) -> void:
+	_actor.fabric.set_shader_parameter("articulation",cue)
 
 
 func build(role: String, variant: int) -> void:
@@ -152,6 +150,7 @@ func build(role: String, variant: int) -> void:
 	add_child(_actor)
 	var fit := People.Role.ESCORT if _role=="guard" else People.Role.KERCHIEF
 	_actor.fit(fit,_weave,quality,_models[key])
+	Portrait.Portrait.bind_skin(_actor.fabric, Portrait.Portrait.identity(_role, tag))
 	_actor.height = float(STATURE[_role])*(.989+.011*cut)
 	_actor.scale = Vector3.ONE*_actor.height
 	if _role in ["boy","girl","teacher"]:
@@ -168,45 +167,59 @@ func build(role: String, variant: int) -> void:
 	var iris := Vector3(.428,.658,.71) if _role in ["teacher","boy","grandma","father"] else Vector3(.967,.625,.377)
 	_actor.fabric.set_shader_parameter("iris",iris)
 	_shift = 1.917*STATURE.keys().find(_role)+variant*2.347
-	_stride = (1.092 if _role=="grandma" else 1.297+.059*sin(_shift))*_actor.height
+	_stride = 1.092 if _role=="grandma" else 1.297+.059*sin(_shift)
 	_last_time = -1.
 	pose(.0,.0,.0,.0,global_position+Vector3.UP*1.37-global_basis.z*9.)
 
 
 func pose(clock: float, walking: float, talking: float, alarm: float, target: Vector3) -> void:
-	var pace := clampf(walking,.0,1.)
+	var moving := clampf(walking,.0,1.)
 	var tense := clampf(alarm,.0,1.)
 	var dt := clock-_last_time
 	var delta := global_position-_previous
 	delta.y = .0
 	var reset := _last_time<.0 or dt<.0 or dt>.46 or delta.length_squared()>.95
+	var facing := global_rotation.y
 	if reset:
-		_phase = fposmod(_shift,1.)
+		_balance.reset(_shift,moving,_stride,facing)
 		_voice = .0
 		_gesture = .0
 		_gaze = Vector2.ZERO
-	elif pace>.001:
-		# Drive stance length by actual displacement even on slow turns.
-		_phase = fposmod(_phase+delta.length()/_stride,1.)
+		_emphasis = .0
+		_last_accent = clock-2.
+	else:
+		_balance.advance(dt,delta.length()/_actor.height,moving,_stride,facing)
+	var pace := _balance.pace
+	var rush := _balance.run*pace
+	_ease = .26 if GameState.flag("reduce_motion") else 1.
 	_previous = global_position
 	_last_time = clock
-	var step := clampf(dt,.0,.18)
+	var step := .0 if reset else clampf(dt,.0,.18)
 	var level := clampf(talking,.0,1.)
+	# Phrase onset, not each syllable, leads a head dip. It settles before
+	# the hand returns, even if a sentence ends in silence.
+	if level>.24 and _voice<.21 and clock-_last_accent>1.17:
+		_last_accent = clock
+		_emphasis = .68+.32*level
+	var age := clock-_last_accent
+	var emphasis := _emphasis*(smoothstep(.028,.188,age)-smoothstep(.218,.51,age))*_ease
 	_voice = level if reset else lerpf(_voice,level,1.-exp(-35.*step))
-	_gesture = move_toward(_gesture,clampf(level*4.,.0,1.),step*(3.43 if level>.08 else .93))
+	_gesture = move_toward(_gesture,clampf(level*5.,.0,1.),step*(2.81 if level>.08 else .89))
 	var t := clock+_shift
-	var breath := sin(t*2.13)+.18*sin(4.26*t+.52)
-	var weight := -sin(TAU*(_phase-.022))*pace
-	var dip := cos(2.*TAU*(_phase-.037))*pace
-	var forward := cos(TAU*_phase)*pace
-	var idle := sin(t*.888)*(1.-pace)
+	var breath := Motion.breath(t,1.98+.14*sin(_shift))*_ease
+	var phase := _balance.phase
+	var weight := -sin(TAU*(phase-.022+.112*rush))*pace
+	var dip := cos(2.*TAU*(phase-.037))*pace
+	var forward := cos(TAU*phase)*pace
+	var idle := (smoothstep(-.83,.91,sin(t*.782+.31*sin(.47*t)))*2.-1.)*(1.-pace)*_ease
+	var offer := smoothstep(.0,1.,_gesture)*_ease
 	var waiting := sin(t*.474)*.61+.28*sin(.747*t)
 	var old := _role=="grandma"
 	var guard := _role=="guard"
-	var lean := (-.137 if old else -.029)-.061*pace-.091*tense-.024*_gesture
-	var roll := -.038*weight+.015*idle
-	var sway := .032*weight+.024*idle
-	var root := Vector3(sway,.814-.018*dip-.026*tense-.009*absf(idle),.0)
+	var lean := (-.137 if old else -.029)-.061*pace-.091*tense-.024*offer-.159*rush
+	var roll := -.038*weight*_ease+.019*idle+.016*offer
+	var sway := (.032-.014*rush)*weight*_ease+.035*idle+.44*_balance.weight()*_ease
+	var root := Vector3(sway,.819-(.018+.018*rush)*dip*_ease-.026*tense-.009*absf(idle)-.027*rush,.0)
 	var toward := to_local(target)-Vector3(.0,1.51,-.059)*_actor.height
 	var yaw := atan2(-toward.x,-toward.z)
 	var focus := (1.-smoothstep(2.55,5.9,toward.length()))*(1.-smoothstep(1.25,2.24,absf(yaw)))
@@ -217,14 +230,18 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 	var glance := Vector2((.73 if guard else .24)*waiting,-.021+.042*idle)
 	var wanted := glance.lerp(aim,focus)
 	_gaze = wanted if reset else _gaze.lerp(wanted,1.-exp(-7.3*step))
-	var back := Basis.from_euler(Vector3(lean+.008*breath,.078*forward+.19*_gaze.x,roll))
+	var back := Basis.from_euler(Vector3(lean+.008*breath-.013*emphasis,
+				(.078+.043*rush)*forward+.19*_gaze.x-.061*offer,roll))
 	var hips := Basis.from_euler(Vector3(0.,-.092*forward,.036*weight))
 	var neck := root+back*Vector3(0.,.674+.003*breath,-.036)
-	var chin := _gaze.y-.034*_gesture*sin(t*8.6)-.041*tense-.012*dip
-	var head := Basis.from_euler(Vector3(chin,_gaze.x*.92,.038*idle+.017*weight))
+	var chin := _gaze.y-.071*emphasis-.033*tense+.013*dip*_ease
+	var head := Basis.from_euler(Vector3(chin,_gaze.x*.92,.038*idle+.013*weight*_ease-.019*offer))
 	_actor._joint(0,root,back)
 	_actor._joint(1,neck,head)
-	_actor.expression(t,tense,(_gaze*.65+(wanted-_gaze)*2.).clamp(Vector2(-2,-2),Vector2(2,2)))
+	# Positive yaw faces -X. The irises move in head-space millimetres,
+	# correcting the residual angle before the slower neck catches up.
+	var residual := wanted-Vector2(.92*_gaze.x,chin)
+	_actor.expression(t,tense,(residual*Vector2(-9.2,9.2)).limit_length(2.94))
 	_actor.fabric.set_shader_parameter("speech",_voice)
 	var load_at := Vector3(.0,.288+.006*breath+.047*tense,-.272)
 	if guard:
@@ -232,14 +249,30 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 	var hem := .0
 	for j in 2:
 		var s := j*2.-1.
-		var cycle := fposmod(_phase+.5*j,1.)
+		var cycle := fposmod(phase+.5*j,1.)
 		var knee := _foot(j,s,cycle,pace,root+hips*Vector3(.098*s,.0,.0))
 		hem = maxf(hem,-(back.transposed()*(knee-root)).z)
-		var shoulder := root+back*Vector3(.19*s,.461+.004*breath+.012*tense,.0)
+		var shrug := (.019*offer+.009*emphasis) if j==0 and not guard else .0
+		var shoulder := root+back*Vector3(.19*s,.461+.004*breath+.012*tense+shrug,-.92*shrug)
 		var hand := _hand(t,j,s,cycle,pace,tense,load_at)
 		var fold := smoothstep(-.068,.15,hand.y)
 		var pole := Vector3(.32*s,-.87*fold,1.-.63*fold)
-		_actor._bend(3+2*j,shoulder,root+back*hand,pole,.31)
+		var book := _role=="teacher" and j==1 and _has_book
+		if book:
+			# Bring the sleeve around the outside edge of the volume.
+			pole = Vector3(1.04,-.88,-1.16)
+		_actor._bend(3+2*j,shoulder,root+back*hand,back*pole,.31)
+		# Pronation is around the elbow-to-palm line so the grip stays put.
+		if not guard and j==0:
+			var twist := -.066*forward+(.55+.16*sin(2.14*t))*offer
+			_actor.set_bone_pose_rotation(4,_actor.get_bone_pose_rotation(4)*Quaternion(Vector3.DOWN,twist))
+		elif book:
+			# Correct for the chest turn. The fingers curl towards the
+			# cover in chest space, even as the arm swings with the body.
+			var elbow := _actor.get_bone_pose_position(6)
+			var axis := (back.transposed()*(elbow-root)).direction_to(hand)
+			var wrist := back*Basis(Quaternion(Vector3.DOWN,axis))*Basis(Vector3.DOWN,-1.64)
+			_actor.set_bone_pose_rotation(6,wrist.get_rotation_quaternion())
 	if not guard:
 		# The skirts share the same rig as the coat. Guide the front of
 		# the hem past the nearest knee while leaving the waistband still.
@@ -247,15 +280,17 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 
 
 func _hand(t: float, j: int, s: float, cycle: float, pace: float, alarm: float, load_at: Vector3) -> Vector3:
-	var swing := cos(TAU*(cycle-.042))*pace
+	var rush := _balance.run*pace
+	var swing := cos(TAU*(cycle-.042-.017*rush))*pace
 	var hand := Vector3(s*(.261+.017*alarm),-.074+.057*swing*swing,-.056+.211*swing)
 	if _role=="guard":
 		return load_at+Vector3(.202*s,.022+.079*s,-.028)
 	if _role=="teacher" and j==1 and _has_book:
-		return Vector3(.133,.194,-.249)
+		return Vector3(.143,.217,-.2585)
 	if _role=="grandma" and j==1:
 		return Vector3(-.011,.172+.009*sin(t*2.),-.235)
-	var talk := _gesture*(1.-pace*.72)*(1.-alarm*.6)
+	hand += Vector3(.009*s,.185-.12*swing,-.04+.103*swing)*rush
+	var talk := smoothstep(.0,1.,_gesture)*(1.-pace*.72)*(1.-alarm*.6)*_ease
 	if j==0:
 		# Open hand toward the listener. The elbow folds before the palm lifts.
 		var offer := Vector3(-.178-.044*cos(t*2.3),.238+.051*sin(t*3.1),-.348-.019*cos(t*4.9))
@@ -263,7 +298,7 @@ func _hand(t: float, j: int, s: float, cycle: float, pace: float, alarm: float, 
 			offer = Vector3(-.039,.591+.006*sin(t*5.),-.202)
 		elif _role=="girl" or _role=="boy":
 			offer = Vector3(-.093,.361+.032*sin(t*3.1),-.238)
-		hand = hand.lerp(offer,talk)
+		hand = hand.lerp(offer,talk)+Vector3(-.052,.012,-.083)*sin(PI*talk)
 	else:
 		hand.x += .048*talk
 	hand = hand.lerp(Vector3(.073*s,.224+.072*s,-.224),alarm*(1.-.74*pace))
@@ -271,25 +306,14 @@ func _hand(t: float, j: int, s: float, cycle: float, pace: float, alarm: float, 
 
 
 func _foot(j: int, s: float, cycle: float, pace: float, hip: Vector3) -> Vector3:
-	var support := .544
-	var swing := clampf((cycle-support)/(1.-support),.0,1.)
-	var lift := sin(PI*swing)*pace
-	var stride := _stride/_actor.height
-	var z := stride*(cycle-.5*support-smoothstep(.0,1.,swing))*pace
-	var roll := .17*(1.-smoothstep(.0,.11,cycle))-.35*smoothstep(support-.137,support,cycle)
-	var heel := .058 if roll>0. else -.171
-	if swing>0.:
-		var tilt := smoothstep(.19,.86,swing)
-		roll = lerpf(-.35,.17,tilt)
-		heel = lerpf(-.171,.058,tilt)
-	var pivot := Vector3(.0,-.079,heel)
-	var foot := Basis(Vector3.RIGHT,roll*pace)
-	var ankle := Vector3(s*(.112+.018*lift),.079+lift*.099,z+.029*s*(1.-pace))
-	ankle += pivot-foot*pivot
+	var support := lerpf(.544,.346,_balance.run)
+	var step := Motion.shoe(s,cycle,_balance.stride,support,pace,_balance.run,.112,.094,.029,.74+.26*_ease)
+	var foot := _balance.plant(j,step,_ease)
+	var ankle := foot.origin
 	var axis := hip.direction_to(ankle)
 	var fold := sqrt(maxf(.0012,.373*.373-.25*hip.distance_squared_to(ankle)))
 	var knee := .5*(hip+ankle)+Vector3(.056*s,.0,-1.).slide(axis).normalized()*fold
 	_actor._segment(7+j*3,hip,knee,.412)
 	_actor._segment(8+j*3,knee,ankle,.412)
-	_actor._joint(9+j*3,ankle,Basis(Vector3.UP,-.094*s)*foot)
+	_actor._joint(9+j*3,ankle,foot.basis)
 	return knee

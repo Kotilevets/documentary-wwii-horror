@@ -4,17 +4,18 @@ extends Node3D
 ## here are fictional. No actor is an Enemy, an obstacle or a target.
 const Studies := preload("res://src/rendering/study_props.gd")
 const Head := preload("res://src/rendering/street_portrait.gd")
+const Locomotion := preload("res://src/rendering/motion83.gd")
+const Weave := preload("res://src/rendering/cloth83.gd")
 const Cloth := """
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 uniform float edge = 1.;
-""" + Head.MOTION + """
+""" + Head.MOTION + Weave.SHADER + """
 void fragment() {
 	// Dissolve only at the two distant edges of the street, behind cover.
 	if(edge < 1. && fract(52.982 * fract(dot(floor(FRAGCOORD.xy),vec2(.06711,.00583)))) > edge) discard;
-	float weave = sin(1383.*UV.x)*cos(1435.*UV.y);
-	float nap = fract(52.982 * fract(dot(floor(UV*1860.),vec2(.06711,.00583))))-.5;
-	float tint = COLOR.a < .65 ? portrait(COLOR,UV) : COLOR.r*(.97+.026*weave+.145*nap);
+	float pixels = length(fwidth(UV*1000.));
+	float tint = COLOR.a < .65 ? silver_portrait(COLOR,UV) : threads(COLOR.rgb,UV,COLOR.a,.24,pixels).r;
 	float grazing = 1.-abs(dot(NORMAL,VIEW));
 	ALBEDO = vec3(tint);
 	EMISSION = vec3(tint*(.031+.15*grazing*grazing*grazing));
@@ -204,6 +205,8 @@ class Walker extends Skeleton3D:
 		parcel = role == Role.BUNDLE or role == Role.FLEEING
 		height = HEIGHT[role]
 		fabric.shader = cloth
+		var cast := [8,1,0,3,7,2,6,0,5,1]
+		Head.Portrait.bind_skin(fabric, cast[role])
 		var binds := Skin.new()
 		for bone in BONE_NAMES:
 			var id := add_bone(bone)
@@ -239,16 +242,19 @@ class Walker extends Skeleton3D:
 	func expression(time: float, alarm := 0., focus := Vector2.ZERO) -> void:
 		var phase := role*.731 + get_index()*.407
 		var period := 3.37 + .61*sin(phase)
-		var t := fposmod(time+phase,period)
+		var t := fposmod(time+phase+.197*sin(.841*time+phase)+.083*sin(time*1.35),period)
 		var blink := smoothstep(.0,.055,t)*(1.-smoothstep(.082,.195,t))
 		var turn := smoothstep(.38,.466,t)*(1.-smoothstep(1.04,1.132,t))
-		var look := focus + Vector2(1.26*turn*sin(phase+1.),.47*turn-.68*alarm)
-		look += Vector2(.24*sin(time*1.13+phase),.16*sin(time*.73-phase))
+		var free := 1.-smoothstep(.46,2.1,focus.length())
+		var look := focus + Vector2(1.04*turn*sin(phase+1.)*free,.37*turn*free-.57*alarm)
+		look += Locomotion.fixation(time,phase)*(.31+.69*free)
+		look = look.limit_length(3.43)
 		fabric.set_shader_parameter("gaze",Vector4(look.x,look.y,blink,alarm))
 
 	func _joint(id: int,at: Vector3,axes: Basis) -> void:
 		if id==1:
 			fabric.set_shader_parameter("head_up",axes.y)
+			fabric.set_shader_parameter("head_right",axes.x)
 		set_bone_pose_position(id,at)
 		set_bone_pose_rotation(id,axes.get_rotation_quaternion())
 
@@ -278,6 +284,7 @@ class Walker extends Skeleton3D:
 		var weight := -sin(TAU*(phase+.25-.5*support))*drive
 		var dip := cos(2.*TAU*(phase-.037))*drive
 		var swing := cos(TAU*phase)
+		var breath := Locomotion.breath(distance,1.16+.14*sin(role*1.7),role*1.85)*drive
 		var root := Vector3(weight*(.017 if running else .036),
 				(.778 if running else .817)-(.046 if running else .018)*dip,.0)
 		var pitch := -.29 if running else (-.23 if role==Role.GRANDFATHER else -.121)
@@ -318,8 +325,8 @@ class Walker extends Skeleton3D:
 					load += Vector3(.012*weight,.057*tuck+.008*dip,.035*tuck)
 					chin -= .276*tuck
 					pitch -= .076*tuck
-			chin += dip*.014
-			pitch += .014*sin(TAU*2.*phase)
+			chin += dip*.014+.009*breath
+			pitch += .014*sin(TAU*2.*phase)+.009*breath
 		var back := Basis.from_euler(Vector3(pitch,twist,roll))
 		var pelvis := Basis.from_euler(Vector3(.0,-.092*swing*drive,.037*weight))
 		_joint(0,root,back)
@@ -329,8 +336,9 @@ class Walker extends Skeleton3D:
 			var side := 2.*j-1.
 			var cycle := fposmod(phase+.5*j,1.)
 			var hip := root+pelvis*Vector3(side*.093,.0,.0)
-			_step(j,side,cycle,stride,support,hip)
-			var shoulder := root+back*Vector3(side*.196,.49,.0)
+			_step(j,side,cycle,stride,support,hip,drive)
+			var effort := cos(TAU*(cycle+.062))*drive
+			var shoulder := root+back*Vector3(side*.196,.49+.004*breath+.006*effort,.009*effort)
 			var hand := root+back*Vector3(side*.239,-.064,-.09)
 			if parcel:
 				hand = root+back*(load+Vector3(side*.094,-.048,-.147))
@@ -343,33 +351,28 @@ class Walker extends Skeleton3D:
 			else:
 				# Lead with the shoulder. The wrist describes a shallow arc
 				# when walking, and recovers high in front when running.
-				var drive_arm := cos(TAU*(cycle-.042))
+				var drive_arm := cos(TAU*(cycle-.042))*(.67+.33*drive)
 				hand.z += drive_arm*(.349 if running else .209)
+				hand.x += side*(.017-.031*drive_arm*drive_arm)
 				hand.y += .071*drive_arm*drive_arm
 				if running:
 					hand.y += .212-.155*drive_arm
 			var tucked := parcel or escort or (role==Role.GRANDFATHER and j==1)
 			var pole := Vector3(side*.51,-.82,.33) if tucked else Vector3(side*.2,0.,1.)
-			_bend(3+j*2,shoulder,hand,pole,.31)
+			_bend(3+j*2,shoulder,hand,back*pole,.31)
+		if not escort and not parcel:
+			# When the load pivot is free, the advancing knee carries
+			# the front of the coat while its shoulders stay fixed.
+			var travel := .0
+			for i in [8,11]:
+				var knee := back.transposed()*(get_bone_pose_position(i)-root)
+				travel = maxf(travel,-knee.z)
+			_joint(2,root+back*Vector3(0.,.0,-maxf(.0,travel-.022)),back)
 
-	func _step(j: int,side: float,cycle: float,stride: float,support: float,hip: Vector3) -> void:
-		# The ankle travels around the planted heel or toe. Both contact
-		# points are in the local space of the shoe mesh, above the soil.
-		var swing := clampf((cycle-support)/(1.-support),.0,1.)
-		var delta := cycle-.5*support-smoothstep(.0,1.,swing)
-		var lift := sin(PI*swing)
-		var strike := .108 if running else .176
-		var push := -.622 if running else -.356
-		var roll := strike*(1.-smoothstep(.0,.111,cycle))+push*smoothstep(support-.137,support,cycle)
-		var pivot := Vector3(.0,-.079,.058 if roll>0. else -.171)
-		if swing>0.:
-			roll = lerpf(push,strike,smoothstep(.19,.86,swing))
-			pivot.z = lerpf(-.171,.058,smoothstep(.19,.86,swing))
-		var foot := Basis(Vector3.UP,-.063*side)*Basis(Vector3.RIGHT,roll)
-		var ankle := Vector3(side*(.088+.019*lift),.079+lift*(.234 if running else .102),stride*delta)
-		ankle += pivot - Basis(Vector3.RIGHT,roll)*pivot
-		_bend(7+3*j,hip,ankle,Vector3(.06*side,0.,-1.),.412)
-		_joint(9+3*j,ankle,foot)
+	func _step(j: int,side: float,cycle: float,stride: float,support: float,hip: Vector3,drive: float) -> void:
+		var foot := Locomotion.shoe(side,cycle,stride,support,1.,float(running),.088,.063,.0,.76+.24*drive)
+		_bend(7+3*j,hip,foot.origin,Vector3(.06*side,0.,-1.),.412)
+		_joint(9+3*j,foot.origin,foot.basis)
 
 
 class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
@@ -378,6 +381,14 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 	var role := 0
 	var guard := false
 	var kerchief := false
+	var drape := false
+
+	func point(at: Vector3, normal: Vector3, uv: Vector2, c: Color) -> void:
+		if drape:
+			var front := smoothstep(-.037,.069,-at.z)*clampf((.034-at.y)*3.3,.0,1.)
+			surface.set_bones(PackedInt32Array([0,2,0,0]))
+			surface.set_weights(PackedFloat32Array([1.-front,front,.0,.0]))
+		super.point(at,normal,uv,c)
 
 	func _tone(tone: float) -> Color:
 		return Color(tone,tone,tone)
@@ -393,9 +404,13 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 		kerchief = role in [Role.KERCHIEF,Role.MOTHER,Role.BUNDLE,Role.FLEEING,Role.LAST]
 		coat = _tone(CLOTHES[role])
 		scarf = _tone(SHAWL[role])
+		scarf.a = .713 if kerchief else .789
+		coat.a = .86 if not kerchief else 1.
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_bind(0)
+		drape = not guard and role not in [Role.BUNDLE, Role.FLEEING]
 		_jacket()
+		drape = false
 		_bind(1)
 		_profile()
 		_bind(2)
@@ -405,20 +420,23 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			_sling()
 		for j in 2:
 			_bind(3+j*2)
-			tube(Vector3.UP*.021,Vector3.DOWN*.31,.076,coat,.064,10)
-			egg(Vector3.UP*.002,Vector3(.077,.076,.085),coat,Vector3.ZERO,10)
-			_bind(4+j*2)
-			egg(Vector3.ZERO,Vector3(.069,.07,.07),coat,Vector3.ZERO,9)
-			tube(Vector3.UP*.022,Vector3.DOWN*.257,.067,coat,.052,10)
-			tube(Vector3.DOWN*.061,Vector3.DOWN*.073,.068,coat.darkened(.17),.064,10)
-			tube(Vector3.DOWN*.231,Vector3.DOWN*.259,.056,coat.darkened(.24),.054,10)
-			egg(Vector3.DOWN*.297,Vector3(.041,.075,.042),REED if guard else SKIN,Vector3.ZERO,9)
+			var side := 2.*j-1.
+			Weave.sleeve(self,side,coat,false,false,true)
+			Weave.hand(self,side,REED if guard else SKIN,guard,true)
 			_bind(7+j*3)
 			var legs := coat.darkened(.32)
-			tube(Vector3.UP*.034,Vector3.DOWN*.407,.093,legs,.074,10)
+			legs.a = 1.
+			# The upper folds stay under the skirt when the steps overlap.
+			var below := -.261 if kerchief and role!=Role.FLEEING else -.174
+			Weave.shape(self,[[-.409,.049,.048,0,.001],[-.371,.065,.067,0,.003],
+				[below,.074,.073,0,.003],[below+.036,.066,.071,0,.002],[.021,.067,.067,0,.002]],
+				legs,14 if fine else 9,-1,Weave.Cut.LEG,side)
 			_bind(8+j*3)
-			egg(Vector3.ZERO,Vector3(.077,.075,.075),legs,Vector3.ZERO,9)
-			tube(Vector3.UP*.032,Vector3.DOWN*.321,.077,legs,.06,10)
+			egg(Vector3.ZERO,Vector3(.071,.077,.071),legs,Vector3.ZERO,11)
+			Weave.shape(self,[[-.298,.062,.063,0,.002],[-.223,.066,.067,0,.003],[-.195,.078,.073,0,.003],
+				[-.151,.074,.073,0,.003],[-.121,.072,.077,0,.004],[-.083,.073,.073,0,.004],
+				[-.054,.069,.073,0,.003],[-.022,.066,.066,0,.002],[.031,.055,.057,0,.001]],
+				legs,14 if fine else 9,3,Weave.Cut.LEG,-side)
 			var boot := .091 if guard else .216
 			tube(Vector3.DOWN*boot,Vector3.DOWN*.419,.075,REED,.061,10)
 			tube(Vector3.DOWN*boot,Vector3.DOWN*(boot+.019),.081,SOLE,.077,10)
@@ -434,27 +452,27 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 		var long := kerchief and role!=Role.FLEEING
 		var hem := -.334 if long else -.163
 		var foot := .252 if long else .207
-		var loops := [[hem,foot,.21,.028],[hem+.029,foot,.204,.023],
-			[-.053,.201,.166,.012],[.107,.172,.143,.0],[.299,.187,.163,-.009],
-			[.437,.211,.144,-.005],[.501,.211,.121,.0],[.551,.108,.103,.0],[.562,.067,.067,.0]]
-		var n := 42 if fine else 18
-		for j in range(loops.size()-1):
-			for i in n:
-				var a := _seam(loops[j],i,n)
-				var b := _seam(loops[j],i+1,n)
-				var c := _seam(loops[j+1],i+1,n)
-				var d := _seam(loops[j+1],i,n)
-				face(a,b,c,d,coat.darkened(.25 if j==0 else .024*(i%3)))
-				if not j:
-					face(b,a,Vector3.UP*hem,Vector3.UP*hem,coat.darkened(.41))
+		var loops := [[hem,foot,.224,.018,.012],[hem+.021,foot,.219,.016,.013]]
+		if long:
+			loops.append([-.166,.226,.199,.008,.01])
+		loops.append_array([[-.063,.201,.171,.0,.009],[.034,.186,.157,.0,.004],
+			[.092,.173,.147,.0,.003],[.114,.176,.143,.0,.003],[.14,.18,.146,.0,.004],
+			[.17,.179,.147,.0,.007],[.195,.18,.151,-.002,.005],[.246,.183,.156,-.006,.004],
+			[.299,.187,.163,-.009,.003],[.341,.194,.157,-.009,.003],[.382,.201,.151,-.005,.004],
+			[.412,.207,.149,-.005,.003],[.437,.211,.144,-.005,.005],[.476,.216,.13,.0,.002],
+			[.501,.211,.121,.0,.002],[.53,.168,.104,.0,.002],[.551,.108,.103,.0,.001],
+			[.562,.067,.067,.0,.0]])
+		Weave.shape(self,loops,coat,39 if fine else 18,1,Weave.Cut.JACKET,.47*role)
+		egg(Vector3(.0,hem+.01,.013),Vector3(foot*.983,.014,.219),coat.darkened(.56),Vector3.ZERO,15)
 		var trim := coat.darkened(.22)
 		rail(Vector3(.011,hem+.008,-.18),Vector3(.011,.09,-.145),.023,.008,trim)
 		rail(Vector3(.011,.09,-.145),Vector3(.011,.308,-.17),.022,.008,trim)
 		for s: float in [-1.,1.]:
 			rail(Vector3(.104*s,.003,-.137),Vector3(.162*s,.104,-.055),.024,.018,trim)
-			rail(Vector3(.112*s,.498,-.103),Vector3(.008,.268,-.165),.036,.016,trim)
-		tube(Vector3(.0,.51,.0),Vector3(.0,.65,-.027),.067,SKIN,.071,11)
-		tube(Vector3.UP*.498,Vector3.UP*.578,.109,scarf if kerchief else coat,.099,12)
+		Weave.tailored_collar(self,trim.darkened(.18),trim)
+		var neck := Color(.272,.166,.117,.665) if guard else SKIN
+		tube(Vector3(.0,.51,.0),Vector3(.0,.65,-.027),.058,neck,.056,14)
+		tube(Vector3.UP*.493,Vector3.UP*.562,.111,scarf if kerchief else coat,.092,18)
 		for j in 5:
 			var z := [-.146,-.156,-.174,-.17,-.159]
 			egg(Vector3(.019,.12+.081*j,z[j]),Vector3(.01,.01,.006),SOLE,Vector3.ZERO,7)
@@ -466,19 +484,10 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 				box(Vector3(.144*s,.119,-.128),Vector3(.113,.091,.065),REED)
 			rail(Vector3(-.14,.381,.13),Vector3(-.18,.118,.172),.167,.145,REED)
 		elif kerchief:
-			for side: float in [-1.,1.]:
-				var shoulder := Vector3(.211*side,.478,-.047)
-				var knot := Vector3(0.,.383,-.172)
-				tube(shoulder,knot,.066,scarf,.035,9)
-				face(shoulder,Vector3(.097*side,.539,.095),Vector3(0,.271,.174),Vector3(.15*side,.417,.128),scarf)
+			Weave.shoulder_wrap(self,scarf,true)
 		elif role==Role.GRANDFATHER:
 			egg(Vector3(-.042,.28,-.189),Vector3(.146,.12,.038),REED,Vector3(.23,-.33,.16),13)
 			box(Vector3(-.049,.229,-.235),Vector3(.184,.072,.036),SOLE)
-
-	func _seam(ring: Array,idx: int,n: int) -> Vector3:
-		var a := TAU*idx/n
-		var fold := .016*(.55-float(ring[0]))*sin(8.*a+.31*role+ring[0]*2.)
-		return Vector3(sin(a)*(ring[1]+fold),ring[0],ring[3]+cos(a)*(ring[2]+fold))
 
 	func _profile() -> void:
 		var young := role in [Role.YOUTH, Role.CHILD]
@@ -486,23 +495,12 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 		var style := 3 if role==Role.CHILD else 2 if role==Role.GRANDFATHER else 1 if guard else 0
 		Head.mount(self,style,factor,young,kerchief)
 		if guard:
-			egg(Vector3(.0,.069,.0),Vector3(.127,.105,.139),REED,Vector3.ZERO,15)
-			tube(Vector3(.0,.023,.011),Vector3(.0,.067,.0),.153,REED,.121,16)
+			Weave.helmet(self,REED)
 			for s: float in [-1.,1.]:
-				rail(Vector3(.093*s,.04,-.012),Vector3(.063*s,-.107,-.048),.011,.014,SOLE)
+				Weave.chinstrap(self,s,SOLE)
 		elif kerchief:
-			egg(Vector3(.0,.072,.028),Vector3(.105,.092,.139),scarf,Vector3.ZERO,15)
-			egg(Vector3(.0,-.026,.061),Vector3(.111,.129,.081),scarf,Vector3.ZERO,12)
-			for s: float in [-1.,1.]:
-				egg(Vector3(.086*s,.007,-.013),Vector3(.028,.097,.070),scarf,Vector3(.29,.0,.12*s),12)
-				# The front fold falls over the hairline and ties below the jaw.
-				_fold(s)
-				tube(Vector3(.088*s,-.044,.008),Vector3(.0,-.125,-.096),.032,scarf,.024,10)
-			egg(Vector3(.0,-.125,-.099),Vector3(.048,.031,.029),scarf,Vector3.ZERO,9)
-			var tail := Vector3(.0,-.231,.151)
-			face(Vector3(-.112,.002,.091),Vector3(.112,.002,.091),tail,tail,scarf)
-			for s: float in [-1.,1.]:
-				rail(Vector3(.104*s,.003,.092),tail,.011,.007,scarf.darkened(.31))
+			Weave.hairline(self,factor,REED,true,false)
+			Weave.scarf_front(self,scarf,factor,true)
 		else:
 			var hair := _tone(.275) if role==Role.GRANDFATHER else REED
 			egg(Vector3(.0,.039,.037),Vector3(.094,.109,.089)*factor,hair,Vector3.ZERO,14)
@@ -528,22 +526,6 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 				var normal := Vector3(u,.13-.91*t,-cos(angle)).normalized()
 				point(p,normal,Vector2(.055*angle,.112*t),hair.darkened(.14+.11*wave))
 				_connect(i,j,49)
-
-	func _fold(s: float) -> void:
-		for j in 18:
-			var a := PI*j/17.
-			var z := -.066-.047*cos(a)*cos(a)
-			var width := .099-.038*smoothstep(1.42,2.87,a)
-			var drape := .003*sin(7.*a+s)+.007*cos(a*3.)
-			var centre := Vector3((width+drape)*sin(a)*s,.102*cos(a)-.019,z)
-			centre.y += .008*sin(a)*sin(4.*a+s*.5)
-			var out := Vector3(s*sin(a),cos(a),0.)
-			for i in 9:
-				var turn := -s*TAU*i/8.
-				var n := out*sin(turn)+Vector3.FORWARD*cos(turn)
-				var p := centre + (.009-.003*sin(3.*a+s))*n + Vector3.BACK*(.027-.027*cos(turn))
-				point(p,n,Vector2(turn*.019,a*.103),scarf.darkened(.13+.09*sin(turn)))
-				_connect(i,j,9)
 
 	func _connect(i: int,j: int,stride: int) -> void:
 		if i and j:

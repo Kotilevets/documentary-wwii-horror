@@ -47,6 +47,7 @@ func dress(as_job: Job) -> void:
 func _portrait() -> void:
 	var head := MeshInstance3D.new()
 	head.mesh = Portrait.make(Shape.SECTIONS.Head,[1,3,4][job])
+	Portrait.bind_skin(_skin, [Portrait.Cast.EGOR, Portrait.Cast.LIZA, Portrait.Cast.YOUTH][job])
 	head.material_override = _skin
 	_head.add_child(head)
 	_begin()
@@ -74,7 +75,10 @@ func _portrait() -> void:
 				_curved(Vector3(.082*s,.074,-.074),Vector3(.033*s,-.084,.103),
 						Vector3(.048*s,0,.011),.034,LINEN,.048)
 				_oval(Vector3(s*.031,-.095,.147),Vector3(.026,.081,.022),LINEN,Vector3(-.33,0,.42*s))
-				_oval(Vector3(.039*s,.053,-.094),Vector3(.051,.012,.019),HAIR,Vector3(0,.37*s,.18*s))
+				for k in 8:
+					var a := Vector3((.012+.004*k)*s,.065,-.104+.001*k)
+					var b := Vector3((.077+.0009*k)*s,.027+.002*k,-.061)
+					_curved(a,b,Vector3(.001*s,.002,-.018),.0032,HAIR.lightened(.006*(k%3)),.0007)
 		Job.RADIO:
 			_form([[.048,.105,.125,0],[.091,.111,.132,.007],
 					[.128,.089,.116,.012],[.157,.028,.089,.006],[.158,.002,.019,0]],WOOL,.89,46)

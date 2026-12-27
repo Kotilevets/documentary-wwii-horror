@@ -9,9 +9,12 @@ static var _heads: Dictionary = {}
 # interpolates the front mask. Green identifies skin, hair and the cornea.
 # Blue stores the vertical travel to the shared eyelid seam.
 const MOTION := """
+#include "res://src/rendering/shaders/skin83.gdshaderinc"
 uniform vec4 gaze = vec4(0.);
 uniform float speech = 0.;
+uniform vec2 articulation = vec2(0.);
 uniform vec3 head_up = vec3(0.,1.,0.);
+uniform vec3 head_right = vec3(1.,0.,0.);
 void vertex(){
 	if (COLOR.a < .65) {
 		float closure=(COLOR.b-.50196)*.016;
@@ -21,9 +24,28 @@ void vertex(){
 		float lip=(1.-smoothstep(13.,38.,x))*(1.-smoothstep(-2.,1.,line));
 		float jaw=max(lip,1.-smoothstep(-91.,-61.,UV.y));
 		float brow=smoothstep(32.,43.,UV.y)*(1.-smoothstep(49.,64.,UV.y));
-		float rise=.0038*brow*(1.-smoothstep(20.,56.,x))*gaze.w;
-		VERTEX+=head_up*(closure*gaze.z+exposed*(rise-.0126*speech*jaw));
+		float voice=clamp(speech,0.,1.)*(1.-.53*articulation.y);
+		float alarm=clamp(gaze.w,0.,1.);
+		float inner=1.-smoothstep(18.,54.,x);
+		float rise=brow*inner*(.0038*alarm+.0018*voice+.00057*gaze.y-.00093*gaze.z);
+		float follow=clamp(-gaze.y*.051,-.071,.22)*(1.-gaze.z);
+		float closed=clamp(gaze.z+follow,0.,1.);
+		float mouth=(1.-smoothstep(6.,21.,abs(line)))*(1.-smoothstep(20.,39.,x));
+		float roundness=2.2*voice*(1.-voice)+articulation.x*.84;
+		float cheek=smoothstep(19.,48.,x)*(1.-smoothstep(48.,71.,x))*(1.-smoothstep(2.,33.,abs(UV.y+8.)));
+		float lift=.0019*mouth*smoothstep(-.4,2.,line)*voice-.0018*alarm*mouth*(1.-inner);
+		float pull=-.000106*mouth*UV.x*roundness-.0015*alarm*sign(UV.x)*inner*brow;
+		pull+=.000067*mouth*UV.x*articulation.y;
+		lift+=.0018*mouth*articulation.y*(1.-smoothstep(-2.,.0,line));
+		float push=.0021*jaw*voice-.0029*roundness*mouth-.0013*cheek*voice;
+		VERTEX+=head_up*(closure*closed+exposed*(rise+lift-.0116*voice*jaw+cheek*.0016*voice));
+		VERTEX+=exposed*(head_right*pull+cross(head_right,head_up)*push);
+		if(COLOR.g>.64) UV.y+=closure*1000.*closed;
 	}
+}
+vec3 portrait_skin(vec3 colour,vec4 paint,vec2 uv) {
+	float line=uv.y+42.+.035*uv.x+.0025*uv.x*uv.x;
+	return living_skin(colour,uv,1.-smoothstep(.2,.6,paint.a),paint.g,line,speech,gaze.z);
 }
 float portrait(vec4 paint,vec2 uv) {
 	float exposed=1.-smoothstep(.15,.6,paint.a);
@@ -50,6 +72,10 @@ float portrait(vec4 paint,vec2 uv) {
 	float lash=(1.-smoothstep(.42,1.98,eyelid))*(1.-smoothstep(11.,18.,abs(x-41.)));
 	float tint=paint.r*(1.-exposed*(.085*warm+.22*socket+.35*nares+.24*lash));
 	return mix(tint,.021,exposed*open*(.54+.45*smoothstep(0.,.21,speech)));
+}
+float silver_portrait(vec4 paint, vec2 uv) {
+	float value=portrait(paint,uv);
+	return dot(portrait_skin(vec3(value),paint,uv),vec3(.27,.61,.12));
 }
 """
 

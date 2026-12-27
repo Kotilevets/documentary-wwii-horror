@@ -162,7 +162,7 @@ func sample(t: float, sitting: float, speech: float, attention: float, nod: floa
 	var sit := smoothstep(.43,.934,u)
 	var bend := _window(u,.31,.674,.721,1.)
 	var step := sin(walk*PI*2.)*sin(walk*PI)
-	var rise := sin(1.59*t+.42*sin(t*.73))
+	var rise := Motion.breath(t,1.59,.67)
 	var dip := .027*step-.017*_window(u,.821,.927,.94,1.)
 	_body.position = Vector3(lerpf(.765,.016,walk)+.005*rise,lerpf(.326,.012,sit)+dip+.004*rise,
 			lerpf(-1.102,-.766,smoothstep(.304,.68,u))-.048*bend)
@@ -174,7 +174,7 @@ func sample(t: float, sitting: float, speech: float, attention: float, nod: floa
 	_head.position += Vector3(0,-.015*bow-.019*(1.-look),.024*(1.-look)+.014*bow)
 	var target := BOWL.lerp(BOY,look).lerp(Vector3(.10,.029,-.05),glance)-_head.position
 	var yaw := atan2(target.x,target.z)-.244*(1.-walk)+.018*sin(t*1.08)
-	var pitch := .79*atan2(-target.y,Vector2(target.x,target.z).length())+.167*bow+.012*rise+.015*talk
+	var pitch := .79*atan2(-target.y,Vector2(target.x,target.z).length())+.167*bow+.012*rise+.029*step
 	var roll := -.047*look+.014*sin(t*.83)+.044*bow
 	_head.basis = Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)*Basis(Vector3.UP,PI)
 	_head.scale = Vector3(.925,.994,.967)
@@ -185,5 +185,5 @@ func sample(t: float, sitting: float, speech: float, attention: float, nod: floa
 	_face.set_shader_parameter(&"jaw",talk)
 	_face.set_shader_parameter(&"blink",maxf(blink,.54*bow))
 	_face.set_shader_parameter(&"surprise",.27*look+.31*talk-.15*bow)
-	_face.set_shader_parameter(&"glance",Vector2(.34*sin(t*1.25)+.38*cos(t*.62),
-			-2.42*(1.-look)+.22*cos(t*1.67)+.6*bow))
+	var focus := Motion.fixation(t,.62)+Vector2(.38*cos(t*.62),-2.42*(1.-look)+.6*bow)
+	_face.set_shader_parameter(&"glance",focus)

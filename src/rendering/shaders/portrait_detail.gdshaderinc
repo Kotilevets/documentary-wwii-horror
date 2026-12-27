@@ -1,5 +1,6 @@
 // Shared by the colour close-ups. Keep the speaker's own proportions,
 // colour, gaze direction and voice envelope. Positions here are millimetres.
+#include "res://src/rendering/shaders/skin83.gdshaderinc"
 void family_features(inout vec3 pos, inout vec3 n, vec3 p, float child) {
 	float front = smoothstep(46.,86.,-p.z);
 	float x = abs(p.x);
@@ -16,6 +17,11 @@ void speaking_pose(inout vec3 pos, inout vec3 n, inout vec2 uv, vec2 seam,
 		vec3 p, float mouth, float lid, vec2 aim) {
 	float front = smoothstep(49.,91.,-p.z);
 	float x = abs(p.x);
+	// Narrow the upper face independently of the jaw and preserve the
+	// relative width of each eye. The eyelid inserts follow the same field.
+	float orbit=front*(1.-smoothstep(14.,42.,abs(p.y-27.)));
+	pos.x-=.0042*sign(p.x)*orbit*smoothstep(4.,28.,x)*(1.-smoothstep(48.,78.,x));
+	pos.z+=.0024*front*smoothstep(23.,42.,x)*(1.-smoothstep(50.,76.,x))*(1.-smoothstep(2.,21.,abs(p.y-46.)));
 	// On a downward look the upper lid trails the pupil. Keep the two
 	// lid margins welded at full closure. Slide the UV across the cornea
 	// so the iris disappears behind a lid, instead of closing with it.
@@ -45,7 +51,7 @@ void speaking_pose(inout vec3 pos, inout vec3 n, inout vec2 uv, vec2 seam,
 }
 
 vec3 portrait_tone(vec3 colour, vec3 p, vec2 uv, float zone, float line,
-		float voice, float lid, inout vec3 reflection) {
+		float voice, float lid, vec2 aim, inout vec3 reflection) {
 	float x = abs(p.x);
 	float front = smoothstep(49.,91.,-p.z);
 	if (zone > .65) {
@@ -55,12 +61,13 @@ vec3 portrait_tone(vec3 colour, vec3 p, vec2 uv, float zone, float line,
 		float shadow = smoothstep(-.15,3.9,uv.y);
 		float duct = 1.-smoothstep(26.,33.,x);
 		float wet = 1.-smoothstep(.44,.93,lid);
-		reflection *= .71*wet*(1.-.36*shadow);
-		colour *= 1.-.28*side-.32*shadow;
+		reflection *= .52*wet*(1.-.36*shadow);
+		colour *= .79-.32*side-.32*shadow;
 		colour = mix(colour,vec3(.207,.073,.061),.67*duct);
-		return mix(vec3(.036,.018,.014),colour,wet);
+		return living_eye(mix(vec3(.036,.018,.014),colour,wet),uv,aim,lid);
 	}
-	if (zone > .39 || front <= .0) return colour;
+	if (front <= .0) return colour;
+	if (zone > .39) return living_skin(colour,p.xy,front,zone,line,voice,lid);
 	// Tear troughs and a crease under the chin, subdued in deep shadow.
 	float orbit = x-41.;
 	float trough = p.y-12.-.012*orbit*orbit;
@@ -76,5 +83,6 @@ vec3 portrait_tone(vec3 colour, vec3 p, vec2 uv, float zone, float line,
 	float gap = lip*(1.-smoothstep(.56,1.32,abs(line)));
 	float tooth = (1.-smoothstep(.08,.53,abs(line-.45)))*(1.-smoothstep(10.,21.,x));
 	float open = smoothstep(.33,.91,voice);
-	return mix(colour,vec3(.49,.385,.295),gap*tooth*open*.47);
+	colour=mix(colour,vec3(.49,.385,.295),gap*tooth*open*.47);
+	return living_skin(colour,p.xy,front,zone,line,voice,lid);
 }

@@ -106,6 +106,14 @@ static func fit(visual: Node3D, role := 0, equipped := false) -> void:
 				var hand := signf(mi.position.x) if key == "Arm" else 0.0
 				_shared[variant] = _surface(key, SECTIONS[key], steps, folded, role, hand, separate)
 		mi.mesh = _shared[variant]
+		if key == "Head" and mi.material_override is ShaderMaterial:
+			# Shared meshes, separate material values for each guard. The
+			# roster may subsequently duplicate this block for its scar maps.
+			var skin := mi.material_override.duplicate() as ShaderMaterial
+			var cast := [Portrait.Cast.SOLDIER, Portrait.Cast.SENTRY, Portrait.Cast.NEIGHBOUR,
+					Portrait.Cast.YOUTH, Portrait.Cast.EGOR]
+			Portrait.bind_skin(skin,cast[clampi(role,0,4)])
+			mi.material_override = skin
 		if key == "Leg" or key == "Coat":
 			mi.extra_cull_margin = 0.58
 	var gorget := visual.get_node_or_null("Gorget") as MeshInstance3D

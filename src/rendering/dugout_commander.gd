@@ -2,6 +2,8 @@ extends Node3D
 ## Table is at Y=0, the boy sits on the +Z side. Deterministic poses,
 ## including the grip on the folding sheet, for instant jumps and replay.
 const Shape := preload("res://src/rendering/figure_mesh.gd")
+const Motion := preload("res://src/rendering/motion83.gd")
+const Costume := preload("res://src/rendering/costume83.gd")
 const Portrait := preload("res://src/rendering/portrait.gd")
 const Map := preload("res://src/rendering/dugout_map.gd")
 const FERRY := Map.CROSSING
@@ -60,7 +62,7 @@ void fragment(){
 		float grey=(1.0-smoothstep(18.0,65.0,abs(p.y)))*smoothstep(72.0,90.0,abs(p.x));
 		tone=vec3(0.027+freckles*0.035+grey*0.095);
 	}
-	tone=portrait_tone(tone,rest*1000.,UV*1000.,COLOR.b,gap*1000.,jaw,blink,EMISSION);
+	tone=portrait_tone(tone,rest*1000.,UV*1000.,COLOR.b,gap*1000.,jaw,blink,glance,EMISSION);
 	ALBEDO=max(tone,vec3(0.005));
 }
 """
@@ -159,6 +161,15 @@ func _pin(parent: Node3D, a: Vector3, b: Vector3, radius: float, grey: float, en
 func _loft(parent: Node3D, profile: Array, tone: float, wrinkle := 0.0, steps := 40) -> MeshInstance3D:
 	var s := SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if tone<0. and (parent==_body or parent in _upper or parent in _lower):
+		var fine := GameState.graphics_quality()>0
+		if Costume.sew(s,0,profile,Color.WHITE,wrinkle,steps,Transform3D.IDENTITY,fine,true)>0:
+			s.generate_normals()
+			var panel := _part(parent,s.commit(),Vector3.ZERO,tone)
+			var canvas := panel.material_override.duplicate() as StandardMaterial3D
+			canvas.vertex_color_use_as_albedo = true
+			panel.material_override = canvas
+			return panel
 	for row in profile.size():
 		var r: Array = profile[row]
 		for i in steps:
@@ -181,6 +192,7 @@ func _portrait() -> void:
 	var face := _part(_head,mesh,Vector3.ZERO,0.61)
 	_face.shader = Shader.new()
 	_face.shader.code = FACE
+	Portrait.bind_skin(_face, Portrait.Cast.NEIGHBOUR)
 	face.material_override = _face
 	# Paired, greying moustache with individual drooping ends. The centre
 	# leaves the philtrum and the moving lower lip visible.
@@ -408,10 +420,12 @@ func pose(t: float, speech: float, still: bool) -> void:
 	var surprised := _window(t,13.54,13.96,15.26,16.0)
 	var nod := _window(t,27.72,28.07,28.12,28.52)+0.44*_window(t,28.52,28.82,28.87,29.28)
 	var listen := _window(t,18.31,18.83,21.25,21.84)
-	var inhale := sin(1.67*t+.26*sin(.82*t))*(1.-.78*surprised)
+	var inhale := Motion.breath(t,1.67,.67)*(1.-.78*surprised)
+	# After looking up from the paper he rebalances before asking again.
+	var recoil := _window(t,13.43,13.92,14.01,14.57)
 	var lean := 0.055+0.17*study+0.096*boat+0.044*question+.058*listen
 	_body.position = Vector3(0.054-0.042*fold-0.032*crossing,0.016+0.004*inhale,-0.682)
-	_body.rotation = Vector3(lean+.005*inhale,-0.37*fold+0.017*sin(0.82*t),0.053*crossing-.032*listen)
+	_body.rotation = Vector3(lean+.005*inhale-.037*recoil,-0.37*fold+0.017*sin(0.82*t),0.053*crossing-.032*listen)
 	_head.position = _body.transform*Vector3(0,0.533+0.012*surprised,0.035)
 	_head.position.z += 0.034*study+0.014*question
 	_head.position.y -= 0.036*study+0.011*nod
@@ -429,7 +443,8 @@ func pose(t: float, speech: float, still: bool) -> void:
 	# Eyes move to the sheet before the chin drops. The pupil follows
 	# the pencil round the same circle the player sees drawn on the map.
 	var scan := _window(t,2.32,2.53,12.38,12.59)+_window(t,21.61,21.81,26.31,26.48)
-	var pupil := Vector2(.14*sin(t*1.42)+fold*1.63-.52*question,-scan*2.48+.16*inhale)
+	var pupil := Vector2(fold*1.63-.52*question,-scan*2.48+.16*inhale)
+	pupil += Motion.fixation(t,.78)*(.76-.68*scan)
 	var trace := TAU*smoothstep(10.15,11.48,t+.056)
 	pupil += Vector2(-.61*cos(trace),.51*sin(trace))*_window(t,9.6,10.15,11.48,12.14)
 	pupil += Vector2(.59,-.06)*_window(t,19.49,19.57,20.09,20.17)

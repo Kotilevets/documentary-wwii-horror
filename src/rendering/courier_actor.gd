@@ -1,8 +1,10 @@
 extends Node3D
+const Motion := preload("res://src/rendering/motion83.gd")
 ## A runner carrying the wet bundle between his hands. Both sleeves are
 ## solved against the same pose that drives the parcel, including its tilt.
 const Portrait := preload("res://src/rendering/portrait.gd")
 const Shape := preload("res://src/rendering/figure_mesh.gd")
+const Costume := preload("res://src/rendering/costume83.gd")
 const TABLE := Vector3(-.287,.001,-.102)
 const BOY := Vector3(-.026,.438,.808)
 const CAPTAIN := Vector3(.214,.527,-.582)
@@ -18,6 +20,7 @@ const DEW := Color(.62,.646,.689,.98)
 const WET := """
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://src/rendering/shaders/costume83.gdshaderinc"
 varying vec3 local;
 void vertex(){local=VERTEX;}
 void fragment(){
@@ -39,14 +42,14 @@ void fragment(){
 		float weave=sin(p.x*2.6+p.z*.51)*sin(p.y*2.92+p.z);
 		float rain=sin(.037*p.x+.4*sin(.11*p.z))+cos(.061*p.z+.021*p.y)+.28*cos(.107*p.x+.025*p.y);
 		float wet=smoothstep(-.62,.46,rain+.29*salt);
-		c*=(1.+.086*weave+.25*salt)*(1.-.54*wet);
+		c*=(1.+(.086*weave+.25*salt)*thread_visibility(p))*(1.-.54*wet);
 		ROUGHNESS=.91-.27*wet;
 		SPECULAR=.24;
 	}else{
 		c*=.98+salt*.087;
 		ROUGHNESS=.56;
 	}
-	ALBEDO=c;
+	ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
 }"""
 const FACE := """
 shader_type spatial;
@@ -97,7 +100,7 @@ void fragment(){
 	}else if(COLOR.b>.39){
 		c=vec3(.045,.024,.015)*(.5+grain);
 	}
-	c=portrait_tone(c,q,UV*1000.,COLOR.b,lip,jaw,blink,EMISSION);
+	c=portrait_tone(c,q,UV*1000.,COLOR.b,lip,jaw,blink,glance,EMISSION);
 	ALBEDO=max(vec3(.006),c);
 }"""
 var _head := Node3D.new()
@@ -120,6 +123,7 @@ func build(quality: int) -> void:
 	_fine = quality>0
 	_skin.shader = Shader.new()
 	_skin.shader.code = FACE
+	Portrait.bind_skin(_skin, Portrait.Cast.YOUTH)
 	_thread.shader = Shader.new()
 	_thread.shader.code = WET
 	add_child(_head)
@@ -148,6 +152,7 @@ func parcel() -> Transform3D:
 # the surface finish from wool, leather, hair, brass and water.
 func _begin() -> void:
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_st.set_uv2(Vector2.ZERO)
 	_first = 0
 
 
@@ -169,6 +174,11 @@ func _skin_ring(steps: int) -> void:
 
 # Each section is height, half width, half depth, then Z offset.
 func _form(rows: Array, color: Color, fold := 0., count := 24, base := Vector3.ZERO, axes := Basis.IDENTITY) -> void:
+	if color.a>.2 and color.a<.48:
+		var sewn := Costume.sew(_st,_first,rows,color,fold,count,Transform3D(axes,base),_fine)
+		if sewn>0:
+			_first += sewn
+			return
 	var steps := count if _fine else maxi(6,int(count*.71))
 	_st.set_color(color)
 	for j in rows.size():
@@ -257,25 +267,42 @@ func _jacket() -> void:
 	_form([[.064,.17,.137,.005],[.077,.174,.139,.004],[.103,.178,.143,.003],[.113,.18,.14,.003]],BELT,.39,48)
 	_oval(Vector3(0,.543,.004),Vector3(.07,.11,.069),SKIN)
 	for s: float in [-1,1]:
-		_curved(Vector3(.125*s,.287,.114),Vector3(.103*s,.116,.104),
-				Vector3(.004*s,.017,-.002),.006,HEM,.004)
-		for j in 12:
-			var p := Vector3(s*(.05+j*.009),.338,.151-.0045*j)
-			_rod(p,p+Vector3(0,-.031+.006*abs(j-6.),.004),.0054,HEM)
-		_oval(Vector3(.096*s,.324,.136),Vector3(.008,.008,.003),BRASS)
+		# Box pleats and turned-down flaps sewn to the curved chest.
+		var a := Vector3(.048*s,.206,.124)
+		var b := Vector3(.143*s,.206,.078)
+		var c := Vector3(.054*s,.354,.153)
+		var d := Vector3(.157*s,.354,.102)
+		_first += Costume.panel(_st,_first,a,b,c,d,WOOL.darkened(.09),Vector2(.012,.008),_fine)
+		var m := Vector3(.014*s,0.,-.007)
+		var low := (a+b)*.5+Vector3.BACK*.015
+		var high := (c+d)*.5+Vector3.BACK*.015
+		_first += Costume.panel(_st,_first,low-m,low+m,high-m,high+m,WOOL,Vector2(.001,.008),_fine)
+		var flap := Vector3(0,-.042,.005)
+		var top := Vector3.BACK*.005
+		_first += Costume.panel(_st,_first,c+flap,d+flap,c+top,d+top,WOOL.darkened(.19),
+				Vector2(.015,.003),_fine)
+		_oval(Vector3(.105*s,.325,.151),Vector3(.008,.008,.003),BRASS)
+	var tab := Vector3(.022,0.,0.)
+	var hem := Vector3(.013,.109,.143)
+	var middle := Vector3(.013,.196,.126)
+	var label := Vector3(.013,.414,.148)
+	_first += Costume.panel(_st,_first,hem-tab,hem+tab,middle-tab,middle+tab,WOOL.darkened(.17),
+			Vector2(.003,.003),_fine)
+	_first += Costume.panel(_st,_first,middle-tab,middle+tab,label-tab,label+tab,WOOL.darkened(.17),
+			Vector2(.003,.013),_fine)
 	for i in 4:
-		var p := Vector3(.015,.173+i*.063,.131+.007*i)
+		var p := Vector3(.015,.173+i*.063,[.139,.145,.157,.161][i])
 		_oval(p,Vector3(.008,.008,.004),BRASS)
-	_curved(Vector3(.022,.121,.141),Vector3(.037,.443,.153),Vector3(-.003,.009,-.014),.0041,HEM,.0032)
+		_rod(p+Vector3(-.002,0,.004),p+Vector3(.002,0,.004),.001,HEM)
 	# The narrow strap turns over the shoulder and disappears behind the belt.
 	for j in 12:
 		var dx := (j-5.5)*.00325
 		var a := Vector3(-.164+dx,.483,.018)
-		var b := Vector3(-.104+dx,.39,.144)
+		var b := Vector3(-.104+dx,.39,.149)
 		var c := Vector3(.129+dx,.042,.103)
 		var tint := SCARF if j in [1,10] else BELT
 		_curved(a,b,Vector3(-.006,.039,.03),.0029,tint,.0028)
-		_curved(b,c,Vector3(0,.005,.039),.0029,tint,.0028,11)
+		_curved(b,c,Vector3(0,.005,.045),.0029,tint,.0028,11)
 		_curved(a,c*Vector3(1,1,-1),Vector3(0,-.016,-.119),.0028,BELT,.0028)
 	_oval(Vector3(.142,.028,.112),Vector3(.033,.022,.007),BRASS,Vector3(0,.34,-.48))
 	for i in 5:
@@ -427,7 +454,7 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	var u := clampf(arrive,0.,1.)
 	var h := clampf(give,0.,1.)
 	var step := sin(TAU*u*2.)*sin(PI*u)
-	var breath := sin(t*2.31+.21*sin(1.52*t))
+	var breath := Motion.breath(t,2.31,1.08)
 	var pull := smoothstep(.72,.993,h)
 	var set_down := smoothstep(.013,.72,h)
 	var bend := smoothstep(.093,.707,h)*(1.-smoothstep(.765,1.,h))
@@ -453,9 +480,10 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	yaw = angle+clampf(wrapf(yaw-angle,-PI,PI),-1.17,1.17)
 	var pitch := .81*atan2(-aim.y,Vector2(aim.x,aim.z).length())
 	var talk := clampf(speech,0.,1.)
-	_head.basis = Basis(Vector3.UP,yaw+.014*sin(1.34*t))*Basis(Vector3.RIGHT,pitch+.018*talk+.013*breath)*Basis(Vector3.BACK,-.058+.035*sin(.94*t))*Basis(Vector3.UP,PI)
+	_head.basis = Basis(Vector3.UP,yaw+.014*sin(1.34*t))*Basis(Vector3.RIGHT,pitch-.025*step+.013*breath)*Basis(Vector3.BACK,-.058+.035*sin(.94*t))*Basis(Vector3.UP,PI)
 	_head.scale = Vector3(.889,.96,.928)
 	var blink := 1.-smoothstep(.019,.134,absf(fposmod(t+2.7,4.79)-2.395))
 	_skin.set_shader_parameter("jaw",talk)
 	_skin.set_shader_parameter("blink",blink)
-	_skin.set_shader_parameter("glance",Vector2(-.8*sight+.32*sin(1.61*t),-.9-1.33*(1.-absf(sight))+.23*breath))
+	var gaze := Vector2(-.8*sight,-.9-1.33*(1.-absf(sight))+.23*breath)
+	_skin.set_shader_parameter("glance",gaze+Motion.fixation(t,.92)*.81)
