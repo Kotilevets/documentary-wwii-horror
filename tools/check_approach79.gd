@@ -85,8 +85,17 @@ func _check_memory(h: Way, stop: Dictionary, questions: Dictionary) -> bool:
 			return false
 		for result in ["0","1"]:
 			stop.recall[page] = result
-			if not h.Recall.prompt(stop).ends_with(expected[3]) or h.Recall.answers(stop).size()!=1:
+			# A v80 page had only a shared question. A new answer records
+			# the question set when the player confirms it in chapter.gd.
+			stop.erase("question_set")
+			if not h.Recall.prompt(stop).ends_with(h.Recall.QUESTIONS[page][3]):
 				return false
+			stop.question_set = "---"
+			stop.question_set[page] = "+"
+			var restored := GameState.clean_way(stop,true,true)
+			if restored!=stop or not h.Recall.prompt(restored).ends_with(expected[3]) or h.Recall.answers(restored).size()!=1:
+				return false
+		stop.erase("question_set")
 		questions[expected[0]] = true
 	return true
 
