@@ -34,6 +34,8 @@ void fragment() {
 		SPECULAR=shine87;
 	}
 	EMISSION=vec3(m*(.057+.15*rim*rim*rim));
+	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
+		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
 }
 """
 # Character, base in the yard, stature, turn relative to the road.

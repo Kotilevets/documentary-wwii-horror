@@ -81,7 +81,7 @@ func advance(old: float, t: float, truck: Truck, head: MeshInstance3D, hinge: Ve
 		var j := floori(frame)
 		if j>=0 and j<samples.size()-1:
 			mouth = lerpf(samples[j],samples[j+1],frame-j)/9
-	head.set_instance_shader_parameter(&"joint",Vector4(mouth,0,0,0))
+	preload("res://src/rendering/performance84.gd").guard_mouth(head,t,mouth)
 	if old<4.96 and t>=4.96:
 		cue(&"brake",hood)
 	if (old<5.70 and t>=5.70) or (old<16.9 and t>=16.9):

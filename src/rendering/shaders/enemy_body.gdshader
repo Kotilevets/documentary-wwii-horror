@@ -108,7 +108,7 @@ void vertex() {
 	}
 	if (fabric == 1.0) {
 		if (COLOR.b<.16) {
-			VERTEX+=dental_pose89(rest_position.xy*1000.,COLOR.b,joint.x,16.);
+			VERTEX+=dental_pose89(rest_position*1000.,COLOR.b,joint.x,16.,NORMAL);
 		} else {
 			if (effort.w > 0.0) { expression_pose(VERTEX, NORMAL, UV, UV2); }
 			VERTEX+=smoothstep(.049,.091,-rest_position.z)*muscles84(rest_position.xy*1000.,joint.x,eyes.z,effort.x);
@@ -287,6 +287,7 @@ void fragment() {
 			float cornea89=.0;
 			wet_response89(COLOR.b,finish,cornea89);
 			SPECULAR=.72*cornea89;
+			EMISSION=silver90(corneal90(UV*1000.,eyes.xy,eyes.z,COLOR.b,mat3(MODEL_MATRIX),mat3(INV_VIEW_MATRIX)*VIEW));
 		} else {
 			float beard = smoothstep(0.008, 0.056, -p.y) * smoothstep(0.018, 0.072, -p.z);
 			vec2 cheek = vec2(abs(p.x), p.y) * 1000.0;

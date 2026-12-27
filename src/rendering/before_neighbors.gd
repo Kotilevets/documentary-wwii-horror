@@ -296,6 +296,7 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 		var skull := MeshInstance3D.new()
 		skull.mesh = Portrait.make(Shape.SECTIONS.Head,[4,1,2][who],who==0)
 		Portrait.bind_skin(_skin, [Portrait.Cast.NEIGHBOUR, Portrait.Cast.FATHER, Portrait.Cast.SOLDIER][who])
+		Portrait.Cornea.track(_head,_skin)
 		skull.material_override = _skin
 		_head.add_child(skull)
 		_begin()

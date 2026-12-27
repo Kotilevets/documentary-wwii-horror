@@ -44,8 +44,11 @@ void vertex(){
 		float brow=smoothstep(32.,43.,rest87.y)*(1.-smoothstep(49.,64.,rest87.y));
 		float voice=clamp(speech,0.,1.)*(1.-.39*articulation.y)*(1.-mouth84.x);
 		if(COLOR.g<.16){
-			vec3 delta89=dental_pose89(rest87,COLOR.g,speech,8.35);
-			VERTEX+=head_up*delta89.y+cross(head_right,head_up)*delta89.z;
+			mat3 local90=mat3(head_right,head_up,cross(head_right,head_up));
+			vec3 normal90=transpose(local90)*NORMAL;
+			vec3 delta89=dental_pose89(vec3(rest87,UV2.y*1000.),COLOR.g,speech,excursion90,normal90);
+			VERTEX+=local90*delta89;
+			NORMAL=normalize(local90*normal90);
 		}else{
 			float alarm=clamp(gaze.w,0.,1.);
 			float inner=1.-smoothstep(18.,54.,x);
@@ -196,7 +199,11 @@ static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl
 			luminance = .057 if style != 2 else .155 + .048*tone.r
 		var uv := eye[i]*1000. if tone.b>.65 else Vector2(p.x,p.y)*1000.
 		batch.lid_motion87 = Vector2.ZERO
-		if travel[i]!=Vector2.ZERO:
+		# Oral vertices have no lid travel. Preserve the original Z here
+		# so the lower arch rotates rigidly about the jaw hinge.
+		if tone.b<.16:
+			batch.lid_motion87.y = p.z
+		elif travel[i]!=Vector2.ZERO:
 			var closed := p.y+travel[i].x
 			var arch := 1.-smoothstep(.005,.022,absf(closed-.026))
 			var seam_y := closed*(.875 if child else .949)-.012

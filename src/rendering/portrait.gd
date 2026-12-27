@@ -4,6 +4,7 @@ extends RefCounted
 ## the original Head transform, material, animation, and per-role cache.
 
 const ATLAS := preload("res://assets/textures/cast/portraits83.png")
+const Cornea := preload("res://src/rendering/cornea90.gd")
 const Acting := preload("res://src/rendering/performance84.gd")
 const RETURN := preload("res://assets/textures/cast/return83.png")
 # All landmarks refer to the unmodified sheet. Midpoint, eye height, half

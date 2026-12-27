@@ -99,6 +99,8 @@ void fragment() {
 	float near_face=1.-smoothstep(2.4,6.1,-VERTEX.z);
 	float bounce=max(0.,dot(NORMAL,normalize(vec3(-.69,.55,.44))));
 	EMISSION=base*(.027+.101*rim*rim*rim+near_face*(.031+.138*bounce));
+	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=corneal90(UV,gaze.xy,gaze.z,COLOR.g,
+		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW);
 	if (COLOR.a>.881 && COLOR.a<.932){
 		EMISSION+=strand_gloss(UV,VERTEX,NORMAL,VIEW)*near_face*smoothstep(.0,.126,base.r);
 	}
@@ -118,6 +120,7 @@ var _previous := Vector3.ZERO
 var _last_time := -1.
 var _voice := .0
 var _spoken_jaw := -1.
+var _spoken_at := -INF
 var _gesture := .0
 var _gaze := Vector2.ZERO
 var _emphasis := .0
@@ -146,6 +149,7 @@ func pronounce(id: String, moment: float, level: float) -> float:
 	# The jaw has already been smoothed in the recording's timeline.
 	# Keep the body's slower emphasis separate from the syllable.
 	_spoken_jaw = .0
+	_spoken_at = -INF
 	if not id.is_empty() and moment>=.0:
 		_spoken_jaw = Portrait.Portrait.Acting.aperture(id,moment)
 		articulate(Vector2.ZERO)
@@ -197,6 +201,8 @@ func build(role: String, variant: int) -> void:
 	_shift = 1.917*STATURE.keys().find(_role)+variant*2.347
 	_stride = 1.092 if _role=="grandma" else 1.297+.059*sin(_shift)
 	_last_time = -1.
+	_spoken_jaw = -1.
+	_spoken_at = -INF
 	pose(.0,.0,.0,.0,global_position+Vector3.UP*1.37-global_basis.z*9.)
 
 
@@ -210,6 +216,7 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 	var facing := global_rotation.y
 	if reset:
 		Portrait.Portrait.Acting.Mood.reset(_actor.fabric)
+		Portrait.Portrait.Acting.Contact.reset(_actor.fabric)
 		_balance.reset(_shift,moving,_stride,facing)
 		_voice = .0
 		_gesture = .0
@@ -274,8 +281,15 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 	var ease_in := 1.-smoothstep(.07,.55,tense)
 	var smile := _warmth*ease_in*(.38+.28*focus+.45*offer+.089*idle)
 	Portrait.Portrait.Acting.stage(_actor.fabric,t,smile,tense,focus*_ease,_shift,emphasis*.55)
-	_actor.fabric.set_shader_parameter("speech",_spoken_jaw if _spoken_jaw>=.0 else _voice)
-	_spoken_jaw = -1.
+	# A paused re-pose must retain the sampled jaw. If a director switches
+	# to an untracked gesture on a later frame, discard the old phoneme.
+	if _spoken_jaw>=.0:
+		if _spoken_at == -INF:
+			_spoken_at = clock
+		elif _spoken_at!=clock:
+			Portrait.Portrait.Acting.speak(_actor.fabric,"",.0)
+			_spoken_jaw = -1.
+	Portrait.Portrait.Acting.street_mouth(_actor.fabric,clock,_spoken_jaw if _spoken_jaw>=.0 else _voice)
 	var load_at := Vector3(.0,.288+.006*breath+.047*tense,-.272)
 	if guard:
 		_actor._joint(2,root+back*load_at,back)

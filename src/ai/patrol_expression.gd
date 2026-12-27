@@ -31,6 +31,9 @@ func _init(head: MeshInstance3D, guard: Enemy, glance := 1.0) -> void:
 
 func _rest() -> void:
 	_strain.reset()
+	var face := _head.material_override as ShaderMaterial
+	if face:
+		Acting.Contact.reset(face)
 	_ocular_clock = .0
 	_next = _rng.randf_range(0.65, 3.8)
 	_duration = 0.0
@@ -71,6 +74,11 @@ func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: f
 		return
 	var contact := guard._attention.tracking()
 	_ocular_clock += delta
+	# A held vowel can have a constant aperture while its soft tissue
+	# settles. Only the joint write above can be skipped in that case.
+	var face := _head.material_override as ShaderMaterial
+	if face and (mouth>.0001 or face.has_meta(Acting.Contact.STATE)):
+		Acting.Contact.drive(face,_ocular_clock,Vector4.ZERO,mouth,16.)
 	var focused := guard._attention.occupied() or guard.is_inspecting() or guard.is_listening()
 	_age = 0.0 if contact and not _seen else _age + delta
 	_seen = contact

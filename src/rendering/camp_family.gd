@@ -59,7 +59,7 @@ func serve(holding: float, taste: float, who: String, voice: float, still: bool,
 	var solemn := who in ["quiet","mother_sad","boy_sad"]
 	if who in ["boy","boy_sad"] and not still:
 		boy._skin.set_shader_parameter("speech",voice)
-		preload("res://src/rendering/performance84.gd").shape(boy,boy._skin,voice)
+		preload("res://src/rendering/performance84.gd").shape(boy,boy._skin,voice,&"speech",mother._serve_clock)
 	if solemn:
 		boy._head.rotate_x(.21)
 		boy._skin.set_shader_parameter("look",Vector2(.19,-1.52))

@@ -43,6 +43,10 @@ func _run() -> void:
 	await _silver()
 	_check(_n == 510, "four uninterrupted takes")
 	_controls()
+	if not _roll and DisplayServer.get_name()!="headless" and Engine.get_write_movie_path().is_empty():
+		await _frames(3)
+		_check(_glass._face.get_shader_parameter("world_gain90")==.0,
+				"sleeping mirror releases the view of the room")
 	PanicSystem.reset()
 	_home.queue_free()
 	for i in 4:
@@ -136,6 +140,12 @@ func _silver() -> void:
 		var offset := 0.073 * slide - 0.009
 		_aim(GLASS + Vector3(offset, -0.02, -1.08 + 0.34 * walk), GLASS, 45)
 		_tick(0.02 if i < 25 or i >= 106 else 0.90)
+		if i==5 and not _roll and DisplayServer.get_name()!="headless" and Engine.get_write_movie_path().is_empty():
+			await _frames(12)
+			_check(_glass._face.get_shader_parameter("world_gain90")>.0,
+					"mirror uses an eye capture from the player's room")
+			_check(_glass._face.get_shader_parameter("world_film90")!=_glass._view.get_texture(),
+					"mirror does not feed its own texture back to the eye")
 		lag = maxf(lag, absf(_glass._behind.x + offset))
 		peak = maxf(peak, _glass.imprint)
 		await _film({5:"still", 38:"silver", 64:"glass", 100:"print", 132:"waning", 193:"quiet"}.get(i, ""))
@@ -195,6 +205,10 @@ func _dream() -> void:
 	boy.camera.make_current()
 	for i in 5:
 		await get_tree().physics_frame
+	# The glass is mounted in _process. A shader warm-up can advance
+	# several physics ticks before the next idle pass.
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_check(mirror._view != null and mirror.imprint == 0.0, "the first return home is calm")
 	night.apply_stage(1)
 	Perception.cut_sepia()

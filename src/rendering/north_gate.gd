@@ -48,7 +48,7 @@ func build(level: LevelBase, guard: Runner) -> void:
 func silence() -> void:
 	sounds.silence()
 	delivery.silence()
-	_guard._head.set_instance_shader_parameter(&"joint",Vector4.ZERO)
+	preload("res://src/rendering/performance84.gd").guard_mouth(_guard._head,-.1,.0)
 
 
 func _clear_sight() -> void:

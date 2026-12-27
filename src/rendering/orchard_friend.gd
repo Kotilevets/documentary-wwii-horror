@@ -40,7 +40,7 @@ void vertex(){
 	VERTEX.x+=(.0043*smile-.0023*jaw)*sign(p.x)*corner;
 	VERTEX.z+=.0023*drop-.0036*cheek*warmth+.002*smile*corner;
 	if(COLOR.b<.16){
-		VERTEX=p*.001+dental_pose89(p.xy,COLOR.b,jaw,7.9);
+		VERTEX=p*.001+dental_pose89(p,COLOR.b,jaw,excursion90,NORMAL);
 	}else{
 		speaking_pose(VERTEX,NORMAL,UV,UV2,p,jaw,blink,glance);
 	}
@@ -107,6 +107,7 @@ void fragment(){
 	vec3 anchor87=p;
 	vec2 sight87=(VIEW * (mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
 	c=portrait_tone(c,p,UV*1000.,COLOR.b,gap,jaw,blink,glance,EMISSION,sight87);
+	if(COLOR.b>.65) EMISSION=corneal90(UV*1000.,glance,blink,COLOR.b,mat3(MODEL_MATRIX),mat3(INV_VIEW_MATRIX)*VIEW);
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
@@ -192,6 +193,8 @@ func build(quality: int) -> void:
 	_face.shader = Shader.new()
 	_face.shader.code = FACE
 	Portrait.bind_skin(_face, Portrait.Cast.NEIGHBOUR)
+	Portrait.Cornea.track(_head,_face)
+	_face.set_shader_parameter(Portrait.Acting.TRAVEL,7.9)
 	_garment.shader = Shader.new()
 	_garment.shader.code = CLOTH
 	add_child(_head)
@@ -459,7 +462,7 @@ func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool, 
 	_face.set_shader_parameter(&"blink",blink)
 	Portrait.Acting.Mood.accent(_face,t,smile)
 	_face.set_shader_parameter(&"jaw",speech)
-	Portrait.Acting.react(self,_face,t,speech,.42*smile,.18*(1.-smile),.57)
+	Portrait.Acting.react(self,_face,t,speech,.42*smile,.18*(1.-smile),.57,&"jaw")
 	if final_pose:
 		Hair.move_locks(_head,t,still,.98)
 	var rest := Vector3(-.273-.006*sin(1.36*t),.823+.002*breath,.103+.011*sin(1.71*t))

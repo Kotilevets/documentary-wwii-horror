@@ -146,7 +146,7 @@ func _ready() -> void:
 	# The film passes must stay on screen while only the satchel is shown.
 	for pass_node in camera.get_node("PostProcess").get_children():
 		if pass_node is VisualInstance3D:
-			(pass_node as VisualInstance3D).layers |= POST_LAYER
+			(pass_node as VisualInstance3D).layers = POST_LAYER
 	_capture_mouse(true)
 	GameState.settings_changed.connect(_on_settings_changed)
 

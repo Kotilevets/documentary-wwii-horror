@@ -73,6 +73,7 @@ func reset() -> void:
 		man.position = [COOK,FRONT,NEXT][i]
 		man.rotation.y = [0.54,-1.30,0.0][i]
 		man.gait.rest()
+		preload("res://src/rendering/performance84.gd").guard_mouth(man._head,-.1,.0)
 		Arms.clear(man)
 
 
@@ -120,7 +121,7 @@ func _pose(index: int, dt: float, yaw: float, glance: Vector2, bend: float, bite
 	man.gait.look_towards(glance.x,glance.y-0.096*speech)
 	man.gait._physics_process(dt)
 	man._expression(dt,_shock,bend,glance.x)
-	man._head.set_instance_shader_parameter(&"joint",Vector4(maxf(speech,bite),0,0,0))
+	preload("res://src/rendering/performance84.gd").guard_mouth(man._head,clock,maxf(speech,bite))
 	man.gear.advance(dt,man.gait.cycle_fraction(),minf(1,man.gait.speed/1.36),man.gait.speed,false)
 
 

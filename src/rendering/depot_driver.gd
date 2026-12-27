@@ -90,7 +90,7 @@ func pose(t: float, dt: float, alert: float) -> void:
 	if smoke.visible:
 		smoke.pose(self,t,duck)
 	else:
-		_head.set_instance_shader_parameter(&"joint",Vector4.ZERO)
+		preload("res://src/rendering/performance84.gd").guard_mouth(_head,-.1,.0)
 
 
 func _controls(t: float) -> void:

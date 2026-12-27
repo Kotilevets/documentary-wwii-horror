@@ -16,6 +16,7 @@ var rifle: Carry
 var _fresh: bool
 var _nod := 0.0
 var _inspection := -1.0
+var _mouth_clock := .0
 
 
 func _init(side: int, fresh: bool) -> void:
@@ -73,7 +74,8 @@ func reset_pose(yaw: float) -> void:
 	_nod = 0.0
 	gait.idle.stop()
 	gait.rest()
-	_head.set_instance_shader_parameter(&"joint", Vector4.ZERO)
+	_mouth_clock = .0
+	preload("res://src/rendering/performance84.gd").guard_mouth(_head,-.1,.0)
 	_expression(0.0,0.0,0.0,0.0)
 
 
@@ -100,7 +102,8 @@ func pose(dt: float, yaw: float, gaze: Vector2, speech: float, check_age: float,
 		_inspection = -1.0
 	gait._physics_process(dt)
 	_expression(dt,0.44*bend,bend,gaze.x)
-	_head.set_instance_shader_parameter(&"joint",Vector4(voice,0,0,0))
+	_mouth_clock += dt
+	preload("res://src/rendering/performance84.gd").guard_mouth(_head,_mouth_clock,voice)
 
 
 # Only the hand placement is shared with the stationary guard. No Enemy

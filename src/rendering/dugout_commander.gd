@@ -36,7 +36,7 @@ void vertex(){
 	VERTEX.y-=jaw*0.010*j;
 	VERTEX.z+=jaw*j*0.002;
 	if(COLOR.b<.16){
-		VERTEX=rest+dental_pose89(rest.xy*1000.,COLOR.b,jaw,7.8);
+		VERTEX=rest+dental_pose89(rest*1000.,COLOR.b,jaw,excursion90,NORMAL);
 	}else{
 		speaking_pose(VERTEX,NORMAL,UV,UV2,rest*1000.,jaw,blink,glance);
 	}
@@ -74,6 +74,7 @@ void fragment(){
 	vec3 anchor87=rest*1000.;
 	vec2 sight87=(VIEW * (mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
 	tone=portrait_tone(tone,rest*1000.,UV*1000.,COLOR.b,gap*1000.,jaw,blink,glance,EMISSION,sight87);
+	if(COLOR.b>.65) EMISSION=corneal90(UV*1000.,glance,blink,COLOR.b,mat3(MODEL_MATRIX),mat3(INV_VIEW_MATRIX)*VIEW);
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
@@ -213,6 +214,8 @@ func _portrait() -> void:
 	_face.shader = Shader.new()
 	_face.shader.code = FACE
 	Portrait.bind_skin(_face, Portrait.Cast.NEIGHBOUR)
+	Portrait.Cornea.track(_head,_face)
+	_face.set_shader_parameter(Portrait.Acting.TRAVEL,7.8)
 	face.material_override = _face
 	Hair.new().stage(_head,Hair.Style.CROPPED,Color(.111,.089,.073),GameState.graphics_quality()>0)
 	# Soft ushanka, turned-up cheek guards, seam and small stamped star.

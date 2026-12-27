@@ -78,6 +78,6 @@ func advance(old: float, t: float, man: Node3D, officer: Node3D, bag: Node3D, tr
 		var j := floori(f)
 		if j>=0 and j<frames.size()-1:
 			var opening := lerpf(frames[j],frames[j+1],f-j)/9
-			head.set_instance_shader_parameter(&"joint",Vector4(opening,0,0,0))
+			preload("res://src/rendering/performance84.gd").guard_mouth(head,t,opening)
 		elif j>=frames.size()-1 and j<=frames.size()+2:
-			head.set_instance_shader_parameter(&"joint",Vector4.ZERO)
+			preload("res://src/rendering/performance84.gd").guard_mouth(head,-.1,.0)

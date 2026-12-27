@@ -22,6 +22,8 @@ float aperture89(float code89) {
 	return clamp((255.*code89-194.)/30.,0.,1.);
 }
 
+#include "res://src/rendering/shaders/cornea90.gdshaderinc"
+
 void wet_response89(float code89, inout float rough89, inout float shine89) {
 	float h89=aperture89(code89);
 	// A subpixel sliver becomes a broad, weak highlight, not a bright
@@ -95,7 +97,7 @@ vec3 living_eye(vec3 base, vec2 uv, vec2 aim, float lid, float side87, vec2 sigh
 	float film87=1.-smoothstep(.35,4.76,length(sky87*vec2(.81,1.72)));
 	float lit89=(1.-.87*top89)*(1.-.83*lower89)*(1.-.8*corner87);
 	float sky89=(.685*glint87+.181*glintB87+.053*film87)*lit89;
-	globe87+=vec3(.93,.974,1.)*sky89*mix(.24,1.,wet89)*(.36+.64*near87);
+	globe87+=vec3(.93,.974,1.)*sky89*mix(.24,1.,wet89)*(.36+.64*near87)*(1.-world_gain90);
 	return mix(globe87,vec3(.091,.039,.028),smoothstep(.63,.99,shut89));
 }
 

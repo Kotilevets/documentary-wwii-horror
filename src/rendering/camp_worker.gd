@@ -61,6 +61,7 @@ func _portrait() -> void:
 	var head := MeshInstance3D.new()
 	head.mesh = Portrait.make(Shape.SECTIONS.Head,[1,3,4][job],job==Job.COOK)
 	Portrait.bind_skin(_skin, [Portrait.Cast.EGOR, Portrait.Cast.LIZA, Portrait.Cast.YOUTH][job])
+	Portrait.Cornea.track(_head,_skin)
 	if job==Job.COOK:
 		_skin.set_shader_parameter(&"groom88",Vector4(.52,.92,.11,.91))
 	head.material_override = _skin

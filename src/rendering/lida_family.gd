@@ -188,7 +188,7 @@ void vertex(){
 	VERTEX.x*=1.+lips*(.125*smile-.075*speech);
 	family_features(VERTEX,NORMAL,p,1.-adult);
 	if(COLOR.b<.16){
-		VERTEX=arch89+dental_pose89(p.xy,COLOR.b,speech,8.1);
+		VERTEX=arch89+dental_pose89(p,COLOR.b,speech,excursion90,NORMAL);
 	}else{
 		speaking_pose(VERTEX,NORMAL,UV,UV2,p,speech,blink,glance);
 	}
@@ -252,6 +252,7 @@ void fragment(){
 	vec3 anchor87=p;
 	vec2 sight87=(VIEW * (mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
 	skin=portrait_tone(skin,p,UV*1000.,COLOR.b,gap,speech,blink,glance,EMISSION,sight87);
+	if(COLOR.b>.65) EMISSION=corneal90(UV*1000.,glance,blink,COLOR.b,mat3(MODEL_MATRIX),mat3(INV_VIEW_MATRIX)*VIEW);
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
@@ -335,6 +336,8 @@ void fragment(){
 		_skin.shader = Shader.new()
 		_skin.shader.code = FAMILY_FACE
 		Portrait.bind_skin(_skin, Portrait.Cast.ELDER if adult else Portrait.Cast.BOY)
+		Portrait.Cornea.track(_head,_skin)
+		_skin.set_shader_parameter(Portrait.Acting.TRAVEL,8.1)
 		_skin.set_shader_parameter(&"adult",float(adult))
 		_thread.shader = Shader.new()
 		_thread.shader.code = KNITTED

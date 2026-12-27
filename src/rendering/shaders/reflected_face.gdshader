@@ -41,4 +41,6 @@ void fragment() {
 		shade*=mix(1.,clamp(dot(skin,vec3(.27,.61,.12))*3.4,.37,1.37),.68*front);
 	}
 	ALBEDO = vec3(pow(clamp(shade, 0.02, 0.9), 2.2));
+	if(wool<=.0 && eye>=.5) ALBEDO+=(1.-.94*fear)*silver90(corneal90(
+		UV*1000.,vec2(0.),.0,COLOR.b,mat3(MODEL_MATRIX),mat3(INV_VIEW_MATRIX)*VIEW));
 }

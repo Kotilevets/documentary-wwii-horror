@@ -46,7 +46,7 @@ func connect_set(box: Node3D) -> void:
 func stow() -> void:
 	handset.transform = Transform3D(Basis(Vector3.RIGHT,-PI*0.5),CRADLE)
 	_cable(0)
-	_head.set_instance_shader_parameter(&"joint",Vector4.ZERO)
+	preload("res://src/rendering/performance84.gd").guard_mouth(_head,-.1,.0)
 
 
 func _cable(lift: float) -> void:
@@ -92,7 +92,7 @@ func transmit(t: float, dt: float, crate: Node3D, radio: Node3D) -> void:
 	gait._patrol.face(Vector2(yaw,pitch))
 	_head.rotate_object_local(Vector3.BACK,0.10-0.085*up)
 	_expression(dt,0,bend,yaw)
-	_head.set_instance_shader_parameter(&"joint",Vector4(0.64*say,0,0,0))
+	preload("res://src/rendering/performance84.gd").guard_mouth(_head,t,0.64*say)
 	gear.advance(dt,gait.cycle_fraction(),0.0,0.0,false)
 	radio.wear(_head.global_transform,1.0)
 	contact_error = 0

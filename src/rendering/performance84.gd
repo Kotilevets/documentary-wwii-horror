@@ -4,6 +4,10 @@ extends RefCounted
 const TRACKS := "res://assets/data/performance84.json"
 const FPS := 100.
 const Mood := preload("res://src/rendering/mood89.gd")
+const Contact := preload("res://src/rendering/oral_contact90.gd")
+const LINE := &"_line90"
+const TIME := &"_line_time90"
+const TRAVEL := &"excursion90"
 # Upper/lower lip seal, rounding (-spread), tooth/lower lip, tongue lift.
 # Order matches syllables86.py. The two closed positions are
 # distinguished acoustically (voiced m versus p/b) and in cheek tension.
@@ -114,6 +118,32 @@ static func follow88(id: String, seconds: float) -> Vector3:
 static func speak(mat: ShaderMaterial, id: String, seconds: float) -> void:
 	mat.set_shader_parameter(&"mouth84",lips(id,seconds))
 	mat.set_shader_parameter(&"follow88",follow88(id,seconds))
+	mat.set_meta(LINE,id)
+	mat.set_meta(TIME,seconds)
+
+
+# A street speaker receives a track before the pose, but only the pose
+# knows the actual opening after the envelope and idle gesture are set.
+static func street_mouth(mat: ShaderMaterial, clock: float, opening: float) -> void:
+	mat.set_shader_parameter(&"speech",opening)
+	var id: String = mat.get_meta(LINE,"")
+	if id.is_empty() and opening<=.0001:
+		Contact.reset(mat)
+		return
+	var cue := Vector4.ZERO
+	if not id.is_empty():
+		cue = mat.get_shader_parameter(&"mouth84")
+		clock = mat.get_meta(TIME)
+	Contact.drive(mat,clock,cue,opening,8.35,id)
+
+
+# Monochrome guards have a single, per-head material on a shared mesh.
+# Envelopes and breathing have no consonant track, only opening.
+static func guard_mouth(head: MeshInstance3D, clock: float, opening: float) -> void:
+	head.set_instance_shader_parameter(&"joint",Vector4(opening,0.,0.,0.))
+	var mat := head.material_override as ShaderMaterial
+	if mat:
+		Contact.drive(mat,clock,Vector4.ZERO,opening,16.)
 
 
 static func expression(time: float, warmth: float, worry: float, focus: float, phase: float) -> Vector4:
@@ -167,6 +197,8 @@ static func playback(player: Node, fallback: float) -> float:
 static func mark(scene: Node, id: String, moment: float, player: Node = null) -> void:
 	var present := not id.is_empty() and tracks().has(id)
 	var at := playback(player,moment) if present else -.1
+	scene.set_meta(LINE,id if present else "")
+	scene.set_meta(TIME,at)
 	var cue := lips(id,at)
 	var jaw := aperture(id,at) if present else -1.
 	var delayed := follow88(id,at) if present else Vector3.ZERO
@@ -204,19 +236,30 @@ static func speaker_level(scene: Node, envelope: float) -> float:
 	return maxf(envelope,maxf(.16*cue.length(),jaw*.51))
 
 
-static func shape(actor: Node, mat: ShaderMaterial, voice: float, control := &"speech") -> void:
+static func shape(actor: Node, mat: ShaderMaterial, voice: float, control := &"speech",
+		clock := -.1) -> void:
 	# Only the speaker borrows the line. Idle smiles, a sip, a laugh or
 	# a whistle have their own jaw pose and do not belong to this track.
 	var parent := _dialogue(actor) if voice>.001 else null
-	mat.set_shader_parameter(&"mouth84",parent.get_meta(DIALOGUE) if parent else Vector4.ZERO)
+	var cue: Vector4 = parent.get_meta(DIALOGUE) if parent else Vector4.ZERO
+	mat.set_shader_parameter(&"mouth84",cue)
 	mat.set_shader_parameter(&"follow88",parent.get_meta(FOLLOW,Vector3.ZERO) if parent else Vector3.ZERO)
+	var id := ""
+	var opening: Variant = mat.get_shader_parameter(control)
 	if parent:
 		var jaw: float = parent.get_meta(JAW,-1.)
 		if jaw>=.0:
 			mat.set_shader_parameter(control,jaw)
+			opening = jaw
+			id = parent.get_meta(LINE,"")
+			clock = parent.get_meta(TIME,clock)
+	# The jaw also follows a sip, a whistle or a laugh without a line.
+	var level := clampf(float(opening) if opening!=null else voice,.0,1.)
+	var travel: Variant = mat.get_shader_parameter(TRAVEL)
+	Contact.drive(mat,clock,cue,level,float(travel) if travel!=null else 8.35,id)
 
 
 static func react(actor: Node, mat: ShaderMaterial, clock: float, voice: float, smile: float,
 		worry: float, phase := .0, control := &"speech") -> void:
-	shape(actor,mat,voice,control)
+	shape(actor,mat,voice,control,clock)
 	stage(mat,clock,smile,worry,.42+.45*clampf(voice,.0,1.),phase)

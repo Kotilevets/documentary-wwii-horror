@@ -105,7 +105,7 @@ void vertex(){
 	VERTEX.yz+=UV2*(.066+blink*.934);
 	VERTEX.y+=.004*front*(1.-smoothstep(8.,47.,x))*smoothstep(32.,49.,q.y)*(1.-smoothstep(50.,66.,q.y));
 	if(COLOR.b<.16){
-		VERTEX=vec3(VERTEX.x,q.yz*.001)+dental_pose89(q.xy,COLOR.b,jaw,9.3);
+		VERTEX=vec3(VERTEX.x,q.yz*.001)+dental_pose89(q,COLOR.b,jaw,excursion90,NORMAL);
 	}else{
 		speaking_pose(VERTEX,NORMAL,UV,UV2,q,jaw,blink,glance);
 	}
@@ -139,6 +139,7 @@ void fragment(){
 	vec3 anchor87=q;
 	vec2 sight87=(VIEW * (mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
 	c=portrait_tone(c,q,UV*1000.,COLOR.b,lip,jaw,blink,glance,EMISSION,sight87);
+	if(COLOR.b>.65) EMISSION=corneal90(UV*1000.,glance,blink,COLOR.b,mat3(MODEL_MATRIX),mat3(INV_VIEW_MATRIX)*VIEW);
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
@@ -175,6 +176,8 @@ func build(quality: int) -> void:
 	_skin.shader = Shader.new()
 	_skin.shader.code = FACE
 	Portrait.bind_skin(_skin, Portrait.Cast.YOUTH)
+	Portrait.Cornea.track(_head,_skin)
+	_skin.set_shader_parameter(Portrait.Acting.TRAVEL,9.3)
 	_thread.shader = Shader.new()
 	_thread.shader.code = WET
 	add_child(_head)

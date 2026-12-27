@@ -55,7 +55,7 @@ func silence() -> void:
 	sounds.silence()
 	for actor in [man,officer]:
 		actor.gait.silence()
-		actor._head.set_instance_shader_parameter(&"joint",Vector4.ZERO)
+		preload("res://src/rendering/performance84.gd").guard_mouth(actor._head,-.1,.0)
 
 
 func _clear() -> void:

@@ -74,7 +74,7 @@ func pose(man: Runner, t: float, duck: float) -> void:
 		exhale += smoothstep(0.13,0.51,e)*(1.0-smoothstep(1.28,1.94,e))
 	lift *= 1.0-duck
 	inhale = breath(t)*(1.0-duck)
-	man._head.set_instance_shader_parameter(&"joint",Vector4(0.21*(inhale+exhale),0,0,0))
+	preload("res://src/rendering/performance84.gd").guard_mouth(man._head,t,0.21*(inhale+exhale))
 	var lips := man.to_local(man._head.to_global(Vector3(0.012,-0.044,-0.115)))
 	var pocket := Vector3(0.141,1.18,-0.218)
 	var rest := Vector3(0.298,1.023+0.013*sin(t*1.72)-duck*0.14,-0.341)

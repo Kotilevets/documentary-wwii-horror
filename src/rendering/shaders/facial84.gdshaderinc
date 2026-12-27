@@ -8,6 +8,7 @@ uniform vec2 response89 = vec2(0.);
 
 uniform vec3 complexion87 = vec3(.38,0.,.35);
 #include "res://src/rendering/shaders/tissue88.gdshaderinc"
+#include "res://src/rendering/shaders/oral89.gdshaderinc"
 
 // Coordinates in the undeformed head. The same field moves the continuous
 // skull, its eyelid loops, brows, cheeks and both lips. Return metres.
@@ -65,6 +66,7 @@ vec3 muscles84(vec2 p84, float open84, float shut84, float alert84) {
 	// The chin rolls back around the jaw joint on open vowels.
 	d84.z+=chin84*(1.61*open84*open84-.94*worry84);
 	d84.y+=chin84*(1.17*mouth84.x+.75*worry84);
+	d84.yz+=lip_motion90(p84,gap84);
 	return d84*.001+cushion88(p84,open84,shut84,worry84);
 }
 

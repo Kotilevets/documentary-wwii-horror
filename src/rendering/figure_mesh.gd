@@ -120,6 +120,7 @@ static func fit(visual: Node3D, role := 0, equipped := false) -> void:
 			var cast := [Portrait.Cast.SOLDIER, Portrait.Cast.SENTRY, Portrait.Cast.NEIGHBOUR,
 					Portrait.Cast.YOUTH, Portrait.Cast.EGOR]
 			Portrait.bind_skin(skin,cast[clampi(role,0,4)])
+			Portrait.Cornea.track(mi,skin)
 			mi.material_override = skin
 		if key == "Leg" or key == "Coat":
 			mi.extra_cull_margin = 0.58

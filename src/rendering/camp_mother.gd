@@ -100,7 +100,7 @@ void vertex(){
 	VERTEX.z+=.0016*speech*jaw;
 	family_features(VERTEX,NORMAL,q,0.);
 	if(COLOR.b<.16){
-		VERTEX=arch89+dental_pose89(q.xy,COLOR.b,speech,8.6);
+		VERTEX=arch89+dental_pose89(q,COLOR.b,speech,excursion90,NORMAL);
 	}else{
 		speaking_pose(VERTEX,NORMAL,UV,UV2,q,speech,blink,look);
 	}
@@ -132,6 +132,7 @@ void fragment(){
 	vec3 anchor87=q;
 	vec2 sight87=(VIEW * (mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
 	c=portrait_tone(c,q,UV*1000.,COLOR.b,seam,speech,blink,look,EMISSION,sight87);
+	if(COLOR.b>.65) EMISSION=corneal90(UV*1000.,look,blink,COLOR.b,mat3(MODEL_MATRIX),mat3(INV_VIEW_MATRIX)*VIEW);
 	float finish87=ROUGHNESS;
 	float shine87=.19;
 	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
@@ -195,6 +196,8 @@ func _face_mesh(parent: Node3D, mat: ShaderMaterial, code: String, variant: int)
 	mat.shader = Shader.new()
 	mat.shader.code = code
 	Portrait.bind_skin(mat, Portrait.Cast.MOTHER if variant == 0 else Portrait.Cast.GIRL)
+	Portrait.Cornea.track(parent,mat)
+	mat.set_shader_parameter(Portrait.Acting.TRAVEL,8.6 if variant==0 else 7.55)
 	var head := MeshInstance3D.new()
 	head.mesh = Portrait.make(Shape.SECTIONS.Head,variant)
 	head.material_override = mat

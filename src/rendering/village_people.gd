@@ -21,6 +21,8 @@ void fragment() {
 	float grazing = 1.-abs(dot(NORMAL,VIEW));
 	ALBEDO = vec3(tint);
 	EMISSION = vec3(tint*(.031+.15*grazing*grazing*grazing));
+	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
+		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
 	ROUGHNESS = .91;
 	vec3 transport89=street_transport89(COLOR,UV,complexion87.x,footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;
@@ -222,6 +224,7 @@ class Walker extends Skeleton3D:
 		fabric.shader = cloth
 		var cast := [8,1,0,3,7,2,6,0,5,1]
 		Head.Portrait.bind_skin(fabric, cast[role])
+		Head.Portrait.Cornea.track(self,fabric)
 		var binds := Skin.new()
 		for bone in BONE_NAMES:
 			var id := add_bone(bone)

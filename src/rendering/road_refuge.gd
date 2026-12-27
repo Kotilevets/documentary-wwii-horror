@@ -44,7 +44,11 @@ func attach(level: Node3D) -> void:
 	pose(0.)
 
 
+var _mouth_clock := .0
+
+
 func pose(seconds: float, alarm := 0., exchange := -1.) -> void:
+	_mouth_clock = seconds
 	_pair.listen(seconds,alarm,exchange)
 	preload("res://src/rendering/performance84.gd").stage(_pair._eyes,seconds,-.16,.41+.52*alarm,.52,.57)
 	preload("res://src/rendering/performance84.gd").stage(_pair._skin,seconds,-.09,.48+.41*alarm,.72,1.71)
@@ -54,8 +58,8 @@ func pose(seconds: float, alarm := 0., exchange := -1.) -> void:
 func talk(girl: float, mother: float) -> void:
 	_pair._eyes.set_shader_parameter("speech",clampf(girl,.0,1.))
 	_pair._skin.set_shader_parameter("speech",clampf(mother,.0,1.))
-	preload("res://src/rendering/performance84.gd").shape(self,_pair._eyes,girl)
-	preload("res://src/rendering/performance84.gd").shape(self,_pair._skin,mother)
+	preload("res://src/rendering/performance84.gd").shape(self,_pair._eyes,girl,&"speech",_mouth_clock)
+	preload("res://src/rendering/performance84.gd").shape(self,_pair._skin,mother,&"speech",_mouth_clock)
 
 
 func _rand(a: float,b: float) -> float:
