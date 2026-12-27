@@ -27,6 +27,7 @@ func check(ok: bool, label: String) -> void:
 func _all_branches(h: Way) -> bool:
 	var progress := h.state.duplicate(true)
 	var seen := {}
+	var questions := {}
 	for mask in 512:
 		var choices := "---------"
 		for n in 9:
@@ -43,6 +44,13 @@ func _all_branches(h: Way) -> bool:
 						return false
 					if choices[int(row.condition)]=="1":
 						row = row.other
+				var pair := h.Recall.escort(stop)
+				if not pair.is_empty() and i>pair[0] and i<=pair[1]:
+					var partner: Dictionary = entry.steps[pair[0]]
+					if partner.has("other") and choices[int(partner.condition)]=="1":
+						partner = partner.other
+					if not h.book.cast.has(partner.role) or partner.role==row.role:
+						return false
 				if row.has("options"):
 					if voted or row.options.size()!=2:
 						return false
@@ -52,9 +60,35 @@ func _all_branches(h: Way) -> bool:
 					return false
 				last = int(row.place)
 				seen[row.clip] = true
+				if i==7 and n in [2,5,8] and not _check_memory(h,stop,questions):
+					return false
 			if not voted:
 				return false
-	return seen.size()==88 and h.state==progress
+	return seen.size()==88 and questions.size()==9 and h.state==progress
+
+
+func _check_memory(h: Way, stop: Dictionary, questions: Dictionary) -> bool:
+	var page: int = stop.leg/3
+	var branch := int(stop.choices[[2,5,7][page]])
+	# Common and route-specific prompts, with each order of the buttons.
+	for value in [8,7,448,455]:
+		stop.seed = value
+		stop.recall = "---"
+		var expected: Array = h.Recall.QUESTIONS[page] if value<448 else h.Recall.ROUTES[page][branch]
+		if h.Recall.prompt(stop)!=expected[0]:
+			return false
+		var options := h.Recall.answers(stop)
+		var index := h.Recall.correct(stop)
+		if options[index]!=expected[1] or options[1-index]!=expected[2]:
+			return false
+		if options!=h.Recall.answers(stop.duplicate(true)):
+			return false
+		for result in ["0","1"]:
+			stop.recall[page] = result
+			if not h.Recall.prompt(stop).ends_with(expected[3]) or h.Recall.answers(stop).size()!=1:
+				return false
+		questions[expected[0]] = true
+	return true
 
 
 func _run() -> void:
@@ -76,7 +110,7 @@ func _run() -> void:
 		await tree.scene_changed
 		var h := tree.current_scene as Way
 		if answer==0:
-			check(_all_branches(h),"512 combinations, 36864 valid saves and reachable steps")
+			check(_all_branches(h),"512 routes, 36864 saves, valid companions and 9 recall prompts")
 		for n in 9:
 			await tree.physics_frame
 			check(h.mode=="intro" and h.state.leg==n,"ready "+str(n))

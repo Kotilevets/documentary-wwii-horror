@@ -68,6 +68,14 @@ func _draw() -> void:
 	match h.mode:
 		"field":
 			_field(h)
+		"listen":
+			var row: Array = h.ear.records[h.ear.index]
+			_slab(0,603,1920,477,.87)
+			_line(Vector2(220,603),Vector2(1700,603),SKY,2.)
+			_text(Vector2(222,679),row[0],42,IVORY,1450)
+			_text(Vector2(224,739),h.ear.caption,26,SKY,1450)
+			_text(Vector2(224,802),h.ear.summary() if h.ear.answer>=0 else row[1],29,IVORY,1450)
+			_buttons(h.buttons(),220,886,1470,57)
 		"talk":
 			_slab(0,751,1920,329,.82)
 			var callback: String = h.echo_line()
@@ -78,6 +86,9 @@ func _draw() -> void:
 			_text(Vector2(227,855),step.speech,33,IVORY,1485)
 			if step.has("options"):
 				_buttons(step.options,220,935,1470,57)
+				for i in step.options.size():
+					if h.ear.tried(step,i):
+						_text(Vector2(1486,970+i*57),"Уже выбирали",21,DARK if cursor==i else SKY,186,true)
 			else:
 				_buttons(["За дело" if not str(step.game).is_empty() else "Дальше"],1220,964,480)
 		"map":
@@ -88,7 +99,7 @@ func _draw() -> void:
 			_line(Vector2(470,135),Vector2(1450,135),AMBER,3)
 			_text(Vector2(540,221),head,22,AMBER)
 			_text(Vector2(540,298),h.card_title(),45,IVORY,850)
-			_text(Vector2(540,372),h.card_text(),28,ASH,827)
+			_text(Vector2(540,372),h.card_text(),24 if h.mode=="end" and h.ear.answer>=0 else 28,ASH,827)
 			var choices: Array = h.buttons()
 			_buttons(choices,535,875-choices.size()*60,844,60)
 		"intro","history":
@@ -111,6 +122,9 @@ func _draw() -> void:
 				_text(Vector2(154,663),episode.detail,26,ASH,875)
 			_buttons(h.buttons(),151,833,890,59)
 			if h.mode=="intro":
+				if h.ear.index>=0 and h.ear.answer<0:
+					_slab(1230,729,610,59,.88)
+					_text(Vector2(1268,768),"Пробел   /   X     Прислушаться по подсказке",23,SKY)
 				_slab(1230,793,610,197,.83)
 				_text(Vector2(1268,849),"W A S D   идти      E   действие      M   карта",24,IVORY)
 				_text(Vector2(1268,897),"Shift   бег      Ctrl   пригнуться      Esc   пауза",24,ASH)
@@ -148,6 +162,10 @@ func _field(h) -> void:
 			msg = "Под ивами шаги тише"
 	if h.raid():
 		msg = "Гул над лугом    ·    Пригнитесь, пока не стихнет"
+	if h.ear.available(h):
+		_slab(52,900,431,62,.88)
+		_line(Vector2(52,900),Vector2(52,962),SKY,4.)
+		_text(Vector2(77,940),"Пробел   /   X     Прислушаться",24,SKY)
 	_slab(52,974,712,54,.78)
 	_text(Vector2(72,1010),msg,22,RED if h.raid() else ASH)
 	draw_circle(Vector2(960,540),4.3,Color(0,0,0,.54))

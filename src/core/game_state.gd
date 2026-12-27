@@ -381,6 +381,12 @@ func carry_forward(act: int, documents: Array, story: Dictionary) -> void:
 		if way.get("leg", -1) == 10:
 			for tag in way_tags(way):
 				memories.append(tag)
+		elif run.get("scene","")==ACTS[0].scene:
+			# After the first handoff 'way' is gone. Replaying the escape
+			# must carry the decisions of that checkpoint, not the album.
+			for tag in run.get("village_days",[]):
+				if tag in EARLY_EVENTS and tag not in memories:
+					memories.append(tag)
 		way = {}
 		road = {}
 		if story.get("saw_return", false):
@@ -1279,7 +1285,7 @@ static func _clean_run(raw: Variant, dropped: Array) -> Dictionary:
 		var note := interview_id(story.get("interview"), state.scouted)
 		if not note.is_empty():
 			state["interview"] = note
-	return {
+	var cleaned_run := {
 		"scene": str(scene),
 		"schema": int((raw as Dictionary)["schema"]),
 		"checkpoint": cleaned,
@@ -1288,6 +1294,9 @@ static func _clean_run(raw: Variant, dropped: Array) -> Dictionary:
 		"echo": _clean_echo(echo, dropped),
 		"saved_at": int((raw as Dictionary)["saved_at"]) if _is_num((raw as Dictionary).get("saved_at")) else 0,
 	}
+	if act==0 and raw.get("village_days") is Array:
+		cleaned_run.village_days = EARLY_EVENTS.filter(func(id): return id in raw.village_days)
+	return cleaned_run
 
 
 static func _valid_place(act: int, cp: Dictionary, state: Dictionary) -> bool:
@@ -1446,6 +1455,7 @@ static func _act_of(scene_path: String) -> int:
 ## Remember a mid-act checkpoint. Enemies are not part of it: a reload
 ## starts them on their rounds again.
 func save_run(scene_path: String, schema: int, checkpoint: Dictionary, story_state: Dictionary, echo: Dictionary) -> void:
+	var prior: Array = run.get("village_days",[]) if run.get("scene","")==scene_path else []
 	_other_runs.erase(scene_path)
 	_entrances.erase(scene_path)
 	at_entrance = false
@@ -1458,6 +1468,11 @@ func save_run(scene_path: String, schema: int, checkpoint: Dictionary, story_sta
 		"echo": echo.duplicate(true),
 		"saved_at": int(Time.get_unix_time_from_system()),
 	}
+	if scene_path==ACTS[0].scene:
+		if way.get("leg",-1)==10:
+			run.village_days = way_tags(way)
+		elif not prior.is_empty():
+			run.village_days = prior.duplicate()
 	save()
 
 
@@ -1642,7 +1657,7 @@ static func clean_way(value: Variant, forest := false, third := false) -> Dictio
 	if not value is Dictionary or not value.has_all(["leg","step","seed","choices","scraps"]):
 		return {}
 	for key in ["leg","step","seed"]:
-		if typeof(value[key]) not in [TYPE_FLOAT,TYPE_INT] or value[key]<0 or value[key]>2147483647:
+		if typeof(value[key]) not in [TYPE_FLOAT,TYPE_INT] or value[key]<0 or value[key]>2147483647 or value[key]!=int(value[key]):
 			return {}
 	var n := int(value.leg)
 	var count := 9 if third else (8 if forest else 10)
@@ -1657,6 +1672,14 @@ static func clean_way(value: Variant, forest := false, third := false) -> Dictio
 				return {}
 	var clean := {"leg":n,"step":int(value.step),"seed":int(value.seed),
 		"choices":str(value.choices),"scraps":str(value.scraps)}
+	if value.has("listened"):
+		var heard: Variant = value.listened
+		if not heard is String or heard.length()!=count:
+			return {}
+		for i in count:
+			if heard[i] not in ["-","0","1"] or (i>n and heard[i]!="-"):
+				return {}
+		clean.listened = heard
 	if third:
 		for key in ["recall","seen"]:
 			var flags = value.get(key)
@@ -1666,11 +1689,27 @@ static func clean_way(value: Variant, forest := false, third := false) -> Dictio
 				if flag not in ["-","0","1"]:
 					return {}
 			clean[key] = flags
-	if forest and n<count:
-		# Reject impossible progress, including missing decisions used by
-		# alternate locations. Legs skipped from pause go directly to 8.
-		var choices_at := [4,3,4,4,4,4,3,4,5] if third else [4,3,4,3,3,4,3,4]
+		if value.has("question_set"):
+			var pages: Variant = value.question_set
+			if not pages is String or pages.length()!=3:
+				return {}
+			for i in 3:
+				if pages[i] not in ["-","+"] or pages[i]=="+" and clean.recall[i]=="-":
+					return {}
+			clean.question_set = pages
+	if n<count:
+		# A skipped prologue can be a prefix of up to three answers.
+		# After that, all previous chapters of this act must be resolved.
+		var choices_at := [4,3,4,4,4,4,3,4,5] if third else ([4,3,4,3,3,4,3,4] if forest else [1,1,4,2,1,2,2,1,2,2])
 		for i in count:
+			if not forest and n>=3 and i<3:
+				if i>0 and clean.choices[i-1]=="-" and clean.choices[i]!="-":
+					return {}
+				continue
+			# The tracks puzzle opens on the same step as the choice.
+			# Old saves after cancelling it can already contain that answer.
+			if not forest and n==5 and i==5 and clean.step==2:
+				continue
 			var answered: bool = i<n or i==n and clean.step>choices_at[i]
 			if answered!=(clean.choices[i]!="-"):
 				return {}

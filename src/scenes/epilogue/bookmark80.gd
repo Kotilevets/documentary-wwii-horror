@@ -40,6 +40,10 @@ static func clean(raw: Variant) -> Dictionary:
 			var answer: String = s.choices[i*2+j]
 			if (answer not in ["0","1"] if selected else answer!="-"):
 				return {}
+	if raw.has("listened"):
+		if raw.listened not in ["----","-0--","-1--"] or (s.leg*STEPS+s.step<13 and raw.listened!="----"):
+			return {}
+		s.listened = raw.listened
 	return s
 
 

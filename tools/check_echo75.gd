@@ -94,6 +94,11 @@ func _run() -> void:
 		check(ep._home!=null and ep._years==null and not ep._ended,"liberation before the reunion")
 		var h: Home = ep._home
 		h.set_process(false)
+		# Jumping straight to the night requires the continuous reading.
+		# The walking version starts with an earlier cart scene (check_return80).
+		h.advance(1.5)
+		h._short.pressed.emit()
+		check(not h.extended,"short reading before the night")
 		h._begin(S.PATHWAY)
 		h.advance(2.4)
 		check(h.spoken=="share","remembers what the woman did only if the gesture was seen")

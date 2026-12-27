@@ -683,6 +683,33 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 		text[0] = extra if seen.is_empty() else str(text[0]) + "\n" + extra
 	if finds.is_empty() and not album.is_empty() and source.has("past_archive"):
 		text[-1] = source.past_archive
+	var old := {
+		"way_beats":"Два коротких. Мы с дядей Федей так ещё до войны стучали. Я и теперь каждый раз жду, что он ответит.",
+		"way_board":"Длинный, короткий. У реки доски о воду так хлопали. Как будто кто-то с того берега знал наш с дядей Федей стук.",
+		"way_book":"Тетрадь из амбара я всё искал за пазухой. Дом на той странице уцелел. Даже оба окна.",
+		"way_fedya":"Дядя Федя обещал досказать про медведя. Я уже три конца придумал. А какой у него был, не знаю.",
+		"way_doll":"Потом я всем куклам глядел в глаза. А вдруг опять попадётся та, с разными пуговицами.",
+		"way_field":"Когда сверху опять загудело, я нащупал локоть Петьки. А рядом со мной была одна трава."
+	}
+	var journey := {
+		"path_letter":"На записке из вагона я разобрал Садовую. А у номера хвостик такой. Похоже на тринадцать.",
+		"path_hand":"У окна вагона я видел два перевязанных пальца. Лица не помню. Руку и сейчас могу нарисовать.",
+		"path_ribbon":"У третьей печи справа я оглянулся. Дунину ленту видно. Если отец придёт с дороги, он заметит.",
+		"path_height":"На дощечке у третьей печи три Митькиных зарубки. Нижнюю я сам добавил. Это Дунин рост.",
+		"path_ticket":"У меня в кармане полбилета. Там три числа столбиком. Вчера складывал и сегодня. По-разному выходит."
+	}
+	var october := {
+		"wood_home":"Малышам я помог написать «мы дома». А сам всё думаю, можно ли теперь про нас так сказать.",
+		"wood_alive":"Мы с ребятами написали «мы живы». Буквы на картонках были. Я бы и маме так написал, если бы знал куда.",
+		"wood_road":"Я рассказал Егору про машины, а надо было ещё про деда. Три раза его отсылали от будки. Уехал ли он тогда за картошкой?",
+		"wood_children":"Про Вериного Пашу я знал, что он вернулся. Про второго я так ничего и не узнал.",
+		"wood_glass":"Всё держал в кармане то зелёное стёклышко с рынка. Сквозь него можно было увидеть лето даже в октябре.",
+		"wood_recalled":"Три вечера подряд я вспоминал день до мелочей. А лицо сторожа так и не смог вспомнить."
+	}
+	if "leaf_kept" in memories:
+		october.wood_children = "Тогда, у Егора, я по именам детей перечислял. В комендатуре я впервые был рад, что могу промолчать."
+	elif "leaf_told" in memories:
+		october.wood_children = "Я всего-то сказал, что ребят было двое. А вспоминал, как долго мы искали двоих с одним именем."
 	# Prepend the three acts in reverse order, between the scout's report
 	# and the pages about the documents he brought back.
 	var note := GameState.interview_id(interview, scouted)
@@ -693,9 +720,12 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 		text.insert(1, source.intercept_memory)
 	if scouted.has("Route") and scouted.has("MillRadio") and source.has("mill_memory"):
 		text.insert(1, source.mill_memory)
-	for memory in GameState.POST_EVENTS:
+	for memory in ["leaf_kept", "leaf_told", "leaf_quiet", "salt_cloth"]:
 		if memories.has(memory) and source.has(memory):
 			text.insert(1, source[memory])
+	for event in ["wood_recalled","wood_children","wood_road","wood_alive","wood_home","wood_glass"]:
+		if memories.has(event):
+			text.insert(1,october[event])
 	if memories.has(GameState.FOREST_VOICES) and source.has("road_family"):
 		text.insert(1, source.road_family)
 	if memories.has(GameState.CROSSROADS_SEEN) and source.has("crossroads"):
@@ -704,50 +734,20 @@ static func testimony(source: Dictionary, memories: Array, scouted: Array, album
 		if memories.has(moment) and source.has(moment):
 			text.insert(1, source[moment])
 			break
+	for event in ["path_height","path_ribbon","path_letter","path_hand","path_ticket"]:
+		if memories.has(event):
+			text.insert(1,journey[event])
 	if memories.has(GameState.TOY_SEEN) and source.has("window_toy"):
 		text.insert(1, source.window_toy)
 	if memories.has(GameState.COLUMN_SEEN) and source.has("village_column"):
 		text.insert(1, source.village_column)
 	if memories.has(GameState.RETURN_SEEN) and source.has("cellar"):
 		text.insert(1, source.cellar)
-	var old := {
-		"way_beats":"В посёлке за рекой дважды стукнули в окошко. Я чуть не крикнул дядю Федю. У нас с ним ведь тоже было два коротких.",
-		"way_board":"Длинный, короткий. У реки доски о воду так хлопали. Как будто кто-то с того берега знал наш с дядей Федей стук.",
-		"way_book":"Тетрадь из амбара я всё искал за пазухой. Дом на той странице уцелел. Даже оба окна.",
-		"way_fedya":"Дядя Федя обещал досказать про медведя. Я и потом, когда уже вырос, про себя концы придумывал.",
-		"way_doll":"Потом я всем куклам глядел в глаза. А вдруг опять попадётся та, с разными пуговицами.",
-		"way_field":"Когда сверху опять загудело, я нащупал локоть Петьки. А рядом со мной была одна трава."
-	}
-	var journey := {
-		"path_letter":"Чернила на вагонной записке совсем разошлись. Улица всё ещё читалась. Я долго заглядывал на Садовую в каждом городе.",
-		"path_hand":"У окна вагона я видел два перевязанных пальца. Лица не помню. Руку и сейчас могу нарисовать.",
-		"path_ribbon":"Дунина лента была с обкусанным концом. Я потом у каждой уцелевшей печки искал её глазами.",
-		"path_height":"Я не знал, насколько за ту зиму вырос Митя. Дощечку с зарубками Лиза оставила у печи для его отца.",
-		"path_ticket":"Полбилета я возил в кармане ещё долго после войны. Сколько ни складывал те три числа, всегда получалось по-разному."
-	}
-	var october := {
-		"wood_home":"Когда мы вернулись, я первым делом попробовал написать «мы дома». На школьной доске эти слова дались мне куда легче.",
-		"wood_alive":"С тех пор я всякую весточку с двух слов начинал. Мы живы. А потом уж где, когда и с кем.",
-		"wood_road":"Я рассказал Егору про машины, а надо было ещё про деда. Три раза его отсылали от будки. Уехал ли он тогда за картошкой?",
-		"wood_children":"Про Вериного Пашу я знал, что он вернулся. Про второго я и через год не мог ничего узнать.",
-		"wood_glass":"Всё держал в кармане то зелёное стёклышко с рынка. Сквозь него можно было увидеть лето даже в октябре.",
-		"wood_recalled":"Я помнил две спички, одно слово мельнику, варежку наизнанку. А лицо сторожа так и не смог вспомнить."
-	}
-	if "leaf_kept" in memories:
-		october.wood_children = "Тогда, у Егора, я по именам детей перечислял. В комендатуре я впервые был рад, что могу промолчать."
-	elif "leaf_told" in memories:
-		october.wood_children = "Я всего-то сказал, что ребят было двое. А вспоминал, как долго мы искали двоих с одним именем."
-	for event in GameState.WOOD_EVENTS:
-		if memories.has(event):
-			text.insert(1,october[event])
-	for event in GameState.PATH_EVENTS:
-		if memories.has(event):
-			text.insert(1,journey[event])
-	for event in GameState.EARLY_EVENTS:
-		if memories.has(event):
-			text.insert(1, old[event])
 	if memories.has(GameState.FIRE_SEEN) and source.has("village_fire"):
 		text.insert(1, source.village_fire)
+	for event in ["way_fedya","way_book","way_doll","way_field","way_board","way_beats"]:
+		if memories.has(event):
+			text.insert(1, old[event])
 	return text
 
 

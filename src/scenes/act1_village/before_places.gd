@@ -5,6 +5,16 @@ const Viewer := preload("res://src/ui/before_war.gd")
 const NAMES := ["Бабушкин хлеб", "Кривая крыша", "В сторожке"]
 const POINTS := [Vector2(-1.4, 7.2), Vector2(-.47, 2.41), Vector2(-4.81, 4.12)]
 const RADII := [2.52, 2.32, 2.54]
+# Kolya's thoughts in the present. The three recorded memories and their
+# historical notes stay the same whichever route he took in the prologue.
+const THOUGHTS := [
+	["Я у кузнеца щепку под лавку подсунул.\nВот бы и часы так унять.",
+	"Мы с Варей полведра по дороге расплескали.\nСейчас бы хоть глоток."],
+	["Сучок на крыше, будто глаз.\nКуда я ни спрячусь, всё на меня глядит.",
+	"На крыше от ящика полбуквы осталось.\nПетька, ну какая же это была буква?"],
+	["Два раза коротко. Я уж кулак поднял.\nА вдруг чужой ответит?",
+	"Сперва протяжно, потом разок.\nЯ руку за спину спрятал, чтоб не постучать."],
+]
 var village: LevelBase
 var boy: Player
 var hint: Label
@@ -28,7 +38,7 @@ func attach(level: LevelBase) -> void:
 	hint.offset_left = -805.
 	hint.offset_right = -84.
 	hint.offset_top = 292.
-	hint.offset_bottom = 341.
+	hint.offset_bottom = 402.
 	hint.hide()
 
 
@@ -66,16 +76,28 @@ func _input(event: InputEvent) -> void:
 		_pad = false
 
 
+func _thought(i: int) -> String:
+	var choices := str(GameState.way.get("choices", ""))
+	if GameState.way.get("leg", -1) != 10 or i < 0 or i >= THOUGHTS.size() or i >= choices.length():
+		return ""
+	if choices[i] != "0" and choices[i] != "1":
+		return ""
+	return THOUGHTS[i][int(choices[i])]
+
+
 func _process(_delta: float) -> void:
 	var i := nearby()
 	hint.visible = i >= 0 and not _seen[i] and GameState.flag("act1_hints") and village.fade.modulate.a < .4
 	if hint.visible:
 		var code := _free_key()
+		var title: String
 		if not _pad and code == KEY_NONE:
-			hint.text = "%s    ·    Архив    /    До войны" % Controls.key_name(Controls.key_of("archive_journal"))
-			return
-		var key := "RS" if _pad else Controls.key_name(code)
-		hint.text = "%s    ·    Вспомнить    /    %s" % [key, NAMES[i]]
+			title = "%s    ·    Архив    /    До войны" % Controls.key_name(Controls.key_of("archive_journal"))
+		else:
+			var key := "RS" if _pad else Controls.key_name(code)
+			title = "%s    ·    Вспомнить    /    %s" % [key, NAMES[i]]
+		var line := _thought(i)
+		hint.text = title if line.is_empty() else title + "\n" + line
 
 
 func _unhandled_input(event: InputEvent) -> void:

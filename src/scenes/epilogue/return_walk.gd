@@ -32,6 +32,8 @@ func _chapter() -> void:
 	ep = book.episodes[state.leg]
 	area = Node3D.new()
 	stage.add_child(area)
+	_start = Time.get_ticks_msec()
+	_attach_ear(memories)
 	var place := Place.new()
 	area.add_child(place)
 	place.bird = state.bird
@@ -100,6 +102,7 @@ func _finish_step(answer: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	wait_input = maxf(0.,wait_input-delta)
+	ear.tick(self,delta)
 	if mode not in ["field","talk"]:
 		return
 	clock += delta
@@ -112,10 +115,6 @@ func _physics_process(delta: float) -> void:
 		_follow(delta)
 		_ambience(delta)
 	_pose(delta)
-	for child in actors.values():
-		if child is Actor:
-			var d: float = child.position.distance_to(body.position)
-			child.visible = d>.82 and (mode!="talk" or child==actor or d>2.1)
 	panel.queue_redraw()
 
 
@@ -158,13 +157,13 @@ func echo_line() -> String:
 		10:
 			if "path_ribbon" in memories:
 				return "За каждым кирпичом мне мерещился конец Дуниной ленточки."
-			return "Кривую крышу мама узнает." if state.bird else "Свою фамилию я в последний раз так крупно писал в школе."
+			return "Кривую крышу мама узнает." if state.bird else "Имя крупно написал. С дороги видно."
 		12:
 			if state.choices[2]=="0" and "way_doll" in memories:
 				return "Я сперва на глаза глянул. У той, первой куклы, тоже пуговицы были."
 		16:
 			if "path_height" in memories:
-				return "Я хотел отложить доску. Лиза на такой отмечала, как Митя растёт."
+				return "Митькин отец на такой зарубки делал. А я одну добавил для Дуни."
 		20:
 			return "Ночью Нюра во сне дёргала за рукав." if state.choices[3]=="0" else "Утром через щёлку над кирпичом мне прямо в глаза светило."
 		25:
@@ -180,7 +179,7 @@ func echo_line() -> String:
 				return "На наволочке уже есть одна буква её имени. Осталось ещё три."
 		33:
 			if "wood_home" in memories:
-				return "«Мы дома». В тот раз мы с Верой складывали эти слова из букв."
+				return "«Мы дома». Тогда я помог малышам написать своим."
 			if "wood_alive" in memories:
 				return "«Мы живы». Вот как я бы начал."
 		36:
@@ -196,7 +195,13 @@ func card_text() -> String:
 		"confirm":
 			return "Перейти к документальным страницам? Закладка этой главы останется на первом экране «За мостом»."
 		"end":
-			return ep.after[int(state.choices[state.leg*2+1])]+"\n\n"+("В тетради появилась ещё одна запись." if scrap==null else "На плане осталась одна находка.")
+			var variant := int(state.choices[state.leg*2+1])
+			if state.leg==0:
+				variant += 2*int(state.choices[0])
+			var note: String = ep.after[variant]
+			if ear.answer>=0:
+				note += "\n\n"+ear.summary()
+			return note+"\n\n"+("В тетради появилась ещё одна запись." if scrap==null else "На плане осталась одна находка.")
 	return super()
 
 

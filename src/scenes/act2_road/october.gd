@@ -5,6 +5,10 @@ const Captives := preload("res://src/rendering/road_captives.gd")
 const Refuge := preload("res://src/rendering/road_refuge.gd")
 const Ash := preload("res://src/rendering/road_ash.gd")
 const Voices := preload("res://src/audio/road_voices.gd")
+const Joinery := preload("res://src/rendering/camp_photographer.gd").Joinery
+# Street-facing edge of the third stove on the right, clear of the bread.
+const STOVE := Vector3(7.55, 1.1, -33.32)
+const SIGN_TARGET := STOVE + Vector3(-.09, -.2, 0.)
 const FACE := Vector3(-6.48, 1.21, -112.1)
 const HOLD := .68
 const RELEASE := .255
@@ -37,6 +41,8 @@ var _daughter := -1.
 var _paper := false
 var _distant := false
 var _chimneys := false
+var _sign := ""
+var _sign_look := 0.
 var _intro: VBoxContainer
 
 
@@ -51,6 +57,7 @@ func attach(root: LevelBase, opening: bool) -> void:
 	people.attach(root)
 	refuge.attach(root)
 	voice.attach(root, data)
+	_family_sign()
 	var gunfire := root.get_node("Layout/Gunfire") as GunfireAmbience
 	gunfire.fired.connect(_on_distant_shot)
 	_bread.name = "Crust"
@@ -62,11 +69,52 @@ func attach(root: LevelBase, opening: bool) -> void:
 		_introduction()
 
 
-func _introduction() -> void:
+## Liza leaves the object actually handed to her. A direct start of the
+## road, or an older save without this choice, must not invent a decision.
+func _family_sign() -> void:
 	if GameState.memories.has("path_ribbon"):
-		data.subtitle = "Я всё высматривал Дунину ленту у печки."
+		_sign = "ribbon"
+		data.subtitle = "У третьей печки справа я искал Дунину ленту."
 	elif GameState.memories.has("path_height"):
-		data.subtitle = "Я искал на кирпичах Митину дощечку с зарубками."
+		_sign = "height"
+		data.subtitle = "У третьей печки справа я искал Митину дощечку."
+	else:
+		return
+	var pieces := Joinery.new()
+	pieces.prepare(GameState.graphics_quality())
+	pieces.begin()
+	pieces.box(STOVE + Vector3(.127,.064,0.), Vector3(.21,.115,.33), Color(.29,.13,.074,.65))
+	if _sign == "ribbon":
+		var cloth := Color(.63,.057,.036,.69)
+		var hem := Color(.79,.48,.29,.64)
+		var edge := Vector3(0.,0.,.053)
+		var a := STOVE + Vector3(.223,.005,0.)
+		for offset: Vector3 in [Vector3(-.02,.005,0.), Vector3(-.032,-.12,.01),
+				Vector3(-.023,-.24,-.009), Vector3(-.06,-.388,.015)]:
+			var b := STOVE + offset
+			pieces.face(a-edge, a+edge, b+edge, b-edge, cloth)
+			for side in [-1,1]:
+				pieces.tube(a+side*edge, b+side*edge, .002, hem, .002, 5)
+			a = b
+		# The bitten end Dunya said her father would recognise.
+		for i in 7:
+			var tip := a + Vector3(0., 0., (i-3)*.015)
+			pieces.rail(tip, tip+Vector3(-.003, -.011-.012*(i%2), 0.), .003, .015, cloth)
+	else:
+		var cord := Color(.52,.38,.24,.63)
+		pieces.tube(STOVE+Vector3(.188,.004,0.), STOVE+Vector3(-.073,.004,0.), .006, cord)
+		pieces.tube(STOVE+Vector3(-.073,.004,0.), STOVE+Vector3(-.073,-.07,0.), .006, cord)
+		pieces.box(STOVE+Vector3(-.04,-.26,0.), Vector3(.052,.48,.15), Color(.38,.23,.12,.24))
+		pieces.egg(STOVE+Vector3(-.069,-.07,0.), Vector3(.013,.012,.012), cord)
+		for i in 4:
+			var y := -.13 - i*.061 if i < 3 else -.413
+			var z := .066 if i < 3 else .018
+			pieces.rail(STOVE+Vector3(-.067,y,-.074), STOVE+Vector3(-.067,y+.009,z),
+					.005, .012, Color(.83,.64,.41,.26))
+	pieces.end(self, "FamilyRibbon" if _sign == "ribbon" else "FamilyBoard")
+
+
+func _introduction() -> void:
 	_intro = VBoxContainer.new()
 	_intro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_intro.add_theme_constant_override("separation", 13)
@@ -261,6 +309,7 @@ func advance(delta: float) -> void:
 	if not close:
 		_daughter = -1.
 	if not free:
+		_sign_look = 0.
 		return
 	if pos.z < -8. and pos.z >= -26. and not _chimneys and voice.idle():
 		_chimneys = true
@@ -268,6 +317,13 @@ func advance(delta: float) -> void:
 	if not _paper and Inventory.documents.has(GameState.ROAD_FIND) and pos.z > -60. and voice.idle():
 		_paper = true
 		voice.say("notice")
+	if not _sign.is_empty():
+		var near := 1.85 if _sign == "ribbon" else 2.7
+		var looking := pos.x < STOVE.x and Gaze.looks_at(boy.camera, SIGN_TARGET, .31, near)
+		_sign_look = _sign_look + delta if looking else 0.
+		if _sign_look >= .3 and voice.idle():
+			voice.say(_sign)
+			_sign = ""
 	if pos.z < -78. and pos.z > -109. and not _distant and voice.idle():
 		_distant = true
 		voice.say("murmur")

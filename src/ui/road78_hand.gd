@@ -413,8 +413,8 @@ func _set_ink() -> void:
 	if task.kind!="letter":
 		return
 	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Segoe Script","Monotype Corsiva","Georgia","DejaVu Serif"])
-	var lines := ["Мы у тётки.", "Ждём вас", "у старой груши."]
+	font.font_names = PackedStringArray(["Segoe Print","Trebuchet MS","DejaVu Sans"])
+	var lines := str(task.info[4]).split("\n")
 	for i in 9:
 		var panel := Control.new()
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

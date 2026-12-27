@@ -409,8 +409,11 @@ func _continue_walk() -> void:
 	if part!=Part.DATE or not _forward.visible or ended or journey.is_empty():
 		return
 	bird = journey.bird
-	world.board.choose(bird)
-	world.notebook.choose(bird)
+	if journey.leg>0:
+		world.board.choose(bird)
+		world.board.draw_to(1.)
+	if journey.leg==3:
+		world.notebook.choose(bird)
 	_start_walk(journey.leg,true)
 
 

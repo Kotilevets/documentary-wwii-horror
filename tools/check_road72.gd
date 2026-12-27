@@ -39,6 +39,7 @@ func _run() -> void:
 	check(level.get_node("Layout/Camp").get_node("Tower") != null and level.has_node("RoadBarracks"), "original searchlight, new barracks")
 	check(level.get_node("Layout/Minefield").get_child_count() >= 11, "field hazards remain")
 	check(not road.saw_captives and not road.gave_bread and not road.heard_family, "empty account on arrival")
+	check(not road.has_node("FamilyRibbon") and not road.has_node("FamilyBoard"), "no sign without a choice")
 	logbook.open_journal()
 	logbook._road_notes()
 	await frames(2)
@@ -139,6 +140,7 @@ func _run() -> void:
 		await get_tree().process_frame
 	await _live_guard()
 	await _late_look()
+	await _family_signs()
 	# Release one-shot players still parented to the runner and allow a
 	# real audio callback even when 30 simulation frames take a few ms.
 	for source in find_children("*","AudioStreamPlayer3D",true,false):
@@ -154,6 +156,32 @@ func _run() -> void:
 			DirAccess.remove_absolute(profile + suffix)
 	guard.end("October")
 	guard.finish(passes, failures)
+
+
+func _family_signs() -> void:
+	for key in ["ribbon", "height"]:
+		GameState.start_fresh(1)
+		GameState.memories.append("path_" + key)
+		var level := _load_level()
+		var road = level.road
+		var boy: Player = level.player
+		await frames(5)
+		check(road.has_node("FamilyRibbon") == (key == "ribbon") and road.has_node("FamilyBoard") == (key == "height"),
+				"only the chosen object is on the stove: " + key)
+		boy.global_position = Vector3(6.25, 0., -33.4)
+		boy.look_towards(Vector3(0., 2., -33.4))
+		await frames(17)
+		check(road.voice.line_id == "", "passing with back turned stays silent: " + key)
+		boy.look_towards(road.SIGN_TARGET)
+		await frames(18)
+		check(road.voice.line_id == key and road.voice._inner.stream == load("res://assets/audio/sfx/road_" + key + ".ogg"),
+				"recognising the sign plays its own line: " + key)
+		road.voice._remaining = 0.
+		await frames(18)
+		check(road.voice.idle(), "the sign is recognised only once: " + key)
+		level.queue_free()
+		await frames(6)
+
 
 ## At the start of the guard's beat. Only the starting position and
 ## the bread pickup are staged. The dog, light and controls stay live.
