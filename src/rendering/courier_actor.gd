@@ -590,6 +590,7 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	_head.position = _body.transform*Vector3(0,.605,.043)
 	var sight := clampf(look,-1.,1.)*(1.-.93*bend)
 	var aim := TABLE.lerp(BOY if sight>=0 else CAPTAIN,absf(sight))-_head.position
+	_skin.set_shader_parameter(&"vergence95",Portrait.Acting.Gaze.vergence(aim.length()))
 	var yaw := atan2(aim.x,aim.z)
 	yaw = angle+clampf(wrapf(yaw-angle,-PI,PI),-1.17,1.17)
 	var pitch := .81*atan2(-aim.y,Vector2(aim.x,aim.z).length())

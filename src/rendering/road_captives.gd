@@ -38,7 +38,7 @@ void fragment() {
 		ROUGHNESS=gloss87;
 		SPECULAR=shine87;
 	}
-	EMISSION=ALBEDO*(.057+.15*rim*rim*rim);
+	EMISSION=ALBEDO*(.057+.15*rim*rim*rim)*sky_fill95(COLOR,UV);
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
 }

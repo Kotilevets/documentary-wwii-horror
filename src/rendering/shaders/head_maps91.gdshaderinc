@@ -1,6 +1,7 @@
 // 1536 x 1152, linear packed slope RG + perceptual roughness B.
 // See tools/bake_heads91.py. Work in bind-space millimetres, including on
 // animated actors. U is continuous at the nape even in a derivative quad.
+#include "res://src/rendering/shaders/epidermis95.gdshaderinc"
 uniform sampler2D head_colour91 : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D head_surface91 : filter_linear_mipmap, repeat_enable;
 
@@ -78,11 +79,26 @@ void head_finish91(vec3 p,float zone,float pinna,vec3 grade91,vec3 view_position
 	colour91=mix(colour91,paint,blend91);
 	float strength=mix(.43,.88,max(hair91,pinna));
 	float visible91=1.-smoothstep(2.8,11.,mix(span91,max(length(tx),length(ty)),cap));
-	vec3 mapped91=n+bump*(strength*visible91);
-	float length91=dot(mapped91,mapped91);
-	if(length91>.01 && length91<4.) n=mapped91*inversesqrt(length91);
+	vec2 u95=dFdx(p.xy),v95=dFdy(p.xy);
+	float px95=max(length(u95),length(v95));
+	float exposed95=front91*epidermis95(p.xy,zone)*(1.-pinna);
+	// The frontal pores are in XY millimetres, not the cylindrical UV
+	// of the scalp. Perturb in view space, following the deformed cheek.
+	vec3 mapped91=n+bump*((strength+.18*exposed95)*visible91);
 	rough91=mix(rough91,packed91.b,mix(.22,.85,blend91));
 	glint91=mix(glint91,mix(.215,.261,hair91),.67*blend91);
+	float visible95=exposed95*(1.-smoothstep(1.34,3.8,px95));
+	if(visible95>.001){
+		vec3 detail95=surface95(p.xy,px95);
+		float grain95=1.-smoothstep(.24,1.14,px95);
+		vec2 tilt95=clamp(detail95.xy,vec2(-.21),vec2(.21));
+		mapped91+=relief91(n,dx,dy,u95,v95,tilt95)*(.78*visible95*grain95);
+		vec2 optical95=finish95(p.xy,complexion87.x,detail95.z,px95);
+		rough91=mix(rough91,optical95.x,.81*visible95);
+		glint91=mix(glint91,optical95.y,.88*visible95);
+	}
+	float length91=dot(mapped91,mapped91);
+	if(length91>.01 && length91<4.) n=mapped91*inversesqrt(length91);
 }
 
 void street_head91(vec2 mm,vec4 ink,vec3 grade91,vec3 view_position,

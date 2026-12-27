@@ -266,6 +266,10 @@ func _spawn_actor(role: String, p: Vector3, id: int) -> Node3D:
 		a = Actor.new()
 		var identity := str(ep.speaker) if role=="visitor" and ep.has("speaker") else str(book.cast.get(role,role))
 		a.set_meta("costume",[str(ep.period),identity])
+		if role=="guard":
+			# A change of route or direction must not replace the man on watch.
+			var route := "approach" if approach else ("road" if road else "way")
+			a.set_meta("watch_post95","lane_guard/%s/%d/%d" % [route,state.leg,id])
 	else:
 		a = Token.new()
 	area.add_child(a)

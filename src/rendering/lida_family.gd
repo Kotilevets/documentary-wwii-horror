@@ -525,6 +525,7 @@ void fragment(){
 		var eye_turn := exchange+(-.11 if _adult else .77)*shared
 		var v := to_local(gaze.lerp(other,head_turn))-_head.position
 		var sight := to_local(gaze.lerp(other,eye_turn))-_head.position
+		_skin.set_shader_parameter(&"vergence95",Portrait.Acting.Gaze.vergence(sight.length()))
 		var azimuth := atan2(v.x,v.z)
 		var depression := atan2(-v.y,Vector2(v.x,v.z).length())
 		var phase := t*(1.008 if _adult else 1.292)+(.0 if _adult else 1.958)

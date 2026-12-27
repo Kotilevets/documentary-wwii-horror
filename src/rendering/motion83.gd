@@ -3,6 +3,9 @@ extends RefCounted
 ## a history, and that history is reset on a time jump or a teleport.
 
 
+const Gaze := preload("res://src/rendering/gaze95.gd")
+
+
 static func breath(time: float, rate: float, offset := .0) -> float:
 	# Short intake, longer release, then a soft rest. Drift the cadence
 	# without accumulating frame deltas or sharing a timer among actors.
@@ -12,16 +15,9 @@ static func breath(time: float, rate: float, offset := .0) -> float:
 
 
 static func fixation(time: float, offset: float) -> Vector2:
-	# Hold one point, make a quick saccade, correct once and hold again.
-	# Units are millimetres on the cornea. Keep directed looks dominant.
-	var t := time+offset
-	var u := t*.806+.094*sin(t*1.14)+.058*sin(t*.71)
-	var k := floorf(u)
-	var part := u-k
-	var previous := Vector2(sin((k-1.)*4.92+offset),sin((k-1.)*3.47+offset))
-	var next := Vector2(sin(k*4.92+offset),sin(k*3.47+offset))
-	var sweep := smoothstep(.0,.053,part)+.084*(smoothstep(.0,.053,part)-smoothstep(.083,.138,part))
-	return previous.lerp(next,sweep)*Vector2(.44,.24)
+	if GameState.flag("reduce_motion"):
+		return Vector2.ZERO
+	return Gaze.fixation(time,offset)
 
 
 static func shoe(side: float, cycle: float, stride: float, support: float, pace: float,

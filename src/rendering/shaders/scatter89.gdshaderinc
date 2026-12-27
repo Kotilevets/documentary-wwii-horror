@@ -25,7 +25,12 @@ vec3 face_transport89(vec2 mm, float zone, float front, float age, float close_u
 	// Keep the mouth border and the eyelids as sharp as the tooth and
 	// iris edges. Only the diffuse lighting is filtered by Forward+.
 	float spread = (.056+.048*cheek*front+.052*ear+.017*wing*front)*(1.-.62*lip*front);
-	return vec3(tissue*spread, tissue*(.042+.72*thin), mix(.011,.038,thin));
+	// Reduce diffuse blur in the broad, thicker parts of the face.
+	// Keep the narrow backlit margins, mouth and orbital transitions.
+	float lip95=(1.-smoothstep(8.7,14.,abs(y+42.+.034*mm.x+.0026*x*x)))*(1.-smoothstep(28.,38.,x));
+	float thick95=front*(1.-max(max(orbit,lip95),max(wing,ear)));
+	spread*=1.-(.32+.14*cheek)*thick95;
+	return vec3(tissue*spread, tissue*(.042*(1.-.37*thick95)+.72*thin), mix(.011,.038,thin));
 }
 
 vec3 hand_transport89(float fingertip, float nail, float pressure, float close_up) {

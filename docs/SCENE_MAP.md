@@ -1,6 +1,6 @@
 # Карта сцен Godot 4
 
-Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **175**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **154**.
+Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **178**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **157**.
 
 Обновление — `python tools/scene_map.py`. Сверка без записи — `python tools/scene_map.py --check`. Список строится по файлам проекта, пропуская скрытые пути, `addons` и каталоги с `.gdignore`. Числа, входная сцена, именованные слои и таблицы сцен читаются с диска. Описание сборки в коде и значений после запуска требует ручной сверки в [генераторе](../tools/scene_map.py).
 
@@ -130,7 +130,7 @@
 | [tests/playthrough_runner.tscn](../tests/playthrough_runner.tscn) · [код](../tests/playthrough_runner.gd) | `PlaythroughRunner (Node)` | 2 | `RunGuard` |
 | [tests/test_runner.tscn](../tests/test_runner.tscn) · [код](../tests/test_runner.gd) | `TestRunner (Node)` | 2 | `RunGuard` |
 
-### Проверки и инструменты в tools (140)
+### Проверки и инструменты в tools (143)
 
 | Файл | Корень | Узлов |
 | --- | --- | ---: |
@@ -165,6 +165,7 @@
 | [tools/check_echo75.tscn](../tools/check_echo75.tscn) · [код](../tools/check_echo75.gd) | `EchoChecks (Node)` | 2 |
 | [tools/check_faces.tscn](../tools/check_faces.tscn) · [код](../tools/check_faces.gd) | `Faces (Node)` | 1 |
 | [tools/check_faces76.tscn](../tools/check_faces76.tscn) · [код](../tools/check_faces76.gd) | `FaceChecks (Node3D)` | 2 |
+| [tools/check_faces95.tscn](../tools/check_faces95.tscn) · [код](../tools/check_faces95.gd) | `Faces95 (Node)` | 2 |
 | [tools/check_family76.tscn](../tools/check_family76.tscn) · [код](../tools/check_family76.gd) | `FamilyChecks (Node)` | 2 |
 | [tools/check_farewell.tscn](../tools/check_farewell.tscn) · [код](../tools/check_farewell.gd) | `Farewell (Node)` | 1 |
 | [tools/check_ferry.tscn](../tools/check_ferry.tscn) · [код](../tools/check_ferry.gd) | `Ferry (Node)` | 1 |
@@ -176,6 +177,7 @@
 | [tools/check_garrison_rain.tscn](../tools/check_garrison_rain.tscn) · [код](../tools/check_garrison_rain.gd) | `GarrisonRain (Node)` | 1 |
 | [tools/check_garrison_street.tscn](../tools/check_garrison_street.tscn) · [код](../tools/check_garrison_street.gd) | `GarrisonStreetCheck (Node)` | 1 |
 | [tools/check_gate_contact.tscn](../tools/check_gate_contact.tscn) · [код](../tools/check_gate_contact.gd) | `GateContact (Node)` | 1 |
+| [tools/check_gaze95.tscn](../tools/check_gaze95.tscn) · [код](../tools/check_gaze95.gd) | `Gaze95 (Node3D)` | 2 |
 | [tools/check_gestures93.tscn](../tools/check_gestures93.tscn) · [код](../tools/check_gestures93.gd) | `Gestures93 (Node3D)` | 2 |
 | [tools/check_grip87.tscn](../tools/check_grip87.tscn) · [код](../tools/check_grip87.gd) | `GripChecks (Node3D)` | 2 |
 | [tools/check_grips93.tscn](../tools/check_grips93.tscn) · [код](../tools/check_grips93.gd) | `GripChecks93 (Node3D)` | 2 |
@@ -246,6 +248,7 @@
 | [tools/check_shelter.tscn](../tools/check_shelter.tscn) · [код](../tools/check_shelter.gd) | `ShelterField (Node)` | 1 |
 | [tools/check_shepherd.tscn](../tools/check_shepherd.tscn) · [код](../tools/check_shepherd.gd) | `Shepherd (Node)` | 1 |
 | [tools/check_signal.tscn](../tools/check_signal.tscn) · [код](../tools/check_signal.gd) | `SignalPost (Node)` | 1 |
+| [tools/check_skin95.tscn](../tools/check_skin95.tscn) · [код](../tools/check_skin95.gd) | `Skin95 (Node3D)` | 2 |
 | [tools/check_sleeves86.tscn](../tools/check_sleeves86.tscn) · [код](../tools/check_sleeves86.gd) | `Sleeves86 (Node)` | 2 |
 | [tools/check_socket93.tscn](../tools/check_socket93.tscn) · [код](../tools/check_socket93.gd) | `Socket93 (Node3D)` | 2 |
 | [tools/check_soft94.tscn](../tools/check_soft94.tscn) · [код](../tools/check_soft94.gd) | `Soft94 (Node3D)` | 2 |

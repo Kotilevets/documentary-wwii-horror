@@ -4,6 +4,7 @@ uniform sampler2D cast_atlas : source_color, filter_linear_mipmap, repeat_disabl
 uniform vec4 cast_eyes = vec4(0.);
 uniform vec4 cast_lips = vec4(0.);
 #include "res://src/rendering/shaders/likeness94.gdshaderinc"
+#include "res://src/rendering/shaders/face_chart95.gdshaderinc"
 #include "res://src/rendering/shaders/facial84.gdshaderinc"
 #include "res://src/rendering/shaders/contour92.gdshaderinc"
 
@@ -153,6 +154,7 @@ vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float 
 	if(cross93>.001) soft87=mix(soft87,textureLod(cast_atlas,(cell+other93)/1254.,2.65).rgb,cross93);
 	vec3 fine87=clamp(tint-soft87*vec3(1.045,.978,.862),vec3(-.097),vec3(.097));
 	tint+=fine87*(.34*near_detail)*(1.-eyelids);
+	tint=pigment95(tint,soft87*vec3(1.045,.978,.862),mm,seam,pixels87,zone);
 	tint=flush87(tint,mm,seam,pixels87,zone,blink);
 	float ridge87=smoothstep(.35,.47,zone)*brow;
 	// A soft bed for the sparse individual brow fibres, including LODs
@@ -170,7 +172,8 @@ vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float 
 	float width=1.-smoothstep(14.,29.,x);
 	float parted=slit*width*smoothstep(.04,.31,voice)*(1.-mouth84.x);
 	tint=mix(tint,vec3(.068,.015,.012),parted);
-	tint=cheek_colour94(tissue84(tint,mm),mm,pixels87);
+	tint=tissue84(tint,mm);
+	if(face_layout95.x<1.) tint=cheek_colour94(tint,mm,pixels87);
 	tint=lip_tone93(tint,soft87*vec3(1.045,.978,.862),mm,seam,pixels87,zone);
 	if(zone>.186){
 		tint=nap88(tint,mm,seam,pixels87);

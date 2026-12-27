@@ -1,5 +1,8 @@
 // Material in undeformed millimetres. Linear colour, real scale. The
 // artist controls melanin and age per actor without replacing the atlas.
+// Physical targets override this small inward offset. Shots with only
+// an authored glance use a neutral conversational distance of 2.4 m.
+uniform float vergence95 = .175;
 uniform vec4 iris87 = vec4(.094,.074,.042,2.4);
 
 float seed87(vec2 uv87) {
@@ -41,12 +44,19 @@ vec3 living_eye(vec3 base, vec2 uv, vec2 aim, float lid, float side87, vec2 sigh
 	float px87=clamp(.65*length(fwidth(uv)),.055,2.3);
 	float near87=1.-smoothstep(.42,1.51,px87);
 	vec2 look87=clamp(target88(aim,lid),vec2(-5.4,-3.45),vec2(5.4,3.45));
+	// Both pupils turn towards the same target. Keep the limbus inside
+	// the exposed globe even when the head has not yet caught up.
+	float turn95=clamp(vergence95,0.,.8)*(1.-smoothstep(2.4,5.4,abs(look87.x)));
+	look87.x=clamp(look87.x-side87*turn95,-5.4,5.4);
 	vec2 d87=uv-look87-sight87*.81;
 	d87.x*=.95+.19*abs(sight87.x);
 	float r87=length(d87);
 	float angle87=atan(d87.y,d87.x+.0001);
-	float pupil87=clamp(iris87.w+.18+living88.z+.21*action84.y-.1*action84.z,1.88,2.94);
-	float radius87=6.23+.085*sin(complexion87.y*2.);
+	float pupil87=clamp(iris87.w+.18+living88.z-.085*turn95+.21*action84.y-.1*action84.z,1.88,2.94);
+	// The two irises share a colour family, with separate crypts and
+	// radial striations. Unit vectors keep the pattern continuous at PI.
+	float seed95=relief94.x*1.953+.173*side87;
+	float radius87=6.18+.16*sin(relief94.x*2.);
 	float irisMask87=1.-smoothstep(radius87-.21-px87,radius87+.22+px87,r87);
 	float rim87=smoothstep(radius87-1.23,radius87-.19,r87);
 	float band87=(r87-pupil87)/max(1.,radius87-pupil87);
@@ -55,6 +65,18 @@ vec3 living_eye(vec3 base, vec2 uv, vec2 aim, float lid, float side87, vec2 sigh
 	float weave87=sin(51.*angle87+ray87*1.1-.27*r87);
 	float fleck87=.85+.19*ray87*near87+.16*weave87*(1.-smoothstep(.105,.32,px87));
 	vec3 pigment87=mix(iris87.rgb,vec3(.079),.22)*.86*(fleck87+collarette87*.23+smoothstep(-2.,3.,-d87.y)*.36);
+	if (near87>.002) {
+		vec2 polar95=d87/max(r87,.25);
+		float ring95=clamp(band87,0.,1.);
+		float veins95=variation87(polar95*(12.4+ring95*1.8)+seed95);
+		float crypt95=variation87(polar95*(4.15+ring95*3.4)+seed95*.54);
+		float pits95=smoothstep(.18,.46,crypt95)*(1.-smoothstep(.0,.28,abs(ring95-.43)));
+		float radius95=sin(42.*ring95+3.1*crypt95);
+		float tissue95=1.+near87*(.23*crypt95-.23*pits95)
+			+(1.-smoothstep(.17,.61,px87))*(.58*veins95+.056*radius95);
+		pigment87*=tissue95;
+		pigment87+=vec3(.032,.014,.003)*near87*(1.-smoothstep(.14,.61,ring95));
+	}
 	pigment87+=vec3(.039,.015,.002)*collarette87;
 	pigment87=mix(pigment87,vec3(.013,.012,.014),.91*rim87);
 	vec3 irisColor87=mix(vec3(.004,.003,.004),pigment87,smoothstep(pupil87-.12-.7*px87,pupil87+.23+.7*px87,r87));

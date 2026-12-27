@@ -1,6 +1,7 @@
 extends RefCounted
 ## Pure, seekable tracks. A frame is 10 ms. Silence outside the clip is
 ## deliberate so skipping and scrubbing don't leave a mouth half open.
+const Gaze := preload("res://src/rendering/gaze95.gd")
 const TRACKS := "res://assets/data/performance84.json"
 const FPS := 100.
 const Mood := preload("res://src/rendering/mood89.gd")
@@ -88,19 +89,14 @@ static func aperture(id: String, seconds: float) -> float:
 # with the role. Sampling the same scene time twice gives the same fixation.
 # xy and z are millimetres on the cornea and pupil. w is quiet breathing.
 static func micro88(clock: float, phase: float, focus: float, still := false) -> Vector4:
-	if still:
-		return Vector4.ZERO
-	var t := clock+phase
-	var beat := 1.94*t+.162*sin(t*2.7+.61*phase)+.053*sin(t*4.38)
-	var k := floorf(beat)
-	var u := beat-k
-	var a := Vector2(sin((k-1.)*2.42+phase),sin((k-1.)*4.01-phase))
-	var b := Vector2(sin(k*2.42+phase),sin(k*4.01-phase))
-	var reach := smoothstep(.0,.088,u)
-	var settle := reach+.086*(reach-smoothstep(.115,.216,u))
-	var drift := Vector2(sin(4.41*t+phase),cos(3.84*t))*.026
-	var offset := (a.lerp(b,settle)*Vector2(.167,.092)+drift)*lerpf(1.,.51,clampf(focus,.0,1.))
-	return Vector4(offset.x,offset.y,.057*sin(1.81*t)+.024*sin(3.27*t+phase),sin(1.31*t+.28*sin(.74*t)))
+	return Gaze.micro(clock,phase,focus,still)
+
+
+static func phrase_rest(id: String, seconds: float) -> Vector2:
+	if id.is_empty() or seconds<0.:
+		return Vector2.ZERO
+	var row: Array = tracks().get(id,[])
+	return Gaze.rest(id,seconds,row[0],FPS) if not row.is_empty() else Vector2.ZERO
 
 
 # Delayed compression and release at the cheek and chin only. Never feed
@@ -120,6 +116,7 @@ static func speak(mat: ShaderMaterial, id: String, seconds: float) -> void:
 	mat.set_shader_parameter(&"follow88",follow88(id,seconds))
 	mat.set_meta(LINE,id)
 	mat.set_meta(TIME,seconds)
+	mat.set_meta(Gaze.REST,phrase_rest(id,seconds))
 
 
 # A street speaker receives a track before the pose, but only the pose
@@ -162,12 +159,15 @@ static func expression(time: float, warmth: float, worry: float, focus: float, p
 
 
 static func stage(mat: ShaderMaterial, t: float, smile: float, worry: float, focus: float, phase := .0,
-		emphasis := .0) -> void:
+		emphasis := .0, source: Node = null) -> void:
 	var still := GameState.flag("reduce_motion")
 	var goal := expression(t,smile,worry,focus,phase)
 	goal.z += emphasis
 	Mood.direct(mat,t,goal,still)
-	mat.set_shader_parameter(&"living88",micro88(t,phase,focus,still))
+	# Listener and speaker may both notice a pause, even on a silent
+	# viseme. They never share mouth controls or a movement phase.
+	var rest: Vector2 = source.get_meta(Gaze.REST,Vector2.ZERO) if source else mat.get_meta(Gaze.REST,Vector2.ZERO)
+	mat.set_shader_parameter(&"living88",Gaze.micro(t,phase+Gaze.identity(mat),focus,still,rest))
 
 
 # Scope each dialogue to its own scene, including SubViewports. The
@@ -199,6 +199,7 @@ static func mark(scene: Node, id: String, moment: float, player: Node = null) ->
 	var at := playback(player,moment) if present else -.1
 	scene.set_meta(LINE,id if present else "")
 	scene.set_meta(TIME,at)
+	scene.set_meta(Gaze.REST,phrase_rest(id,at))
 	var cue := lips(id,at)
 	var jaw := aperture(id,at) if present else -1.
 	var delayed := follow88(id,at) if present else Vector3.ZERO
@@ -262,4 +263,4 @@ static func shape(actor: Node, mat: ShaderMaterial, voice: float, control := &"s
 static func react(actor: Node, mat: ShaderMaterial, clock: float, voice: float, smile: float,
 		worry: float, phase := .0, control := &"speech") -> void:
 	shape(actor,mat,voice,control,clock)
-	stage(mat,clock,smile,worry,.42+.45*clampf(voice,.0,1.),phase)
+	stage(mat,clock,smile,worry,.42+.45*clampf(voice,.0,1.),phase,.0,_dialogue(actor))

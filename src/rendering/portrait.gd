@@ -6,6 +6,7 @@ extends RefCounted
 const ATLAS := preload("res://assets/textures/cast/portraits83.png")
 const Cornea := preload("res://src/rendering/cornea90.gd")
 const Acting := preload("res://src/rendering/performance84.gd")
+const Chart95 := preload("res://src/rendering/face_chart95.gd")
 const Likeness := preload("res://src/rendering/likeness94.gd")
 const RETURN := preload("res://assets/textures/cast/return83.png")
 # All landmarks refer to the unmodified sheet. Midpoint, eye height, half
@@ -82,6 +83,7 @@ static func individualise94(material: ShaderMaterial, key: String, age := -1.) -
 	var tone: Vector3 = material.get_shader_parameter(&"complexion87")
 	var face := clampi(roundi(tone.y)-1,0,AGE87.size()-1)
 	Likeness.apply(material,face,key,AGE87[face] if age<0. else age)
+	Chart95.bind(material,str(Cast.keys()[face]).to_lower(),key)
 
 
 static func bind_skin(material: ShaderMaterial, face: int, role94 := "") -> void:
@@ -100,6 +102,7 @@ static func bind_skin(material: ShaderMaterial, face: int, role94 := "") -> void
 	material.set_shader_parameter(&"cast_eyes", Vector4(row[0], row[1], row[2], row[3]))
 	material.set_shader_parameter(&"cast_lips", Vector4(row[4], row[5], row[6], face % 9))
 	Likeness.apply(material,face,role94,AGE87[face])
+	Chart95.bind(material,str(Cast.keys()[face]).to_lower(),role94)
 
 
 # Geometry is read-only. Scene-local expression, complexion and outline

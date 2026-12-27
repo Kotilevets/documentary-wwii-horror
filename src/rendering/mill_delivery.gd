@@ -52,6 +52,9 @@ func _ready() -> void:
 	for i in 2:
 		men[i].name = "Porter" if i==0 else "Signalman"
 		add_child(men[i])
+		if i==0:
+			# The porter shares his uniform with a man on duty at the gate.
+			preload("res://src/rendering/patrol_roster.gd").finish94(men[i]._head.material_override, "mill_porter")
 		grips.append(Grip.new(men[i]))
 	crate = Cases.new().make(self,false)
 	crate.name = "Case27"

@@ -22,9 +22,6 @@ void fragment() {
 	if(abs(palm91.w)>.5) tint=silver_hand91(COLOR,complexion87.x,VERTEX,NORMAL,finish91);
 	float grazing = 1.-abs(dot(NORMAL,VIEW));
 	ALBEDO = vec3(tint);
-	EMISSION = vec3(tint*(.031+.15*grazing*grazing*grazing));
-	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
-		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
 	ROUGHNESS = finish91;
 	vec3 transport89=street_transport89(COLOR,UV,complexion87.x,footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;
@@ -34,10 +31,12 @@ void fragment() {
 		float gloss87=.91,shine87=.17;
 		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss87,shine87);
 		street_head91(UV,COLOR,vec3(1.),VERTEX,ALBEDO,NORMAL,gloss87,shine87);
-		EMISSION=ALBEDO*(.031+.15*grazing*grazing*grazing);
 		ROUGHNESS=gloss87;
 		SPECULAR=shine87;
 	}
+	EMISSION=ALBEDO*(.031+.15*grazing*grazing*grazing)*sky_fill95(COLOR,UV);
+	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
+		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
 }
 """
 const BONE_NAMES := ["Back", "Head", "Load", "UpperArmL", "ForearmL", "UpperArmR", "ForearmR",
@@ -284,16 +283,11 @@ class Walker extends Skeleton3D:
 			fabric.set_shader_parameter(&"right_mid85",head.basis*tresses.mid[1])
 			fabric.set_shader_parameter(&"right_tip85",head.basis*tresses.tip[1])
 		var phase := role*.731 + get_index()*.407
-		var period := 3.37 + .61*sin(phase)
-		var t := fposmod(time+phase+.197*sin(.841*time+phase)+.083*sin(time*1.35),period)
-		var blink := smoothstep(.0,.055,t)*(1.-smoothstep(.082,.195,t))
-		var turn := smoothstep(.38,.466,t)*(1.-smoothstep(1.04,1.132,t))
-		var free := 1.-smoothstep(.46,2.1,focus.length())
+		var identity := Locomotion.Gaze.identity(fabric)
 		var tension := Head.Portrait.Acting.Mood.alarm(fabric,time,alarm)
-		var look := focus + Vector2(1.04*turn*sin(phase+1.)*free,.37*turn*free-.57*tension)
-		look += Locomotion.fixation(time,phase)*(.31+.69*free)
-		look = look.limit_length(3.43)
-		fabric.set_shader_parameter("gaze",Vector4(look.x,look.y,blink,tension))
+		var rest: Vector2 = fabric.get_meta(Locomotion.Gaze.REST,Vector2.ZERO)
+		var look := Locomotion.Gaze.street(time,phase+identity,focus,tension,rest,GameState.flag("reduce_motion"))
+		fabric.set_shader_parameter("gaze",Vector4(look.x,look.y,look.z,tension))
 		if default_mood:
 			Head.Portrait.Acting.stage(fabric,time,.0,alarm,.39,phase)
 

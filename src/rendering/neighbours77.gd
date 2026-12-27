@@ -102,7 +102,7 @@ void fragment() {
 	// falls away before a distant patrol can be picked out in the dark.
 	float near_face=1.-smoothstep(2.4,6.1,-VERTEX.z);
 	float bounce=max(0.,dot(NORMAL,normalize(vec3(-.69,.55,.44))));
-	EMISSION=base*(.027+.101*rim*rim*rim+near_face*(.031+.138*bounce));
+	EMISSION=base*(.027+.101*rim*rim*rim+near_face*(.031+.138*bounce))*sky_fill95(COLOR,UV);
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW);
 	if (COLOR.a>.881 && COLOR.a<.932){
@@ -187,7 +187,10 @@ func build(role: String, variant: int) -> void:
 	_actor.fit(fit,_weave,quality,_models[key])
 	_actor.tresses.braided = _role=="girl" and tag not in ["Вера","Нюра","Дуня"]
 	var identity := Portrait.Portrait.identity(_role, tag)
-	Portrait.Portrait.bind_skin(_actor.fabric, identity, Portrait.Portrait.Likeness.role_key(tag,_role,variant))
+	var face_key := Portrait.Portrait.Likeness.role_key(tag,_role,variant)
+	if _role=="guard" and has_meta("watch_post95"):
+		face_key = str(get_meta("watch_post95"))
+	Portrait.Portrait.bind_skin(_actor.fabric, identity, face_key)
 	if _role!="guard":
 		_actor.fabric.set_shader_parameter(&"hand_seed91",float(identity))
 	_actor.height = float(STATURE[_role])*(.989+.011*cut)
@@ -268,6 +271,7 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 	var focus := (1.-smoothstep(2.55,5.9,toward.length()))*(1.-smoothstep(1.25,2.24,absf(yaw)))
 	if guard:
 		focus *= tense
+	_actor.fabric.set_shader_parameter(&"vergence95",Portrait.Portrait.Acting.Gaze.vergence(toward.length(),focus))
 	var pitch := atan2(toward.y,Vector2(toward.x,toward.z).length())
 	var aim := Vector2(clampf(yaw,-1.02,1.02),clampf(pitch,-.465,.487))
 	var glance := Vector2((.73 if guard else .24)*waiting,-.021+.042*idle)
