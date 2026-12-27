@@ -384,8 +384,8 @@ void fragment(){
 		if _adult:
 			_begin()
 			for s: float in [-1,1]:
-				_oval(Vector3(s*.096,-.029,-.006),Vector3(.005,.007,.005),GILT)
-				_oval(Vector3(s*.096,-.038,-.007),Vector3(.006,.008,.006),MILK)
+				_oval(Vector3(s*.098,-.029,-.011),Vector3(.005,.007,.005),GILT)
+				_oval(Vector3(s*.098,-.038,-.012),Vector3(.006,.008,.006),MILK)
 			_end(_head)
 
 	func _chair() -> void:

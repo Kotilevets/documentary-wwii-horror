@@ -15,6 +15,7 @@ void family_features(inout vec3 pos, inout vec3 n, vec3 p, float child) {
 
 void speaking_pose(inout vec3 pos, inout vec3 n, inout vec2 uv, vec2 seam,
 		vec3 p, float mouth, float lid, vec2 aim) {
+	contour92(pos,n,p,.25);
 	float front = smoothstep(49.,91.,-p.z);
 	float x = abs(p.x);
 	// Narrow the upper face independently of the jaw and preserve the

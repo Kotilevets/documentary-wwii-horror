@@ -4,6 +4,7 @@ uniform sampler2D cast_atlas : source_color, filter_linear_mipmap, repeat_disabl
 uniform vec4 cast_eyes = vec4(0.);
 uniform vec4 cast_lips = vec4(0.);
 #include "res://src/rendering/shaders/facial84.gdshaderinc"
+#include "res://src/rendering/shaders/contour92.gdshaderinc"
 
 #include "res://src/rendering/shaders/dermis87.gdshaderinc"
 

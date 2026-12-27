@@ -113,7 +113,8 @@ func _geometry() -> void:
 					ears[int(p[i].x>0.)]+=1
 				var z := (b-.875)/2.9 if pinna else (b-.37)*(.14/.37)
 				ok=ok and pinna==(b>.75) and absf(z-p[i].z)<.0015
-			check(ears==Vector2i(180,180) and ok,"depth, ears and lid travel %d detail %s"%[style,detail])
+			var count92 := preload("res://src/rendering/pinna92.gd").vertex_count(not detail)
+			check(ears==Vector2i(count92,count92) and ok,"depth, ears and lid travel %d detail %s"%[style,detail])
 
 
 func _run() -> void:

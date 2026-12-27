@@ -5,8 +5,11 @@
 uniform float hand_age91 = .4;
 float stage_hand91(vec2 chart, vec2 phase, vec3 point, inout vec3 normal,
 		inout vec3 tint, inout float finish) {
-	float nail = smoothstep(.44,.84,chart.y)*smoothstep(2.26,2.50,phase.x)
-			*(1.-smoothstep(3.,3.23,phase.x));
+	float arc92 = abs(chart.x)/(phase.y>4.5?.785:.744);
+	float root92 = 2.343+.123*arc92*arc92;
+	float rim92 = 3.087-.076*arc92*arc92;
+	float nail = smoothstep(.0,.32,chart.y)*(1.-smoothstep(.91,1.09,arc92));
+	nail *= smoothstep(root92-.04,root92+.04,phase.x)*(1.-smoothstep(rim92-.04,rim92+.04,phase.x));
 	finish = mix(.69,.37,nail);
 	hand_maps91(chart,phase,hand_age91,nail,point,normal,tint,finish);
 	return nail;

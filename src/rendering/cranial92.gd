@@ -1,0 +1,111 @@
+extends RefCounted
+## Section loft in anatomical order. Inputs and outputs are in metres.
+## Each row gives height, transverse radius, sagittal radius and Z centre.
+## Keep authored collar endpoints and the exact mouth, eye and brow heights.
+
+
+# Non-uniform monotone Hermite tangents. Stop at local extrema instead of
+# creating a secondary ridge on the nasal root or under the jaw.
+static func _slope(rows: Array, i: int, axis: int) -> float:
+	var a: Array = rows[maxi(i-1,0)]
+	var b: Array = rows[i]
+	var c: Array = rows[mini(i+1,rows.size()-1)]
+	var h0 := float(b[0])-float(a[0])
+	var h1 := float(c[0])-float(b[0])
+	var d0 := (float(b[axis])-float(a[axis]))/maxf(.000001,h0)
+	var d1 := (float(c[axis])-float(b[axis]))/maxf(.000001,h1)
+	if i==0:
+		return d1
+	if i==rows.size()-1:
+		return d0
+	if d0*d1<=0.:
+		return 0.
+	return 3.*(h0+h1)/((2.*h1+h0)/d0+(2.*h0+h1)/d1)
+
+
+static func _between(rows: Array, i: int, t: float) -> Array:
+	var a: Array = rows[i]
+	var b: Array = rows[i+1]
+	var h := float(b[0])-float(a[0])
+	var row := [float(a[0])+t*h]
+	var s := 1.-t
+	for k in range(1,4):
+		var m := s*_slope(rows,i,k)-t*_slope(rows,i+1,k)
+		row.append(lerpf(a[k],b[k],t*t*(3.-2.*t))+h*s*t*m)
+	return row
+
+
+static func loft(profile: Array, street: bool) -> Array:
+	var rows := profile.duplicate(true)
+	# Support the hyoid below the mandibular body, then turn into the
+	# chin. The costumed photographer and family have a smaller neck.
+	var narrow := float(rows[1][1]) < .05
+	if not narrow:
+		# The back of the old neck projected behind the occiput. Keep
+		# a gradual taper into the coat after the actor bends the neck.
+		rows[1] = [-.118,.058,.061,.008]
+	rows[2] = [-.096,.050 if narrow else .055,.080,-.003]
+	rows[3] = [-.085,.059,.091,-.010]
+	for i in range(4,rows.size()-3):
+		var y := float(rows[i][0])
+		# Remove the old concentric lip crease from the sides of the skull.
+		for k in range(1,4):
+			var t := inverse_lerp(profile[i-1][0],profile[i+1][0],y)
+			var chord := lerpf(profile[i-1][k],profile[i+1][k],t)
+			rows[i][k] = lerpf(profile[i][k],chord,.56)
+	rows.insert(2,[-.103,.046 if narrow else .054,.064 if narrow else .069,.004])
+	rows.insert(3,[-.099,.048 if narrow else .054,.071 if narrow else .074,.001])
+	# The calvarium turns onto the crown under every cap. A progressively
+	# narrower set of rings converges to a *single* pole (see _skull).
+	rows.pop_back()
+	rows.pop_back()
+	rows.append_array([
+		[.106,.084,.097,.0095],[.115,.069,.081,.0105],
+		[.121,.050,.059,.011],[.124,.033,.039,.0115],
+		[.1255,.017,.020,.0118]])
+	if not street:
+		rows.append([.12588,.0085,.010,.01195])
+	var result := []
+	for i in rows.size()-1:
+		result.append(rows[i])
+		var y := float(rows[i][0])*1000.
+		var gap := float(rows[i+1][0])*1000.-y
+		var spacing := 7.5 if y>61. or y< -105. else 4.7
+		if y>=-21. and y< -11.:
+			spacing = 1.24
+		elif y>=-11. and y<12.:
+			spacing = 2.45
+		# The soft lip rolls already have their own dense sections.
+		if y>=-46. and y< -38.:
+			continue
+		var n := ceili(gap/(spacing*(2.15 if street else 1.)))
+		for j in range(1,n):
+			result.append(_between(rows,i,float(j)/n))
+	result.append(rows.back())
+	return result
+
+
+# Offsets in mm on the side planes. Only the section under each ear is
+# held still. Mouth rolls, socket rims and brow roots use _depth instead.
+static func side_planes(x: float, y: float, z: float, f: float, tired: float) -> Vector3:
+	var side := signf(x)
+	var lateral := 1.-f*f
+	var temple := exp(-pow(absf((y-39.)/24.),2.))
+	var hollow := exp(-pow(absf((y+30.)/21.),2.))
+	var jaw := exp(-pow(absf((y+61.)/17.),2.))
+	var malar := exp(-pow(absf((y-1.)/16.),2.))
+	var cheek := smoothstep(.02,.41,f)*(1.-smoothstep(.48,.69,f))
+	var breadth := -2.35*temple-(3.1+2.35*tired)*hollow+1.86*jaw+1.4*malar
+	var dx := (breadth*cheek-1.6*temple-.92*hollow)*lateral
+	# The jawline rises towards the ear while the chin drops centrally.
+	var mandible := exp(-pow(absf((y+78.)/21.),2.))
+	var dy := (3.45-5.67*smoothstep(.15,.96,f))*mandible*(1.-smoothstep(-61.,-48.,y))
+	var rear := 1.-smoothstep(-.83,.07,f)
+	var dz := rear*(4.9*exp(-pow(absf((y+22.)/32.),2.))-3.2*mandible)
+	# Paired sternocleidomastoid ridges run diagonally behind the jaw.
+	var neck := 1.-smoothstep(-99.,-48.,y)
+	var cord := exp(-pow(absf((f-.28+.009*(y+94.))/.176),2.))
+	var relief := neck*(2.56*cord-1.8*exp(-pow(absf((y+111.)/19.),2.)))
+	dx += lateral*relief
+	dz -= f*relief
+	return Vector3(x+dx*side,y+dy,z+dz)

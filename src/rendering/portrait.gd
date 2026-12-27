@@ -36,6 +36,16 @@ const IRIS87 := [
 # Age and relative mottling of the exposed skin. Values are artistic,
 # independent of the actors' historical prototypes.
 const AGE87 := [.40,.36,.95,.08,.07,.18,.51,.69,.32,.33,.51,.73,.11,.08,.06,.52,.36,.68]
+# Independent of the five topology variants used for costumes. Values
+# are in millimetres, in Cast order. They are artistic character choices.
+const SCULPT92 := [
+	Vector4(-2.2,.35,1.3,1.7), Vector4(-3.1,1.9,-.35,2.4), Vector4(-1.6,1.4,-1.7,-.3),
+	Vector4(-3.5,-2.1,2.8,-3.2), Vector4(-1.8,-1.9,2.15,-3.), Vector4(-1.55,.55,.3,1.15),
+	Vector4(2.35,1.8,-.4,1.9), Vector4(3.35,2.25,-1.2,.7), Vector4(1.7,1.1,-.85,1.5),
+	Vector4(-2.65,-.55,1.65,-.9), Vector4(-.75,1.03,1.34,.9), Vector4(-1.2,2.36,-1.,-.66),
+	Vector4(-2.55,-1.2,2.53,-2.56), Vector4(-.94,-1.53,1.8,-2.4), Vector4(-2.13,-2.4,2.9,-3.66),
+	Vector4(1.43,2.45,-1.72,1.8), Vector4(.4,1.52,-.96,2.67), Vector4(3.05,1.6,-.6,.64)
+]
 const NEIGHBOURS := {
 	"mother":Cast.MOTHER, "teacher":Cast.TEACHER, "grandma":Cast.ELDER, "girl":Cast.GIRL,
 	"boy":Cast.BOY, "father":Cast.FATHER, "neighbour":Cast.NEIGHBOUR, "guard":Cast.SOLDIER
@@ -74,6 +84,7 @@ static func bind_skin(material: ShaderMaterial, face: int) -> void:
 	var path := "res://assets/textures/cast/heads91/" + str(Cast.keys()[face]).to_lower()
 	material.set_shader_parameter(&"head_colour91",load(path + "_color.png"))
 	material.set_shader_parameter(&"head_surface91",load(path + "_surface.png"))
+	material.set_shader_parameter(&"sculpt92",SCULPT92[face])
 	material.set_shader_parameter(&"groom88",grooming88(face))
 	material.set_shader_parameter(&"iris87",IRIS87[face])
 	material.set_shader_parameter(&"complexion87", Vector3(AGE87[face],float(face)+1.,
@@ -83,11 +94,23 @@ static func bind_skin(material: ShaderMaterial, face: int) -> void:
 	material.set_shader_parameter(&"cast_lips", Vector4(row[4], row[5], row[6], face % 9))
 
 
+# Geometry is read-only. Scene-local expression, complexion and outline
+# belong to ShaderMaterial instances. Keep collar profiles separate.
+static var _sculpts92 := {}
+
+
 static func make(profile: Array, variant: int, moustache := false) -> ArrayMesh:
-	return Carving.new().build(profile, clampi(variant, 0, 4), false, moustache)
+	var role := clampi(variant,0,4)
+	var key := [profile,role,moustache]
+	if not _sculpts92.has(key):
+		_sculpts92[key.duplicate(true)] = Carving.new().build(profile,role,false,moustache)
+	return _sculpts92[key]
 
 
 class Carving:
+	const Cranial := preload("res://src/rendering/cranial92.gd")
+	const Pinna := preload("res://src/rendering/pinna92.gd")
+
 	# B labels the wet cornea separately from skin and hair. R/G remain
 	# positive and negative relief for the ordinary enemy material.
 	const SKIN := 0.25
@@ -119,17 +142,17 @@ class Carving:
 
 	func build(profile: Array, role: int, street := false, moustache := false) -> ArrayMesh:
 		_role = role
-		_profile = _contour(profile)
+		_profile = Cranial.loft(profile,street)
 		_jaw = JAW[role]
 		_bridge = BRIDGE[role]
 		_tired = FATIGUE[role]
 		_stubble = BEARD[role]
 		# Street figures share a narrower sampling of the same facial planes.
-		_skull(38 if street else (104 if role == 4 else 76))
+		_skull(56 if street else 128)
 		for side in [-1, 1]:
 			_eye(float(side), 10 if street else (24 if role == 4 else 18))
 			_brow(float(side))
-			_ear(float(side))
+			Pinna.build(self,float(side),street)
 			if not street:
 				_filaments88(float(side),true,57)
 			if moustache:
@@ -169,6 +192,10 @@ class Carving:
 				var above := at + columns if j < rows - 1 else at
 				var below := at - columns if j > 0 else at
 				var rise := _points[above] - _points[below]
+				if first==0 and j>0 and j+1<rows:
+					# Bisect unit tangents, not a chord biased to the longer
+					# interval. Critical along the jaw and near the tip.
+					rise = (_points[above]-_points[at]).normalized()+(_points[at]-_points[below]).normalized()
 				var run := _points[right] - _points[left]
 				_normals[at] = rise.cross(run).normalized()
 				if j + 1 < rows and right != at:
@@ -185,43 +212,14 @@ class Carving:
 		return 1.0 + (_jaw - 1.0) * _g(y + 64.0, 31.0)
 
 
-	# The older coarse profile carved the mouth into an entire ring of
-	# vertices. The lip now has its own loops. Fair the cross sections here
-	# so that neither cheek carries the crease all the way around to the ear.
-	func _contour(profile: Array) -> Array:
-		var out := profile.duplicate(true)
-		for i in range(1, profile.size() - 1):
-			var y := 1000.0 * float(profile[i][0])
-			if y < -90.0 or y > 75.0:
-				continue
-			var before: Array = profile[i - 1]
-			var after: Array = profile[i + 1]
-			var t := inverse_lerp(float(before[0]), float(after[0]), float(profile[i][0]))
-			for j in range(1, 4):
-				var blend := lerpf(float(before[j]), float(after[j]), t)
-				out[i][j] = lerpf(float(profile[i][j]), blend, 0.53)
-		# The old flat crown only had to fit under a helmet. Subdivide
-		# above the brow, preserving the original profile in rest space.
-		# The identity shader can now round a cut without a sharp ridge.
-		if _role < 3:
-			for i in range(profile.size()-1, 0, -1):
-				if float(profile[i-1][0]) < 0.079:
-					break
-				for step in range(3, 0, -1):
-					var row := []
-					for k in 4:
-						row.append(lerpf(profile[i-1][k], profile[i][k], step*0.25))
-					out.insert(i, row)
-		return out
-
-
 	# A swept temple, short sideburn in front of the ear and close-cut nape.
 	func _hairline(y: float, front: float) -> float:
 		var temple := 0.412 + 0.29 * smoothstep(13.0, 78.0, y)
 		var line := 1.0 - smoothstep(temple - 0.05, temple + 0.053, front)
 		var sideburn := _g(front - 0.342, 0.135)
 		var base := -32.0 + 51.0 * smoothstep(-0.2, 0.20, front) - 36.0 * sideburn
-		return line * smoothstep(base - 5.0, base + 7.0, y)
+		var cap := smoothstep(77.,101.,y)
+		return lerpf(line*smoothstep(base-10.,base+12.,y),1.,cap)
 
 
 	# Z displacement and signed relief of the continuous skin. Leave the
@@ -244,13 +242,26 @@ class Carving:
 		var shade := -0.175 + 0.093 * cheek - 0.51 * orbit - 0.13 * brow
 		shade -= 0.37 * _tired * bag + 0.11 * hollow + 0.077 * jowl
 		# Bridge, lobule and both nostril wings are part of the skull surface.
-		var bridge := _g(x + 0.72 * _tired, 11.3 * _bridge) * _g(y - 10.0, 33.0)
-		var tip := _g(x + 0.92, 12.2 * _bridge) * _g(y + 7.3, 10.0)
-		var wing := _g(u - 14.0 * _bridge, 6.4) * _g(y + 11.4, 6.2)
-		var nostril := _g(u - 11.1 * _bridge, 4.4) * _g(y + 15.8, 3.4)
-		z -= 12.6 * bridge + 10.7 * tip + 10.1 * wing - 2.8 * nostril
-		shade += 0.115 * bridge + 0.087 * tip - 0.86 * nostril
-		shade -= 0.39 * _g(u, 20.0) * _g(y + 19.0, 4.0)
+		# The paired domes of the lower lateral cartilage are broader than
+		# the dorsum. The rim of each ala turns back into a slanted naris.
+		var nasal_x := x+.82*_tired+.36*_g(y+7.,10.)
+		var root := _g(nasal_x,13.6*_bridge)*_g(y-32.,12.)
+		var bridge := _g(nasal_x,(10.65+.045*maxf(0.,y))*_bridge)*_g(y-10.,30.)
+		var radix := _g(nasal_x,9.8)*_g(y-28.,8.3)
+		var lobes := _g(absf(nasal_x)-3.4,8.35*_bridge)*_g(y+7.4,8.25)
+		var tip := _g(nasal_x,12.6*_bridge)*_g(y+7.9,8.5)
+		var wing := _g(u-14.65*_bridge,6.35)*_g(y+11.85,6.26)
+		var columella := _g(nasal_x,4.87)*_g(y+15.7,5.4)
+		var na := (u-10.54*_bridge)/4.21
+		var nb := (y+15.95+.83*na+.19*signf(x))/2.1
+		var r := sqrt(na*na+nb*nb)
+		var nostril := 1.-smoothstep(.19,1.22,r)
+		var alar_rim := _g(r-1.22,.39)
+		z -= 11.6*bridge+2.23*root-2.95*radix
+		z -= 10.37*tip+1.79*lobes+10.14*wing+4.62*columella
+		z += 6.28*nostril-.78*alar_rim
+		shade += .118*bridge+.083*tip-.92*nostril+.075*alar_rim
+		shade -= .36*_g(u,20.)*_g(y+19.,4.)
 		# The ridges along the upper lip end on either side of the bow.
 		# A soft turn behind each nostril prevents the nose from reading
 		# as a bright, isolated triangle in a single overhead light.
@@ -265,7 +276,15 @@ class Carving:
 		var groove := _g(x, 3.8) * _g(y + 29.0, 9.0)
 		z += (1.72 + 1.12 * _tired) * furrow + 1.03 * groove - 3.42 * muzzle - 3.9 * chin
 		var dimple := _g(u - 31.7, 5.3) * _g(y + 45. + .035*x, 4.7)
-		z += 1.15 * dimple
+		# A sublabial sulcus separates the vermilion roll from the paired
+		# mental pads. Retain the dental/inner lip clearance above it.
+		var sulcus := _g(u,24.)*_g(y+57.,4.7)
+		var mental := _g(u-9.2,17.)*_g(y+76.8,12.)
+		var cleft := _g(x-.34,4.4)*_g(y+73.,7.)
+		z += 1.32*sulcus-1.54*mental+.72*cleft+1.15*dimple
+		z += .84*_g(u-22.+.48*(y+16.),2.9)*_g(y+22.,10.)*_tired
+		z -= 1.16*_g(u-53.,22.)*_g(y-5.,17.)
+		z += .94*_g(u-65.,19.)*_g(y+25.,18.)
 		shade -= .19 * dimple
 		shade -= 0.24 * furrow + 0.16 * groove + 0.26 * _g(u, 23.0) * _g(y + 58.0, 6.2)
 		var jaw := 1.0 - smoothstep(-60.0, -15.0 - 20.0 * _g(u - 28.0, 18.0), y)
@@ -280,12 +299,17 @@ class Carving:
 			var y := 1000.0 * float(section[0])
 			for i in steps:
 				var a := TAU * i / steps
-				a -= 0.55 * sin(a)
+				# Spend the smallest angular steps on the septum and alae.
+				a -= .53*sin(a)+.11*sin(2.*a)
 				var x := 1000.0 * float(section[1]) * _width(y) * sin(a)
 				var front := cos(a)
 				var relief := _face(x, y, front)
 				var z := 1000.0 * (float(section[3]) - front * float(section[2]))
-				z = maxf(z + relief.x, -128.7)
+				z += relief.x
+				# Ease into the clearance under the officer's mask. A hard
+				# clamp flattens adjacent samples on the nasal tip.
+				if z< -126.25:
+					z = -126.25-2.45*(1.-exp((z+126.25)/2.45))
 				# The centre row follows the closed lip line. Keep the two
 				# neighbouring rings intact under the outer labial rolls.
 				var lip_y := y
@@ -294,27 +318,33 @@ class Carving:
 					lip_y = lerpf(y,_line89(x),cavity)
 					z += 17.4*cavity
 				var hair := _hairline(y, front)
-				var comb := sin(47.0 * a + y * 0.164 + 0.6 * sin(y * 0.21))
-				var length_mm := (3.3 + 0.62 * comb) * hair
+				var comb := sin(23.0 * a + y * 0.164 + 0.6 * sin(y * 0.21))
+				var length_mm := (2.12+.32*comb)*hair*(1.-smoothstep(80.,121.,y))
 				x += sin(a) * length_mm
 				z -= front * length_mm
 				var tone := lerpf(relief.y, -0.945 + 0.041 * comb, hair)
-				_point(Vector3(x, lip_y, z), tone, lerpf(SKIN, HAIR, hair))
+				var p := Cranial.side_planes(x,lip_y,z,front,_tired)
+				_point(p,tone,lerpf(SKIN,HAIR,hair))
 		_grid(0, steps, _profile.size(), true)
-		for end in [0, _profile.size() - 1]:
-			var first := _points.size()
-			for i in steps:
-				var src := int(end) * steps + i
-				_points.append(_points[src])
-				_tones.append(_tones[src])
-				_uv.append(Vector2.ZERO)
-				_closure.append(Vector2.ZERO)
-				_normals.append(Vector3.DOWN if end == 0 else Vector3.UP)
-			for i in range(1, steps - 1):
-				if end == 0:
-					_ids.append_array(PackedInt32Array([first, first + i + 1, first + i]))
-				else:
-					_ids.append_array(PackedInt32Array([first, first + i, first + i + 1]))
+		# A round crown needs no flat duplicate disc. Continue the loft
+		# through its last row and share one pole and its normal.
+		var top := (_profile.size()-1)*steps
+		var pole := _points.size()
+		_point(Vector3(0.,126.,12.),-.94,HAIR)
+		_normals[pole] = Vector3.UP
+		for i in steps:
+			var j := (i+1)%steps
+			_ids.append_array(PackedInt32Array([top+i,top+j,pole]))
+			var dir := _points[top+i]-_points[pole]
+			_normals[top+i] = Vector3(dir.x*7.1,1.,dir.z*5.2).normalized()
+		var base := _points.size()
+		_point(Vector3(0.,_profile[0][0]*1000.,_profile[0][3]*1000.),-.53,SKIN)
+		_normals[base] = Vector3.DOWN
+		for i in steps:
+			var src := _points[i]
+			_point(src*1000.,-.53,SKIN)
+			_normals[base+1+i] = Vector3.DOWN
+			_ids.append_array(PackedInt32Array([base+1+(i+1)%steps,base+1+i,base]))
 
 
 	func _depth(x: float, y: float) -> float:
@@ -630,29 +660,3 @@ class Carving:
 				var edge := 1.0 - smoothstep(0.0, 3.0, mini(i, 30-i))
 				var rim := 1.0 - smoothstep(0.0, 1.85, mini(j, rows.size()-1-j))
 				_blend(first + j*31 + i, maxf(edge, rim) * 0.85)
-
-
-	func _ear(side: float) -> void:
-		# Folded outer helix, antihelix, recessed concha and a turned lobule.
-		# The back loops curl into the head under the helmet skirt.
-		var first := _points.size()
-		var across := Vector3(0.56, 0, 0.8285 * side)
-		var normal := Vector3.UP.cross(across)
-		var origin := Vector3(94.2 * side, 3.3, -4.0)
-		var loops := [[0.08, 3.9, -0.77], [0.29, 4.7, -0.79], [0.46, 9.0, -0.29],
-				[0.66, 6.9, -0.61], [0.77, 9.8, -0.23], [0.91, 10.6, -0.1],
-				[1.0, 7.1, -0.33], [0.94, 1.8, -0.42], [0.59, -9.0, -0.61]]
-		for section in loops:
-			for i in 20:
-				var a := -side * TAU * i / 20
-				var h := sin(a) * float(section[0])
-				var w := cos(a) * float(section[0]) * (15.8 + 3.5 * h)
-				var p := origin + across * (side * (w + 5.7 * h)) + Vector3.UP * h * (32.0 + _tired)
-				p += normal * (float(section[1]) + 3.3 * _g(h + 0.72, 0.19))
-				# This UV channel otherwise holds eye offsets (<.03 metres).
-				# Keep both folds of each detached pinna on its own chart.
-				_point(p, float(section[2]), SKIN, Vector2(.5,0.))
-		_grid(first, 20, loops.size(), true)
-		# The axis sign cancels the mirroring in the ring traversal.
-		for i in range(1, 19):
-			_ids.append_array(PackedInt32Array([first, first + i + 1, first + i]))

@@ -2,6 +2,7 @@ extends RefCounted
 ## Local hand coordinates in metres. +Y follows the middle metacarpal,
 ## +Z points out of the back of the hand. Rings share the skin's indices.
 const Panels := preload("res://src/rendering/cloth83.gd")
+const Finger := preload("res://src/rendering/phalanges92.gd")
 enum Form { LOOSE, COVER, STOCK, BUNDLE, REACH, BREAD, CUP, PAPER, HUSH, CLASP }
 const LENGTH := [.073,.080,.073,.058]
 const START := [.027,.029,.026,.019]
@@ -304,57 +305,40 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 		fine: bool, glove: bool) -> void:
 	var path87 := path(i,side,form)
 	var r := (.0125 if i==4 else .0104-.00042*i)*(1.08 if glove else 1.)
-	var n := 16 if fine else 8
+	var n := Finger.FINE_SIDES if fine else Finger.LOW_SIDES
 	var grid := []
 	var tones := []
 	var coords := []
 	var thumb := i==4
 	var hand_chart := PackedColorArray()
 	var edge := Vector3(.62*side,.0,.78) if thumb else Vector3.BACK
-	var loops := [-.35,.0,.26,.68,.84,1.,1.16,1.37,1.78,1.91,2.,2.15,2.35,2.61,2.83,3.,3.18,3.33]
-	var size := [.64,1.04,.94,.863,.852,.97,.869,.82,.778,.813,.879,.798,.777,.77,.749,.686,.527,.025]
-	var width := Vector3.RIGHT
 	if form==Form.BREAD:
 		for j in path87.size():
 			path87[j]=_crust(path87[j],side,batch.petite,r*(1.-.084*j))
-	for j in loops.size():
-		if not fine and j in [2,4,7,9,11,13,16]: continue
-		var t: float = loops[j]
-		var k := clampi(floori(t),0,2)
-		var point := path87[k].lerp(path87[k+1],t-k)
+	var curve := Finger.new(path87,r,edge,fine,true)
+	var sections := Finger.sections(fine,thumb,glove,true)
+	for j in curve.phase.size():
+		var t := curve.phase[j]
+		var point := curve.points[j]
+		var radius := curve.radii[j]
 		if form==Form.BREAD:
-			point=_crust(point,side,batch.petite,r*float(size[j])*.85)
-		var axis := path87[k].direction_to(path87[k+1])
-		if k>0 and t-k<.33:
-			axis=path87[k-1].direction_to(path87[k]).slerp(axis,.5+(t-k)*1.5)
-		elif k<2 and t-k>.67:
-			axis=axis.slerp(path87[k+1].direction_to(path87[k+2]),(t-k-.67)*1.5)
-		if j==0:
-			width=axis.cross(edge).normalized()
-		else:
-			# Parallel-transport the section round a hooked grip. Taking a
-			# new cross product here would flip it at ninety degrees.
-			width=width.slide(axis).normalized()
-		var top := width.cross(axis)
+			point=_crust(point,side,batch.petite,radius*.85)
+		var width := curve.frames[j].x
 		var line := PackedVector3Array()
 		var tint := PackedColorArray()
 		var chart := PackedVector2Array()
-		var radius := r*float(size[j])
 		var load88 := smoothstep(.0,.0036,1.12*radius-gap(point,form,side,batch.petite))
 		for l in n+1:
-			var a := TAU*l/n
+			var a := TAU*(l%n)/n
 			var z := cos(a)
 			var x := sin(a)
 			if not glove:
 				hand_chart.append(Color(-side*x,z,maxf(-.2,t),i+1.))
-			var nail := not glove and t>=2.35 and t<=3. and absf(x)<(.51 if j==12 or j==15 else .77) and z>.0
+			var shape := sections[j*n+l%n]
+			var nail := shape.z>.5
 			var pad := (1.-smoothstep(.0,.8,absf(t-2.69)))*maxf(.0,-z)
-			var crease := .0
-			if j in [4,9]:
-				crease=.105+.18*maxf(.0,-z)
-			if nail:
-				z=lerpf(z,.937,.61)
-			var p := point+(width*x+top*z*(1.+pad*.179))*radius
+			var crease := shape.w
+			var p := point+curve.offset(j,shape,r)
 			var d := gap(p,form,side,batch.petite)
 			# Redistribute part of the displaced pad around its contact
 			# patch. The nail bed and the tiny terminal cap stay stiff.
@@ -367,11 +351,11 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 			var shade := .049*(1.-z)+.19*maxf(.0,absf(x)-.54)+crease
 			var colour := tone.darkened(shade)
 			if not glove:
-				var warm := .065+.08*pad+.057*float(j in [5,10])
+				var warm := .065+.08*pad+.057*(1.-smoothstep(.0,.14,minf(absf(t-1.),absf(t-2.))))
 				colour.g*=1.-warm
 				colour.b*=1.-warm*.78
 			if nail:
-				colour=tone.lightened(.073 if j<15 else .156)
+				colour=tone.lightened(.073 if t<2.96 else .156)
 				colour.a=170./255.
 			tint.append(imprint(colour,form,d,bulge*x*x,nail))
 			var uv := Vector2(a*.009,t*.022)
@@ -386,3 +370,10 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 		tones.append(tint)
 		coords.append(chart)
 	Panels.panel(batch,grid,tones,coords,true,true,hand_chart)
+	# Close the two boundaries. Reuse the ring attributes so the cap
+	# follows both the free curl and the paper/bread release in the shader.
+	var last: int = batch.count-(n+1)
+	var first: int = batch.count-grid.size()*(n+1)
+	for l in range(1,n-1):
+		for index: int in [first,first+l,first+l+1,last,last+l+1,last+l]:
+			batch.surface.add_index(index)

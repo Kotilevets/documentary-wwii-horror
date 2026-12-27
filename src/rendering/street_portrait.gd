@@ -52,6 +52,14 @@ void vertex(){
 			VERTEX+=local90*delta89;
 			NORMAL=normalize(local90*normal90);
 		}else{
+			if(COLOR.g<=.58 && COLOR.b<.75){
+				mat3 frame92=mat3(head_right,head_up,cross(head_right,head_up));
+				vec3 n92=transpose(frame92)*NORMAL;
+				vec3 delta92=vec3(0.);
+				contour92(delta92,n92,vec3(rest87,(COLOR.b-.37)*(140./.37)),COLOR.g);
+				VERTEX+=frame92*delta92;
+				NORMAL=normalize(frame92*n92);
+			}
 			float alarm=clamp(gaze.w,0.,1.);
 			float inner=1.-smoothstep(18.,54.,x);
 			float rise=brow*inner*(.0038*alarm+.0018*voice+.00057*gaze.y-.00093*gaze.z);

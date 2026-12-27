@@ -38,7 +38,10 @@ func _valid(mesh: ArrayMesh) -> bool:
 func _fingers(fine: bool) -> void:
 	var s := SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var count := 14 if fine else 9
+	var count := 20 if fine else 8
+	var rows := 33 if fine else 15
+	var bed := 23 if fine else 10
+	var hinge := 16 if fine else 7
 	var straight := [Vector3.ZERO,Vector3(0,.032,0),Vector3(0,.052,0),Vector3(0,.068,0)]
 	var hook := [Vector3(.026,0,0),Vector3(.026,.032,0),Vector3(.026,.033,.02),Vector3(.026,.018,.02)]
 	var n := Body.digit(s,0,straight,.009,Vector3.UP,Color(.5,.4,.3),fine)
@@ -46,11 +49,12 @@ func _fingers(fine: bool) -> void:
 	s.generate_normals()
 	var mesh := s.commit()
 	var a := mesh.surface_get_arrays(0)
-	check(_valid(mesh) and n==26*count and mesh.surface_get_array_len(0)==n,"two continuous digits %d" % count)
+	check(_valid(mesh) and n==2*rows*count and mesh.surface_get_array_len(0)==n,"two continuous digits %d" % count)
 	var colors: PackedColorArray = a[Mesh.ARRAY_COLOR]
-	check(colors[count*7].r>colors[count*5].r and colors[count*20].g>colors[count*18].g,"both nail beds %d" % count)
+	check(colors[count*bed].r>colors[count*hinge].r and
+			colors[count*(rows+bed)].g>colors[count*(rows+hinge)].g,"both nail beds %d" % count)
 	var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	check(points[count*12].distance_to(straight[3])<.007 and points[count*25].distance_to(hook[3])<.006,"tip contact %d" % count)
+	check(points[count*(rows-1)].distance_to(straight[3])<.007 and points[count*(2*rows-1)].distance_to(hook[3])<.006,"tip contact %d" % count)
 
 
 func _chain(upper: Node3D, lower: Node3D, a: float, b: float, target: Vector3) -> bool:

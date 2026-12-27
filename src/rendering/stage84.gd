@@ -96,77 +96,43 @@ static func socket(chest: Transform3D, rest: Vector3, wrist: Vector3,
 	return chest*shoulder
 
 
+const Finger := preload("res://src/rendering/phalanges92.gd")
+
+
 ## Continuous skin over the authored proximal, middle and terminal
 ## phalanx centre lines. Transport the dorsal direction around each bend.
 ## A single ring spans the bend so there is no sphere at the two joints.
 static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
 		dorsal: Vector3, skin: Color, fine: bool, digit_id := 0, across := 1.) -> int:
-	var row := 0
-	var count := 14 if fine else 9
-	var end: Vector3 = path[3]
-	var beam: Vector3 = path[2].direction_to(end)
-	var normal := dorsal.slide(beam).normalized()
-	if normal.length_squared()<.2:
-		normal = beam.cross(Vector3.UP if absf(beam.y)<.8 else Vector3.RIGHT).normalized()
-	var rails := PackedVector3Array()
-	rails.append(path[0])
-	for j in [1,2]:
-		var a: Vector3 = path[j]
-		var side := minf(radius*.82,minf(a.distance_to(path[j-1]),a.distance_to(path[j+1]))*.29)
-		var p := a+a.direction_to(path[j-1])*side
-		var q := a+a.direction_to(path[j+1])*side
-		rails.append(p)
-		rails.append((p+2.*a+q)*.25)
-		rails.append(q)
-	rails.append(end.lerp(path[2],.46))
-	rails.append(end.lerp(path[2],.15))
-	rails.append(end)
-	rails.append(end+beam*radius*.39)
-	rails.append(end+beam*radius*.61)
-	rails.append(end+beam*radius*.69)
-	# Work back from the tip. This keeps the nail on the visible side of
-	# a hooked finger even when the last two phalanges nearly double back.
-	var frames: Array[Basis] = []
-	for i in range(rails.size()-1,-1,-1):
-		var ray := rails[maxi(0,i-1)].direction_to(rails[mini(rails.size()-1,i+1)])
-		normal = Basis(Quaternion(beam,ray))*normal
-		beam = ray
-		frames.push_front(Basis(ray.cross(normal),ray,normal))
-	const WIDTH := [1.046,.914,.983,.901,.789,.838,.783,.751,.751,.735,.607,.373,.04]
-	# Hinge rings coincide with phases 1 and 2. Carry the dorsal direction
-	# all the way round the terminal cap, independent of the hook angle.
-	const PHASE := [.0,.78,1.,1.24,1.76,2.,2.25,2.54,2.85,3.,3.11,3.24,3.36]
-	for j in rails.size():
-		var axis := frames[j]
-		var r := radius*float(WIDTH[j])
+	var count := Finger.FINE_SIDES if fine else Finger.LOW_SIDES
+	var curve := Finger.new(PackedVector3Array(path),radius,dorsal,fine)
+	var sections := Finger.sections(fine,digit_id==5,false,false)
+	for j in curve.phase.size():
+		var t := curve.phase[j]
 		for i in count:
 			var a := TAU*i/count
 			var x := sin(a)
 			var z := cos(a)
-			var nail := j>=7 and j<=10 and z>.55
-			var gain := .96+.057*z
-			if j==2 or j==5:
-				gain -= .077+.14*maxf(0.,-z)
+			var shape := sections[j*count+i]
+			var nail := shape.z>.5
+			var gain := .96+.057*z-shape.w
 			if nail:
-				gain = .87 if j==10 else (1.22 if j==7 else 1.128)
+				gain = 1.21 if t>=2.96 else 1.115
 			var tone := Color(skin.r*gain,skin.g*gain,skin.b*gain,skin.a)
 			if nail:
 				tone.g*=1.11
 				tone.b*=1.17
 			surface.set_color(tone)
-			var h := r*z*(.943 if z>.0 else 1.087)
-			if nail:
-				h = r*(.92-.29*x*x)
 			if digit_id>0:
 				surface.set_uv(Vector2(across*x,z))
-				surface.set_uv2(Vector2(PHASE[j],digit_id))
-			surface.add_vertex(rails[j]+axis.x*x*r+axis.z*h)
-			if row>0:
-				var u := first+(row-1)*count+i
-				var v := first+(row-1)*count+(i+1)%count
+				surface.set_uv2(Vector2(t,digit_id))
+			surface.add_vertex(curve.points[j]+curve.offset(j,shape,radius))
+			if j>0:
+				var u := first+(j-1)*count+i
+				var v := first+(j-1)*count+(i+1)%count
 				for idx: int in [u,u+count,v,v,u+count,v+count]:
 					surface.add_index(idx)
-		row+=1
+	var row := curve.phase.size()
 	# Cap both small ends, also when a finger lies across another hand.
 	for i in range(1,count-1):
 		var back := first+(row-1)*count

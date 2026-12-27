@@ -11,6 +11,7 @@ uniform float damp : hint_range(0.,1.) = .0;
 #include "res://src/player/pads88.gdshaderinc"
 uniform mat4 frame88;
 uniform vec4 contact88;
+uniform vec4 hinges92[10];
 varying vec3 response88;
 const float mcp[5] = float[5](34.,37.,35.,28.,32.);
 const float dip[5] = float[5](56.,61.,57.,45.,56.);
@@ -41,6 +42,20 @@ void vertex(){
 	// Godot supplies the skinned position in the skeleton's local space.
 	vec3 p=VERTEX*1000.;
 	int own=int(round(UV2.y))-1;
+	// Restore the dorsal ridge on bent joints in posed space. The
+	// centre of each knuckle follows the measured bone bisector, even
+	// if a prop drove the skeleton directly. Fade before the nail root.
+	if(own>=0 && own<5 && UV2.x>.0){
+		int h92=UV.y<.5*(mcp[own]+dip[own])?0:1;
+		float delta92=UV.y-(h92==0?mcp[own]:dip[own]);
+		float band92=delta92/(h92==0?6.7:4.5);
+		float fall92=max(.0,1.-band92*band92);
+		vec4 bend92=hinges92[2*own+h92];
+		float bulge92=fall92*fall92*UV2.x*bend92.w;
+		vec3 correction92=bend92.xyz*bulge92;
+		p+=correction92;
+		VERTEX+=correction92*.001;
+	}
 	vec4 other=neighbours88(p,own);
 	float soft=1.-.94*smoothstep(.04,.66,UV2.x);
 	float pad=own<0 ? .77 : .63+.37*smoothstep(.36,.79,-UV2.x);
@@ -137,7 +152,7 @@ void fragment() {
 		nail=back*smoothstep(-aa,aa,dist);
 		rim=back*line(dist+.18,.31,pixel);
 		root=nail*(1.-smoothstep(.238,.303,v+.20*u*u));
-		edge=nail*smoothstep(.748,.801,v+.114*u*u+.017*broad);
+		edge=nail*smoothstep(.811,.851,v+.115*u*u+.014*broad);
 		height+=.12*nail-.069*rim;
 	}
 	float rough=(cells(st*.74)-.5)*(1.-smoothstep(.47,1.3,pixel));
@@ -149,7 +164,7 @@ void fragment() {
 	tint*=1.-soil*(.073+.25*max(.0,rough)+.24*rim);
 	vec3 plate=complexion*vec3(1.07,1.08,1.26)+vec3(.024,.01,.014);
 	plate+=vec3(.069,.061,.055)*root;
-	plate=mix(plate,vec3(.674,.541,.415)*(.99-.35*soil),edge);
+	plate=mix(plate,vec3(.582,.432,.313)*(.99-.35*soil),edge);
 	tint=mix(tint,plate,nail);
 	tint*=1.-rim*(.159+.291*soil);
 	height+=.023*dry*(1.-nail)-.048*fold;

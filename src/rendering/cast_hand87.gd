@@ -288,6 +288,75 @@ func _neighbour(index: int, p: Vector3, r: float, frame: Basis) -> Vector3:
 	return Vector3(n.dot(frame.x),n.dot(frame.z),1.-smoothstep(.0,.018,gap))
 
 
+# Parameter t stays in the material's phalange chart. The transport
+# frame follows a circular fillet with two exact tangent points. Sharing
+# at most 47.5% of the middle phalanx keeps neighbouring arcs apart.
+class Bend92:
+	var corner: Vector3
+	var incoming: Vector3
+	var outgoing: Vector3
+	var normal: Vector3
+	var origin: Vector3
+	var reach_in: float
+	var reach_out: float
+	var sweep: float
+	var trim: float
+	var radius: float
+
+	func _init(a: Vector3, b: Vector3, c: Vector3, width: float, first: bool) -> void:
+		corner = b
+		reach_in = a.distance_to(b)
+		reach_out = b.distance_to(c)
+		incoming = a.direction_to(b)
+		outgoing = b.direction_to(c)
+		sweep = incoming.angle_to(outgoing)
+		if sweep<.004 or sweep>PI-.004:
+			return
+		normal = incoming.cross(outgoing).normalized()
+		var tangent := tan(sweep*.5)
+		var short := minf(reach_in*(1.72 if first else 1.),reach_out*(1. if first else 1.72))
+		trim = clampf(width*tangent*1.35,short*.28,short*.475)
+		radius = trim/tangent
+		origin = b-incoming*trim+normal.cross(incoming)*radius
+
+	func tangent_at(t: float) -> Vector3:
+		if trim==.0:
+			return incoming if t<.0 else outgoing
+		var distance := t*(reach_in if t<.0 else reach_out)
+		return incoming.rotated(normal,sweep*clampf(.5+.5*distance/trim,.0,1.))
+
+	func point(t: float) -> Vector3:
+		var s := t*(reach_in if t<.0 else reach_out)
+		if trim==.0 or absf(s)>=trim:
+			return corner+s*(incoming if t<.0 else outgoing)
+		var u := .5+.5*s/trim
+		var axis := incoming.rotated(normal,sweep*u)
+		return origin-normal.cross(axis)*radius
+
+	# A bent tube would reverse its winding inside a tight hinge. Ease
+	# that part of the fold inwards while keeping the outer knuckle full.
+	func cushion(at: Vector3, t: float, width: float) -> Vector3:
+		if trim==.0 or radius>=1.24*width:
+			return Vector3.ZERO
+		var s := t*(reach_in if t<.0 else reach_out)
+		var amount := 1.-smoothstep(trim*.70,trim+width*.67,absf(s))
+		return at.direction_to(origin)*amount
+
+
+# Extra rows either side of both joint creases, the cuticle and the
+# free edge. Rest, four-finger release and opposing thumb use the same
+# samples so no material coordinates change as the hand opens.
+const RAIL92 := [
+	.0,.13,.26,.4,.55,.69,.79,.87,.925,.966,
+	1.,1.034,1.072,1.135,1.224,1.33,1.46,1.61,1.735,1.83,1.913,1.96,
+	2.,2.04,2.087,2.156,2.24,2.314,2.363,2.397,2.431,2.484,2.55,2.64,2.74,2.84,2.93,2.976
+]
+const FAST92 := [
+	.0,.24,.46,.66,.82,.931,1.,1.063,1.18,1.36,1.57,1.785,1.923,
+	2.,2.084,2.21,2.352,2.411,2.53,2.71,2.89
+]
+
+
 # The angle bisectors are transported from the nail back to the base,
 # keeping a continuous back and a fleshy pad even on a tight grip.
 func _tube(row: Array, loose: bool, digit_id: int) -> void:
@@ -302,69 +371,99 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 	c += opening*.51
 	d += opening
 	var rail := PackedVector3Array()
-	var nodes := [a,b,c,d]
 	var along := PackedFloat32Array()
-	# Pad the web between the palm and knuckle. The cut end of
-	# each finger is buried inside the palm in either target pose.
+	# The cut end of each finger remains inside the palm in either pose.
 	var socket := a.lerp(base.lerp(_knuckles,.62),.56)
-	if row==fingers[4]:
+	if digit_id==4:
 		socket = base.lerp(_knuckles,.38)
 	for k in 4:
-		var u := float(k)*.25
-		rail.append(socket.lerp(a,u))
+		rail.append(socket.lerp(a,float(k)*.25))
 		along.append(-.76+.19*k)
-	var sections := 7 if _fine else 4
-	for j in 3:
-		var p: Vector3 = nodes[j]
-		var q: Vector3 = nodes[j+1]
-		for k in sections:
-			var u := float(k)/sections
-			var v := p.lerp(q,u)
-			if j and u<.34:
-				var prior: Vector3 = nodes[j-1]
-				v += (q+prior-2.*p)*.091*pow(1.-u/.34,2.)
-			if j<2 and u>.66:
-				var next: Vector3 = nodes[j+2]
-				v += (p+next-2.*q)*.091*pow((u-.66)/.34,2.)
-			rail.append(v)
-			along.append(j+u)
+	# Tight prop poses can put consecutive joints almost on top of
+	# one another. Keep the two authored contacts fixed and redistribute
+	# only the interior span until it can carry a rounded volar fold.
+	var pip := Bend92.new(a,b,c,r,true)
+	var dip := Bend92.new(b,c,d,r,false)
+	for step in 9:
+		var bent_p := pip.trim>.0 and pip.radius<.94*r
+		var bent_d := dip.trim>.0 and dip.radius<.87*r
+		if not bent_p and not bent_d:
+			break
+		b = b.lerp(a.lerp(d,.42),.19 if bent_p else .04)
+		c = c.lerp(a.lerp(d,.73),.19 if bent_d else .04)
+		pip = Bend92.new(a,b,c,r,true)
+		dip = Bend92.new(b,c,d,r,false)
+	for t: float in (RAIL92 if _fine else FAST92):
+		rail.append(pip.point(t-1.) if t<1.5 else dip.point(t-2.))
+		along.append(t)
 	var ray := c.direction_to(d)
-	for j in 5:
-		rail.append(d+ray*(r*.76*sin(PI*.125*j)))
-		along.append(3.+.09*j)
+	var steps := 9 if _fine else 6
+	for j in steps+1:
+		var u := float(j)/steps
+		rail.append(d+ray*(r*.76*sin(PI*.5*u)))
+		along.append(3.+.36*u)
 	var up: Vector3 = row[5].slide(ray).normalized()
 	if up.length_squared()<.2:
 		up = ray.cross(Vector3.UP if absf(ray.y)<.8 else Vector3.RIGHT).normalized()
 	var axes: Array[Basis] = []
 	for j in range(rail.size()-1,-1,-1):
 		var next := rail[maxi(0,j-1)].direction_to(rail[mini(rail.size()-1,j+1)])
+		if along[j]>=0.:
+			next = pip.tangent_at(along[j]-1.) if along[j]<1.5 else dip.tangent_at(along[j]-2.)
 		up = Basis(Quaternion(ray,next))*up
 		ray = next
 		axes.push_front(Basis(ray.cross(up),ray,up))
-	var n := 20 if _fine else 12
+	var n := 32 if _fine else 20
 	var begin := _n
 	for j in rail.size():
 		var t := along[j]
 		var axis := axes[j]
-		var joint := minf(absf(t-1.),absf(t-2.))
-		var bump := 1.-smoothstep(.0,.244,joint)
+		var first := t<1.5
+		var hinge := t-1. if first else t-2.
+		var bend := pip if first else dip
+		var inside := bend.cushion(rail[j],hinge,r)
+		var bump := 1.-smoothstep(.0,.244,absf(hinge))
 		var size := r*(1.008-.084*t+.081*bump+.022*sin(PI*t))
 		size *= .46+.54*smoothstep(-.76,-.28,t)
 		size *= 1.+.118*(1.-smoothstep(-.13,.53,t))
-		size *= maxf(.036,cos(PI*.5*maxf(0.,t-3.)/.36))
+		var cap := maxf(.036,cos(PI*.5*maxf(0.,t-3.)/.36))
+		size *= cap
 		var left := _neighbour(digit_id-1,rail[j],size,axis) if digit_id!=4 else Vector3.ZERO
 		var right := _neighbour(digit_id+1,rail[j],size,axis)
+		var pulp := smoothstep(2.28,2.83,t)*(1.-smoothstep(3.,3.35,t))
+		var shaft := pow(sin(PI*clampf(t,.0,2.)),2.)
 		for i in n:
 			var angle := TAU*i/n
 			var x := sin(angle)
 			var z := cos(angle)
-			var nail := smoothstep(.43,.88,z)*smoothstep(2.23,2.44,t)*(1.-smoothstep(3.,3.2,t))
-			var h := z*(.956 if z>0. else 1.074)
-			h += bump*(.064+.073*z*z)
-			h = lerpf(h,.929-.245*x*x,nail)
+			var back92 := maxf(z,.0)
+			var palm92 := maxf(-z,.0)
+			var crease := hinge+.043*x*x+.016*sin(7.*x+1.6*t)
+			var fold := exp(-pow(crease/.039,2.))
+			var ridges := exp(-pow((absf(crease)-.073)/.031,2.))
+			var lateral := x*(1.+z*z*(.088+.087*pulp))
+			var h := z*(.956 if z>0. else 1.074)+z*x*x*.087
+			h += bump*(.039+.053*z*z)+.033*back92*exp(-pow(x/.31,2.))*(1.-smoothstep(2.01,2.34,t))
+			h += palm92*(.069*fold+.024*ridges-.057*shaft-.038*pulp)
+			h -= back92*(.025*fold+.012*ridges)
+			# The crown and cuticle follow the visible material boundary.
+			# Blend into the lateral folds before the plate reaches the tip.
+			if t>2.21 and z>.0:
+				var root := 2.394+.127*x*x
+				var lip := 3.10-.125*x*x
+				var edge := maxf(maxf(root-t,t-lip),absf(x)-.739+.28*(t-2.78)*(t-2.78))
+				var plate := 1.-smoothstep(-.045,.13,edge)
+				var rim := exp(-pow((edge-.093)/.045,2.))
+				var crown := .969-.33*x*x-.038*pow((t-2.76)/.36,2.)
+				crown += .019*smoothstep(2.89,3.012,t)
+				h = lerpf(h,crown,plate*smoothstep(.15,.55,z))+.028*rim*back92
 			_s.set_uv(Vector2(x,z))
 			_s.set_uv2(Vector2(t,float(digit_id+1)))
-			var point := rail[j]+size*(axis.x*x+axis.z*h)
+			var offset := size*(axis.x*lateral+axis.z*h)
+			if not inside.is_zero_approx():
+				var push := offset.dot(inside)
+				offset -= inside*maxf(.0,push-maxf(.54*r,bend.radius-.12*r))
+			var point := rail[j]+offset
 			var delta := Vector3.ZERO
 			var shade := Color(.0,.0,.0,float(digit_id==4))
 			if not loose and t>1.82 and pad.weight>.0:

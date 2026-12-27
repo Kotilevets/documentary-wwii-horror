@@ -26,9 +26,12 @@ void head_finish91(vec3 p,float zone,float pinna,vec3 grade91,vec3 view_position
 	vec2 polar=vec2(p.x,-p.z);
 	float azimuth=atan(polar.x,polar.y+.00001);
 	vec2 at=vec2(768.-azimuth*244.46199,clamp((140.-p.y)*2.526316,14.,754.));
+	float shadow92=1.;
 	if(pinna>.5) {
 		float h=(p.y-3.3)/32.5;
 		float w=(dot(vec2(abs(p.x)-94.2,p.z+4.),vec2(.56,.8285))-5.7*h)/(15.8+3.5*h);
+		vec2 meatus92=(vec2(w,h)+vec2(.24,.16))*vec2(4.5,8.5);
+		shadow92-=.46*exp(-dot(meatus92,meatus92));
 		at=vec2(p.x<0.?192.:576.,960.)+clamp(vec2(w,-h),vec2(-1.09),vec2(1.09))*156.09756;
 	}
 	vec2 du=dFdx(at),dv=dFdy(at);
@@ -36,7 +39,7 @@ void head_finish91(vec3 p,float zone,float pinna,vec3 grade91,vec3 view_position
 	dv.x-=1536.*round(dv.x/1536.);
 	vec3 dx=dFdx(view_position)*1000.,dy=dFdy(view_position)*1000.;
 	float lod91=level91(du,dv);
-	vec3 paint=textureLod(head_colour91,at/size91,lod91).rgb;
+	vec3 paint=textureLod(head_colour91,at/size91,lod91).rgb*shadow92;
 	vec3 packed91=textureLod(head_surface91,at/size91,lod91).rgb;
 	vec3 bump=relief91(n,dx,dy,du,dv,packed91.rg*2.-1.);
 	// Use a second, planar basis through the skull fan. Blend *view-space*
