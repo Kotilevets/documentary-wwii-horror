@@ -26,6 +26,7 @@ extends Node
 @export var deadline := 1800.0
 
 var _errors := _Errors.new()
+var _logger_registered := false
 var _t0 := 0
 var _done := false
 var _again := false
@@ -84,6 +85,7 @@ func _ready() -> void:
 	_loaded = true
 	_t0 = Time.get_ticks_msec()
 	OS.add_logger(_errors)
+	_logger_registered = true
 	await get_tree().process_frame
 	if not get_parent().has_method(&"check"):
 		print("FAIL  run guard: the runner's script did not load in ", get_tree().current_scene.scene_file_path,
@@ -94,7 +96,8 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
+	# Integrity checks instantiate scenes outside the tree, without _ready().
+	if what == NOTIFICATION_PREDELETE and _logger_registered:
 		OS.remove_logger(_errors)
 
 

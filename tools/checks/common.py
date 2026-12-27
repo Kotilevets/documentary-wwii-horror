@@ -30,7 +30,7 @@ def godot_path(given: str | None = None) -> str:
             if os.sep in cand or (os.altsep and os.altsep in cand):
                 return str(pathlib.Path(cand).resolve())
             return shutil.which(cand) or cand
-    for name in ("godot", "godot4", "Godot"):
+    for name in ("godot", "godot4", "Godot", "Godot_v4.7.2-stable_win64_console.exe"):
         found = shutil.which(name)
         if found:
             return found
