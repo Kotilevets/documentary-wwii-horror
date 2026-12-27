@@ -143,14 +143,14 @@ vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float 
 	// highlights over the bridge of the nose. Tone stays in linear light.
 	float noise=variation87(mm*1.41);
 	float near_detail=1.-smoothstep(.32,1.6,length(fwidth(mm)));
-	tint*=vec3(1.045,.978,.862)*(.995+.057*noise*near_detail);
+	tint*=vec3(1.045,.978,.862)*(1.+.026*noise*near_detail);
 	// The bridge and forehead retain directional detail without baking
 	// the atlas' original studio light onto a moving face.
 	vec3 soft87=textureLod(cast_atlas,(cell+at)/1254.,2.65).rgb;
 	if(cross93>.001) soft87=mix(soft87,textureLod(cast_atlas,(cell+other93)/1254.,2.65).rgb,cross93);
 	vec3 fine87=clamp(tint-soft87*vec3(1.045,.978,.862),vec3(-.097),vec3(.097));
-	tint+=fine87*(.34*near_detail)*(1.-eyelids);
-	tint=pigment95(tint,soft87*vec3(1.045,.978,.862),mm,seam,pixels87,zone);
+	tint+=fine87*(.17*near_detail)*(1.-eyelids);
+	tint=pigment95(tint,soft87*vec3(1.045,.978,.862),mm,seam,pixels87,zone,complexion87.x);
 	tint=flush87(tint,mm,seam,pixels87,zone,blink);
 	if (brow>.001 && zone<.34) tint=brow_bed96(tint,mm,pixels87);
 	float upper87=smoothstep(26.,31.,y);

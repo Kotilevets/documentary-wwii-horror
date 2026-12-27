@@ -2,6 +2,8 @@
 // pigment in 8-bit sRGB code values, right tile holds signed slopes and
 // perceptual roughness. Fetch explicit levels on both sides of the seam.
 #define FACE_CHART95
+#include "res://src/rendering/shaders/skin101.gdshaderinc"
+
 uniform sampler2D face_chart95 : filter_linear_mipmap, repeat_disable;
 uniform vec2 face_layout95 = vec2(0.);
 
@@ -21,7 +23,7 @@ vec3 surface95(vec2 mm, float span_mm){
 // Preserve the underlying expression, boundary of the mouth and eyelash
 // roots. In shared base portraits retain the broad volumes while replacing
 // high-frequency identifying marks with each person's own pigmentation.
-vec3 pigment95(vec3 tint,vec3 soft_colour,vec2 mm,float seam,float span_mm,float zone){
+vec3 pigment95(vec3 tint,vec3 soft_colour,vec2 mm,float seam,float span_mm,float zone,float age){
 	if (face_layout95.x<1. || zone<.235 || zone>.5) return tint;
 	float x=abs(mm.x);
 	float mouth=(1.-smoothstep(6.,13.,abs(seam)))*(1.-smoothstep(23.,37.,x));
@@ -39,5 +41,12 @@ vec3 pigment95(vec3 tint,vec3 soft_colour,vec2 mm,float seam,float span_mm,float
 	float clear=(1.-smoothstep(12.,23.,x))*(1.-smoothstep(4.,14.,abs(mm.y+14.)));
 	vec3 common95=clamp(tint-soft_colour,vec3(-.085),vec3(.09));
 	vec3 neutral=tint-.63*replace_detail*(1.-clear)*common95;
-	return mix(tint,max(vec3(.0),neutral)*glaze,blend);
+	vec3 original=max(vec3(.0),neutral)*glaze;
+	float cover=intact101(mm,seam);
+	if(cover>.001){
+		vec3 bed=sample_chart95(mm,max(span_mm,2.4),0.);
+		vec3 corrected=diffuse101(tint,soft_colour,raw,bed,age,face_layout95.y,1.-smoothstep(.72,2.8,span_mm));
+		original=mix(original,corrected,cover);
+	}
+	return mix(tint,original,blend);
 }

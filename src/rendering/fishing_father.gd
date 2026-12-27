@@ -75,9 +75,11 @@ void vertex(){
 	rest=VERTEX;
 	stage_lid100(VERTEX,UV,UV2,blink,glance,.067*max(0.,smile));
 	vec3 blinkPose100=VERTEX;
-	float throat=1.-smoothstep(-.148,-.089,blinkPose100.y);
-	VERTEX.xz*=1.-.235*throat;
-	VERTEX.y+=.018*throat;
+	// The live collar already draws the bottom ring onto the shirt.
+	// Keep the tissue under the jaw when he leans towards his son.
+	float throat=1.-smoothstep(-.154,-.094,blinkPose100.y);
+	VERTEX.xz*=1.-.047*throat;
+	VERTEX.y+=.004*throat;
 	float x=abs(blinkPose100.x), y=blinkPose100.y;
 	float front=smoothstep(.05,.087,-blinkPose100.z);
 	float u=blinkPose100.x/.0327;

@@ -146,7 +146,18 @@ vec3 person_surface(vec3 base, vec3 point, float detail, float noise, float pore
 		float lock = grey + detail*(0.038*pores + 0.027*noise + comb);
 		if (cut == 2.0) { lock += 0.19*part*front; }
 		float cover = smoothstep(-2.2, 3.9, h + 1.39*noise + 1.41*pores);
-		lock += 0.028*detail*sin(p.x*3.1 + p.y*0.41 + pores*1.83);
+		// Short regrowth under the helmet fans away from the part
+		// before running back across the temple and the nape.
+		float side101=smoothstep(-83.,-38.,p.z);
+		float flow101=mix(x-.35*p.y+.41*noise,p.z-.11*p.y+.35*noise,side101);
+		float span101=fwidth(flow101);
+		float shaft101=sin(flow101*7.98+.47*sin(.27*p.y)+.61*noise);
+		float bunch101=cos(flow101*2.32+.19*pores);
+		float filter101=1.-smoothstep(.21,1.01,span101);
+		float group101=1.-smoothstep(.66,2.72,span101);
+		float edge101=1.-smoothstep(.0,6.5,abs(h));
+		cover=clamp(cover+edge101*(.14*shaft101*filter101+.11*bunch101*group101),.0,1.);
+		lock += detail*(.031*shaft101*filter101+.025*bunch101*group101);
 		base = mix(base, albedo*max(lock, 0.012), cover);
 	}
 	return base;

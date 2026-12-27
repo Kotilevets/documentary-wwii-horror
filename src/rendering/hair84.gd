@@ -292,7 +292,16 @@ func _root(a: float, t: float) -> Vector3:
 	var fore := 1.-smoothstep(.52,1.88,absf(a))
 	var amount := .16 if _short or _wrap else .31
 	var side := tanh((a-_split)*7.)
-	var sweep := -.38 if _style in [Style.GREY,Style.SILVER,Style.PINNED] else .03
+	# A plait is pulled straight back from the part. A brushed cut folds
+	# over the part on one side. Avoid giving everyone the same quiff.
+	var sweep := -.16 if _style==Style.PART else .03
+	if _style in [Style.GREY,Style.SILVER,Style.PINNED]:
+		sweep = -.34+.055*cos(_phase96)
+	if _style in [Style.BRAIDS,Style.ROAD]:
+		amount = .205
+		sweep = .0
+	elif _style==Style.BOY:
+		sweep = .155+.062*sin(_phase96)
 	var angle := a+(amount*fore*side+.14*sin(a)+sweep*fore)*sin(PI*t)
 	var wave := sin(31.*a+1.3*sin(7.*t+a)+.43*_phase96)+.69*sin(57.*a-3.*t)
 	var roll98 := sin(11.*a+_phase96+1.4*sin(4.7*t+.9*a))
@@ -302,6 +311,16 @@ func _root(a: float, t: float) -> Vector3:
 	# Sink the edge below the exposed scalp and ease it out over the
 	# first few millimetres. Avoid a floating shelf above the forehead.
 	lift-=2.2*(1.-smoothstep(.0,.137,t))*(1.-smoothstep(1.03,1.52,absf(a)))
+	# Broader curls underneath the smaller locks give the outline its
+	# changing height. Protect the scalp, nape seam, pole and hat margins.
+	if not _short and not _wrap:
+		var round101 := smoothstep(.0,.28,t)*(1.-smoothstep(.63,.96,t))
+		var bank101 := sin(6.*a+.62*_phase96+1.73*t)+.42*sin(14.*a-3.42*t)
+		var crease101 := 1.-smoothstep(.012,.065,v)
+		var height101 := 2.44*bank101+1.14*side-3.8*crease101
+		if _style in [Style.BRAIDS,Style.ROAD]:
+			height101 = 1.49*bank101-2.48-3.5*crease101
+		lift += round101*fore*height101
 	var radial := lift*(1.-top*.78)
 	var dome := sqrt(maxf(0.,1.-pow(clampf((y-64.)/62.,0.,1.),2.46)))
 	var r := ((99.6-17.*nape)*_width+radial+top*6.2)*dome
@@ -360,7 +379,13 @@ func _crown() -> void:
 			var flow := .864+.144*sin(38.*a+.4*_phase96)+.133*sin(a*79.-1.4*t)
 			var pigment := flow*(.43+.56*smoothstep(.0,.31,t))
 			pigment *= .89+.12*cos(5.1*a+1.9*t)-.22*(1.-smoothstep(.0,.055,absf(a-_split)))
-			_put(p,_outward(p),Vector2(a*99.-1000.,t*164.),pigment)
+			# Tilt the normal towards the valley between two locks without
+			# perturbing the pin at the nape or the shared crown point.
+			var bank := sin(PI*t)*(1.-smoothstep(2.58,PI,absf(a)))
+			var angle101 := 11.*a+_phase96+1.4*sin(4.7*t+.9*a)
+			var slope := bank*(.106*cos(angle101)+.055*cos(31.*a+1.3*sin(7.*t+a)+.43*_phase96))
+			var n101 := _outward(p)-Vector3(cos(a),.0,sin(a))*slope
+			_put(p,n101,Vector2(a*99.-1000.,t*164.),pigment)
 	_join(start,columns+1,rows)
 	var rim := start+(rows-1)*(columns+1)
 	var pole := _points.size()
@@ -373,6 +398,8 @@ func _crown() -> void:
 		var a := (i+.5+.31*sin(i*8.81))*TAU/locks-PI
 		if _wrap and absf(a)>1.24:
 			continue
+		# Keep the two banks clear of the exposed scalp at the part.
+		if absf(a-_split)<.048: a=_split+(.048 if a>=_split else -.048)
 		var distance := .72+.205*sin(11.*i+_phase96)
 		var width := 5.86+1.56*sin(i*5.2+.22*_phase96)
 		if _short or _wrap:
@@ -384,7 +411,8 @@ func _crown() -> void:
 			# The thickest locks start behind the soft front line.
 			var root_t := .048+.027*sin(3.83*i)
 			var p := _root(a+.013*sin(7.5*u+4.18*i),lerpf(root_t,distance,u))
-			var lift := (.72+2.32*sin(u*PI))*(.51 if _short or _wrap else 1.)
+			var stand101 := 3.14+1.43*sin(i*2.39996+_phase96)
+			var lift := (.72+stand101*sin(u*PI))*(.38 if _short or _wrap else 1.)
 			p += _outward(p)*(lift-1.43*smoothstep(.78,.97,u))
 			points.append(p)
 		_ribbon(points,width,.86+.22*sin(i*13.4),i,3 if _fine else 2)
@@ -443,10 +471,13 @@ func _ribbon(points: PackedVector3Array, width: float, shade: float, seed_i: int
 		for j in columns:
 			var u := 2.*j/(columns-1)-1.
 			var ridge := (.28+.047*cos(t*7.+phase98))*radius*(1.-u*u)
-			var norm := n+across*(u*.32+.115*sin(phase98+t*9.))
+			var norm := n+across*(u*.46+.086*sin(phase98+t*9.))
+			# Stagger the end across the section so the two edges do not
+			# finish on a straight line even at low texture resolution.
+			var offset101 := .69*radius*u*sin(phase98)*smoothstep(.42,.9,t)
 			# Leave a gap between the integer slots (also after UV packing).
 			var chart := Vector2(1000.*(1.5+slot+.498*u),800.*t)
-			_put(p+across*radius*u+n*ridge,norm,chart,shade*(.642+.385*sin(t*PI)+.085*cos(phase98+u)),free)
+			_put(p+across*radius*u+n*ridge+tangent*offset101,norm,chart,shade*(.642+.385*sin(t*PI)+.085*cos(phase98+u)),free)
 	_join(first,columns,points.size())
 
 
@@ -564,6 +595,8 @@ func _fringe() -> void:
 		var a := .86*u
 		var start := _root(a,.46)
 		var end := _root(a,.0)
+		var phase101 := _phase96+2.399963*i
+		var sweep101 := 6.4*sin(3.6*u+.34*_phase96)-3.8*cos(1.7*u)
 		var low := 41. if _style==Style.BONNET else 56.
 		end.y = low+6.6*sin(i*.57)+4.8*sin(5.*u)+3.*cos(i*4.3)+_offset
 		end.z = -111.*_depth+32.*u*u
@@ -572,7 +605,15 @@ func _fringe() -> void:
 			start = Vector3(68.*u,56.,-97.+27.*u*u)
 			end.x = 66.*u-6.2+3.5*sin(6.7*u)+1.6*cos(i*.88)
 			end.z = -104.+25.*u*u
-			end.y = 39.+4.8*sin(7.*u)+2.8*cos(2.2*i)-4.5*u
+			# Keep an uneven central run under the rim. A full sweep on
+			# the short bangs leaves two isolated peaks over the brows.
+			end.x += .27*sweep101
+			end.y = 41.6+1.8*sin(7.*u)+1.95*cos(phase101)+2.8*u*u
+			end.z += .83*cos(phase101)-1.56*(1.-u*u)
+		else:
+			end.x += sweep101
+			end.y += 6.5+3.5*sin(phase101)+3.8*cos(6.*u+.21*_phase96)
+			end.z += 1.9*cos(phase101)+1.7*sin(8.1*u)
 		var path := PackedVector3Array()
 		var n := 11 if _fine else 5
 		for j in n+1:
@@ -582,8 +623,50 @@ func _fringe() -> void:
 			var bend := Vector3(-3.2+wave,4.6*sin(4.6*u),-10.+.73*wave)
 			if _style==Style.BONNET:
 				bend = Vector3(2.*wave,1.9*sin(4.*u),-4.1)
+			var curl101 := 3.8*cos(4.1*u+.23*_phase96)+2.1*sin(t*5.+phase101)
+			bend.x += curl101*(.29 if _style==Style.BONNET else 1.)
 			path.append(start.lerp(end,t)+bend*lift)
-		_ribbon(path,1.25 if i%3==0 and _fine else 4.93,1.+.21*sin(i*.921),i,3)
+		var width101 := 1.14 if i%3==0 and _fine else 3.05+.82*sin(phase101)
+		_ribbon(path,width101,1.+.21*sin(i*.921),i,3)
+		# Fine hairs peel out of the same lock, sharing its movement.
+		# Keep the last samples short and narrow instead of adding a
+		# second triangular tuft. Their 0.77..0.90 chart sits between
+		# the separate shafts and the masked atlas ribbons.
+		if _fine and _style!=Style.ROAD and i%3!=0:
+			_tip101(path,phase101,i,-1.)
+			_tip101(path,phase101,i,1.)
+
+
+func _tip101(path: PackedVector3Array, phase: float, id: int, side: float) -> void:
+	var first := _points.size()
+	var length101 := 3.5+2.1*sin(phase+side*1.63)
+	if _style==Style.BONNET: length101 *= .47
+	var width := .195+.056*sin(phase+side*2.21)
+	var previous := Vector3.RIGHT
+	for j in 7:
+		var u := j/6.
+		var at := j+5
+		var p := path[at]
+		var n := _outward(p)
+		var along := (p-path[at-1]).normalized()
+		var cross_axis := n.cross(along)
+		if cross_axis.dot(previous)<.0: cross_axis=-cross_axis
+		cross_axis = previous.lerp(cross_axis,.71).normalized()
+		previous = cross_axis
+		var v := smoothstep(.0,.96,u)
+		p += n*(-1.42+2.61*v+1.63*sin(PI*u))
+		p += along*(length101*u*u)
+		p += cross_axis*(side*v*(2.+1.38*sin(phase+u*4.+side)))
+		var radius := width*(1.-.894*smoothstep(.23,1.,u))
+		var free := smoothstep(.0,.91,at/11.)
+		if _short:
+			free *= .49*(1.-smoothstep(23.,48.,path[at].y-_offset))
+		else:
+			free *= .64+.23*cos(2.61*id)
+		for edge: float in [-1.,1.]:
+			var chart := Vector2(780.+2.6*id+side*.58+edge*.46,148.*u)
+			_put(p+edge*radius*cross_axis,n+.128*edge*cross_axis,chart,1.01+.32*sin(phase+side)+.14*v,free)
+	_join(first,2,7)
 
 
 # Interleaving three plies. Each one crosses the other two, alternately
@@ -610,9 +693,16 @@ func _plait(s: float) -> void:
 				var a := TAU*k/n
 				var normal := left*cos(a)+front*sin(a)
 				var tint := .87+.15*cos(3.7*ply)+.093*sin(phase*5.+a)
+				# Compress each ply where it passes underneath the next.
+				# Keep both ends pinned to the existing ribbons.
+				var weave101 := sin(PI*t)*cos(phase*2.)
+				var flank101 := .084*sin(phase*2.+a)*sin(PI*t)
+				var roll101 := normal+flank101*(front*cos(a)-left*sin(a))
+				tint *= 1.-.168*maxf(.0,weave101*cos(a))
 				# Use a separate UV tile for a fixed root and a free tip.
 				var tile := 1000. if s<0. else 1500.
-				_put((p+normal*r*9.)/(1. if road else 1.106),normal,Vector2(9.*a,tile+320.*t),tint)
+				var radial101 := 9.*r*(1.-.074*weave101*cos(2.*a))
+				_put((p+normal*radial101)/(1. if road else 1.106),roll101,Vector2(9.*a,tile+320.*t),tint)
 			last = p
 		_join(first,n+1,steps+1)
 

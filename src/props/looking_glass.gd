@@ -4,6 +4,7 @@ extends Node3D
 ## no rendering of the navigation scene, other players' cameras or patrols.
 const Shape := preload("res://src/rendering/figure_mesh.gd")
 const Portrait := preload("res://src/rendering/portrait.gd")
+const Hair := preload("res://src/rendering/hair84.gd")
 const SIZE := Vector2(0.474, 0.632)
 const TILE := Vector2i(336, 448)
 var _glass: ShaderMaterial
@@ -50,6 +51,7 @@ func _still() -> void:
 	if _face:
 		_face.set_shader_parameter(&"living88", Vector4.ZERO)
 		_face.set_shader_parameter(&"blink100", .0)
+		Hair.move_locks(_head,_watch,true)
 		_face.set_shader_parameter(&"fear", 0.0)
 
 
@@ -106,6 +108,7 @@ func _process(delta: float) -> void:
 	_watch += delta
 	var lid := Portrait.Acting.Gaze.Blink.sample(_watch,1.58,3.83,1.22)
 	_face.set_shader_parameter(&"blink100",.0 if GameState.flag("reduce_motion") else lid)
+	Hair.move_locks(_head,_watch,GameState.flag("reduce_motion"))
 	Portrait.Acting.stage(_face,_watch,.0,turn,.67,1.58)
 
 
@@ -206,17 +209,13 @@ func _mount() -> void:
 
 
 func _hair() -> void:
-	# Round crown, uneven parting and short locks combed across the temple.
-	_oval(Vector3(0, 0.071, 0.006), Vector3(0.106, 0.077, 0.121), 0.079, _head)
-	for side in [-1, 1]:
-		_oval(Vector3(side * 0.086, 0.041, 0.019), Vector3(0.021, 0.061, 0.071), 0.084, _head)
-	for i in 12:
-		var x := i * 0.013 - 0.072
-		var h := 0.085 + 0.005 * sin(1.6 * i)
-		var z := -0.105 + x * x * 6.35
-		var lock := _oval(Vector3(x, h, z), Vector3(0.016, 0.042, 0.014), 0.075 + 0.016 * cos(i), _head)
-		lock.rotation.z = -0.62 if i < 9 else 0.42
-		lock.rotation.x = 0.29
+	var locks := Hair.new().stage(_head,Hair.Style.BOY,Color(.118,.118,.118),GameState.graphics_quality()>0)
+	# This mesh is shared with portraits outside the mirror. Override only
+	# this instance, leaving their light response and colours untouched.
+	var silver := ShaderMaterial.new()
+	silver.shader = preload("res://src/rendering/shaders/reflected_hair101.gdshader")
+	silver.set_shader_parameter(&"fibres93",Hair.FIBRES)
+	locks.material_override = silver
 
 
 func _oval(at: Vector3, radii: Vector3, value: float, base: Node3D = null) -> MeshInstance3D:

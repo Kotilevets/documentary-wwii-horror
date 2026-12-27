@@ -30,6 +30,10 @@ vec3 face_transport89(vec2 mm, float zone, float front, float age, float close_u
 	float lip95=(1.-smoothstep(8.7,14.,abs(y+42.+.034*mm.x+.0026*x*x)))*(1.-smoothstep(28.,38.,x));
 	float thick95=front*(1.-max(max(orbit,lip95),max(wing,ear)));
 	spread*=1.-(.32+.14*cheek)*thick95;
+	// Follow the oblique underside of the jaw. Keep the shadow from
+	// the mandible, but widen the warm transition onto the neck.
+	float jaw101=smoothstep(56.,84.,-y+.23*x)*(1.-smoothstep(66.,89.,x));
+	spread+=.024*jaw101*(1.-lip);
 	return vec3(tissue*spread, tissue*(.042*(1.-.37*thick95)+.72*thin), mix(.011,.038,thin));
 }
 

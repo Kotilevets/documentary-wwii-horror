@@ -36,6 +36,23 @@ vec2 hair_chart93(vec2 path) {
 	return vec2(fract(path.x)*breadth93+floor(path.x)*7.71,path.y*137.);
 }
 
+// Locks contain clusters of shafts with different medullae. The
+// streak follows the local flow for several centimetres. Use the same
+// phase for pigment, cuticle slope and the width of the light response.
+vec3 bundle101(vec2 chart101,float width101){
+	float s101=chart101.x+.49*sin(.036*chart101.y+.178*chart101.x)
+			+.21*sin(.081*chart101.y+.25*chart101.x);
+	float drift101=.48*strand_noise(.91*s101);
+	float phase101=6.283185*(.436*s101+drift101);
+	float coarse101=1.-smoothstep(.49,2.26,width101);
+	float fine101=1.-smoothstep(.18,.87,width101);
+	float crease101=pow(.5+.5*cos(phase101),3.);
+	float silk101=sin(phase101*2.9+.13*chart101.y);
+	return vec3(coarse101*(.102-.325*crease101)+fine101*.143*silk101,
+			coarse101*.135*sin(phase101)+fine101*.057*silk101,
+			coarse101*(.5-crease101)+fine101*.46*silk101);
+}
+
 vec3 strand_pigment(vec3 pigment,vec2 path,vec3 point93,inout vec3 normal93) {
 	vec2 p=hair_chart93(path);
 	float x=p.x+.16*sin(.108*p.y+.156*p.x)+.33*sin(.047*p.y+.032*p.x);
@@ -64,9 +81,12 @@ vec3 strand_pigment(vec3 pigment,vec2 path,vec3 point93,inout vec3 normal93) {
 	// palette of the column and the silver shine of older characters.
 	float warm98=(1.-salt97)*smoothstep(.1,.8,path.y)*step(.9,path.x);
 	pigment*=vec3(1.+warm98*.107,1.+warm98*.035,1.-warm98*.043);
-	if(path.x>.54 && path.x<.77) {
+	vec3 bundle=bundle101(p,span);
+	value*=1.+bundle.x;
+	ridge93+=bundle.y;
+	if(path.x>.54 && path.x<.9) {
 		// Isolated hairs use one tapered segment across their width.
-		float u98=clamp((path.y-.389)/.193,0.,1.);
+		float u98=path.x<.77?clamp((path.y-.389)/.193,0.,1.):clamp(path.y/.148,0.,1.);
 		value=1.+.21*u98+.115*fine;
 		ridge93=.07*strand98.g;
 	}
@@ -81,7 +101,11 @@ vec3 strand_pigment(vec3 pigment,vec2 path,vec3 point93,inout vec3 normal93) {
 		float edge93=6.2+2.4*broad+close93*(10.*clamp(seam96+.56*line97+.38*split97,0.,1.)-5.);
 		if(p.y<edge93) discard;
 		float thin96=1.-smoothstep(3.,19.,p.y);
-		value*=1.+thin96*(.41+.46*ribbon+.19*fine);
+		float narrow101=smoothstep(6.,18.,p.y-edge93);
+		value*=1.+thin96*(.47+.36*ribbon+.21*fine);
+		// Short channels catch the light above the root in successive
+		// rows. Keep a dark base between them instead of one bright rim.
+		value*=1.-.18*(1.-narrow101)*smoothstep(.07,.41,-bundle.z);
 		ridge93+=thin96*(.09*split97+.17*line97);
 		ridge93+=.057*fine*thin96;
 	} else if(path.x>.9) {
@@ -106,6 +130,11 @@ vec3 strand_pigment(vec3 pigment,vec2 path,vec3 point93,inout vec3 normal93) {
 		float end97=smoothstep(.59,.98,local93.y);
 		float notch97=(.28*split97+.39*fine+.46*line97)*(open97+end97);
 		cut93+=notch97+.12*open97+.12*end97;
+		// Break up the two sides through the middle of a lock as well.
+		// This suppresses the slab edge facing a glancing camera.
+		float margin101=smoothstep(.51,.99,abs(local93.x*2.-1.));
+		float break101=(1.-smoothstep(1.1,3.8,level93))*margin101;
+		cut93+=break101*(.14+.27*split97+.17*fine);
 		if(sample93.b<clamp(cut93,.12,.87)) discard;
 		vec2 fibre93=sample93.rg/max(.001,sample93.b)-.5;
 		float airy98=1.-smoothstep(.68,3.55,level93);
@@ -145,8 +174,18 @@ vec3 strand_frame97(vec2 path97, vec3 point97, vec3 n97, out vec3 ax97, out vec3
 	float texture97=.55*strand_noise(chart97.x*.52)+.45*close97*strand_noise(chart97.x*1.73+.049*chart97.y);
 	float tips97=smoothstep(.64,.8,path97.y)*step(.9,path97.x);
 	float grain98=strand_noise(chart97.x*2.85+.24*sin(.17*chart97.y))*(1.-smoothstep(.13,.74,width97));
-	float rough97=.509-.035*close97+.114*texture97+.056*tips97+.09*grain98;
-	float spec97=.202+.063*texture97-.038*tips97-.082*grain98;
-	float anis97=(.44+.32*close97)*smoothstep(.0,.000003,d97);
+	float roll101=bundle101(chart97,width97).z;
+	float rough97=.529-.028*close97+.11*texture97+.056*tips97+.09*grain98-.087*roll101;
+	float spec97=.167+.05*texture97-.035*tips97-.06*grain98+.085*roll101;
+	float anis97=(.45+.25*close97+.092*roll101)*smoothstep(.0,.000003,d97);
+	// The azimuths converge over a few millimetres at the whorl.
+	// A full directional lobe there sums to a bright disc. Integrate the
+	// unresolved shafts into a rougher, much less directional surface.
+	float whorl101=(1.-step(-.6,path97.x))*smoothstep(.098,.146,path97.y);
+	float fringe101=smoothstep(.58,.8,path97.y)*step(.9,path97.x);
+	float haze101=max(whorl101,.39*fringe101);
+	rough97=mix(max(.464,rough97),.778,haze101);
+	spec97=mix(min(.185,spec97),.032,haze101);
+	anis97=mix(anis97,.103,haze101);
 	return vec3(rough97,spec97,anis97);
 }

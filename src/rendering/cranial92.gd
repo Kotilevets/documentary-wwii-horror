@@ -43,9 +43,14 @@ static func loft(profile: Array, street: bool) -> Array:
 	if not narrow:
 		# The back of the old neck projected behind the occiput. Keep
 		# a gradual taper into the coat after the actor bends the neck.
-		rows[1] = [-.118,.058,.061,.008]
-	rows[2] = [-.096,.050 if narrow else .054,.080,-.002]
-	rows[3] = [-.085,.060,.091,-.009]
+		rows[1] = [-.118,.0578,.062,.007]
+	else:
+		# The smaller neck keeps its own collar and pivot, but needs a
+		# continuous turn up from the hyoid under the central chin.
+		rows[1][1] = .045
+		rows[1][2] = .058
+	rows[2] = [-.096,.051 if narrow else .0558,.079,-.002]
+	rows[3] = [-.085,.0605,.091,-.009]
 	for i in range(4,rows.size()-3):
 		var y := float(rows[i][0])
 		# Remove the old concentric lip crease from the sides of the skull.
@@ -55,9 +60,9 @@ static func loft(profile: Array, street: bool) -> Array:
 			rows[i][k] = lerpf(profile[i][k],chord,.56)
 	# Front depth accelerates under the chin while back depth rises
 	# gradually to the nape. Extra support at the submental turn.
-	rows.insert(2,[-.104,.046 if narrow else .053,.064 if narrow else .069,.005])
-	rows.insert(3,[-.100,.048 if narrow else .053,.072 if narrow else .074,.002])
-	rows.insert(5,[-.090,.055 if narrow else .0565,.087,-.007])
+	rows.insert(2,[-.104,.047 if narrow else .0546,.066 if narrow else .071,.0045])
+	rows.insert(3,[-.100,.0488 if narrow else .0549,.073 if narrow else .075,.0017])
+	rows.insert(5,[-.090,.0555 if narrow else .0577,.086,-.007])
 	# A broad ramus narrows rapidly behind the chin, then slows down
 	# towards the hyoid. Avoid a straight diagonal from ear to collar.
 	rows[7] = [-.073,.0695,.0955,-.009]
@@ -80,6 +85,10 @@ static func loft(profile: Array, street: bool) -> Array:
 		var y := float(rows[i][0])*1000.
 		var gap := float(rows[i+1][0])*1000.-y
 		var spacing := 7.5 if y>61. or y< -105. else 4.7
+		# A collar can rotate independently from the chin. Give the
+		# intermediate sections room to carry a smooth twist at both LODs.
+		if y<=-85.:
+			spacing = 3.25 if street else 3.45
 		if y>=-21. and y< -11.:
 			spacing = 1.24
 		elif y>=-11. and y<12.:
@@ -148,11 +157,11 @@ static func cervical(y: float, f: float, tired: float) -> Vector3:
 	var lower := 1.-smoothstep(-135.,-72.,y)
 	var path := f-lerpf(-.065,.697,lower)
 	var muscle := 2.85*_bell96(path/.225)-.86*_bell96((path-.316)/.149)
-	var turn := _bell96((y+105.)/16.8)
-	var hyoid := _bell96((y+107.)/6.1)*_bell96((1.-f)/.095)
+	var turn := _bell96((y+104.)/20.)
+	var hyoid := _bell96((y+107.)/8.)*_bell96((1.-f)/.12)
 	var throat := _bell96((y+121.)/9.3)*_bell96((1.-f)/.049)
-	var plane := _bell96((y+93.+10.*f)/9.3)*smoothstep(.15,.82,f)
-	var width := neck*(muscle-1.83*turn+(.58+.62*tired)*plane)
-	var lift := neck*(1.55*turn*front-1.35*plane)*lateral
+	var plane := _bell96((y+93.+10.*f)/13.1)*smoothstep(.15,.82,f)
+	var width := neck*(muscle-.37*turn+(.69+.54*tired)*plane)
+	var lift := neck*(1.1*turn*front-.89*plane)*lateral
 	var depth := neck*(.93*hyoid-(1.26+1.23*tired)*throat+.96*plane)
 	return Vector3(lateral*width,lift,depth-f*width)

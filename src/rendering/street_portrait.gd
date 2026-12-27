@@ -82,7 +82,8 @@ void vertex(){
 			vec3 delta84=muscles84(rest87,voice,closed,alarm)*exposed;
 			VERTEX+=head_right*delta84.x+head_up*delta84.y+cross(head_right,head_up)*delta84.z;
 			if(globe87) UV.y+=(CUSTOM0.y-CUSTOM0.x)*closed;
-			else if(UV.y < -72.) throat97(VERTEX,NORMAL,vec3(UV,(COLOR.b-.37)*(140./.37)));
+			else if(UV.y < -72.) throat97(VERTEX,NORMAL,vec3(UV,(COLOR.b-.37)*(140./.37)),
+				mat3(head_right,head_up,cross(head_right,head_up)));
 		}
 	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.y)>8.) {
 		// Palm-local opening. A firm contact returns to the solved shape.

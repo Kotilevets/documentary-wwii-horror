@@ -149,6 +149,17 @@ void head_finish91(vec3 p,float zone,float pinna,vec3 grade91,vec3 view_position
 	}
 	float throat96=neck_skin96(p,zone,pinna);
 	if(throat96>.001){
+		// Reduce the ink-like contrast of the four baked folds. Retain
+		// their submillimetre detail on top of a softer pigment field.
+		float veil101=throat96*(1.-smoothstep(-91.,-68.,p.y));
+		veil101*=.79-.20*complexion87.x;
+		if(veil101>.001 && lod91<3.6){
+			vec2 uv101=vec2(at.x,min(at.y,741.))/size91;
+			vec3 band101=textureLod(head_colour91,uv101,max(1.29,lod91)).rgb;
+			vec3 field101=textureLod(head_colour91,uv101,3.6).rgb;
+			paint+=clamp(field101-band101,vec3(-.073),vec3(.073))*veil101;
+		}
+		bump*=1.-.39*veil101;
 		paint=neck_colour96(paint,p,throat96,span91);
 		packed91.b=mix(packed91.b,.645+.047*complexion87.x,.51*throat96);
 	}

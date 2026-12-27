@@ -21,6 +21,8 @@ shader_type canvas_item;
 render_mode unshaded;
 uniform vec3 complexion87;
 uniform vec4 cast_eyes;
+// The production material reads the beard mask to preserve stubble on the jaw.
+uniform vec4 groom88 = vec4(0.);
 uniform vec3 sample95;
 vec3 surface95(vec2 chart,float px) { return sample95; }
 #include "res://src/rendering/shaders/scatter89.gdshaderinc"

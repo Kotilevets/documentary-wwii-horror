@@ -4,15 +4,35 @@
 uniform mat4 collar_frame97;
 uniform bool open_collar97 = false;
 
-void throat97(inout vec3 position97, inout vec3 normal97, vec3 rest97){
+// Straight interpolation of two rotated radii loses width halfway down
+// the neck. Restore the missing arc without moving the centreline or
+// changing a single point of the collar and jaw at either endpoint.
+vec3 twist101(vec3 head101, vec3 chest101, float weight101, float radius101){
+	vec3 chord101=mix(head101,chest101,weight101);
+	float span101=length(chord101);
+	float recover101=min(.012,radius101*max(0.,1.-span101));
+	return chord101*(recover101/max(.41,span101));
+}
+
+void throat97(inout vec3 position97, inout vec3 normal97, vec3 rest97, mat3 head101){
 	if(rest97.y>=-72.) return;
 	float width97=length(collar_frame97[0].xyz);
 	if(width97<.01 || width97>.22) return;
-	float low97=1.-smoothstep(-151.,-72.,rest97.y);
 	float v97=clamp((rest97.y+154.)/75.,0.,1.1);
 	vec2 radial97=vec2(rest97.x,rest97.z-12.);
+	// The centre pole on the hidden lower fan has no radial direction.
+	// The narrow and regular profiles place it at Z = 12 and 14 mm.
+	if(length(radial97)<3.){
+		position97=collar_frame97[3].xyz;
+		normal97=-normalize(collar_frame97[1].xyz);
+		return;
+	}
 	radial97/=max(length(radial97),.01);
-	float slope97=1.-.145*smoothstep(.0,.72,v97);
+	// The underside of the chin stays mobile during speech. The soft
+	// flank begins following the collar before reaching that underside.
+	float chin101=smoothstep(.45,.94,-radial97.y);
+	float low97=1.-smoothstep(-153.,-72.-5.*chin101,rest97.y);
+	float slope97=1.-.101*smoothstep(.0,.80,v97);
 	float tendon97=radial97.y+.49-.65*v97;
 	slope97+=.038*exp(-20.*tendon97*tendon97)*sin(3.14159*clamp(v97,.0,1.));
 	vec3 tube97=vec3(radial97.x*slope97,v97,radial97.y*slope97);
@@ -32,7 +52,12 @@ void throat97(inout vec3 position97, inout vec3 normal97, vec3 rest97){
 	// the column cofactors also handles a nonuniformly scaled actor.
 	mat3 f97=mat3(collar_frame97);
 	vec3 wall97=cross(f97[1],f97[2])*radial97.x+cross(f97[0],f97[1])*radial97.y;
-	wall97+=cross(f97[2],f97[0])*(hollow97+.163*sin(3.14159*clamp(v97,.0,1.)));
+	wall97+=cross(f97[2],f97[0])*(hollow97+.121*sin(3.14159*clamp(v97/.80,.0,1.)));
 	position97=mix(position97,target97,low97);
+	vec3 axis101=vec3(radial97.x,0.,radial97.y);
+	vec3 root101=f97*axis101;
+	vec3 crown101=normalize(head101*axis101);
+	float radius101=min(.064,length(root101))*.90;
+	position97+=twist101(crown101,normalize(root101),low97,radius101);
 	normal97=normalize(mix(normal97,normalize(wall97),low97));
 }

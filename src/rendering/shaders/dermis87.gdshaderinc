@@ -183,7 +183,13 @@ void surface87(vec2 mm87,float front87,float zone87,vec3 viewPoint87,vec3 view87
 	vec3 grain87=pit87(here87*vec2(.91,1.04));
 	vec3 detail87=pit87(mat2(vec2(1.46,1.17),vec2(-1.17,1.46))*here87);
 	float fleck87=variation87(here87*.31);
-	rough87=mix(rough87,clamp(.591+.064*age87-.137*oil87+.092*fleck87+.058*pore87*grain87.z,.35,.76),visible87);
+	vec3 grain101=vec3(.0);
+	float dry101=(1.-smoothstep(.26,.32,zone87))*smoothstep(.23,.25,zone87)*intact101(mm87,line93);
+	if(dry101>.001 && span87<.49){
+		vec2 axis101=normalize(vec2(1.,.51*tanh(mm87.x*.061)*cos((y87+16.)*.036)));
+		grain101=dry101*relief101(here87,axis101,age87,span87);
+	}
+	rough87=mix(rough87,clamp(.591+.064*age87-.137*oil87+.092*fleck87+.039*pore87*grain87.z+.063*grain101.z,.35,.76),visible87);
 	shine87=mix(shine87,.243+.068*oil87-.029*age87,visible87);
 	if(mouth87>.001){
 		float film93=verm93.z*(1.-smoothstep(-2.,1.,line93));
@@ -230,7 +236,8 @@ void surface87(vec2 mm87,float front87,float zone87,vec3 viewPoint87,vec3 view87
 		shine87*=1.-.73*gather99.z;
 	}
 	if(pore87>.002){
-		vec2 gradient87=grain87.xy*.047+detail87.xy*.059*(1.-smoothstep(.14,.46,span87));
+		vec2 gradient87=grain87.xy*.036+detail87.xy*.038*(1.-smoothstep(.12,.39,span87));
+		gradient87+=grain101.xy;
 		if(mouth87>.001){
 			gradient87*=1.-.68*mouth87;
 			gradient87.x+=.089*mouth87*fold93(mm87,line93,span87);
@@ -253,11 +260,16 @@ vec3 flush87(vec3 albedo87,vec2 mm87,float seam87,float span87,float zone87,floa
 	vec2 here87=mm87+vec2(12.37,17.1)*complexion87.y;
 	float patch87=variation87(here87*.135);
 	float fine87=variation87(here87*.672);
-	float warm87=.34*cheek87+.32*nose87+.22*lip87;
+	float warm87=.22*cheek87+.26*nose87+.22*lip87;
+	// Pigment maps already contain blush and freckles. The additional
+	// flush varies over larger areas and moves with the underlying cheek.
+	float clear101=intact101(mm87,seam87)*smoothstep(.232,.25,zone87)*(1.-smoothstep(.26,.32,zone87));
+	float bed101=variation87(here87*vec2(.073,.094));
 	vec3 tint87=albedo87;
 	tint87*=1.-(1.-lip87)*fold_detail99(mm87,span87).z;
 	tint87*=1.+vec3(.146,-.046,-.074)*warm87;
-	tint87*=1.+near87*(vec3(.047,.064,.073)*patch87+fine87*.05);
+	tint87*=1.+near87*(vec3(.037,.045,.054)*patch87+fine87*.028);
+	tint87*=1.+clear101*near87*vec3(.046,-.016,-.025)*bed101;
 	// The dark lid margin is attached to the closing skin, not the iris.
 	float edge87=smoothstep(.286,.35,zone87)*orbit87;
 	float upper87=smoothstep(26.,29.,y87);
@@ -271,7 +283,7 @@ vec3 flush87(vec3 albedo87,vec2 mm87,float seam87,float span87,float zone87,floa
 	if(near87>.01) {
 		float pore87=pit87(here87*vec2(.91,1.04)).z;
 		float freckles87=smoothstep(.28,.479,fine87)*complexion87.z*cheek87;
-		tint87*=1.-near87*(1.-.90*lip87)*(freckles87*vec3(.16,.29,.36)+.129*pore87*(1.-smoothstep(.26,.9,span87)));
+		tint87*=1.-near87*(1.-.90*lip87)*(freckles87*vec3(.11,.18,.21)+.058*pore87*(1.-smoothstep(.26,.9,span87)));
 	}
 	return lid_colour97(tint87,mm87,zone87,complexion87.x,complexion87.y,blink87,span87);
 }

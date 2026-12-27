@@ -1,6 +1,7 @@
 // Chart pairs are aligned, with volar on top and dorsal below. UV.x is the
 // width coordinate (-1..1, thenar side positive), UV.y the dorsal cosine.
 // UV2 = (wrist to knuckles 0..1, -1) or (joint phase -0.2..3.36, digit 1..5).
+#include "res://src/rendering/shaders/skin101.gdshaderinc"
 uniform sampler2D hand_color91 : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D hand_normal91 : filter_linear_mipmap, repeat_disable;
 uniform sampler2D hand_material91 : filter_linear_mipmap, repeat_disable;
@@ -71,6 +72,16 @@ void hand_maps91(vec2 uv91, vec2 uv2_91, float age91, float nail91, vec3 point91
 	vec2 local91 = vec2(x91*.5*mm91.x,y91);
 	vec3 dx91 = dFdx(point91)*1000.;
 	vec3 dy91 = dFdy(point91)*1000.;
+	// Tension changes direction around each knuckle. Preserve whorls,
+	// nails, wrist seam and contact-driven colour in the original maps.
+	float px101 = max(length(dx91),length(dy91));
+	if (px101<.49 && nail91<1.) {
+		vec2 axis101 = normalize(vec2(1.,.45*x91+.22*cos(phase91*3.14)));
+		vec3 grain101 = relief101(local91+key91*vec2(1.7,-.9),axis101,old91,px101);
+		grain101 *= (.41+.59*dorsal91)*(1.-nail91);
+		slope91 += grain101.xy;
+		rough91 = clamp(rough91+.062*strength91*grain101.z,.18,.98);
+	}
 	vec3 rx91 = cross(dy91,normal91);
 	vec3 ry91 = cross(normal91,dx91);
 	float det91 = dot(dx91,rx91);
