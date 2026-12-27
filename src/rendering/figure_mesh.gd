@@ -194,10 +194,26 @@ static func _oval(vertices: PackedVector3Array, normals: PackedVector3Array,
 		index.append(origin + int(i))
 
 
+# Palm-local control points for the investigator. The upper hand
+# follows the wrist more loosely than the hand supporting its weight.
+static func folded_path93(i: int, side: float) -> Array:
+	var palm := Vector3(-side*.251,-.111-side*.014,-.239+side*.031)
+	if i==4:
+		var root := palm+Vector3(side*.079,.021,-.021)
+		return [root,root+Vector3(-side*.026,.016,-.013),
+				root+Vector3(-side*.049,.026,-.012),root+Vector3(-side*.068,.025,-.003)]
+	var at := palm+Vector3(side*(.008+.001*i),.028-.018*i,-.017+.0007*i)
+	var along: float = [.075,.081,.074,.061][i]
+	var lateral := .0011*(1.15-i)-.003
+	var bend := .84+.144*i+.095*side
+	return [at,at+Vector3(-side*along*.469,lateral*.61,-.0046+.00074*i),
+			at+Vector3(-side*along*.764,lateral*.89,.0016*bend),
+			at+Vector3(-side*along,lateral,.0138*bend)]
+
+
 static func _fingers(vertices: PackedVector3Array, normals: PackedVector3Array,
 		colors: PackedColorArray, index: PackedInt32Array, side: float,
 		chart: PackedVector2Array, phase: PackedVector2Array) -> void:
-	var palm := Vector3(-side * 0.251, -0.111 - side * 0.014, -0.239 + side * 0.031)
 	# Follow the back of each crossed hand around the other wrist.
 	# Convert the digit's nail and crease values to the two channels
 	# expected by the interview shader, below its sleeve threshold.
@@ -207,14 +223,9 @@ static func _fingers(vertices: PackedVector3Array, normals: PackedVector3Array,
 	var first := 0
 	var skin := Color(.5,.4,.3)
 	for i in 4:
-		var at := palm+Vector3(side*.008,.028-.018*i,-.017)
-		var d := Vector3(-side*(.08-.004*i),-.004+.001*i,0.)
-		var path := [at,at+d*.42+Vector3.FORWARD*.004,at+d*.74,at+d+Vector3.BACK*.011]
+		var path := folded_path93(i,side)
 		first += Body.digit(s,first,path,.0103-.0005*i,Vector3.FORWARD,skin,true,i+1,-side)
-	var thumb := palm+Vector3(side*.079,.021,-.021)
-	var thumb_path := [thumb,thumb+Vector3(-side*.027,.014,-.011),
-			thumb+Vector3(-side*.051,.023,-.01),thumb+Vector3(-side*.07,.021,-.004)]
-	Body.digit(s,first,thumb_path,.0145,Vector3.FORWARD,skin,true,5,-side)
+	Body.digit(s,first,folded_path93(4,side),.0145,Vector3(-.35*side,.49,-.84),skin,true,5,-side)
 	s.generate_normals()
 	var data := s.commit_to_arrays()
 	var offset := vertices.size()

@@ -157,7 +157,7 @@ class Carving:
 				_filaments88(float(side),true,57)
 			if moustache:
 				_filaments88(float(side),false,51 if street else 142)
-		_lips()
+		_lips(street)
 		_arches89(street)
 		var data := []
 		data.resize(Mesh.ARRAY_MAX)
@@ -363,91 +363,124 @@ class Carving:
 		return 0.0
 
 
-	# Upper and lower lid loops surround a shallow, curved almond. The eyelid
-	# margins and exposed cornea share points, keeping the opening watertight.
+	# Derive the depth of each exposed meridian from its own orbital bed.
+	# Positive q is temporal on both sides, so the lacrimal lake is always
+	# beside the nose. Keep all measurements in the portrait's bind space.
+	const LID_RINGS93 := 8
+	const WET_ROWS93 := 11
+	const EDGE_OFFSET93 := [.39,1.08,2.52,4.14,5.69,7.26,9.61,12.85]
+	const EDGE_SPREAD93 := [.11,.36,.91,1.81,2.6,3.54,4.72,6.14]
+	const EDGE_FOLLOW93 := [1.,.992,.887,.696,.483,.273,.096,0.]
+	const LOWER_RETURN93 := [.016,.073,.29,.564,.748,.883,.975,1.]
+	const UPPER_RETURN93 := [.006,.049,.147,.419,.721,.848,.952,1.]
+	const LOWER_ROLL93 := [-.35,-.73,-.92,-.84,-.64,-.25,-.11,.88]
+	const UPPER_ROLL93 := [-.43,-1.03,-1.4,-1.04,-.24,-1.13,-.78,.89]
+	const LOWER_TONE93 := [-.54,-.34,-.16,-.21,-.37,-.62,-.51,-.42]
+	const UPPER_TONE93 := [-.95,-.68,-.34,-.31,-.85,-.54,-.31,-.26]
+
+
+	# Pack the existing meridians more closely around both canthi, so
+	# the opening tapers smoothly without changing the UV topology.
+	func _meridian93(i: int, steps: int) -> float:
+		var t := 2.*i/steps-1.
+		return .57*t+.43*sin(.5*PI*t)
+
+
 	func _eye(side: float, steps: int) -> void:
 		var first := _points.size()
-		var lid := float(LID[_role]) * (1.0 - 0.045 * side * _tired)
-		var gaze := Vector2(40.65 * side, 26.57 - _tired * 0.55)
-		var iris_shade := 0.53 + 0.047 * _role
+		var lid := float(LID[_role])*(1.-.045*side*_tired)
+		var gaze := Vector2(40.65*side,26.57-_tired*.55)
+		var iris_shade := .53+.047*_role
 		var seam := PackedVector2Array()
-		# Separate the two UV charts at each rim. Duplicate positions and
-		# blink travel exactly. Never interpolate a skin coordinate over the iris.
-		for ring in 25:
-			var row := ring if ring<7 else ring-1 if ring<18 else ring-2
-			for i in steps + 1:
-				var u := 2.0 * i / steps - 1.0
-				var arch := maxf(0.048, 1.0 - u * u)
-				# A narrower nasal corner, fuller outer lid and visible tear duct.
-				var x := 42.0 * side + 16.3 * u
-				arch *= 1.0 + .095*u*side
-				var axis := 26.71 - 0.31 * _tired + (0.6 - _tired * 1.21) * u * side
-				# The upper lid cuts across the iris rather than tracing its rim.
-				var bottom := axis - 3.64 * arch * lid
-				var top := axis + (3.99 - 0.62 * _tired) * arch * lid * (1.0 - 0.148 * side * u)
-				var y := lerpf(bottom, top, clampf((row - 6.0) / 10.0, 0.0, 1.0))
-				var skin := _depth(x, y)
-				var z := -99.69 + 5.1 * u * side + 5.18 * u * u + 0.023 * (y - axis) * (y - axis)
-				z = lerpf(skin + 0.63, minf(z, skin - 1.28), smoothstep(0.032, 0.43, arch))
-				# A single YZ destination per meridian. The upper lid sweeps
-				# about three quarters of the opening. The iris stays round.
-				if row == 0:
-					seam.append(Vector2(lerpf(bottom, top, 0.24), z - 0.14 * arch))
-				var dome := _g(x-gaze.x,6.85) * _g(y-axis,7.36)
-				z -= .76*dome*arch
-				# Measure the meniscus from the local chord. Near the nose,
-				# the socket can be more concave than the whole tear film.
-				if row==8:
-					var at := _points.size()-(steps+1)
-					var crest := .5*(_points[at-steps-1].z+z*.001)-.000071*arch
+		var section := PackedVector4Array()
+		var bed := PackedVector2Array()
+		var width := steps+1
+		for i in width:
+			var u := _meridian93(i,steps)
+			var q := side*u
+			var x := 42.*side+15.93*u
+			var arch := maxf(.017,1.-u*u)
+			var duct := _g(q+.806,.138)
+			var axis := 26.57-.4*_tired+(.92-.65*_tired)*q-.39*duct
+			# The high and low points of the opening are offset. The lower
+			# contour flattens under the iris and turns upwards at the temple.
+			var lower: float = axis-3.88*pow(arch,.815)*lid*(1.+.118*q)
+			var upper: float = axis+(4.63-.77*_tired)*pow(arch,.821)*lid*(1.-.143*q)
+			var apex := _depth(x,axis)-(.46+(3.42-.61*_tired)*arch)
+			var dome := .864*_g(x-gaze.x,6.66)*arch
+			var shut := lerpf(lower,upper,.245+.024*q)
+			var contact := apex-dome-.27*arch
+			seam.append(Vector2(shut,contact))
+			section.append(Vector4(x,axis,lower,upper))
+			bed.append(Vector2(apex,dome))
+		# Independent skin and corneal UVs meet at duplicate vertices. Both
+		# copies use identical rest coordinates and the same closed seam.
+		var low := LID_RINGS93
+		var high := low+WET_ROWS93+1
+		var total := high+1+LID_RINGS93
+		for ring in total:
+			for i in width:
+				var u := _meridian93(i,steps)
+				var q := u*side
+				var arch := maxf(.017,1.-u*u)
+				var x := section[i].x
+				var y := lerpf(section[i].z,section[i].w,clampf(float(ring-low-1)/(WET_ROWS93-1),0.,1.))
+				var dy := y-section[i].y
+				var projection := bed[i].x+.028*dy*dy-bed[i].y*_g(dy,7.52)
+				var skin := _depth(x,y)
+				# The translucent inner corner covers the medial end of the
+				# sclera. Bury only the last sliver of each canthus.
+				projection-=.48*_g(q+.818,.095)*_g(dy+.17,1.16)
+				var z := lerpf(skin+.66,minf(projection,skin-.58),smoothstep(.017,.124,arch))
+				# Preserve a convex tear meniscus on its own chord. Its
+				# amplitude goes to zero at closure.
+				if ring==low+3:
+					var at := _points.size()-width
+					var crest := .5*(_points[at-width].z+z*.001)-.000071*arch
 					_points[at].z = crest
 					_closure[at].y = seam[i].y*.001-crest
-				if row==0:
-					seam[i].y = z-.23*arch
-				var travel := seam[i] - Vector2(y, z)
-				if ring==6 or ring==18:
-					_point(Vector3(x,y,z),-.84 if ring==18 else -.37,.367,Vector2.ZERO,travel)
-				elif row >= 6 and row <= 16:
-					var v := Vector2(x, y) - gaze
+				var travel := seam[i]-Vector2(y,z)
+				if ring==low or ring==high:
+					_point(Vector3(x,y,z),-.84 if ring==high else -.37,.367,Vector2.ZERO,travel)
+				elif ring>low and ring<high:
+					var v := Vector2(x,y)-gaze
 					var r := v.length()
-					var shade := 0.17 - 0.29 * u * u - 0.37 * smoothstep(11.0, 16.0, row)
-					if r < 6.8:
-						shade = -iris_shade - 0.23 * smoothstep(4.5, 6.7, r)
-						shade = lerpf(-0.997, shade, smoothstep(2.9, 3.65, r))
-					var ring_code := EYE_BASE89+EYE_STEP89*(row-6)
-					_point(Vector3(x, y, z), shade, ring_code/255., v * 0.001, travel)
+					var row := ring-low-1
+					var shade := .17-.29*u*u-.37*smoothstep(5.,10.,row)
+					if r<6.8:
+						shade = -iris_shade-.23*smoothstep(4.5,6.7,r)
+						shade = lerpf(-.997,shade,smoothstep(2.9,3.65,r))
+					_point(Vector3(x,y,z),shade,(EYE_BASE89+EYE_STEP89*row)/255.,v*.001,travel)
 				else:
-					var upper := row > 16
-					var step_i := row - 17 if upper else 5 - row
-					var offset := float([1.13, 3.07, 4.92, 6.67, 8.82, 12.62][step_i])
-					x += u * float([0.45, 1.27, 2.44, 3.55, 4.88, 6.07][step_i])
-					y += offset * (0.44 + 0.56 * arch) * (1.0 if upper else -0.83)
-					var socket := _depth(x, y)
-					var key := float([0.0, 0.25, 0.55, 0.78, 0.92, 1.0][step_i])
-					var ridge := float([-0.38, -1.19, -1.14, -0.62, -0.32, 1.22][step_i])
-					var tone := float([-0.71, -0.33, -0.25, -0.48, -0.62, -0.46][step_i])
-					if upper:
-						# Narrow folded edge below the brow casts a second dark arc.
-						ridge = float([-0.99, -1.97, -1.03, -0.16, -1.17, 1.49][step_i])
-						tone = float([-0.989, -0.39, -0.56, -0.88, -0.36, -0.26][step_i])
-					z = lerpf(z, socket, key) + ridge * (0.43 + 0.57 * arch)
-					z = lerpf(socket + 1.54, z, smoothstep(0.039, 0.26, arch))
-					var falloff := float([1.0, 0.84, 0.54, 0.25, 0.08, 0.0][step_i])
-					var edge_uv := (Vector2(x, y) - gaze) * 0.001 if step_i == 0 else Vector2.ZERO
-					_point(Vector3(x, y, z), tone, SKIN, edge_uv, travel * falloff)
-		var width := steps+1
-		_grid(first,width,7)
-		_grid(first+7*width,width,11)
-		_grid(first+18*width,width,7)
-		for j in 6:
-			for i in steps + 1:
-				var edge := 1.0 - smoothstep(0.0, 3.2, mini(i, steps-i))
-				var amount := maxf(edge, 1.0 - smoothstep(0.4, 3.2, j))
-				_blend(first + (steps + 1)*j + i, amount)
-				_blend(first + (steps + 1)*(24-j) + i, amount)
-
+					var upper := ring>high
+					var j := ring-high-1 if upper else low-1-ring
+					var span := .49+.51*arch
+					x += u*float(EDGE_SPREAD93[j])
+					y += float(EDGE_OFFSET93[j])*span*(1. if upper else -.855)
+					var socket := _depth(x,y)
+					var weight := float(UPPER_RETURN93[j] if upper else LOWER_RETURN93[j])
+					var roll := float(UPPER_ROLL93[j] if upper else LOWER_ROLL93[j])
+					var tone := float(UPPER_TONE93[j] if upper else LOWER_TONE93[j])
+					# Tarsal plate, upper crease and softer lower roll merge
+					# into the cheek and brow. The rim moves with the eyeball.
+					if upper and (j==4 or j==5):
+						roll+=.32*_tired*(1. if j==4 else -1.)
+					z = lerpf(z,socket,weight)+roll*span
+					z = lerpf(socket+.76,z,smoothstep(.017,.154,arch))
+					var zone := .337 if j==0 else .279 if j==1 else SKIN
+					var edge_uv := (Vector2(x,y)-gaze)*.001 if j==0 else Vector2.ZERO
+					_point(Vector3(x,y,z),tone,zone,edge_uv,travel*float(EDGE_FOLLOW93[j]))
+		_grid(first,width,low+1)
+		_grid(first+(low+1)*width,width,WET_ROWS93)
+		_grid(first+high*width,width,LID_RINGS93+1)
+		for j in LID_RINGS93:
+			for i in width:
+				var edge := 1.-smoothstep(.0,.163*steps,mini(i,steps-i))
+				var amount := maxf(edge,1.-smoothstep(.7,3.66,j))
+				_blend(first+width*j+i,amount)
+				_blend(first+width*(total-1-j)+i,amount)
 		if steps>=18:
-			_lashes87(first+18*width,side,steps)
+			_lashes87(first+high*width,side,steps)
 
 
 	# The lash roots duplicate the upper rim travel, including its depth.
@@ -526,19 +559,19 @@ class Carving:
 			var fall := -9.82-3.1*u*u+.48*offset+rng.randf_range(-2.2,2.2)
 			var half_width := rng.randf_range(.13,.239) if number>60 else .35
 			if brow:
-				x = 17.+45.*u
+				x = 18.2+43.5*u
 				y = 40.3+5.73*(1.-3.83*(u-.45)*(u-.45))+float(BROW[_role])*(u-.45)*51.
-				y += offset*(3.25-1.6*u)+1.08*side*_tired
-				run = 2.+4.4*u+rng.randf_range(-1.,1.)
-				fall = 3.8-6.75*u+1.51*offset
-				half_width = rng.randf_range(.081,.171)
+				y += offset*(2.49-1.3*u)-.84*(1.-u)+1.08*side*_tired
+				run = 2.19+3.63*u+rng.randf_range(-.74,.94)
+				fall = 3.32-5.67*u-.89*offset+.66*float(BROW[_role])
+				half_width = rng.randf_range(.068,.137)
 			var start := _points.size()
 			var normal := Vector3(fall,-run*side,0.).normalized()
 			var root := Vector2(side*x,y)
 			var end := root+Vector2(side*run,fall)
-			var base := _depth(root.x,root.y)-.16
-			var tip := _depth(end.x,end.y)-(1.01 if brow else 2.67)
-			var bend := rng.randf_range(.63,1.28) if brow else rng.randf_range(1.67,3.54)
+			var base := _depth(root.x,root.y)-(.23 if brow else .16)
+			var tip := _depth(end.x,end.y)-(.38 if brow else 2.67)
+			var bend := rng.randf_range(.18,.48) if brow else rng.randf_range(1.67,3.54)
 			var tone := rng.randf()
 			# B codes are separated from the scalp, lashes and cornea.
 			var region := (.510 if brow else .534)+.018*tone
@@ -546,6 +579,9 @@ class Carving:
 				var t := j/3.
 				var along := root.lerp(end,t)+Vector2(side*(.91+.43*offset),.27+.54*offset)*sin(t*PI)
 				var center := Vector3(along.x,along.y,lerpf(base,tip,t)-bend*sin(t*PI))
+				if brow and (j==1 or j==2):
+					# Keep short fibres close to the ridge on oblique views.
+					center.z = _depth(along.x,along.y)-.27-bend*sin(t*PI)
 				var r := half_width*lerpf(1.,.092,t*t)
 				_point(center-r*normal,-.85,region)
 				_point(center+r*normal,-.85,region)
@@ -630,33 +666,66 @@ class Carving:
 		_grid(tongue,n,8)
 
 
-	func _lips() -> void:
+	# Rest-space lip sections, each (height from seam, outward projection,
+	# tone) in mm. Keep the four contact rows and lining fixed for oral89.
+	# Extra rows follow the rolls, the pale ridge and the return into skin.
+	const LIP_SECTIONS93 := [
+		Vector3(-13.6,-.84,-.23),Vector3(-11.8,-.25,-.24),Vector3(-10.,.28,-.225),
+		Vector3(-8.6,.89,-.18),Vector3(-7.3,1.56,-.11),Vector3(-6.1,2.18,-.034),
+		Vector3(-5.,2.67,.022),Vector3(-3.9,3.04,.063),Vector3(-2.85,3.21,.052),
+		Vector3(-2.15,3.13,-.11),Vector3(-1.61,2.81,-.36),Vector3(-1.25,2.3,-.62),
+		Vector3(-1.,1.37,-.79),Vector3(-.78,-9.,-.94),Vector3(0.,-17.,-.99),
+		Vector3(.62,-10.6,-.94),Vector3(.87,1.33,-.77),Vector3(1.12,2.32,-.69),
+		Vector3(1.48,2.65,-.56),Vector3(1.93,2.79,-.43),Vector3(2.4,2.84,-.37),
+		Vector3(3.24,2.78,-.34),Vector3(4.25,2.58,-.32),Vector3(5.18,2.24,-.29),
+		Vector3(6.,1.87,-.25),Vector3(6.89,1.52,-.18),Vector3(7.7,1.12,-.19),
+		Vector3(8.67,.62,-.23),Vector3(9.74,.22,-.25),Vector3(11.02,-.27,-.23),
+		Vector3(12.53,-.79,-.22)]
+	const LIP_REDUCED93 := [1,3,5,7,9,19,21,23,26,28]
+
+
+	func _lips(street: bool) -> void:
 		var first := _points.size()
-		var rows := [-12.,-8.,-5.,-2.85,-1.61,-1.25,-1.,-.78,.0,.62,.87,1.12,1.48,2.4,4.25,6.,8.35,11.]
-		var profile_z := [-1.4,1.43,2.79,3.21,2.81,2.3,1.37,-9.,-17.,-10.6,1.33,2.32,2.65,2.84,2.55,1.61,.71,-1.21]
-		var shades := [-.4,-.26,.06,.052,-.36,-.62,-.89,-.97,-.99,-.92,-.81,-.77,-.66,-.37,-.32,-.27,-.23,-.21]
-		for row in rows.size():
-			for i in 31:
-				var t := i / 15.0 - 1.0
-				var x := (30.4 + _jaw * 2.3) * t
-				var edge := 1.0 - t * t
-				var y := _line89(x)
-				var bow := 1.0 - 0.27 * _g(x, 4.3) + 0.17 * _g(absf(x) - 7.0, 3.8)
-				var offset := float(rows[row])
-				y += offset * (.23 + .77 * edge) * (bow if row > 11 else 1.0)
-				var projection := float(profile_z[row])
-				# At the commissures the two wet surfaces turn into one
-				# another in front of the cheek, not through the cheek.
-				var corner := smoothstep(10.,21.,absf(x))
-				projection = maxf(projection,lerpf(-17.,.84,corner))
-				var labial := (1. + .16 * _g(absf(x)-8.,6.) - .08 * _g(x,4.)) if row > 11 else 1.
-				var z := _depth(x,y)-projection*edge*labial-.49
+		var columns := 31 if street else 43
+		var rows := 0
+		var return_normal := PackedFloat32Array()
+		for row in LIP_SECTIONS93.size():
+			if street and row in LIP_REDUCED93:
+				continue
+			var section: Vector3 = LIP_SECTIONS93[row]
+			rows+=1
+			for i in columns:
+				var t := 2.*i/(columns-1)-1.
+				var x := (30.4+_jaw*2.3)*t
+				var u := absf(x)
+				var edge := 1.-t*t
+				var offset := section.x
+				# Soften the philtral peaks on the way out to the skin.
+				# Their height must not change the stations of the seal.
+				var arch := smoothstep(1.12,2.4,offset)*(1.-smoothstep(6.,12.53,offset))
+				var bow := 1.+arch*(-.235*_g(x,4.3)+.149*_g(u-7.,3.8))
+				var y := _line89(x)+offset*(.23+.77*edge)*bow
+				var projection := section.y
+				if absf(offset)<=1.12:
+					# The lining turns into the commissure in front of the cheek.
+					projection=maxf(projection,lerpf(-17.,.84,smoothstep(10.,21.,u)))
+				var upper := arch*(.147*_g(u-8.,6.)-.07*_g(x,4.))
+				var lower := _g(offset+4.9,1.96)*(.082*_g(u-9.2,7.3)-.043*_g(x,4.7))
+				var roll := projection*edge*(1.+upper+lower)
+				# Sink the perimeter below the adjoining cheek. Attenuate the
+				# constant stand-off as well, or the corners remain visible
+				# as two vertical ledges in an oblique close-up.
+				var return93 := maxf(smoothstep(.70,1.,absf(t)),smoothstep(5.1,13.,absf(offset)))
+				var advance := roll+.49-1.42*return93
+				var z := _depth(x,y)-advance
+				# The projected skin intersects different rows as the rolls
+				# narrow. Match its normal before the first crossing on
+				# either LOD, but never average across the inner recess.
+				var outer := maxf(smoothstep(2.5,4.7,absf(offset)),smoothstep(.59,.83,absf(t)))
+				return_normal.append(outer*(1.-smoothstep(.78,2.69,advance)))
 				var zone := lerpf(LINING89,SKIN,smoothstep(.79,1.5,absf(offset)))
 				zone = lerpf(zone,SKIN,smoothstep(.63,1.,absf(t)))
-				_point(Vector3(x,y,z),float(shades[row])-absf(t)*.143,zone)
-		_grid(first,31,rows.size())
-		for j in rows.size():
-			for i in 31:
-				var edge := 1.0 - smoothstep(0.0, 3.0, mini(i, 30-i))
-				var rim := 1.0 - smoothstep(0.0, 1.85, mini(j, rows.size()-1-j))
-				_blend(first + j*31 + i, maxf(edge, rim) * 0.85)
+				_point(Vector3(x,y,z),section.z-absf(t)*.143,zone)
+		_grid(first,columns,rows)
+		for k in return_normal.size():
+			_blend(first+k,return_normal[k])

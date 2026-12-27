@@ -185,23 +185,42 @@ static func path(i: int, side: float, form: int) -> PackedVector3Array:
 				thumb[1]=Vector3(-.027,-.006,-.013)
 				thumb[2]=Vector3(-.028,.002,-.038)
 				thumb[3]=Vector3(-.021,.014,-.058)
+			Form.LOOSE:
+				thumb[1]=Vector3(-.034,-.008,-.012)
+				thumb[2]=Vector3(-.043,.011,-.025)
+				thumb[3]=Vector3(-.042,.029,-.035)
 			Form.HUSH,Form.CLASP:
-				thumb[2]=Vector3(-.036,.022,-.021)
-				thumb[3]=Vector3(-.019,.034,-.032)
+				# The pad rests across the curled digits. Leave the extended
+				# index free when the opposite thumb reaches for the middle.
+				thumb[1]=Vector3(-.033,-.006,-.015)
+				thumb[2]=Vector3(-.035,.013,-.033)
+				thumb[3]=Vector3(-.022,.028,-.043) if form==Form.CLASP else Vector3(-.018,.025,-.039)
 		for j in thumb.size():
 			thumb[j].x*=side
 		return thumb
 	var x := (i-1.5)*.0184*side
 	var base := Vector3(x,START[i],.0015-.0018*absf(i-1.))
 	if form==Form.HUSH and i==0:
-		return PackedVector3Array([base,Vector3(.028,.062,.005),Vector3(.028,.084,.003),Vector3(.028,.101,.0)])
+		var lead := -.028*side
+		return PackedVector3Array([base,Vector3(lead,.062,.005),Vector3(lead,.084,.003),Vector3(lead,.101,.0)])
 	if form==Form.REACH and i==1:
 		return PackedVector3Array([base,Vector3(x,.061,.006),Vector3(x,.081,.0),Vector3(-.00976*side,.094,-.013)])
 	var lengths := Vector3(.478,.303,.219)*float(LENGTH[i])
-	var a := .17+i*.077
-	var angles := Vector3(a,a+.26+.067*i,a+.46+.069*i)
+	# Longer central rays, more flexion along the little-finger edge.
+	# Angles are absolute segment inclinations in the palm plane.
+	var first := .137+.065*i+.011*i*i
+	var pip := .306+.072*i
+	var angles := Vector3(first,first+pip,first+1.53*pip)
 	var spread := .056
+	var taper := .0
 	match form:
+		Form.LOOSE:
+			spread=.084
+			taper=.42
+		Form.REACH:
+			angles=Vector3(.069+.055*i,.206+.132*i,.294+.169*i)
+			spread=.092
+			taper=.18
 		Form.COVER:
 			angles=Vector3(.43,.29,.12)
 			spread=.074
@@ -218,11 +237,15 @@ static func path(i: int, side: float, form: int) -> PackedVector3Array:
 		Form.BREAD:
 			angles=Vector3(.34,.91+i*.04,1.48)
 		Form.HUSH,Form.CLASP:
-			angles=Vector3(.71,1.5,2.19) if form==Form.CLASP else Vector3(.85,1.98,2.69)
-			spread=.0
+			var bend := .566+.103*i if form==Form.CLASP else .678+.08*i
+			var curl := .91+.065*i if form==Form.CLASP else 1.036+.035*i
+			angles=Vector3(bend,bend+curl,bend+1.54*curl)
+			spread=.021
+			taper=.98
 	var out := PackedVector3Array([base])
 	for j in 3:
-		out.append(out[-1]+Vector3(x*spread/.028,cos(angles[j]),-sin(angles[j])).normalized()*lengths[j])
+		var lateral := x*spread*(1.-taper*j)/.028
+		out.append(out[-1]+Vector3(lateral,cos(angles[j]),-sin(angles[j])).normalized()*lengths[j])
 	if form==Form.COVER:
 		# The pupil's book has a flat 26 mm cover. Accommodate the shorter
 		# fourth finger by increasing flexion, without widening the palm.

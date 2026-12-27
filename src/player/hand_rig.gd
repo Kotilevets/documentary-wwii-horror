@@ -266,10 +266,17 @@ func pose(curl: Vector4, thumb: float, spread: float) -> void:
 	for digit in 4:
 		var f := clampf(curl[digit], 0.0, 1.0)
 		var joint := 1 + 3 * digit
-		var fan := (1.5 - digit) * (5.0 * spread * (1.0 - f) - 1.7 * f)
-		_rotate(joint, -2.0 - 57.0 * f, fan, -digit * 4.0 * f)
-		_rotate(joint + 1, -4.0 - 82.0 * smoothstep(0.02, 1.0, f), 0.0, 0.0)
-		_rotate(joint + 2, -3.0 - 48.0 * smoothstep(0.11, 1.0, f), 0.0, 0.0)
+		# Flexion progressively adducts the digits towards a relaxed arch.
+		# The distal joint follows the middle joint rather than moving
+		# through the same range at the same time as the knuckle.
+		var fan := (1.5-digit)*(5.6*spread*(1.-f)-.86*f)
+		var hinge := smoothstep(.015,.976,f)
+		var flex := (53.5+2.35*digit)*f
+		var middle := 4.+(75.5+2.45*digit)*hinge
+		var distal := 2.35+(middle-4.)*(.46+.102*smoothstep(.22,.96,f))
+		_rotate(joint,-2.-flex,fan,-digit*3.1*f)
+		_rotate(joint+1,-middle,0.,0.)
+		_rotate(joint+2,-distal,0.,0.)
 	_rotate(13, -7.0 - 38.0 * thumb, 54.0 - 27.0 * thumb, 53.0 + 19.0 * thumb)
 	_rotate(14, -17.0 - 34.0 * thumb, -12.0 - 17.0 * thumb, 0.0)
 	_rotate(15, -7.0 - 28.0 * thumb, 0.0, 0.0)
@@ -289,10 +296,13 @@ func clasp(center: Vector3, cross_section: Vector2, amount: float, half_length :
 		var point: Vector3 = BASE[digit]*.001
 		var side := -1. if thumb else 1.
 		var parent := Basis.IDENTITY
-		var previous := -.23
+		var previous := -.025 if thumb else -.23
 		for i in 3:
 			var segment: float = LENGTH[digit][i]*.001
-			var dx := .0
+			# A small lateral displacement avoids four parallel cylinders.
+			# Axial length remains exact even on a short little finger.
+			var dx: float = [.00036,-.00015,-.00049,-.00089][digit if not thumb else 0]
+			dx *= [1.,.71,.42][i]
 			if thumb:
 				dx = [-.008,.005,.012][i]
 			var off := absf(point.x+.5*dx-center.x)

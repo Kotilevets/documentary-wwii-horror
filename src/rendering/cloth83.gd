@@ -1,5 +1,5 @@
 extends RefCounted
-## Rest-space dressmaking for the walkers. No extra passes, textures or bones.
+## Rest-space dressmaking for the walkers. The fibre atlas shares the same skinned draw.
 ## The two front views use the same folds in colour and monochrome.
 const SHADER := """
 #include "res://src/rendering/shaders/hair84.gdshaderinc"
@@ -16,7 +16,7 @@ float loom_dye(vec2 p) {
 float loom_stripe(float d,float w,float blur) {
 	return 1.-smoothstep(w,w+blur,abs(d));
 }
-vec3 threads(vec3 cloth,vec2 st,float kind,float faded,float px) {
+vec3 threads(vec3 cloth,vec2 st,float kind,float faded,float px,vec3 point93,inout vec3 normal93) {
 	vec2 p=st*1000.;
 	float fine=1.-smoothstep(.72,3.8,px);
 	float medium=1.-smoothstep(3.,11.,px);
@@ -25,7 +25,7 @@ vec3 threads(vec3 cloth,vec2 st,float kind,float faded,float px) {
 	float lint=loom_dye(p*vec2(.107,.322))-.5;
 	if(kind<.681) return cloth*(1.+.084*fibre*fine+.081*shade);
 	if(kind>.881 && kind<.932){
-		return strand_pigment(cloth,st);
+		return strand_pigment(cloth,st,point93,normal93);
 	}
 	if(kind>=.932 && kind<.98) return cloth*(.96+.19*lint*medium+.31*fibre*fine+.36*shade);
 	// Interleaved warp and weft. Keep the larger dyed fibres readable

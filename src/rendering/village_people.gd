@@ -17,7 +17,7 @@ void fragment() {
 	// Dissolve only at the two distant edges of the street, behind cover.
 	if(edge < 1. && fract(52.982 * fract(dot(floor(FRAGCOORD.xy),vec2(.06711,.00583)))) > edge) discard;
 	float pixels = length(fwidth(UV*1000.));
-	float tint = COLOR.a < .65 ? silver_portrait(COLOR,UV,VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))) : threads(COLOR.rgb,UV,COLOR.a,.24,pixels).r;
+	float tint = COLOR.a < .65 ? silver_portrait(COLOR,UV,VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))) : threads(COLOR.rgb,UV,COLOR.a,.24,pixels,VERTEX,NORMAL).r;
 	float finish91=.91;
 	if(abs(palm91.w)>.5) tint=silver_hand91(COLOR,complexion87.x,VERTEX,NORMAL,finish91);
 	float grazing = 1.-abs(dot(NORMAL,VIEW));
@@ -226,6 +226,7 @@ class Walker extends Skeleton3D:
 		parcel = role == Role.BUNDLE or role == Role.FLEEING
 		height = HEIGHT[role]
 		fabric.shader = cloth
+		fabric.set_shader_parameter(&"fibres93",Hair.FIBRES)
 		var cast := [8,1,0,3,7,2,6,0,5,1]
 		if not escort:
 			preload("res://src/rendering/hand_maps91.gd").bind(fabric)

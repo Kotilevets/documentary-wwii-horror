@@ -11,11 +11,13 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 uniform float edge = 1.;
 uniform vec3 crust88=vec3(-1.);
+#include "res://src/rendering/shaders/hair84.gdshaderinc"
 """ + Family.Head.MOTION + """
 void fragment() {
 	float nap = fract(52.982 * fract(dot(floor(UV*1170.),vec2(.06711,.00583))))-.5;
 	float folds = sin(UV.y*161.+cos(UV.x*38.)*2.);
 	float m = COLOR.a < .65 ? silver_portrait(COLOR,UV,VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))) : COLOR.r*(.99+.12*nap+.055*folds);
+	if(COLOR.a>.881 && COLOR.a<.932) m=strand_pigment(COLOR.rgb,UV,VERTEX,NORMAL).r;
 	float finish91=.96;
 	if(abs(palm91.w)>.5) m=silver_hand91(COLOR,complexion87.x,VERTEX,NORMAL,finish91);
 	float rim = 1.-abs(dot(NORMAL,VIEW));

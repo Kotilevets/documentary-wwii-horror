@@ -70,10 +70,7 @@ vec3 portrait_tone(vec3 colour, vec3 p, vec2 uv, float zone, float line,
 	float chin = (1.-smoothstep(.45,5.,abs(p.y+55.-.006*x*x)))*(1.-smoothstep(8.,26.,x));
 	float nostril = 1.-smoothstep(.42,1.,length(vec2((x-11.)*.215,(p.y+16.)*.383)));
 	colour *= 1.-front*(.094*bag+.15*chin+.37*nostril);
-	float lip = front*(1.-smoothstep(21.,33.,x))*(1.-smoothstep(2.,6.3,abs(line)));
-	// Slight moisture below the seam, with a darker outer corner.
-	float sheen = (1.-smoothstep(.24,1.54,abs(line+2.53)))*(1.-smoothstep(8.,22.,x));
-	colour *= mix(vec3(1.),vec3(1.06,.86,.87),lip);
-	colour += .032*lip*sheen;
+	// The shared skin material controls the vermilion and specular roll.
+	// Keep the incoming colour free of an extra painted highlight.
 	return living_skin(colour,p.xy,front,zone,line,voice,lid);
 }

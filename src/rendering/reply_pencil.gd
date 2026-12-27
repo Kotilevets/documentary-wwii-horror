@@ -3,12 +3,14 @@ extends Node3D
 ## and the pencil profiles are millimetres, in the flat sheet's local frame.
 const Hand := preload("res://src/player/hand_rig.gd")
 const SHAFT := Vector3(.535,-.646,.55)
+# Joint guides in the sheet plane. Fit a shared flexion plane at the
+# knuckle, then two hinges. The ring and little finger rest on the paper.
 const GRIP := [
-	[Vector3(24,5,52),Vector3(18,2,31),Vector3(18,-11,19)],
-	[Vector3(33,8,27),Vector3(26,-4,12),Vector3(19,-21,10)],
-	[Vector3(46,8,16),Vector3(42,-9,10),Vector3(54,-20,11)],
-	[Vector3(57,2,11),Vector3(61,-9,10),Vector3(74,-14,13)],
-	[Vector3(34,-60,36),Vector3(16,-39,28),Vector3(7,-23,20)]
+	[Vector3(23.12,-.66,51.65),Vector3(14.08,-1.27,31.60),Vector3(13.55,-9.46,16.72)],
+	[Vector3(32.47,9.76,28.17),Vector3(22.49,-3.86,11.11),Vector3(22.42,-21.01,5.66)],
+	[Vector3(43.63,10.19,18.77),Vector3(36.04,-6.86,7.12),Vector3(38.33,-23.69,6.37)],
+	[Vector3(61.30,10.10,15.78),Vector3(57.04,-3.32,6.25),Vector3(61.41,-17.67,5.99)],
+	[Vector3(46.01,-61.31,33.06),Vector3(25.17,-50.30,28.53),Vector3(13.01,-34.66,25.82)]
 ]
 const PRESS := [
 	[Vector3(155,-24,14),Vector3(148,-4,10),Vector3(142,11,5)],
@@ -37,7 +39,7 @@ func _ready() -> void:
 	mirror.scale.x = -1.
 	_pin.mount(mirror,_write)
 	_write.wrist.basis = Basis.looking_at(Vector3(-.659,.752,.02),Vector3.BACK)*Basis(Vector3.BACK,-.43)
-	_write.wrist.position = Vector3(.103,-.061,.038)
+	_write.wrist.position = Vector3(.10587,-.06342,.04187)
 	_pin.wrist.basis = Basis.looking_at(Vector3(-.352,.936,-.19),Vector3.BACK)*Basis(Vector3.BACK,.06)
 	_pin.wrist.position = Vector3(.215,-.109,.034)
 	_place(_write,GRIP)
@@ -57,6 +59,10 @@ func _place(rig: Hand, targets: Array) -> void:
 		# Transport the width axis with each joint. A bent nail still faces
 		# away from the pad, even where a fingertip curls under the palm.
 		var side := parent.x
+		if rig==_write and digit<4:
+			var p: Vector3 = targets[digit][0]*.001
+			var q: Vector3 = targets[digit][1]*.001
+			side = (q-p).cross(p-point).normalized()
 		for i in 3:
 			var dir := point.direction_to(targets[digit][i]*.001)
 			if digit==4 and i==0:

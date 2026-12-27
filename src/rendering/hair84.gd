@@ -5,6 +5,7 @@ extends RefCounted
 ## Staged actors reuse a cached mesh on their existing Head transform.
 enum Style { CROPPED, CAP, SCARF, BONNET, BOY, PART, BRAIDS, PINNED, SILVER, ROAD, GREY, STRAW }
 const Dynamics := preload("res://src/rendering/tresses85.gd")
+const FIBRES := preload("res://assets/textures/cast/fibres93.png")
 const FINISH := """
 shader_type spatial;
 render_mode cull_disabled;
@@ -25,9 +26,9 @@ void vertex(){
 	}
 }
 void fragment(){
-	vec3 tone=strand_pigment(COLOR.rgb,UV);
+	vec3 tone=strand_pigment(COLOR.rgb,UV,VERTEX,NORMAL);
 	ALBEDO=tone;
-	ROUGHNESS=.57;
+	ROUGHNESS=.54;
 	SPECULAR=.16;
 	EMISSION=strand_gloss(UV,VERTEX,NORMAL,VIEW)*smoothstep(.0,.155,tone.r);
 }
@@ -59,6 +60,7 @@ func stage(head: Node3D, style: Style, tint: Color, fine := true) -> MeshInstanc
 		_material = ShaderMaterial.new()
 		_material.shader = Shader.new()
 		_material.shader.code = FINISH
+		_material.set_shader_parameter(&"fibres93",FIBRES)
 	var item := MeshInstance3D.new()
 	item.name = "Locks"
 	item.mesh = _meshes[key]
@@ -137,6 +139,8 @@ func _grow(style: Style, tint: Color, fine: bool, walk: bool) -> void:
 	_crown()
 	if not _short:
 		_edge()
+	if _fine:
+		_flyaways93()
 	for side: float in [-1,1]:
 		_temple(side)
 		if style in [Style.BRAIDS,Style.ROAD]:
@@ -189,8 +193,11 @@ func _line(a: float) -> float:
 # The sweep narrows at the crown rather than ending at a flat horizontal cut.
 func _root(a: float, t: float) -> Vector3:
 	var h := _line(a)
-	var y := lerpf(h,125.,t)
-	var top := smoothstep(78.,140.,y)
+	# Slow down vertically at the pole, so that the last rows describe
+	# a dome rather than pinching into a small level disc.
+	var rise := t+t*t*(1.-t)
+	var y := lerpf(h,126.,rise)
+	var top := smoothstep(66.,126.,y)
 	var nape := 1.-smoothstep(-61.,19.,y)
 	var v := absf(a-_split)
 	var fork := 1.-smoothstep(.012,.087,v)
@@ -202,9 +209,10 @@ func _root(a: float, t: float) -> Vector3:
 	var wave := sin(31.*a+1.3*sin(7.*t+a))+.69*sin(57.*a-3.*t)
 	var fill := 3.7 if _short else (6.2 if _wrap else 8.7+1.6*fore)
 	var lift := lerpf(-3.,fill+.91*wave-4.8*fork,smoothstep(.0,.21,t))
-	var radial := lift*(1.-top*.84)
-	var r := (98.7-17.*nape-35.*top)*_width+radial
-	var d := (115.7-11.*nape-38.*top)*_depth+radial
+	var radial := lift*(1.-top*.78)
+	var dome := sqrt(maxf(0.,1.-pow(clampf((y-64.)/62.,0.,1.),2.46)))
+	var r := ((99.6-17.*nape)*_width+radial+top*6.2)*dome
+	var d := ((114.7-11.*nape)*_depth+radial+top*9.1)*dome
 	var x := r*sin(angle)
 	var z := 4.+6.*top-9.*nape-d*cos(angle)
 	y = y*_height+_offset+lift*(.29+.71*top)
@@ -213,7 +221,11 @@ func _root(a: float, t: float) -> Vector3:
 	if _wrap:
 		z-=1.5*fore
 	var apex := Vector3(-2.,(126.+fill)*_height+_offset,10.)
-	var p := Vector3(x,y,z).lerp(apex,smoothstep(.87,1.,t))
+	var soft := smoothstep(.72,1.,t)
+	var p := Vector3(x-2.*top,lerpf(y,apex.y,soft),z)
+	# A part has two rounded banks and a narrow, darker root. The
+	# surface closes smoothly towards the common tip.
+	p.y += 1.37*exp(-pow(absf((v-.14)/.084),2.))*sin(PI*t)
 	if _style==Style.ROAD or (_style==Style.BOY and _offset==0.):
 		# The close-up child face has a taller cranium than the street
 		# rig. Add room above the temples as the child bows her head.
@@ -245,7 +257,7 @@ func _crown() -> void:
 		columns = 87 if _fine else 43
 		rows = 11 if _fine else 6
 	var start := _points.size()
-	for j in rows+1:
+	for j in rows:
 		var t := float(j)/rows
 		for i in columns+1:
 			var a := TAU*i/columns-PI
@@ -253,24 +265,31 @@ func _crown() -> void:
 			var flow := .86+.15*sin(38.*a)+.107*sin(a*79.)
 			var pigment := flow*(.43+.56*smoothstep(.0,.31,t))
 			pigment *= .89+.12*cos(5.1*a+1.9*t)-.22*(1.-smoothstep(.0,.055,absf(a-_split)))
-			_put(p,_outward(p),Vector2(a*99.,t*164.),pigment)
-	_join(start,columns+1,rows+1)
+			_put(p,_outward(p),Vector2(a*99.-1000.,t*164.),pigment)
+	_join(start,columns+1,rows)
+	var rim := start+(rows-1)*(columns+1)
+	var pole := _points.size()
+	_put(_root(.0,1.),Vector3.UP,Vector2(-1000.,164.),.91)
+	for i in columns:
+		_indices.append_array(PackedInt32Array([rim+i,rim+i+1,pole]))
 	# Macro locks are supported by the scalp even between wisps.
-	var locks := (35 if _short or _wrap else 68) if _fine else (10 if _short or _wrap else 18)
+	var locks := (35 if _short or _wrap else 60) if _fine else (10 if _short or _wrap else 18)
 	for i in locks:
 		var a := (i+.5+.31*sin(i*8.81))*TAU/locks-PI
 		if _wrap and absf(a)>1.24:
 			continue
-		var distance := .73+.17*sin(11.*i)
-		var width := 5.18+.96*sin(i*5.2)
+		var distance := .76+.19*sin(11.*i)
+		var width := 6.14+1.6*sin(i*5.2)
 		if _short or _wrap:
 			width *= .69
 		var points := PackedVector3Array()
 		var n := 11 if _fine else 6
 		for j in n+1:
 			var u := float(j)/n
-			var p := _root(a+.013*sin(7.5*u+4.18*i),u*distance)
-			var lift := (.62+1.7*sin(u*PI))*(.51 if _short or _wrap else 1.)
+			# The thickest locks start behind the soft front line.
+			var root_t := .048+.027*sin(3.83*i)
+			var p := _root(a+.013*sin(7.5*u+4.18*i),lerpf(root_t,distance,u))
+			var lift := (.72+2.32*sin(u*PI))*(.51 if _short or _wrap else 1.)
 			p += _outward(p)*(lift-1.43*smoothstep(.78,.97,u))
 			points.append(p)
 		_ribbon(points,width,.86+.22*sin(i*13.4),i,3 if _fine else 2)
@@ -283,12 +302,15 @@ func _crown() -> void:
 				p.x += (2.1+.63*sin(i+6.*v))*sin(v*PI)
 				p.y -= 2.*sin(i*.28)*sin(v*TAU)
 				loose.append(p)
-			_ribbon(loose,.34,1.22+.25*cos(i*27.),i+130,2)
+			_ribbon(loose,1.29,1.17+.28*cos(i*27.),i+130,2)
 
 
 func _ribbon(points: PackedVector3Array, width: float, shade: float, seed_i: int, columns: int) -> void:
 	var first := _points.size()
-	var along := 0.
+	# Dense locks, secondary tufts, wisps and separated flyaways.
+	var group := 3 if seed_i>=130 else (0 if width>=4. else 1 if width>=2. else 2)
+	var slot := 8*group+posmod(seed_i*5+int(_style),8)
+	var last := Vector3.ZERO
 	for i in points.size():
 		var p := points[i]
 		var prev := points[maxi(i-1,0)]
@@ -296,7 +318,12 @@ func _ribbon(points: PackedVector3Array, width: float, shade: float, seed_i: int
 		var tangent := prev.direction_to(next)
 		var n := _outward(p)
 		var across := n.cross(tangent).normalized()
+		if across.dot(last)<0.:
+			across = -across
+		last = across
 		n = tangent.cross(across)
+		if n.dot(_outward(p))<0.:
+			n = -n
 		var t := float(i)/(points.size()-1)
 		var free := smoothstep(.0,.91,t)
 		if _short or _wrap:
@@ -307,39 +334,38 @@ func _ribbon(points: PackedVector3Array, width: float, shade: float, seed_i: int
 			free *= .84
 		else:
 			free *= .64+.23*cos(2.61*seed_i)
-		var radius := width*(.36+.64*smoothstep(.0,.23,t))*(1.-.994*pow(t,2.4))
-		along += p.distance_to(prev)
+		var radius := width*(.61+.39*smoothstep(.0,.18,t))*(1.-.54*pow(t,2.85))
 		for j in columns:
 			var u := 2.*j/(columns-1)-1.
 			var ridge := .34*radius*(1.-u*u)
 			var norm := n+across*u*.44
-			var chart := Vector2(seed_i*3.17+width*u,along)
+			# Leave a gap between the integer slots (also after UV packing).
+			var chart := Vector2(1000.*(1.5+slot+.498*u),800.*t)
 			_put(p+across*radius*u+n*ridge,norm,chart,shade*(.69+.38*sin(t*PI)),free)
 	_join(first,columns,points.size())
 
 
 func _edge() -> void:
-	# Fine, uneven wisps breaking up the skin boundary. Their first
-	# vertices emerge from the skull and their tails lie on the scalp.
+	# Follow the curvature of the brow all the way to the free tip.
+	# Cutting a straight chord here buries the short hairs inside the head.
 	var count := 61 if _fine else 12
 	for i in count:
-		var a := (i+.27*sin(i*1.7))/count*1.98-.99
+		var a := (i+.32*sin(i*1.7))/count*2.08-1.04
 		var direction := tanh((a-_split)*9.)
-		var p := _root(a,.11)
-		var q := _root(a+.096*direction,.27)
-		var tip := p + Vector3(-4.3*direction,-7.-5.*cos(i*3.1),-.8)
-		tip.z += -2.2*sin(27.*a)+1.2
+		var reach := 2.2+3.1*cos(i*2.7)+2.45*sin(i*1.62)
+		var drift := direction*(.033+.042*sin(i*3.87))
 		var path := PackedVector3Array()
 		var n := 8 if _fine else 4
 		for j in n+1:
 			var t := float(j)/n
 			var w := sin(t*PI)
-			var v := q.lerp(tip,t)
-			v += _outward(v)*(w*4.-1.+1.2*w*sin(7.*a))
-			v.y -= 4.1*w
-			v.x += w*direction*(1.9+cos(i*.31))
+			var v := _root(a+drift*(1.-t)+.017*w*sin(i*.31),.015+.28*(1.-t))
+			v += _outward(v)*(-.5+3.3*w+4.2*t)
+			v.y -= reach*t*t+2.7*w
+			v.x -= direction*(2.6*t*t+1.6*w)+2.3*t*cos(3.84*i)
 			path.append(v)
-		_ribbon(path,.36 if i%3==0 else .87,.85+.3*sin(13.*i),i,2)
+		var width := 1.08+.31*sin(2.815*i) if i%3 else 1.83
+		_ribbon(path,width,.95+.35*sin(13.*i),i+130 if i%3==1 else i,2)
 
 
 func _temple(s: float) -> void:
@@ -347,7 +373,7 @@ func _temple(s: float) -> void:
 	for i in count:
 		var v := float(i)/count
 		var start := _root(s*(.87+.33*v),.16)
-		var end := Vector3((92.+2.9*sin(i)) * s * _width,3.+_offset+10.*sin(4.2*i),-57.+29.*v)
+		var end := Vector3((92.+2.9*sin(i)) * s * _width,4.+_offset+10.*sin(4.2*i),-60.+30.*v)
 		var bent := Vector3(s*(4.7+1.7*sin(4.93*i)),-.62,-2.8)
 		if _wrap or _style in [Style.BONNET,Style.BRAIDS,Style.SILVER]:
 			end.y -= 12.+9.*cos(i*2.7)
@@ -357,7 +383,7 @@ func _temple(s: float) -> void:
 			var t := float(j)/n
 			var wave := 1.4*sin(8.*t+1.1*i)+.6*sin(19.*t+.27*i)
 			path.append(start.lerp(end,t)+bent*(4.*t*(1.-t))+Vector3(s*wave,.0,wave))
-		var r := .43 if i%3==0 else 2.15
+		var r := 1.09 if i%3==0 else 2.05+.43*sin(2.38*i)
 		_ribbon(path,r,1.+.33*cos(i*2.19),i,2 if _fine else 3)
 
 
@@ -387,7 +413,7 @@ func _fringe() -> void:
 			if _style==Style.BONNET:
 				bend = Vector3(2.*wave,1.9*sin(4.*u),-4.1)
 			path.append(start.lerp(end,t)+bend*lift)
-		_ribbon(path,.57 if i%3==0 and _fine else 4.15,1.+.21*sin(i*.921),i,3)
+		_ribbon(path,1.25 if i%3==0 and _fine else 4.93,1.+.21*sin(i*.921),i,3)
 
 
 # Interleaving three plies. Each one crosses the other two, alternately
@@ -435,3 +461,26 @@ func _knot() -> void:
 			var puff := 1.+.049*sin(19.*a-31.*t)+.026*sin(48.*a-79.*t)
 			_put(center+norm*Vector3(56.,54.,49.)*puff,norm,Vector2(k*314./n,t*165.),.91+.14*cos(a*19.-31.*t))
 	_join(first,n+1,rows+1)
+
+
+# Spring-following free fibres return into the locks at one end. Keep
+# the corners of a headscarf inside its hem and the plait roots fixed.
+func _flyaways93() -> void:
+	var count := 14 if _short or _wrap else 43
+	for i in count:
+		var a := (float(i)+.51+.27*sin(i*7.33))/count*TAU-PI
+		var forward := absf(a)<1.17
+		if (_wrap or _short) and (forward or absf(a)>2.04):
+			continue
+		var phase := i*4.196
+		var drift := .21*sin(phase)+.055
+		var path := PackedVector3Array()
+		for j in 9:
+			var u := float(j)/8.
+			var bend := sin(u*PI)
+			var grow := (.16+.19*(.5+.5*cos(phase)))*(1.-u)
+			var p := _root(a+drift*u+.019*sin(6.*u+phase),grow)
+			p+=_outward(p)*(-1.6+7.8*bend+1.82*sin(phase+9.*u)+3.*u)
+			p.y-=(6.+5.7*sin(phase))*u*u
+			path.append(p)
+		_ribbon(path,1.42+.46*cos(phase),.98+.29*sin(phase),i+251,2)

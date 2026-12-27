@@ -5,6 +5,8 @@ render_mode cull_disabled, sss_mode_skin;
 uniform float hand_age91 : hint_range(0.,1.) = .4;
 uniform vec3 tint;
 uniform vec4 pressure88 = vec4(1.,1.,0.,0.);
+uniform vec4 timing93=vec4(0.);
+uniform vec4 loads93=vec4(1.);
 varying vec3 rest;
 varying vec3 pad88;
 varying float shade88;
@@ -12,6 +14,16 @@ varying float shade88;
 void vertex() {
 	float pressure=mix(pressure88.x,pressure88.y,COLOR.a);
 	float opening=mix(pressure88.z,pressure88.w,COLOR.a);
+	// The common morph already opened the fingers together. Re-evaluate
+	// at the local phase of this digit without moving the wrist or thumb.
+	if(UV2.y>.5 && UV2.y<4.5){
+		int id93=clamp(int(round(UV2.y))-1,0,3);
+		float delta93=timing93[id93]-opening;
+		VERTEX+=CUSTOM1.xyz*(.001*delta93);
+		NORMAL=normalize(NORMAL+CUSTOM2.xyz*delta93);
+		opening=timing93[id93];
+		pressure=loads93[id93];
+	}
 	// The relative shape already contains (1 - opening) of the
 	// compressed pad. Recover its natural shape as contact breaks.
 	VERTEX+=CUSTOM0.xyz*.001*(pressure-(1.-opening));

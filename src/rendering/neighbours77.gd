@@ -76,13 +76,13 @@ void fragment() {
 		base=street_hand91(COLOR,complexion87.x,VERTEX,NORMAL,gloss);
 		shine=.14;
 	}else{
-		base=threads(base,UV,COLOR.a,wear,length(fwidth(UV*1000.)));
+		base=threads(base,UV,COLOR.a,wear,length(fwidth(UV*1000.)),VERTEX,NORMAL);
 		if(COLOR.a<.681){
 			gloss=.73;
 			shine=.14;
 		}else if(COLOR.a>.881 && COLOR.a<.932){
-			gloss=.62;
-			shine=.23;
+			gloss=.55;
+			shine=.215;
 		}else if(COLOR.a>=.932 && COLOR.a<.98){
 			gloss=.49;
 			shine=.29;

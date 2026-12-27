@@ -58,11 +58,15 @@ func sample(point: Vector3, reach: float, pinch: float) -> void:
 	var twist := deg_to_rad(lerpf(-14.,-2.86,p))
 	hand.wrist.basis = Basis(Vector3.BACK,yaw-.12*lift)*Basis(
 			Vector3.RIGHT,tilt)*Basis(Vector3.BACK,twist)
-	# Curl the other fingers up under the palm, clear of the take-up rim.
+	# Let the knuckles carry the curl, with a shallower arch at the DIP.
+	# Stagger the free fingers from middle to little to clear the rim.
 	for i in range(1,4):
-		hand._rotate(i*3+1,lerpf(9.,-6.,p)-3.*i,-6.,-3.2*i)
-		hand._rotate(i*3+2,lerpf(-115.,-96.,p)+16.*open,0.,0.)
-		hand._rotate(i*3+3,-54.+7.*open,0.,0.)
+		var fold := smoothstep(.0,1.,1.-open)
+		var mcp := lerpf(-19.,-28.,fold)-3.4*i-6.*p
+		var pip := lerpf(-56.,-83.,fold)-2.4*i+5.*p
+		hand._rotate(i*3+1,mcp,-1.-1.7*i,-2.6*i)
+		hand._rotate(i*3+2,pip,0.,0.)
+		hand._rotate(i*3+3,pip*(.46+.014*i),0.,0.)
 	hand._rotate(1,lerpf(-4.,-37.02,p)+open*5.,lerpf(3.,-6.42,p),0.)
 	hand._rotate(2,lerpf(-12.,-63.81,p)+open*8.,0.,0.)
 	hand._rotate(3,lerpf(-7.,-19.27,p),0.,0.)

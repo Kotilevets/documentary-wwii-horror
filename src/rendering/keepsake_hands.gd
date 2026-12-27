@@ -77,11 +77,15 @@ class WritingGrip extends "res://src/rendering/reply_pencil.gd":
 	func _ready() -> void:
 		super()
 		pencil.basis = Basis.looking_at(-AXIS,Vector3.UP)
-		var fingers := GRIP.duplicate(true)
-		fingers[0][1] = Vector3(18,-.45,31)
-		fingers[0][2] = Vector3(17,-12,19)
-		fingers[4][2] = Vector3(8,-21,20)
-		_place(_write,fingers)
+		# The older writer tilts the shaft further out of the picture.
+		_write.wrist.position = Vector3(.10457,-.05795,.04478)
+		_place(_write,[
+			[Vector3(21.49,4.38,52.93),Vector3(12.30,2.22,33.06),Vector3(11.68,-6.96,18.76)],
+			[Vector3(30.99,14.11,29.98),Vector3(21.34,-.71,13.75),Vector3(21.58,-18.15,9.32)],
+			[Vector3(41.98,13.01,20.16),Vector3(37.86,-4.31,7.22),Vector3(42.73,-20.57,6.29)],
+			[Vector3(60.70,14.07,16.80),Vector3(58.69,.84,6.31),Vector3(64.31,-13.07,5.97)],
+			[Vector3(42.48,-54.63,41.61),Vector3(21.99,-44.18,34.78),Vector3(9.81,-29.52,28.72)]
+		])
 		_pin.aim_sleeve(Vector3(.297,-.382,.117))
 		var wool := _paint(WOOL)
 		for hand in [_pin,_write]:

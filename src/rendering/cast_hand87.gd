@@ -43,6 +43,9 @@ var mesh: MeshInstance3D
 var tips := PackedVector3Array()
 var free_tips := PackedVector3Array()
 var release := .0
+# Effective opening of each digit, including the independent thumb.
+var openings93 := PackedFloat32Array([0.,0.,0.,0.,0.])
+var loads93 := PackedFloat32Array([1.,1.,1.,1.,1.])
 var _knuckles := Vector3.ZERO
 var _n := 0
 var _s: SurfaceTool
@@ -80,7 +83,27 @@ func place(parent: Node3D, skin: Color, fine := true) -> void:
 				pose[k] = null
 		shapes.append(pose)
 	body.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
+	# Store exact per-vertex deltas for a small timing correction on each
+	# digit. RGBA16F keeps both extra attributes to 16 bytes per vertex.
+	var disp := PackedByteArray()
+	var turn := PackedByteArray()
+	var chart: PackedVector2Array = rest[Mesh.ARRAY_TEX_UV2]
+	disp.resize(chart.size()*8)
+	turn.resize(chart.size()*8)
+	for i in chart.size():
+		if chart[i].y<.5:
+			continue
+		var part := 1 if chart[i].y>4.5 else 0
+		var v: Vector3 = shapes[part][Mesh.ARRAY_VERTEX][i]*1000.
+		var n: Vector3 = shapes[part][Mesh.ARRAY_NORMAL][i]
+		for k in 3:
+			disp.encode_half(8*i+2*k,v[k])
+			turn.encode_half(8*i+2*k,n[k])
+	rest[Mesh.ARRAY_CUSTOM1] = disp
+	rest[Mesh.ARRAY_CUSTOM2] = turn
 	var format := Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	format |= Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+	format |= Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT
 	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,rest,shapes,{},format)
 	var mat := ShaderMaterial.new()
 	mat.shader = SKIN
@@ -161,6 +184,16 @@ func _mount_shadows() -> void:
 		_decals.append(shadow)
 
 
+# Index leads the release. Small digits follow without changing either
+# endpoint. The two polynomial factors have zero derivative at the ends,
+# preserving the authored stops even for reverse playback and seeks.
+static func phase93(digit_id: int, amount: float) -> float:
+	var u := clampf(amount,.0,1.)
+	var offset: float = [.077,.021,-.044,-.086,.0][digit_id]
+	var bell := 4.*u*(1.-u)
+	return u+offset*bell*bell
+
+
 func spread(four: float, thumb := -1.) -> void:
 	release = clampf(four,.0,1.)
 	var opposed := release if thumb<0. else clampf(thumb,0.,1.)
@@ -172,10 +205,16 @@ func spread(four: float, thumb := -1.) -> void:
 	_bearing = Vector2(1.-smoothstep(.0,stop,release),1.-smoothstep(.0,stop,opposed))
 	var mat := mesh.material_override as ShaderMaterial
 	mat.set_shader_parameter("pressure88",Vector4(_bearing.x,_bearing.y,release,opposed))
+	for digit_id in 5:
+		var amount := opposed if digit_id==4 else release
+		openings93[digit_id] = phase93(digit_id,amount)
+		loads93[digit_id] = 1.-smoothstep(.0,stop,openings93[digit_id])
+	mat.set_shader_parameter(&"timing93",Vector4(openings93[0],openings93[1],openings93[2],openings93[3]))
+	mat.set_shader_parameter(&"loads93",Vector4(loads93[0],loads93[1],loads93[2],loads93[3]))
 	for i in _decals.size():
 		var mark := _decals[i]
 		if mark:
-			var load_at_pad := _bearing.y if i==4 else _bearing.x
+			var load_at_pad := loads93[i]
 			mark.albedo_mix = sqrt(load_at_pad)*(.47+.32*_pads[i].weight)
 			mark.visible = load_at_pad>.005
 
@@ -367,8 +406,12 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 	var d: Vector3 = row[3]
 	var r: float = row[4]
 	var opening: Vector3 = row[6] if loose else Vector3.ZERO
-	b += opening*.15
-	c += opening*.51
+	# Free digits curl around the palm, opposed digits turn away from
+	# the object. Preserve both authored endpoints and metacarpal roots.
+	var prox: float = [.225,.201,.19,.172,.31][digit_id]
+	var middle: float = [.614,.581,.566,.54,.694][digit_id]
+	b += opening*prox
+	c += opening*middle
 	d += opening
 	var rail := PackedVector3Array()
 	var along := PackedFloat32Array()
@@ -566,8 +609,9 @@ func open(s: float) -> void:
 	for i in 4:
 		var x := (i*20.8-31.)*s
 		var l := 170.-absf(i-1.)*7.-i*i*1.7
-		digit(Vector3(x,-.25*i,76.-i),Vector3(x*1.02,-4.,l-49.),
-				Vector3(x*1.09,-13.,l-22.),Vector3(x*1.09,-23.-1.4*i,l),
+		var arc := i*(1.+.5*i)
+		digit(Vector3(x,-.25*i,76.-i),Vector3(x*1.03,-3.6-arc*.52,l-49.),
+				Vector3(x*1.09,-10.9-arc*1.15,l-22.),Vector3(x*1.095,-20.-arc*1.76,l),
 				11.7-.64*i,Vector3.UP,Vector3(-x*.11,-28.-4.*i,-22.-1.3*i))
 	digit(Vector3(-20.*s,-6,32),Vector3(-45.*s,-13,55),
 			Vector3(-55.*s,-21,78),Vector3(-52.*s,-34,96),
@@ -582,8 +626,9 @@ func point() -> void:
 			digit(Vector3(-32,0,-72),Vector3(-34,-1,-114),
 					Vector3(-35,-4,-146),Vector3(-35,-9,-177),11.97,Vector3.UP,Vector3(3,-53,28))
 		else:
-			digit(Vector3(x,0,-76),Vector3(x,-4,-122+i*5),
-					Vector3(x,-34,-116+i*5),Vector3(x,-43,-91+i*4),
+			var roll := (i-1)*3.
+			digit(Vector3(x,0,-76),Vector3(x-.6*i,-12.-roll,-116.+i*4.),
+					Vector3(x-1.6*i,-37.-roll*.5,-108.+i*5.),Vector3(x-2.1*i,-44.+roll*.4,-85.+i*4.),
 					12.3-.85*i,Vector3.DOWN,Vector3(1,-11,-13))
 	digit(Vector3(-24,-5,-34),Vector3(-48,-24,-53),Vector3(-51,-35,-77),
 			Vector3(-36,-42,-95),14.1,Vector3(-.82,-.7,0),Vector3(8,3,7))

@@ -66,6 +66,16 @@ vec3 muscles84(vec2 p84, float open84, float shut84, float alert84) {
 	// The chin rolls back around the jaw joint on open vowels.
 	d84.z+=chin84*(1.61*open84*open84-.94*worry84);
 	d84.y+=chin84*(1.17*mouth84.x+.75*worry84);
+	// The relaxed lips rest closer than the clearance used to begin
+	// articulation. Let the dental solver take over as soon as the
+	// jaw opens or pressure builds. The deep lining remains ordered.
+	if(x84<31. && abs(gap84)<5.4){
+		float effort93=max(max(open84,mouth84.x),max(abs(mouth84.y),mouth84.z));
+		effort93=max(effort93,max(pressure90.x,pressure90.y));
+		float neutral93=(1.-smoothstep(.0,.17,effort93))*(1.-smoothstep(14.,31.,x84));
+		float seal93=clamp(gap84,-.93,.93)*(1.-smoothstep(1.05,5.4,abs(gap84)));
+		d84.y-=.697*neutral93*seal93;
+	}
 	d84.yz+=lip_motion90(p84,gap84);
 	return d84*.001+cushion88(p84,open84,shut84,worry84);
 }

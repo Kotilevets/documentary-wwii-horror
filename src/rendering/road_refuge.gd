@@ -432,12 +432,30 @@ void vertex(){
 		for i in 3:
 			_oval(girl+Vector3(-.015,.143+.066*i,.138-i*.005),Vector3(.011,.011,.005),BOOT)
 
-	func _palm(p: Vector3,towards: Vector3,small: bool) -> void:
+	# Palm-local paths, +X on the thumb side of a right hand.
+	# Follow the curve of the shoulder more closely than the hands below.
+	static func resting_path93(i: int, side: float, shoulder: bool) -> Array:
+		var wrap := 1. if shoulder else .0
+		if i==4:
+			return [Vector3(.021*side,0,.011),Vector3(.041*side,-.003,.034),
+					Vector3(.052*side,-.012,.055),Vector3((.052-.004*wrap)*side,-.025-.004*wrap,.073)]
+		var x := (1.5-i)*.017*side
+		var root := Vector3(x,.001-.00042*i*i,.062-.001*i)
+		var reach: float = [.077,.084,.077,.064][i]
+		var fan := x*(.134-.048*wrap)
+		var dip := .009+.002*i+.014*wrap
+		return [root,root+Vector3(fan*.69,.003-.00044*i-.003*wrap,.45*reach),
+				root+Vector3(fan,-.17*dip-.004*wrap,.764*reach),
+				root+Vector3(fan*1.08,-dip,reach-.007*wrap)]
+
+	func _palm(p: Vector3,towards: Vector3,small: bool,side: float,shoulder := false) -> void:
 		var d := p.direction_to(towards)
-		var b := Basis(Quaternion(Vector3.BACK,d))
+		var dorsal := Vector3(.66,.27,.68) if shoulder else Vector3.UP
+		var x := dorsal.cross(d).normalized()
+		var b := Basis(x,d.cross(x),d)
 		var k := .77 if small else 1.
 		# Same cross sections and winding as _form with a quarter turn.
-		# +b.x is the thenar side, +b.y the back, +b.z toward the nails.
+		# +b.y is the back, +b.z toward the nails. Flip UV on left only.
 		const ROWS := [Vector3(-.019,.024,.021),Vector3(.004,.032,.021),Vector3(.034,.039,.021),
 				Vector3(.056,.042,.019),Vector3(.075,.039,.016),Vector3(.083,.022,.011)]
 		var count := 24 if _fine else 17
@@ -447,27 +465,25 @@ void vertex(){
 			for i in count:
 				var a := TAU*i/count
 				var chart := Vector2(sin(a),-cos(a))
-				_st.set_uv(chart)
+				_st.set_uv(Vector2(chart.x*side,chart.y))
 				_st.add_vertex(p+b*Vector3(chart.x*row.y,chart.y*row.z,row.x)*k)
 			if row.x>ROWS[0].x:
 				_skin_ring(count)
 			_first+=count
-		for j in 4:
-			var a := p+b*Vector3((j-1.5)*.017,.0,.059)*k
-			var tip := a+d*(.089-.012*absf(j-1.38))*k
-			var path := [a,a.lerp(tip,.46)+b.y*.004*k,a.lerp(tip,.78)-b.y*.002*k,
-					tip-b.y*(.009+.003*absf(j-1.))*k]
-			_first += Costume.Body.digit(_st,_first,path,(.0098-j*.0004)*k,b.y,SKIN,_fine,4-j,-1.)
-		var thumb := [p+b*Vector3(.021,0,.011)*k,p+b*Vector3(.039,.003,.036)*k,
-				p+b*Vector3(.054,.0,.061)*k,p+b*Vector3(.055,-.007,.079)*k]
-		_first += Costume.Body.digit(_st,_first,thumb,.012*k,b.x,SKIN,_fine,5,-1.)
+		for i in 5:
+			var path := resting_path93(i,side,shoulder)
+			for j in path.size():
+				path[j] = p+b*path[j]*k
+			var radius := .012 if i==4 else .0098-i*.0004
+			var back := b.x*side+.24*b.y if i==4 else b.y
+			_first += Costume.Body.digit(_st,_first,path,radius*k,back,SKIN,_fine,i+1,-side)
 
 	func _gesture() -> void:
 		# The mother's left arm circles her daughter. Her other hand covers
 		# the child's clasped hands, both lying on their knees.
 		var shoulder := Vector3(-.317,.448,.026)
 		var elbow := ELBOW
-		var wrist := Vector3(-.089,.117,.344)
+		var wrist := Vector3(-.089,.124,.344)
 		_sleeve(shoulder,elbow,false)
 		_end(_body)
 		_jacket.shader = Shader.new()
@@ -497,7 +513,7 @@ void vertex(){
 		_begin()
 		_st.set_uv(Vector2.ZERO)
 		_sleeve(elbow,wrist,true)
-		_palm(wrist,Vector3(.08,.106,.346),false)
+		_palm(wrist,Vector3(.08,.112,.346),false,1.)
 		_oval(elbow+Vector3(-.032,.037,.054),Vector3(.024,.04,.019),SEAM)
 		for j in 7:
 			_oval(elbow+Vector3(-.033,.013+.008*j,.067),Vector3(.014,.008,.01),PLAIN)
@@ -507,7 +523,7 @@ void vertex(){
 		var left := Vector3(.274,.364,-.037)
 		var grip := Vector3(.347,.254,.178)
 		_wrap_sleeve(NEAR_SHOULDER,left,grip)
-		_palm(grip,Vector3(.248,.282,.289),false)
+		_palm(grip,Vector3(.248,.282,.289),false,-1.,true)
 		_end(_embrace)
 		_thread = _thread.duplicate()
 		_thread.set_shader_parameter(&"hand_age91",Portrait.AGE87[Portrait.Cast.GIRL])
@@ -517,9 +533,10 @@ void vertex(){
 		for side: float in [-1.,1.]:
 			var start := Vector3(.171+.103*side,.324,.09)
 			var bend := Vector3(.168+.116*side,.094,.142)
-			var end := Vector3(.114+.041*side,.075,.284)
+			# Stack the girl's left hand on the right, with the mother's above.
+			var end := Vector3(.114+.041*side,.069+.014*side,.284)
 			_first += Costume.Bend.folded(_st,_first,start,bend,end,.046,PLAIN,_fine)
-			_palm(end,Vector3(-.014,.092,.331),true)
+			_palm(end,Vector3(-.014,.072+.014*side,.331),true,-side)
 
 	func _turn_about(part: Node3D,pivot: Vector3,angles: Vector3) -> void:
 		var rot := Basis.from_euler(angles)
