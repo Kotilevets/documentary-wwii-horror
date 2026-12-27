@@ -159,15 +159,7 @@ func _face_mesh(parent: Node3D, mat: ShaderMaterial, code: String, variant: int)
 
 func _kerchief() -> void:
 	_begin()
-	# Two waves of hair escaping a tied, patterned square of cotton.
-	for side: float in [-1.,1.]:
-		_oval(Vector3(.068*side,.059,-.048),Vector3(.021,.034,.047),HAIR,Vector3(.17,0,.29*side))
-		for j in 13:
-			var start := Vector3(-.007*side,.063+.00195*j,-.097+.0014*j)
-			var tip := Vector3((.081+j*.001)*side,.016+.003*j,-.057)
-			_curved(start,tip,Vector3(.013*side,.014,-.023),.0051,HAIR.lightened(.009*(j%3)),.0016)
-		_curved(Vector3(.073*side,.043,-.059),Vector3(.083*side,-.061,-.051),
-				Vector3(.017*side,-.008,-.027),.011,HAIR,.001)
+	Hair.new().stage(_head,Hair.Style.SCARF,Color(.064,.037,.023),_fine)
 	# Concentric hoops start at the frame of the face and close at the nape.
 	var steps := 68 if _fine else 44
 	for j in 17:
@@ -183,6 +175,9 @@ func _kerchief() -> void:
 			var z := -.124+.026*side*side+.266*t
 			var x := (width+fold)*side*(1.-.35*pow(maxf(0.,-upper),2.)*(1.-t))
 			var y := (height+fold)*upper-.012-.012*t-.028*t*t
+			# Allow room for the crown at the rear without raising the hem.
+			y += .054*sin(PI*t)*smoothstep(.2,.94,upper)*smoothstep(.08,.57,t)
+			z += .026*pow(t,1.8)*smoothstep(.1,.8,upper)
 			var tint := SHAWL
 			if j in [0,2]:
 				tint = RIBBON
@@ -202,15 +197,10 @@ func _kerchief() -> void:
 
 func _bonnet() -> void:
 	_begin()
-	for i in 19:
-		var u := (i-9.)/9.
-		var a := Vector3(.081*u,.062,-.097+.039*u*u)
-		_curved(a,a+Vector3(-.013,.008*sin(i)-.031,.002),Vector3(.004,.001,-.012),.011,HAIR,.002)
+	Hair.new().stage(_little,Hair.Style.BONNET,HAIR,_fine)
 	for s: float in [-1.,1.]:
 		_oval(Vector3(.086*s,-.002,.01),Vector3(.026,.101,.086),BINDING)
 		_curved(Vector3(.098*s,-.043,0),Vector3(.107*s,-.127,-.056),Vector3(.016*s,-.006,0),.012,BINDING,.007)
-		for i in 7:
-			_oval(Vector3(.087*s,.039-i*.014,-.047),Vector3(.014,.022,.017),HAIR,Vector3(.09,.14,.85*sin(i)))
 	_form([[.049,.091,.11,0],[.056,.114,.124,.005],[.081,.11,.123,.007],
 			[.119,.1,.108,.009],[.145,.069,.081,.016],[.166,.002,.004,.017]],BINDING,.65,42)
 	for i in 3:
@@ -435,13 +425,14 @@ func _support(t: float, grip: float) -> void:
 	var contact := BOWL-_body.position-turn*Vector3(-.008,.031,.087)
 	# Pass in front of the blanket instead of through it.
 	wrist = wrist.lerp(contact,grip)+Vector3(-.065,.012,.094)*sin(grip*PI)
-	var axis := SHOULDER.direction_to(wrist)
-	var span := SHOULDER.distance_to(wrist)
+	var shoulder := Costume.Body.socket(Transform3D.IDENTITY,SHOULDER,wrist,.61)
+	var axis := shoulder.direction_to(wrist)
+	var span := shoulder.distance_to(wrist)
 	var along := (.32*.32-.29*.29+span*span)/(2.*span)
 	var hinge := Vector3(-.56,-1.,-.07).slide(axis).normalized()
-	var bend := SHOULDER+axis*along+hinge*sqrt(maxf(0.,.32*.32-along*along))
+	var bend := shoulder+axis*along+hinge*sqrt(maxf(0.,.32*.32-along*along))
 	joint = joint.lerp(bend,smoothstep(0.,.42,grip))
-	_link(_upper_sleeve,SHOULDER,joint,.32)
+	_link(_upper_sleeve,shoulder,joint,.32)
 	_link(_forearm,joint,wrist,.29)
 	_hand.transform = Transform3D(Basis.IDENTITY.slerp(turn,grip),wrist)
 
@@ -502,6 +493,7 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	_skin.set_shader_parameter("blink",_blink(t+1.04,4.1))
 	_skin.set_shader_parameter("speech",reply)
 	_skin.set_shader_parameter("smile",.312+.17*watch+.11*toward_boy-.284*fear)
+	Portrait.Acting.react(self,_skin,t,reply,.19*watch,.23+.49*fear,1.21)
 	var focus := Vector2(.12-1.17*watch-.85*look_spoon+1.97*eyes_to_boy,.57-1.2*watch-1.18*look_spoon-.92*fear)
 	_skin.set_shader_parameter("look",focus+Motion.fixation(t,.51)*.65)
 	var child_breath := Motion.breath(t,2.74,.23)
@@ -513,6 +505,7 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	_eyes.set_shader_parameter("blink",_blink(t+2.09,3.47))
 	_eyes.set_shader_parameter("speech",voice if line==7 else 0.)
 	_eyes.set_shader_parameter("smile",.61+.23*watch)
+	Portrait.Acting.react(self,_eyes,t,voice if line==7 else .0,.24,.31*fear,.17)
 	_eyes.set_shader_parameter("look",Vector2(1.36*watch+1.28*toward_boy,.44-1.31*watch-.86*look_spoon))
 	_taste(0.)
 
@@ -531,6 +524,7 @@ func serve(holding: float, taste: float, who: String, voice: float, still: bool,
 	_head.rotation = Vector3(.03-.37*attention-.16*float(sad)-reply*.033,.38*attention+PI,-.078-.048*attention)
 	_skin.set_shader_parameter("speech",reply)
 	_skin.set_shader_parameter("smile",.036 if sad else .34+.21*eating)
+	Portrait.Acting.react(self,_skin,holding,reply,.0 if sad else .17,.58 if sad else .15,1.21)
 	_skin.set_shader_parameter("look",Vector2(-1.26*attention,.12-2.34*attention-1.42*float(sad)))
 	var tilt := eating*(1.-.46*smoothstep(.39,.75,phase))
 	_little.position += Vector3(-.009,-.019,.035)*eating
@@ -541,6 +535,7 @@ func serve(holding: float, taste: float, who: String, voice: float, still: bool,
 	var speech := voice if who=="girl" and not still else 0.
 	_eyes.set_shader_parameter("speech",maxf(speech,sip*.81))
 	_eyes.set_shader_parameter("smile",.59-.46*eating)
+	Portrait.Acting.react(self,_eyes,holding,speech,.19-.12*eating,.12)
 	_eyes.set_shader_parameter("look",Vector2(.36+1.27*tilt,.23-2.85*tilt))
 	if sharing and not still:
 		var ask := smoothstep(.31,.53,phase)*(1.-smoothstep(.78,1.,phase))
@@ -606,12 +601,13 @@ func _carry() -> void:
 	# Right forearm takes the weight under the girl's knees, not in front
 	# of the blanket. The left arm is already built around her back.
 	var wrist := Vector3(-.171,.568,.239)
-	var axis := SHOULDER.direction_to(wrist)
-	var span := SHOULDER.distance_to(wrist)
+	var shoulder := Costume.Body.socket(Transform3D.IDENTITY,SHOULDER,wrist,.61)
+	var axis := shoulder.direction_to(wrist)
+	var span := shoulder.distance_to(wrist)
 	var along := (.32*.32-.29*.29+span*span)/(2.*span)
 	var pole := Vector3(-.49,-1.,-.14).slide(axis).normalized()
-	var joint := SHOULDER+axis*along+pole*sqrt(maxf(0.,.32*.32-along*along))
-	_link(_upper_sleeve,SHOULDER,joint,.32)
+	var joint := shoulder+axis*along+pole*sqrt(maxf(0.,.32*.32-along*along))
+	_link(_upper_sleeve,shoulder,joint,.32)
 	_link(_forearm,joint,wrist,.29)
 	_hand.transform = Transform3D(Basis(Vector3.UP,.97)*Basis(Vector3.RIGHT,.15),wrist)
 
@@ -683,6 +679,7 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	_head.rotation = Vector3(-.064-.15*glance+.092*rise+.18*pitch-.36*step_height,
 			PI+.45*glance-steady,-.072+.019*sin(2.28*t)+.35*sway)
 	_skin.set_shader_parameter("speech",line_m)
+	Portrait.Acting.react(self,_skin,t,line_m,.13*smile,.44,1.21)
 	_skin.set_shader_parameter("smile",.14+.145*smile)
 	_skin.set_shader_parameter("look",Vector2(.12-2.3*glance,.37-2.8*glance))
 	var trailing := sin(PI*u-.79)*moving
@@ -690,5 +687,6 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	_little.basis *= Basis(Vector3.BACK,.099+.031*sin(2.28*t))*Basis(Vector3.UP,PI)
 	_little.scale = Vector3(.79,.785,.783)
 	_eyes.set_shader_parameter("speech",line_g)
+	Portrait.Acting.react(self,_eyes,t,line_g,.37*smile,.27,.12)
 	_eyes.set_shader_parameter("smile",.47+.31*smile)
 	_eyes.set_shader_parameter("look",Vector2(.67-.36*smile,.28+.44*smile))

@@ -277,6 +277,7 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 		var blink := 1.-smoothstep(.007,.103,absf(fposmod(t+.44,4.11)-2.055))
 		blink = maxf(blink,1.-smoothstep(.015,.091,absf(t-8.90)))
 		_face.set_shader_parameter("jaw",speech)
+		Portrait.Acting.react(self,_face,t,speech,-.06,.56-.24*wait,2.81)
 		_face.set_shader_parameter("blink",blink)
 		_face.set_shader_parameter("surprise",.364*wait+.14*check)
 		var lead := _window(t,3.43,3.66,5.08,5.44)+_window(t,10.36,10.59,12.55,12.81)

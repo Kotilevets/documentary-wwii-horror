@@ -1,4 +1,5 @@
 extends Node3D
+const Hair := preload("res://src/rendering/hair84.gd")
 const Motion := preload("res://src/rendering/motion83.gd")
 ## A runner carrying the wet bundle between his hands. Both sleeves are
 ## solved against the same pose that drives the parcel, including its tilt.
@@ -211,12 +212,25 @@ func _oval(p: Vector3, size: Vector3, c: Color, turn := Vector3.ZERO, steps := 1
 
 
 func _curved(a: Vector3, b: Vector3, bend: Vector3, r: float, tint: Color, tip: float, segments := 7) -> void:
-	var prev := a
-	for j in range(1,segments+1):
+	# All rings share a normal to the plane of the curve. Separate rods
+	# leave visible cracks between the folded edges of the nurse's cap.
+	var width := (b-a).cross(bend).normalized()
+	if width.length_squared()<.2:
+		_rod(a,b,r,tint,tip,8)
+		return
+	var sides := 12 if maxf(r,tip)>.013 else 6
+	_st.set_color(tint)
+	for j in segments+1:
 		var t := j/float(segments)
 		var p := a.lerp(b,t)+bend*4.*t*(1.-t)
-		_rod(prev,p,lerpf(r,tip,t-1./segments),tint,lerpf(r,tip,t),6)
-		prev = p
+		var tangent := (b-a+bend*4.*(1.-2.*t)).normalized()
+		var depth := width.cross(tangent)
+		for i in sides:
+			var angle := TAU*i/sides
+			_st.add_vertex(p+(width*sin(angle)+depth*cos(angle))*lerpf(r,tip,t))
+		if j>0:
+			_skin_ring(sides)
+		_first+=sides
 
 
 func _portrait() -> void:
@@ -225,18 +239,7 @@ func _portrait() -> void:
 	mesh.material_override = _skin
 	_head.add_child(mesh)
 	_begin()
-	# Scalloped locks under a tilted eight-panel cap.
-	for i in 23:
-		var a := (i-11)*.17
-		var p := Vector3(.091*sin(a),.036+.019*cos(a),.103*cos(a))
-		_oval(p,Vector3(.017,.039,.021),HAIR,Vector3(.07,a,.17*sin(i*4.)))
-	for i in 20:
-		var f := i/19.
-		var p := Vector3(lerpf(-.077,.076,f),.082,-.106+.036*pow(2.*f-1.,2.))
-		var tip := p+Vector3(.027-.049*f,.009*sin(i*2.6)-.042+.019*sin(f*9.),-.003)
-		_curved(p,tip,Vector3(-.01,.005,-.011),.0065,HAIR,.00092,7)
-		if i%6==0:
-			_oval(tip,Vector3(.0013,.0025,.0016),DEW)
+	Hair.new().stage(_head,Hair.Style.CAP,HAIR,_fine)
 	var cap := Basis.from_euler(Vector3(-.037,-.137,.084))
 	_form([[.069,.097,.117,.003],[.071,.108,.125,.003],
 			[.087,.113,.132,.001],[.106,.135,.151,-.015],[.122,.141,.157,-.011],
@@ -265,7 +268,8 @@ func _jacket() -> void:
 			[.332,.194,.146,.004],[.396,.215,.142,.003],[.448,.226,.124,.01],
 			[.477,.216,.101,.008],[.516,.092,.081,.006],[.514,.001,.001,0]],WOOL,1.11,59)
 	_form([[.064,.17,.137,.005],[.077,.174,.139,.004],[.103,.178,.143,.003],[.113,.18,.14,.003]],BELT,.39,48)
-	_oval(Vector3(0,.543,.004),Vector3(.07,.11,.069),SKIN)
+	_form([[.453,.09,.078,0],[.496,.07,.07,.003],[.514,.058,.061,.007],
+			[.539,.055,.057,.014],[.579,.061,.063,.023]],SKIN,0.,32)
 	for s: float in [-1,1]:
 		# Box pleats and turned-down flaps sewn to the curved chest.
 		var a := Vector3(.048*s,.206,.124)
@@ -319,8 +323,9 @@ func _jacket() -> void:
 func _limbs(i: int) -> void:
 	var side := -1. if i==0 else 1.
 	_begin()
-	_form([[-.068,.008,.014,0],[-.048,.061,.069,0],[.01,.086,.088,0],
-			[.052,.091,.089,0],[.112,.082,.073,.003],[.184,.079,.072,0],
+	_form([[-.062,.008,.014,0],[-.054,.031,.042,0],[-.044,.053,.058,0],
+			[-.026,.071,.074,.002],[.01,.085,.084,.004],[.052,.086,.085,0],
+			[.112,.077,.072,.003],[.184,.073,.069,0],
 			[.229,.073,.074,0],[.251,.079,.077,-.007],[.277,.071,.07,0],
 			[.323,.069,.067,0],[.353,.052,.041,0],[.374,.001,.001,0]],WOOL,1.18,30)
 	_curved(Vector3(0,.031,.089),Vector3(0,.316,.068),
@@ -333,7 +338,8 @@ func _limbs(i: int) -> void:
 			[.278,.048,.046,0],[.282,.01,.01,0]],WOOL,1.27,26)
 	_form([[.243,.057,.057,0],[.257,.054,.055,0],[.289,.048,.048,0],
 			[.295,.034,.03,0]],HEM,.61,28)
-	_oval(Vector3(0,.302,0),Vector3(.037,.047,.029),SKIN)
+	_form([[.264,.034,.027,0],[.292,.032,.024,0],[.309,.03,.021,0],
+			[.324,.023,.015,0],[.33,.012,.008,0]],SKIN,.0,18)
 	_oval(Vector3(0,.264,.053),Vector3(.008,.008,.004),BRASS)
 	for j in 15:
 		var a := j*1.33
@@ -355,15 +361,19 @@ func _limbs(i: int) -> void:
 	_form([[.066,.071,.08,0],[.092,.074,.081,0],[.099,.071,.079,0]],HEM,.41,24)
 	_end(_boots[i])
 	_begin()
-	_form([[-.091,.06,.151,.067],[-.075,.067,.155,.066],
-			[-.037,.064,.15,.066],[-.023,.054,.14,.061],[.007,.054,.086,.018],
-			[.049,.049,.069,0],[.062,.048,.065,0]],BELT,.18,27)
+	_form([[-.091,.058,.148,.066],[-.08,.063,.154,.064],[-.073,.063,.154,.064],
+			[-.069,.058,.151,.064],[-.047,.062,.149,.063],[-.031,.057,.14,.06],
+			[-.022,.052,.118,.043],[.002,.049,.091,.023],
+			[.029,.047,.068,.005],[.056,.048,.064,0],[.065,.047,.064,0]],BELT,.18,32)
 	_end(_feet[i])
 	# The hands cup the back corners. Four hooked fingertips travel
 	# down each side while the thumbs hold the folded cloth on top.
 	_begin()
-	_oval(Vector3(0,0,.049),Vector3(.034,.027,.064),SKIN,Vector3(.15,-.046*side,.36*side),20)
-	_oval(Vector3(-.017*side,-.006,.049),Vector3(.021,.017,.046),SKIN,Vector3(-.11,-.196*side,.03))
+	var palm := Basis(Vector3.BACK,side*.93)*Basis(Vector3.RIGHT,PI*.5)
+	_form([[-.016,.016,.014,0],[.002,.03,.024,0],[.026,.035,.023,.002],
+			[.055,.042,.022,.001],[.073,.041,.019,-.002],[.09,.031,.013,-.003],
+			[.097,.011,.005,-.004]],SKIN,0.,28,Vector3.ZERO,palm)
+	_oval(Vector3(-.017*side,.002,.048),Vector3(.022,.016,.037),SKIN,Vector3(-.11,-.196*side,.03))
 	for j in 4:
 		var f := j/3.
 		var h := .029-.056*f
@@ -378,15 +388,9 @@ func _limbs(i: int) -> void:
 
 
 func _finger(path: Array, r: float, side: float) -> void:
-	for j in path.size():
-		var p: Vector3 = path[j]
-		var radius := r*(1.-j*.079)
-		_oval(p,Vector3.ONE*radius,SKIN,Vector3.ZERO,10)
-		if j<path.size()-1:
-			_rod(p,path[j+1],radius,SKIN,radius-r*.079)
+	var dorsal := Vector3(side,.25,.49) if r<.012 else Vector3(-.22*side,1.,.04)
+	_first += Costume.Body.digit(_st,_first,path,r,dorsal,SKIN,_fine)
 	var end: Vector3 = path[-1]
-	_oval(end+Vector3(.0043*side,.004,0),Vector3(.003,.004,.006),
-			Color(.447,.297,.236,.11),Vector3(0,0,-.63*side),9)
 	_oval(end+Vector3(0,-.007,.002),Vector3(.0011,.002,.0011),DEW,Vector3.ZERO,8)
 
 
@@ -394,6 +398,10 @@ func _finger(path: Array, r: float, side: float) -> void:
 # along its feasible circle instead of stretching the upper arm.
 func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
 		first: Node3D, last: Node3D, arm: bool) -> void:
+	# The neighbours reuse the rig away from a table. Only run this
+	# correction on arms, including their unconstrained seated gestures.
+	if first in _sleeves:
+		a = Costume.Body.socket(_body.transform,_body.transform.affine_inverse()*a,b,n+m)
 	var axis := a.direction_to(b)
 	var span := a.distance_to(b)
 	var reach := (n*n-m*m+span*span)/(2.*span)
@@ -484,6 +492,7 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	_head.scale = Vector3(.889,.96,.928)
 	var blink := 1.-smoothstep(.019,.134,absf(fposmod(t+2.7,4.79)-2.395))
 	_skin.set_shader_parameter("jaw",talk)
+	Portrait.Acting.react(self,_skin,t,talk,.0,.36+.17*look,1.31)
 	_skin.set_shader_parameter("blink",blink)
 	var gaze := Vector2(-.8*sight,-.9-1.33*(1.-absf(sight))+.23*breath)
 	_skin.set_shader_parameter("glance",gaze+Motion.fixation(t,.92)*.81)

@@ -5,9 +5,11 @@ extends RefCounted
 ## the first and last rings and the cloth under buttons stay close to it.
 ## UV2.x crosses the two side seams, UV2.y starts at the hem, in millimetres.
 ## Other surfaces in the very same draw use (0,0).
+const Body := preload("res://src/rendering/stage84.gd")
 
 static func sew(surface: SurfaceTool, first: int, rows: Array, tint: Color,
-		ease: float, steps: int, frame: Transform3D, fine: bool, quilted := false) -> int:
+		ease: float, steps: int, frame: Transform3D, fine: bool, quilted := false,
+		front := 1.) -> int:
 	# Never refit hair, bare forearms, leather straps, studs or rolled cords.
 	if ease < .24 or rows.size() < 3 or steps < 16:
 		return 0
@@ -21,6 +23,7 @@ static func sew(surface: SurfaceTool, first: int, rows: Array, tint: Color,
 	if widest < .036:
 		return 0
 	var torso := widest > .115
+	var shape := Body.panel(rows,height,widest)
 	var count := steps if fine else maxi(12, roundi(.65*steps))
 	if quilted:
 		# Four vertices per channel, including the compressed stitch line.
@@ -70,6 +73,7 @@ static func sew(surface: SurfaceTool, first: int, rows: Array, tint: Color,
 					relief += room*(.0028-.0052*channel)
 				var hem := .0021*room*sin(5.*angle+3.1*h+phase)
 				var p := Vector3((width+relief)*x, y+hem, offset+(depth+relief)*z)
+				p = Body.fit(shape,p,h,x,z,front)
 				# Baked occlusion in folds also works in the low lighting path.
 				var gain := clampf(1.+23.*relief-.19*channel,.62,1.14)
 				surface.set_color(Color(tint.r*gain,tint.g*gain,tint.b*gain,tint.a))

@@ -96,6 +96,7 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 		var blink := 1.-smoothstep(.013,.113,absf(fposmod(t+.53,3.85)-1.925))
 		_skin.set_shader_parameter("blink",blink)
 		_skin.set_shader_parameter("speech",maxf(voice,.24*lift))
+		Portrait.Acting.react(self,_skin,t,voice,.46-.31*lift,.08,.51)
 		_skin.set_shader_parameter("smile",.79-.67*lift)
 		var look := Vector2(.26-2.38*glimpse,1.-2.6*lift+.53*glimpse)
 		_skin.set_shader_parameter("look",look+Motion.fixation(t,2.36)*.63)

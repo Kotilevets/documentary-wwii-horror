@@ -1,4 +1,5 @@
 extends Node3D
+const Hair := preload("res://src/rendering/hair84.gd")
 ## Child at the threshold. The body turns about the hips while both
 ## boots stay planted. Local +Z looks into the room.
 const Portrait := preload("res://src/rendering/portrait.gd")
@@ -215,19 +216,7 @@ func _portrait() -> void:
 	face_mesh.material_override = _skin
 	_head.add_child(face_mesh)
 	_begin()
-	# Scattered curls at the temples and a fringe escaping the folded brim.
-	for i in 27:
-		var a := (i-13)*.155
-		var p := Vector3(.088*sin(a),.03+.017*cos(a),.104*cos(a))
-		_oval(p,Vector3(.013,.033,.025),HAIR,Vector3(.56,a,.42*cos(5.*i)),14)
-		_curved(p,p+Vector3(.018*sin(a),-.048,.013*cos(a)),
-			Vector3(.015*sin(3.*i),.005,-.018),.009,HAIR,.001)
-	for j in 25:
-		var u := (j-12.)/12.
-		var p := Vector3(.077*u,.059,-.099+.033*u*u)
-		var tip := p+Vector3(.016*sin(3.*u)+.008*cos(j*1.7),-.023+.012*cos(j*.8),.001)
-		_curved(p,tip,Vector3(.006*sin(j),.002,-.011),.006,
-				HAIR.lightened(.014*(j%4)),.0004)
+	Hair.new().stage(_head,Hair.Style.BONNET,HAIR,_fine)
 	var tilt := Basis.from_euler(Vector3(.035,-.03,-.117))
 	_form([[.054,.099,.111,0],[.065,.106,.117,0],[.093,.104,.122,.005],
 			[.116,.091,.111,.008],[.14,.069,.092,.017],[.158,.043,.066,.025],
@@ -277,7 +266,8 @@ func _coat() -> void:
 	_begin()
 	_form([[-.166,.176,.149,.007],[-.156,.174,.149,.007],[-.105,.167,.142,.006],
 			[-.033,.162,.13,.004],[.027,.153,.115,0],[.118,.124,.101,0],[.177,.127,.116,0],
-			[.286,.143,.115,.004],[.322,.145,.102,.004],[.349,.117,.093,.006],
+			[.248,.135,.113,.002],[.286,.141,.115,.004],[.312,.142,.105,.004],
+			[.322,.132,.102,.004],[.335,.125,.095,.006],[.35,.105,.089,.006],
 			[.373,.064,.057,0]],COAT,.82,40)
 	var edge := Vector3(.021,0,0)
 	var lower := Vector3(.034,-.163,.156)
@@ -331,9 +321,12 @@ func _arm(i: int) -> void:
 			[.188,.049,.048,0],[.193,.033,.029,0]],LINING,.29,32)
 	_end(_lower[i])
 	_begin()
-	_oval(Vector3(0,0,.034),Vector3(.033,.021,.06),MITTEN,Vector3.ZERO,22)
-	_oval(Vector3(-side*.023,.004,.032),Vector3(.013,.014,.034),MITTEN,
-			Vector3(-.48,-side*.69,.011),16)
+	_form([[-.014,.016,.013,.0],[.0,.026,.021,.0],[.034,.033,.021,.0],
+			[.058,.032,.018,.002],[.078,.027,.016,.006],
+			[.09,.016,.011,.01],[.094,.005,.004,.012]],MITTEN,0.,24,Vector3.ZERO,Basis(Vector3.RIGHT,PI*.5))
+	_curved(Vector3(-side*.015,.005,.017),Vector3(-side*.039,.016,.059),
+			Vector3(-.009*side,.0,.004),.015,MITTEN,.01)
+	_oval(Vector3(-side*.039,.016,.059),Vector3(.009,.009,.011),MITTEN)
 	var band := Basis(Vector3.RIGHT,PI/2.)
 	_form([[-.013,.027,.023,0],[.007,.029,.024,0],[.027,.033,.022,0]],SCARF,
 			.32,22,Vector3.ZERO,band)
@@ -350,6 +343,7 @@ func _pose_arm(i: int, reach: float) -> void:
 	var aim := Vector3(-.065,.891,.412)
 	var wrist := rest.lerp(aim,reach)
 	wrist.y += .095*sin(PI*reach)
+	start = Costume.Body.socket(_body.transform,Vector3(.117*side,.308,.007),wrist,.401)
 	var axis := start.direction_to(wrist)
 	var span := wrist.distance_to(start)
 	var along := (.211*.211-.19*.19+span*span)/(2.*span)
@@ -389,6 +383,7 @@ func sample(t: float, speech: float, still: bool) -> void:
 		blink = maxf(blink,1.-smoothstep(.014,.112,absf(t-2.67)))
 	_skin.set_shader_parameter("blink",blink)
 	_skin.set_shader_parameter("speech",clampf(speech,0.,1.))
+	Portrait.Acting.react(self,_skin,t,speech,.39*smile,.05,.79)
 	_skin.set_shader_parameter("smile",smile)
 	var look := Vector2(.81-.52*peek,-2.08+1.83*smile-.92*reach-.61*shift)
 	_skin.set_shader_parameter("look",look+Motion.fixation(t,.92)*.66)

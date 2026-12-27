@@ -280,14 +280,6 @@ void fragment(){
 			_hands.append(hand)
 
 
-	func _profile(y: float) -> Vector3:
-		var low: Array = Shape.SECTIONS.Head[0]
-		for row: Array in Shape.SECTIONS.Head:
-			if row[0] > y:
-				var p := Vector3(low[1],low[2],low[3])
-				return p.lerp(Vector3(row[1],row[2],row[3]),inverse_lerp(low[0],row[0],y))
-			low = row
-		return Vector3(.003,.003,.008)
 
 	func _features() -> void:
 		var skull := MeshInstance3D.new()
@@ -297,92 +289,14 @@ void fragment(){
 		skull.mesh = Portrait.make(profile,0 if _adult else 3)
 		skull.material_override = _skin
 		_head.add_child(skull)
-		_begin()
-		var n := 176 if _fine else 88
-		var shade := Color(.412,.389,.344,.84) if _adult else Color(.147,.061,.023,.84)
-		for j in 17:
-			var u := j/16.
-			for i in n:
-				var a := wrapf(TAU*i/n,-PI,PI)
-				var arc := absf(a)
-				var temple := exp(-pow(absf(arc-1.144)*8.6,2.))
-				var line := .079+.004*cos(a*3.1)+.004*sin(a*13.9)
-				line += .01*smoothstep(.04,.77,arc)
-				line -= .064*smoothstep(.743,1.314,arc)+.091*smoothstep(1.46,2.69,arc)
-				line -= .038*temple
-				var y := lerpf(line,.125,u)
-				var shape := _profile(y)
-				var wave := sin(39.*a+.63*sin(u*8.))
-				var loft := .013+.0025*wave+.002*sin(a*69.)+.002*sin(a*27.)
-				if not _adult:
-					loft += .009+.005*sin(14.*a+u*5.)
-				var height := lerpf(-.003,loft,smoothstep(.0,.16,u))
-				var r := height*(1.-smoothstep(.59,1.,u))
-				var sweep := a+.24*sin(u*PI)*sin(a)+.21*sin(2.31*u)
-				var p := Vector3(-(.958*shape.x+r)*sin(sweep),y,shape.z-(.985*shape.y+r)*cos(sweep))
-				p.y *= .991 if _adult else (.78+.33*smoothstep(.035,.109,y))
-				p.y += height*(.56+.44*u)
-				p = p.lerp(Vector3(0,.141 if _adult else .155,.016),smoothstep(.89,1.,u))
-				var c := shade*(.981+.17*wave+.106*sin(a*47.)+.156*temple)
-				c.a = .84
-				_st.set_color(c)
-				_st.set_uv(Vector2(a*47.,u))
-				_st.add_vertex(p)
-			if j:
-				_skin_ring(n)
-			_first += n
-		_end(_head)
-		_begin()
-		_st.set_uv(Vector2.ZERO)
+		var shade := Color(.246,.219,.184) if _adult else Color(.135,.057,.024)
+		Hair.new().stage(_head,Hair.Style.SILVER if _adult else Hair.Style.BOY,shade,_fine)
 		if _adult:
-			var bun := Vector3(-.011,.092,.121)
-			_oval(bun,Vector3(.073,.064,.057),shade,Vector3.ZERO,42)
-			for i in 23:
-				var a := TAU*i/23.
-				var c := shade.lightened(.086+.095*cos(i*4.))
-				var turn := Vector3(0,.32,a)
-				var offset := Vector3(.052*cos(a),.045*sin(a),.003*cos(a*4.))
-				_oval(bun+offset,Vector3(.023,.026,.046),c,turn,20)
+			_begin()
 			for s: float in [-1,1]:
 				_oval(Vector3(s*.096,-.029,-.006),Vector3(.005,.007,.005),GILT)
 				_oval(Vector3(s*.096,-.038,-.007),Vector3(.006,.008,.006),MILK)
-				for i in 5:
-					var root := Vector3(.081*s,.05+.005*i,-.041)
-					var tip := Vector3((.086+.002*i)*s,.0-.003*i,-.029-.003*i)
-					_lock(root,tip,Vector3(.005*s,.0,-.013),.004,shade.lightened(.063*i),i)
-		else:
-			for i in 22:
-				var u := (i-10.5)/10.5
-				var root := Vector3(.074*u,.089+.004*cos(i*4.),-.082+.036*u*u)
-				var tip := Vector3(.079*u-.018*cos(1.89*u),.036+.008*cos(i*.94)+.007*u,-.093+.035*u*u)
-				var c := shade.lightened(.004*(i%4))
-				_lock(root,tip,Vector3(-.007+.005*sin(i),.006,-.013-.002*cos(i)),.012,c,i)
-			for s: float in [-1,1]:
-				for i in 7:
-					var start := Vector3(s*.083,.018,.02+i*.008)
-					_lock(start,start+Vector3(-.015*s,-.056,.016),Vector3(.014*s,.0,.001),.012,shade,i)
-		_end(_head)
-
-	# All sections of one rolling lock share normals and a continuous
-	# hair coordinate along the whole curve, even in the close shots.
-	func _lock(a: Vector3, b: Vector3, bend: Vector3, width: float, c: Color, index: int) -> void:
-		var n := 14 if _fine else 8
-		var steps := 13 if _fine else 8
-		_st.set_color(c)
-		for i in steps+1:
-			var t := float(i)/steps
-			var p := a.lerp(b,t)+bend*(4.*t*(1.-t))
-			var d := (b-a+4.*bend*(1.-2.*t)).normalized()
-			var x := Vector3.BACK.cross(d).normalized()
-			var z := x.cross(d)
-			var r := width*(1.-.984*pow(t,1.53))
-			for j in n:
-				var theta := TAU*j/n
-				_st.set_uv(Vector2(index*8.46+theta*4.,1.-t))
-				_st.add_vertex(p+x*(r*sin(theta))+z*(r*.694*cos(theta)))
-			if i:
-				_skin_ring(n)
-			_first += n
+			_end(_head)
 
 	func _chair() -> void:
 		_begin()
@@ -407,18 +321,33 @@ void fragment(){
 		var h := _seat_height
 		var k := .081 if _adult else .058
 		var z := .354 if _adult else .267
-		_oval(Vector3(.0,h+k,.03),Vector3(k*2.39,k*1.41,k*1.7),TROUSER)
+		_form([[h-.008,k*1.7,k*1.21,.021],[h+.024,k*2.31,k*1.69,.035],
+				[h+k,k*2.27,k*1.79,.038],[h+2.32*k,k*2.14,k*1.42,.02]],TROUSER,.28,32)
 		if _adult:
-			_oval(Vector3(.0,h+.075,.16),Vector3(.187,.109,.266),TROUSER,Vector3.ZERO,36)
-			_form([[.216,.143,.091,.341],[.23,.155,.095,.341],[.483,.161,.101,.34],[.535,.15,.082,.332],[.59,.131,.062,.28]],TROUSER,1.,48)
+			# One draped contour over both knees, returning to the waistband.
+			_form([[.216,.149,.094,.343],[.23,.154,.095,.343],[.362,.159,.098,.342],
+					[.425,.159,.111,.332],[.442,.17,.163,.279],[.465,.187,.246,.197],
+					[.495,.188,.264,.17],[.529,.177,.263,.166],[.563,.167,.243,.153],
+					[.582,.164,.219,.136],[.598,.158,.172,.074],[.629,.164,.141,.013]],
+					TROUSER,.84,52)
 		for s: float in [-1,1]:
 			var knee := Vector3(s*k,h+k,z)
 			var heel := Vector3(s*k,.072 if _adult else .226,z-.02)
-			_rod(Vector3(k*s,h+k,.01),knee,k*1.07,TROUSER,k)
-			_oval(knee,Vector3.ONE*k,TROUSER)
-			_rod(knee,heel,k*.91,TROUSER,k*.58)
-			_oval(heel+Vector3(.0,-.014,.042),Vector3(k*.72,k*.59,k*1.53),BOOT_LEATHER)
-			_oval(heel+Vector3(.0,-.047 if _adult else -.036,.043),Vector3(k*.74,.012,k*1.57),BOOT_LEATHER)
+			if not _adult:
+				_form([[.0,.058,.068,.0],[.109,.061,.064,-.003],[.192,.053,.058,-.004],
+						[.248,.052,.054,.001],[.271,.052,.053,.001],[.303,.042,.044,.002],
+						[.321,.017,.024,.002],[.326,.002,.003,.003]],TROUSER,.56,24,
+						Vector3(k*s,h+k,.0),Basis(Vector3.RIGHT,PI*.5))
+			var length := heel.distance_to(knee)
+			_form([[.0,k*.53,k*.6,0],[length*.23,k*.55,k*.58,-.005],
+					[length*.46,k*.65,k*.72,-.008],[length*.68,k*.77,k*.85,-.006],
+					[length*.81,k*.77,k*.77,0],[length*.98,k*.79,k*.81,0]],
+					TROUSER,.26,24,heel,Basis(Quaternion(Vector3.UP,heel.direction_to(knee))))
+			_form([[-k*.82,k*.63,k*1.48,k*.67],[-k*.69,k*.67,k*1.56,k*.69],
+					[-k*.59,k*.68,k*1.54,k*.68],[-k*.39,k*.67,k*1.49,k*.65],
+					[-k*.19,k*.64,k*1.38,k*.56],[k*.014,k*.57,k*1.097,k*.32],
+					[k*.24,k*.56,k*.84,k*.17],[k*.51,k*.59,k*.66,.0]],
+					BOOT_LEATHER,0.,28,heel,Basis(Vector3.UP,s*.122))
 		_end(self)
 
 	func _cardigan() -> void:
@@ -465,7 +394,8 @@ void fragment(){
 		var h := _length
 		_begin()
 		_form([[-r,.005,.005,0],[-r*.94,.34*r,.34*r,0],[-r*.79,.614*r,.614*r,0],[-r*.56,.829*r,.829*r,0],[-r*.29,.954*r,.954*r,0],[0,r,r,0],[h*.29,r*1.06,r,0],[h*.57,r*.982,r*.94,0],[h*.88,r*.825,r*.86,0],[h,r*.81,r*.81,0]],c,.264,36)
-		_oval(Vector3.UP*h,Vector3.ONE*r*.815,c,Vector3.ZERO,24)
+		_form([[h-r*.21,r*.79,r*.78,.0],[h,r*.821,r*.82,.0],[h+r*.31,r*.744,r*.77,.002],
+				[h+r*.69,r*.441,r*.54,.003],[h+r*.79,r*.06,r*.08,.002]],c,0.,28)
 		_end(upper)
 		h = _fore
 		_begin()
@@ -520,6 +450,7 @@ void fragment(){
 		_skin.set_shader_parameter(&"glance",glance)
 		_skin.set_shader_parameter(&"blink",lid)
 		_skin.set_shader_parameter(&"speech",clampf(speech,0.,1.))
+		Portrait.Acting.react(self,_skin,t,speech,.37*level,.12*exchange,1.24 if _adult else .47)
 		_skin.set_shader_parameter(&"smile",clampf((.175 if _adult else .105)+.71*level+.134*exchange+.025*shift,.0,1.))
 
 	func _limb(part: Node3D, a: Vector3, b: Vector3, span: float) -> void:
@@ -533,7 +464,8 @@ void fragment(){
 		var mirror := Vector3(-s,1.,1.)*_hand_size
 		hand.wrist.transform = Transform3D(tilt*Basis.from_scale(mirror),wrist)
 		hand.pose(bend,thumb,fan)
-		var start := _body.transform*Vector3(s*(.174 if _adult else .12),.359 if _adult else .271,.023)
+		var rest := Vector3(s*(.174 if _adult else .12),.359 if _adult else .271,.023)
+		var start := Costume.Body.socket(_body.transform,rest,wrist,_length+_fore)
 		var axis := start.direction_to(wrist)
 		var d := maxf(.001,start.distance_to(wrist))
 		var along := (d*d+_length*_length-_fore*_fore)/(2.*d)

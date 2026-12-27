@@ -1,4 +1,5 @@
 extends Node3D
+const Hair := preload("res://src/rendering/hair84.gd")
 const Motion := preload("res://src/rendering/motion83.gd")
 ## The boy at the cart, now roughly the same age as Kolya. Local +Z looks
 ## towards the camera. The open left hand is shared with the object rig.
@@ -260,60 +261,8 @@ func _stud(p: Vector3, radius := .006) -> void:
 	for side: float in [-1,1]:
 		_cord(p+Vector3(side*.002,0,.003),p+Vector3(0,0,.0037),.00079,SEAM)
 
-# The cap of hair follows the original skull sections right down to the
-# nape. Each meridian has a root under the skin, a lifted lock and a tip
-# swept towards the crown. UV.x follows that meridian for finer threads.
-func _profile(y: float) -> Vector3:
-	var rows: Array = Shape.SECTIONS.Head
-	for i in range(1,rows.size()):
-		var low: Array = rows[i-1]
-		var high: Array = rows[i]
-		if y>high[0]:
-			continue
-		var t := inverse_lerp(low[0],high[0],y)
-		var a := Vector3(low[1],low[2],low[3])
-		return a.lerp(Vector3(high[1],high[2],high[3]),t)
-	return Vector3(0,0,.012)
-
-
 func _hair() -> void:
-	_start()
-	var n := 256 if _detail else 112
-	var steps := 25 if _detail else 14
-	for j in steps+1:
-		var t := j/float(steps)
-		for i in n:
-			# A shallow part to his left, longer hair brushed to the right.
-			var root := wrapf(TAU*i/n,-PI,PI)
-			var a := absf(root)
-			var part := exp(-pow(absf(root-.34)*18.,2.))
-			var fore := 1.-smoothstep(.59,1.63,a)
-			var peak := 1.-smoothstep(.19,.89,absf(root+.08))
-			var base := .0895-.011*peak+.006*part+.0025*sin(13.*root)+.0016*cos(33.*root)
-			base -= .052*smoothstep(.71,1.22,a)+.083*smoothstep(1.48,2.38,a)
-			base -= .042*exp(-pow(absf(a-1.167)*9.4,2.))
-			var arc := root-(.3*sin(root)+.419*fore)*sin(2.42*t)
-			var y := lerpf(base,.125,t)
-			var profile := _profile(y)
-			var width := .0026*cos(28.*root+.38*sin(33.*t))+.0014*sin(61.*root+.44*cos(19.*t))
-			var crown := smoothstep(.91,1.,t)
-			var fullness := .009+width+.005*fore+.009*peak-.007*part
-			var lift := smoothstep(.0,.163,t)
-			var volume := lerpf(-.004,fullness,lift)
-			var r := volume*(1.-smoothstep(.285,1.,t))
-			var p := Vector3(-(profile.x+r)*sin(arc),y,profile.z-(profile.y+r)*cos(arc))
-			p.y += volume*(.33+.67*smoothstep(.016,.54,t))
-			p.x -= .013*peak*sin(2.18*t)
-			p = p.lerp(Vector3(-.007,.143,.009),crown)
-			var value := .309+.214*lift+.076*sin(21.*root)+.035*sin(73.*root)
-			value *= .86+.16*fore+.09*peak-.48*part
-			_surface.set_color(Color(value*1.04,value,value*.93,.77))
-			_surface.set_uv(Vector2(root*47.,t))
-			_surface.add_vertex(p)
-		if j>0:
-			_join(n)
-		_total += n
-	_finish(_head)
+	Hair.new().stage(_head,Hair.Style.GREY,Color(.246,.232,.212),_detail)
 
 
 # Bilinear cloth panels keep the seams, turned points of the collar and
@@ -457,7 +406,7 @@ func _sleeves() -> void:
 # ending at the wrist specified by the hand-off. No independent tween.
 func _reach(side: int, wrist: Vector3) -> void:
 	var s := -1. if side==0 else 1.
-	var start := _chest.transform*(Vector3(s,1.,1.)*SHOULDER)
+	var start := Costume.Body.socket(_chest.transform,Vector3(s,1.,1.)*SHOULDER,wrist,.627)
 	var axis := start.direction_to(wrist)
 	var d := maxf(.001,start.distance_to(wrist))
 	var along := (d*d+.329*.329-.298*.298)/(2.*d)
@@ -497,6 +446,7 @@ func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool) 
 	_face.set_shader_parameter(&"blink",blink)
 	_face.set_shader_parameter(&"smile",smile)
 	_face.set_shader_parameter(&"jaw",speech)
+	Portrait.Acting.react(self,_face,t,speech,.42*smile,.18*(1.-smile),.57)
 	var rest := Vector3(-.273-.006*sin(1.36*t),.823+.002*breath,.103+.011*sin(1.71*t))
 	_reach(0,rest)
 	_reach(1,wrist)

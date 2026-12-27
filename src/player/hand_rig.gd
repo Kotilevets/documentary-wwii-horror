@@ -228,14 +228,26 @@ func _hand_mesh() -> ArrayMesh:
 			var value := 0.49
 			if y > 0.0:
 				var tendon := 0.0
+				var knuckles := 0.0
 				for digit in 4:
-					var axis: float = BASE[digit].x * lerpf(0.52, 1.0, clampf(r.x / 65.0, 0.0, 1.0))
-					tendon += exp(-pow((x - axis) / 3.2, 2.0))
-				var knuckles := exp(-pow((r.x - 66.0) / 7.0, 2.0))
-				y += (1.2 + 1.6 * knuckles) * tendon * smoothstep(-8.0, 26.0, r.x)
-				value = 0.57 + 0.055 * tendon - 0.06 * knuckles
-			elif r.x == 10.0 or r.x == 51.0:
-				value = 0.4
+					var knuckle: Vector3 = BASE[digit]
+					var axis := knuckle.x * lerpf(0.44, 1.0, clampf(r.x / -knuckle.z, 0.0, 1.0))
+					tendon += exp(-pow((x - axis) / 2.9, 2.0))
+					knuckles += exp(-pow((x - axis) / 5.3, 2.0) - pow((r.x + knuckle.z + 3.0) / 6.7, 2.0))
+				var ridge := tendon * smoothstep(-8.0, 26.0, r.x) * (1.0 - smoothstep(56.0, 73.0, r.x))
+				y += 1.1 * ridge + 2.4 * knuckles
+				value = 0.57 + 0.055 * ridge - 0.049 * knuckles
+			elif r.x > 0.0:
+				# The arch between the two pads runs out under the fingers.
+				# Curve both transverse folds around the base of the thumb.
+				var heel := exp(-pow((x - 16.0) / 11.0, 2.0) - pow((r.x - 27.0) / 19.0, 2.0))
+				var hollow := exp(-pow((x - 2.0) / 10.0, 2.0) - pow((r.x - 33.0) / 15.0, 2.0))
+				var crease := exp(-pow((r.x - 51.0 - 0.18 * x + 0.006 * x * x) / 3.0, 2.0))
+				crease += exp(-pow((x + 3.0 + 0.028 * pow(r.x - 25.0, 2.0)) / 2.4, 2.0))
+				crease += exp(-pow((r.x - 9.0 - 0.10 * x) / 2.3, 2.0))
+				crease *= clampf(-y / 11.0, 0.0, 1.0)
+				y += 2.05 * hollow - 1.84 * heel + 0.64 * crease
+				value += 0.03 * heel - 0.045 * hollow - 0.092 * crease
 			z += 8.0 * pow(absf(x / 34.0), 2.0) * smoothstep(44.0, 74.0, r.x)
 			_vertex(surface, Vector3(x, y, z), value)
 	_strip(surface, 0, rings.size(), 56)
@@ -280,14 +292,20 @@ func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
 			var x := cos(angle) * width * r.y
 			var y := sin(angle) * width * r.y
 			var value := 0.56 + 0.04 * sin(angle)
-			if d == mid or d == distal:
-				value *= 0.71
+			# The flexion line lies on the palm side. The extensor tendon
+			# and the lateral ridges remain full across the same joint.
+			var joint := minf(absf(d - mid), absf(d - distal))
+			var fold := exp(-pow(joint / 1.35, 2.0))
+			var palm := maxf(-sin(angle), 0.0)
+			y += 0.68 * fold * palm
+			value -= (0.036 + 0.12 * palm) * fold
+			value += 0.029 * maxf(sin(angle), 0.0) * exp(-pow(x / 2.8, 2.0))
 			if d >= distal + 2:
 				var u := (d - distal) / tip
 				y -= 1.65 * u
 				# Nail bed follows the arch of the finger. A narrow, dirty
 				# crescent under the free edge and a lighter half moon.
-				var rim := 0.625 * sqrt(maxf(0.0, 1.0 - pow((u - 0.55) / 0.375, 4.0)))
+				var rim := 0.625 * sqrt(maxf(0.0, 1.0 - pow((u - 0.55 + x * 0.003) / 0.375, 4.0)))
 				if y > 0.0 and absf(x) < width * rim:
 					y = width * (0.84 - 0.25 * u * u) - x * x / (2.1 * width)
 					value = 0.78 if u < 0.3 else (0.70 if u < 0.8 else 0.43)

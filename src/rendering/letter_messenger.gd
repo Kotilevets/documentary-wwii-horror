@@ -182,6 +182,7 @@ func sample(clock: float, approach: float, give: float, voice: float, still: boo
 	actor._head.scale = Vector3(.889,.96,.928)
 	var blink := 1.-smoothstep(.017,.119,absf(fposmod(u,4.19)-2.42))
 	actor._skin.set_shader_parameter("jaw",talk)
+	Runner.Portrait.Acting.react(self,actor._skin,t,talk,.19,.28)
 	actor._skin.set_shader_parameter("blink",blink)
 	var focus := Runner.Motion.fixation(u,.92)*(.93-.68*glance)
 	actor._skin.set_shader_parameter("glance",Vector2(-.43,-.7-2.89*glance)+focus)

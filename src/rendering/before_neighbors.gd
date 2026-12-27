@@ -294,12 +294,7 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 		_head.add_child(skull)
 		_begin()
 		var tint := Color(.16,.139,.115,.78) if who==0 else HAIR
-		_oval(Vector3(0,.081,.017),Vector3(.107,.088,.112),tint,Vector3.ZERO,32)
-		_oval(Vector3(0,.029,.054),Vector3(.098,.097,.083),tint,Vector3.ZERO,28)
-		for j in 22:
-			var a := (j-10.5)*.177
-			_oval(Vector3(.083*sin(a),.036+.012*sin(j*4.),.098*cos(a)),
-					Vector3(.023,.055,.024),tint,Vector3(.14,a,.21*sin(j)))
+		Hair.new().stage(_head,Hair.Style.PART if who==0 else Hair.Style.CAP,tint,_fine)
 		if who==0:
 			for s: float in [-1,1]:
 				_oval(Vector3(.022*s,-.035,-.106),Vector3(.031,.012,.014),HAIR,Vector3(0,-.24*s,-.19*s),20)
@@ -383,6 +378,7 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 			blink += _beat(eyelid,-.076,-.014,.009,.136)
 		var lead := _beat(t,5.69,5.86,6.15,6.43)-_beat(t,8.69,8.82,9.08,9.34)
 		_skin.set_shader_parameter("jaw",jaw)
+		Portrait.Acting.react(self,_skin,t,jaw,.92*laugh,.25*listen_in,who*.7)
 		_skin.set_shader_parameter("blink",maxf(blink,.25*laugh))
 		var gaze := Vector2(1.51*lead if speaker else .82*look_down,-1.42*look_down+.24*breath)
 		_skin.set_shader_parameter("glance",gaze+Motion.fixation(t,who*1.41)*.79)

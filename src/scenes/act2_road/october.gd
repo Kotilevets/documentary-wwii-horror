@@ -296,9 +296,11 @@ func advance(delta: float) -> void:
 	var alarm := _startle * smoothstep(.06, .34, since_shot) * (1. - smoothstep(.61, 2.4, since_shot))
 	people.visible = pos.z < -45.
 	if people.visible:
+		preload("res://src/rendering/performance84.gd").mark(people,"road_"+voice.line_id,voice.line_age())
 		people.pose(elapsed, _since, alarm, voice.level_at("ask") if data.levels.has("ask") else .0)
 	refuge.visible = pos.z < -91.
 	if refuge.visible:
+		preload("res://src/rendering/performance84.gd").mark(refuge,"road_"+voice.line_id,voice.line_age())
 		refuge.pose(elapsed, alarm, _daughter)
 		refuge.talk(voice.level_at("girl"), voice.level_at("mother"))
 	if level._ending:

@@ -1,4 +1,5 @@
 extends Node3D
+const Hair := preload("res://src/rendering/hair84.gd")
 ## Table is at Y=0, the boy sits on the +Z side. Deterministic poses,
 ## including the grip on the folding sheet, for instant jumps and replay.
 const Shape := preload("res://src/rendering/figure_mesh.gd")
@@ -194,6 +195,7 @@ func _portrait() -> void:
 	_face.shader.code = FACE
 	Portrait.bind_skin(_face, Portrait.Cast.NEIGHBOUR)
 	face.material_override = _face
+	Hair.new().stage(_head,Hair.Style.CROPPED,Color(.111,.089,.073),GameState.graphics_quality()>0)
 	# Paired, greying moustache with individual drooping ends. The centre
 	# leaves the philtrum and the moving lower lip visible.
 	for side: float in [-1,1]:
@@ -242,7 +244,8 @@ func _coat() -> void:
 			[0.064,0.18,0.13,-0.004],[0.078,0.197,0.145,0],[0.172,0.203,0.159,0.007],
 			[0.255,0.222,0.160,0.002],[0.301,0.23,0.146,-0.007],[0.332,0.232,0.133,-0.009],
 			[0.359,0.219,0.118,-0.006],[0.38,0.144,0.095,0],[0.39,0.067,0.058,0.015]],-0.515,0.98,68)
-	_oval(_body,Vector3(0,0.418,0.02),Vector3(0.075,0.115,0.081),0.61)
+	_loft(_body,[[.34,.079,.083,.012],[.391,.065,.069,.018],[.429,.058,.061,.021],
+			[.454,.057,.065,.022],[.482,.059,.068,.025]],.61)
 	_loft(_body,[[0.322,0.101,0.097,0.02],[0.37,0.105,0.101,0.013],[0.415,0.108,0.101,0.008],
 			[0.432,0.097,0.099,0.011],[0.437,0.07,0.065,0.016]],-0.296,0.72)
 	for i in 3:
@@ -299,14 +302,14 @@ func _coat() -> void:
 
 
 func _digit(hand: Node3D, row: Array, size: float, nail: Vector3) -> void:
-	for i in row.size():
-		var p: Vector3 = row[i]
-		var r := size*(1.0-0.08*i)
-		_oval(hand,p,Vector3.ONE*(r*1.05),0.61)
-		if i+1<row.size():
-			_pin(hand,p,row[i+1],r,0.61,r-size*0.08,10)
-	var n := _oval(hand,row.back()+nail.normalized()*size*0.67,Vector3(size*0.46,size*0.19,size*0.55),0.70)
-	n.basis = Basis(Quaternion(Vector3.UP,nail.normalized()))*n.basis
+	var skin := SurfaceTool.new()
+	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Costume.Body.digit(skin,0,row,size,nail,Color(.83,.83,.83),GameState.graphics_quality()>0)
+	skin.generate_normals()
+	var item := _part(hand,skin.commit(),Vector3.ZERO,.61)
+	var tint := item.material_override.duplicate() as StandardMaterial3D
+	tint.vertex_color_use_as_albedo = true
+	item.material_override = tint
 
 
 func _hands() -> void:
@@ -332,7 +335,10 @@ func _hands() -> void:
 	_pin(r,AXIS*0.162,AXIS*0.165,0.00491,0.77,-1,6)
 	_pin(r,AXIS*0.174,AXIS*0.176,0.0048,0.17,-1,6)
 	var l := _folding
-	_oval(l,Vector3(0.025,0.033,-0.096),Vector3(0.048,0.032,0.079),0.61).rotation.x=-0.05
+	var palm := _loft(l,[[.0,.021,.016,0],[.018,.032,.024,0],[.037,.036,.023,0],
+			[.07,.043,.023,.003],[.087,.044,.02,.004],[.102,.035,.013,.004],
+			[.112,.009,.006,.003]],.61)
+	palm.transform = Transform3D(Basis(Vector3.RIGHT,PI*.5-.05),Vector3(.026,.032,-.147))
 	_digit(l,[Vector3(0.004,0.036,-0.083),Vector3(-0.023,0.028,-0.057),
 			Vector3(-0.023,0.011,-0.030),Vector3(-0.012,0.008,-0.013)],0.0139,Vector3(-0.7,1,0))
 	for i in 4:
@@ -347,6 +353,7 @@ func _window(t: float, a: float, b: float, c: float, d: float) -> float:
 
 
 func _sleeve(index: int, shoulder: Vector3, wrist: Vector3) -> void:
+	shoulder = Costume.Body.socket(_body.transform,_body.transform.affine_inverse()*shoulder,wrist,.59)
 	# Solve the two rigid segments in the elbow plane. Sleeves are longer
 	# than the bones at each end, overlapping the moving joint and cuff.
 	var side := -1.0 if index==0 else 1.0
@@ -438,6 +445,7 @@ func pose(t: float, speech: float, still: bool) -> void:
 	for cue: float in [1.92,3.05,6.72,9.21,12.91,15.64,18.56,22.19,26.76,28.21,31.37]:
 		blink += _window(t,cue-0.089,cue-0.012,cue+0.022,cue+0.121)
 	_face.set_shader_parameter(&"jaw",clampf(speech,0.0,1.0))
+	Portrait.Acting.react(self,_face,t,speech,-.06,.38+.32*question,2.81)
 	_face.set_shader_parameter(&"blink",blink)
 	_face.set_shader_parameter(&"surprise",surprised+0.33*question)
 	# Eyes move to the sheet before the chin drops. The pupil follows

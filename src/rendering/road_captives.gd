@@ -101,6 +101,7 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 	var mother := _people[0]
 	var young := _people[1]
 	mother.fabric.set_shader_parameter("speech",speech)
+	Family.Head.Portrait.Acting.react(self,mother.fabric,t,speech,-.09,.45+.37*alarm,.22)
 	var motion := .0 if quiet else t
 	mother.reach(t,age,mother.to_local(bread),mother.to_local(young.position),alarm,quiet)
 	young.receive(motion,age,young.to_local(bread),alarm)
@@ -302,6 +303,8 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 		role = PLACES[i][0]
 		fine = quality > 0 and i<5
 		kerchief = i in [0,4,7]
+		petite = role in [Family.Role.CHILD,Family.Role.YOUTH]
+		frame_width = .861 if petite else .923 if kerchief else .974
 		guard = false
 		coat = _tone(COATS[i])
 		scarf = _tone(CAPS[i])
@@ -315,63 +318,15 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 		if i==4:
 			_bind(2)
 			_bowl()
-		var cuffs := coat.lightened(.045)
 		for j in 2:
 			var s := j*2.-1.
 			_bind(3+j*2)
-			_sleeve(s,false)
-			egg(Vector3.UP*.002,Vector3(.069,.067,.071),coat,Vector3.ZERO,10)
-			_bind(4+j*2)
-			egg(Vector3.ZERO,Vector3(.063,.061,.061),coat,Vector3.ZERO,9)
-			_sleeve(s,true)
-			tube(Vector3.DOWN*.227,Vector3.DOWN*.26,.049,cuffs,.048,10)
-			tube(Vector3.DOWN*.258,Vector3.DOWN*.324,.033,Family.SKIN,.029,10)
+			Family.Body.arm(self,s,coat,false,false,true,true)
 			_bind(13+j)
 			_hand(s)
-			_bind(7+j*3)
-			var legs := coat.darkened(.27)
-			tube(Vector3.UP*.039, Vector3.DOWN*.412,.089,legs,.069,9)
-			_bind(8+j*3)
-			egg(Vector3.ZERO,Vector3(.077,.078,.073),legs,Vector3.ZERO,9)
-			tube(Vector3.UP*.034,Vector3.DOWN*.325,.072,legs,.057,10)
-			tube(Vector3.DOWN*.204,Vector3.DOWN*.414,.071,Family.REED,.054,10)
-			for k in 3:
-				var p := Vector3.DOWN*(.219+.044*k)
-				tube(p,p+Vector3.DOWN*.017,.073-.003*k,Family.SOLE,.071-.003*k,10)
-			_bind(9+j*3)
-			egg(Vector3(.0,-.021,-.054),Vector3(.067,.06,.139),Family.REED,Vector3(.12,.0,.0),10)
-			egg(Vector3(.0,-.061,-.059),Vector3(.071,.021,.141),Family.SOLE,Vector3.ZERO,10)
-			box(Vector3(.0,-.067,.014),Vector3(.112,.023,.1),Family.SOLE)
+			Family.Body.leg(self,s,coat.darkened(.27),Family.REED,Family.SOLE,.204,petite,true)
 		return surface.commit()
 
-	# Frayed cuffs and elbow folds follow the two existing arm bones. The
-	# palms must still meet the same piece of bread across the wire.
-	func _sleeve(side: float, lower: bool) -> void:
-		var rows := [[-.021,.068],[.029,.073],[.113,.065],[.202,.059],[.229,.066],
-				[.247,.057],[.264,.064],[.289,.056],[.31,.055]]
-		if lower:
-			rows = [[-.022,.061],[.022,.066],[.044,.059],[.063,.065],[.097,.058],
-					[.159,.053],[.208,.055],[.225,.046],[.252,.044]]
-		var n := 16 if fine else 8
-		for j in rows.size():
-			var y := float(rows[j][0])
-			var radius := float(rows[j][1])
-			var before: Array = rows[maxi(0,j-1)]
-			var after: Array = rows[mini(rows.size()-1,j+1)]
-			var slope := float(after[1]-before[1])/float(after[0]-before[0])
-			for i in n+1:
-				var a := TAU*i/n
-				var norm := Vector3(cos(a),0,sin(a))
-				var wave := sin(5.*a+.43*j+actor)*.0024
-				var p := norm*(radius+wave)
-				p.y = -y+.0045*sin(2.*a+.51*j+actor)
-				var seam := absf(cos(a)-.17*side)
-				var wear := .13*(1.-smoothstep(.0,.37,seam))+.08*sin(.94*j+actor)
-				point(p,(norm+Vector3.UP*slope).normalized(),Vector2(y,a*.056),coat.darkened(wear))
-				if i>0 and j>0:
-					var k := count-1
-					for idx: int in [k-n-2,k-1,k-n-1,k-n-1,k-1,k]:
-						surface.add_index(idx)
 
 	func _repairs() -> void:
 		var tint := coat.darkened(.41)
@@ -403,16 +358,22 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 
 	func _hand(s: float) -> void:
 		var skin := Family.SKIN
-		egg(Vector3(.0,.0,.0),Vector3(.041,.044,.024),skin,Vector3.ZERO,12)
+		var palm := [[-.046,.023,.022,.003,.0],[-.03,.026,.023,.003,.0],
+			[-.01,.035,.02,.0,.0],[.011,.039,.018,.0,.0],[.025,.038,.015,.0,.0],
+			[.033,.033,.011,.0,.0],[.038,.017,.007,.0,.0]]
+		Family.Weave.shape(self,palm,skin,18,-1,Family.Weave.Cut.BINDING,.0)
 		for i in 4:
 			var col := (.017*i-.025)*s
-			var knuckle := Vector3(col,.023,.0)
-			var tip := Vector3(col*1.22,.094-.009*abs(i-1),-.013)
-			var edge := knuckle.lerp(tip,.51)+Vector3.BACK*.006
-			tube(knuckle,edge,.01,skin,.009,8)
-			tube(edge,tip,.009,skin,.007,8)
-			egg(tip,Vector3(.007,.009,.007),skin,Vector3.ZERO,8)
-		tube(Vector3(-.026*s,-.01,-.005),Vector3(-.063*s,.039,-.019),.016,skin,.011,9)
+			var knuckle := Vector3(col,.027,.0)
+			var tip := Vector3(col*1.22,.094-.009*absi(i-1),-.013)
+			var edge := knuckle.lerp(tip,.51)+Vector3.BACK*.009
+			var pad := edge.lerp(tip,.63)+Vector3.BACK*.002
+			var path := [knuckle-Vector3.UP*.009,knuckle,knuckle.lerp(edge,.68),
+				edge,edge.lerp(pad,.32),pad,tip,tip+pad.direction_to(tip)*.005]
+			Family.Weave.cord(self,path,[.011,.01,.008,.009,.008,.0082,.0067,.0004],skin.darkened(.036*i),8)
+		Family.Weave.cord(self,[Vector3(-.013*s,-.024,-.004),Vector3(-.029*s,-.009,-.008),
+			Vector3(-.049*s,.013,-.012),Vector3(-.061*s,.034,-.018),Vector3(-.063*s,.041,-.022)],
+			[.013,.018,.011,.009,.001],skin,10)
 
 	func _bowl() -> void:
 		var iron := _tone(.27)

@@ -195,6 +195,7 @@ func advance(delta: float, movement: Vector2) -> void:
 
 
 func _present() -> void:
+	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",speech)
 	if not stage.man.is_inside_tree():
 		return
 	_chapter.modulate.a = 1.-smoothstep(3.2,4.53,clock)

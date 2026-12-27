@@ -198,36 +198,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		# and lip corners rise above the moustache when he recognises them.
 		_face.shader.code = FACE.replace("2.694*u*u","3.167*u*u").replace(".0087+",".0124+")
 		Portrait.bind_skin(_face, Portrait.Cast.MILLER)
-		_start()
-		var n := 176 if _detail else 90
-		for j in 17:
-			var u := j/16.
-			for i in n:
-				var a := wrapf(TAU*i/n,-PI,PI)
-				var arc := absf(a)
-				var temple := exp(-pow(absf(arc-1.144)*8.6,2.))
-				var line := .089+.009*cos(a*3.1)+.004*sin(a*13.9)
-				line += .021*smoothstep(.04,.77,arc)
-				line -= .08*smoothstep(.743,1.314,arc)+.091*smoothstep(1.46,2.69,arc)
-				line -= .043*temple
-				var y := lerpf(line,.125,u)
-				var shape := _profile(y)
-				var wave := sin(39.*a+.63*sin(u*8.))
-				var loft := .011+.0025*wave+.002*sin(a*69.)+.002*sin(a*27.)
-				var height := lerpf(-.004,loft,smoothstep(.0,.18,u))
-				var r := height*(1.-smoothstep(.59,1.,u))
-				var sweep := a+.24*sin(u*PI)*sin(a)+.21*sin(2.31*u)
-				var p := Vector3(-(shape.x+r)*sin(sweep),y,shape.z-(shape.y+r)*cos(sweep))
-				p.y += height*(.56+.44*u)
-				p = p.lerp(Vector3(0,.138,.016),smoothstep(.89,1.,u))
-				var grey := .47+.068*wave+.033*sin(a*47.)+.106*temple
-				_surface.set_color(Color(grey*.92,grey*.97,grey,.73))
-				_surface.set_uv(Vector2(a*47.,u))
-				_surface.add_vertex(p)
-			if j:
-				_join(n)
-			_total += n
-		_finish(_head)
+		Hair.new().stage(_head,Hair.Style.GREY,Color(.201,.187,.163),_detail)
 		_start()
 		for sign_x: float in [-1,1]:
 			var pt := Vector3.ZERO
@@ -471,7 +442,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 			wrist.set_bone_pose_rotation(13+i,previous.slerp(target,grip))
 			p += direction*Hand.LENGTH[4][i]*.00116
 			parent = aim
-		var start := _chest.transform*Vector3(-SHOULDER.x,SHOULDER.y,.0)
+		var start := Costume.Body.socket(_chest.transform,Vector3(-SHOULDER.x,SHOULDER.y,.0),wrist.position,.627)
 		var elbow := _joint(start,wrist.position,.329,.298,Vector3(-.44,-1.,.32))
 		_limb(_arms[0],start,elbow,.329)
 		_limb(_arms[1],elbow,wrist.position,.298)
@@ -488,7 +459,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		wrist.origin += Vector3(.0,.063,.0)*sin(PI*over)
 		_right.wrist.transform = wrist.scaled_local(Vector3(-1.16,1.16,1.16))
 		_right.pose(Vector4(.176,.177,.212,.211),.21,.43)
-		var start := _chest.transform*SHOULDER
+		var start := Costume.Body.socket(_chest.transform,SHOULDER,wrist.origin,.627)
 		var pole := Vector3(-.176,-1.,-.24).lerp(Vector3(-.16,.22,-1.),around)
 		var elbow := _joint(start,wrist.origin,.329,.298,pole)
 		_limb(_arms[2],start,elbow,.329)

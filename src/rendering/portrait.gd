@@ -4,6 +4,7 @@ extends RefCounted
 ## the original Head transform, material, animation, and per-role cache.
 
 const ATLAS := preload("res://assets/textures/cast/portraits83.png")
+const Acting := preload("res://src/rendering/performance84.gd")
 const RETURN := preload("res://assets/textures/cast/return83.png")
 # All landmarks refer to the unmodified sheet. Midpoint, eye height, half
 # eye span and nostril height, followed by lip seam, chin and mouth width.
@@ -381,25 +382,30 @@ class Carving:
 
 	func _lips() -> void:
 		var first := _points.size()
-		for row in 9:
+		# Distinct loops for the rolled edge, the wet border, the teeth
+		# and the oral lining. Keep them on the same indexed surface.
+		var rows := [-10.,-6.5,-3.1,-1.23,-.88,-.53,-.23,0.,.26,.55,.88,1.22,3.7,5.5,7.6]
+		var profile_z := [-1.2,1.9,3.2,2.52,2.13,1.59,1.36,1.24,1.42,1.74,2.17,2.38,2.47,1.21,-1.01]
+		var shades := [-.4,-.26,.064,-.49,-.62,-.89,-.97,-.99,-.92,-.81,-.77,-.66,-.37,-.32,-.25]
+		for row in rows.size():
 			for i in 31:
 				var t := i / 15.0 - 1.0
 				var x := (30.4 + _jaw * 2.3) * t
 				var edge := 1.0 - t * t
 				var y := -42.0 - 1.1 * t - (1.42 + 3.64 * _tired) * t * t
 				var bow := 1.0 - 0.27 * _g(x, 4.3) + 0.17 * _g(absf(x) - 7.0, 3.8)
-				var offset := float([-10.0, -6.5, -3.1, -0.96, 0.0, 0.92, 3.7, 5.5, 7.6][row])
-				y += offset * (0.11 + 0.89 * edge) * (bow if row > 4 else 1.0)
-				var projection := float([-1.2, 1.9, 3.2, 2.1, 1.02, 2.13, 2.47, 1.21, -1.01][row])
-				var labial := (1. + .16 * _g(absf(x)-8.,6.) - .08 * _g(x,4.)) if row > 4 else 1.
+				var offset := float(rows[row])
+				y += offset * (0.11 + 0.89 * edge) * (bow if row > 10 else 1.0)
+				var projection := float(profile_z[row])
+				var labial := (1. + .16 * _g(absf(x)-8.,6.) - .08 * _g(x,4.)) if row > 10 else 1.
 				var z := _depth(x, y) - projection * edge * labial - 0.49
-				var shade := float([-0.4, -0.26, 0.064, -0.59, -0.985, -0.799, -0.37, -0.32, -0.25][row])
-				_point(Vector3(x, y, z), shade - absf(t) * 0.143, SKIN)
-		_grid(first, 31, 9)
-		for j in 9:
+				var zone := lerpf(.032,SKIN,smoothstep(.55,1.14,absf(offset)))
+				_point(Vector3(x, y, z), float(shades[row]) - absf(t) * 0.143, zone)
+		_grid(first, 31, rows.size())
+		for j in rows.size():
 			for i in 31:
 				var edge := 1.0 - smoothstep(0.0, 3.0, mini(i, 30-i))
-				var rim := 1.0 - smoothstep(0.0, 1.85, mini(j, 8-j))
+				var rim := 1.0 - smoothstep(0.0, 1.85, mini(j, rows.size()-1-j))
 				_blend(first + j*31 + i, maxf(edge, rim) * 0.85)
 
 

@@ -183,6 +183,7 @@ func sample(t: float, sitting: float, speech: float, attention: float, nod: floa
 	for cue: float in [1.71,5.92,8.48,8.96,12.86,16.04]:
 		blink += _window(beat,cue-.088,cue-.006,cue+.031,cue+.133)
 	_face.set_shader_parameter(&"jaw",talk)
+	Portrait.Acting.react(self,_face,t,talk,.06,.24+.25*look,.39)
 	_face.set_shader_parameter(&"blink",maxf(blink,.54*bow))
 	_face.set_shader_parameter(&"surprise",.27*look+.31*talk-.15*bow)
 	var focus := Motion.fixation(t,.62)+Vector2(.38*cos(t*.62),-2.42*(1.-look)+.6*bow)

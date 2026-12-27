@@ -1,4 +1,5 @@
 extends Node3D
+const Hair := preload("res://src/rendering/hair84.gd")
 ## A seated fisherman. The free hand follows the son's float. His other
 ## hand, hazel rod and line share an origin, even while the reed flexes.
 const Portrait := preload("res://src/rendering/portrait.gd")
@@ -192,7 +193,7 @@ func _skin_ring(steps: int) -> void:
 # Each section is height, half width, half depth, then Z offset.
 func _form(rows: Array, color: Color, fold := 0., count := 24, base := Vector3.ZERO, axes := Basis.IDENTITY) -> void:
 	if color.a>.19 and color.a<.44:
-		var sewn := Costume.sew(_st,_first,rows,color,fold,count,Transform3D(axes,base),_fine)
+		var sewn := Costume.sew(_st,_first,rows,color,fold,count,Transform3D(axes,base),_fine,false,-1.)
 		if sewn>0:
 			_first += sewn
 			return
@@ -250,18 +251,21 @@ func _sit() -> void:
 		var root := Vector3(sin(a),0,cos(a))
 		_curved(root*.218,root*.182+Vector3(0,.397,.013),-root*.011,
 				.013,BARK.darkened(.2+.14*sin(n*1.37)),.009,4)
-	_oval(Vector3(0,.477,-.025),Vector3(.19,.101,.167),TROUSERS,Vector3.ZERO,30)
+	_form([[.383,.092,.057,.003],[.396,.152,.118,.004],[.413,.193,.153,.008],
+			[.462,.197,.173,.005],[.501,.182,.145,.0],[.553,.157,.126,-.021]],
+			TROUSERS,.67,32)
 	for side: float in [-1,1]:
 		var hip := Vector3(.099*side,.49,.013)
 		var knee := Vector3(.196*side,.422,-.384+.025*side)
 		var foot := Vector3(.229*side,-.025,-.45-.067*side)
 		var d := hip.distance_to(knee)
-		_form([[-.069,.071,.078,0],[0,.106,.091,0],[d*.45,.095,.087,0],[d*.87,.074,.079,0],
-			[d,.079,.072,0],[d+.059,.055,.042,0],[d+.084,.001,.001,0]],TROUSERS,.63,24,
+		_form([[-.069,.071,.078,0],[0,.106,.091,0],[d*.36,.097,.097,.003],[d*.55,.088,.091,.005],
+			[d*.81,.076,.084,-.006],[d*.91,.073,.075,0],[d,.079,.072,0],[d+.05,.058,.053,0],
+			[d+.067,.035,.031,.003],[d+.076,.001,.001,0]],TROUSERS,.63,28,
 			hip,Basis(Quaternion(Vector3.UP,hip.direction_to(knee))))
 		d = foot.distance_to(knee)
 		_form([[.048,.056,.056,0],[.069,.072,.069,0],[.081,.068,.071,0],[.102,.058,.063,0],
-				[.127,.068,.067,0],[.238,.067,.071,.009],[.30,.071,.079,.008],[.354,.066,.072,.009],
+				[.127,.061,.064,0],[.18,.06,.062,.007],[.238,.067,.071,.014],[.30,.072,.079,.019],[.354,.065,.072,.009],
 				[d-.037,.08,.085,0],[d,.078,.077,0],[d+.066,.026,.029,0]],TROUSERS,.82,25,
 				foot,Basis(Quaternion(Vector3.UP,foot.direction_to(knee))))
 		var axes := Basis(Vector3.UP,-.22*side)
@@ -279,19 +283,7 @@ func _portrait() -> void:
 	features.material_override = _skin
 	_head.add_child(features)
 	_begin()
-	# Loose hair at the temples catches the light below the brim.
-	for s: float in [-1,1]:
-		for i in 11:
-			var a := i*.132-.36
-			var h := .031+.021*cos(2.1*a)+.003*sin(i*4.3)
-			var p := Vector3(.095*s*cos(a),h,.105*sin(a))
-			_curved(p+Vector3(-.004*s,.032,.014),p+Vector3(.004*s,-.022,.013),
-					Vector3(.011*s,.001,-.017),.008,HAIR.lightened(.006*(i%5)),.0008,7)
-		for i in 9:
-			var f := i/8.
-			var p := Vector3(s*(.02+f*.07),.085-.016*f,-.106+.042*f*f)
-			_curved(p, p+Vector3(s*.023,-.027*f,.047),Vector3(.004*s,-.012,-.007),
-					.0066,HAIR.lightened((i%3)*.011),.0012,6)
+	Hair.new().stage(_head,Hair.Style.CAP,HAIR,_fine)
 	# Sun hat with a bent brim, ribbon, and plaited edge.
 	var hat := Basis.from_euler(Vector3(.055,-.08,-.049))
 	var straw := Color(.41,.308,.16,.52)
@@ -317,8 +309,8 @@ func _shirt() -> void:
 			[.44,.224,.142,0],[.481,.23,.126,.006],[.506,.184,.111,.007],
 			[.527,.134,.099,.007],[.541,.066,.059,.009]],
 			LINEN,1.04,62)
-	_form([[.508,.065,.061,.001],[.555,.059,.058,-.003],
-			[.594,.054,.054,-.014],[.639,.052,.054,-.022]],SKIN,.65,32)
+	_form([[.495,.088,.082,.0],[.521,.072,.073,-.003],[.556,.061,.061,-.008],
+			[.579,.052,.053,-.017],[.603,.051,.056,-.025],[.642,.059,.058,-.027]],SKIN,.0,40)
 	_form([[.037,.191,.152,0],[.045,.194,.155,0],[.079,.193,.149,0],
 			[.087,.191,.146,0]],Color(.168,.103,.065,.22),.56,42)
 	_form([[.493,.096,.104,-.002],[.545,.089,.091,-.009],[.567,.078,.083,-.011],
@@ -360,16 +352,21 @@ func _arms() -> void:
 				[.294,.053,.051,0]],CUFF,.53,40)
 		_form([[.226,.088,.089,0],[.233,.09,.091,0],[.243,.09,.091,0],
 				[.255,.087,.089,0],[.259,.083,.086,0]],LINEN,.27,40)
-		_oval(Vector3(0,.299,0),Vector3(.053,.073,.054),SKIN)
+		_form([[.252,.043,.039,.001],[.281,.049,.048,0],[.314,.045,.046,-.003],
+				[.339,.042,.049,-.003],[.358,.028,.034,.002],[.366,.004,.006,.003]],SKIN,.0,26)
 		_end(upper)
 		_begin()
-		_form([[-.047,.024,.025,0],[-.02,.048,.047,0],[.044,.057,.052,0],[.096,.051,.049,0],
-			[.178,.039,.037,.004],[.247,.034,.026,.002],[.277,.036,.028,.001],[.304,.03,.023,0]],SKIN,.19,24)
+		_form([[-.043,.011,.014,0],[-.03,.034,.036,-.006],[-.006,.045,.043,-.004],
+				[.024,.05,.046,-.003],[.056,.051,.046,.001],[.097,.047,.044,.005],
+				[.129,.042,.041,.006],[.178,.037,.034,.005],[.224,.032,.027,.003],
+				[.258,.032,.024,.002],[.276,.033,.026,.001],[.302,.027,.021,0]],SKIN,.033,32)
 		_end(lower)
 	# The palm's local -Z follows the index finger towards Kolya's quill.
 	_begin()
-	_oval(Vector3(0,0,-.046),Vector3(.045,.027,.069),SKIN,Vector3.ZERO,18)
-	_oval(Vector3(-.024,-.006,-.046),Vector3(.03,.024,.044),SKIN)
+	_form([[-.017,.02,.016,.002],[.0,.03,.023,0],[.019,.032,.021,.001],
+			[.046,.042,.02,.002],[.069,.043,.018,.001],[.082,.04,.016,.002],
+			[.091,.028,.011,.003],[.097,.005,.002,.003]],SKIN,0.,32,Vector3.ZERO,Basis(Vector3.RIGHT,-PI*.5))
+	_oval(Vector3(-.026,-.008,-.042),Vector3(.022,.016,.036),SKIN)
 	_finger([Vector3(-.033,0,-.064),Vector3(-.035,-.001,-.106),
 			Vector3(-.035,-.004,-.145),Vector3(-.035,-.009,-.177)],.012)
 	for i in 3:
@@ -382,12 +379,11 @@ func _arms() -> void:
 
 
 func _finger(path: Array, r: float) -> void:
-	for i in path.size():
-		var p: Vector3 = path[i]
-		var size := r*(1.-.076*i)
-		_oval(p,Vector3.ONE*size,SKIN,Vector3.ZERO,10)
-		if i+1<path.size():
-			_rod(p,path[i+1],size,SKIN,size-.076*r)
+	var axis: Vector3 = path[2].direction_to(path[3])
+	var back: Vector3 = path[1].direction_to(path[2]).slide(axis)
+	if back.length_squared()<.07:
+		back = Vector3.UP
+	_first += Costume.Body.digit(_st,_first,path,r,back,SKIN,_fine)
 
 
 func _fishing() -> void:
@@ -438,6 +434,7 @@ func _cast(t: float) -> void:
 
 func _solve(i: int, start: Vector3, wrist: Vector3) -> void:
 	# The elbow bends below the shoulder and a little outside the knee.
+	start = Costume.Body.socket(_chest.transform,_chest.transform.affine_inverse()*start,wrist,.604,-1.)
 	var length := wrist.distance_to(start)
 	var axis := start.direction_to(wrist)
 	var out := -1.0 if i==0 else 1.0
@@ -481,6 +478,7 @@ func sample(t: float, speech: float, attention: float, gesture: float, smile: fl
 	var second := absf(fposmod(t+2.41,7.73)-3.865)
 	var blink := 1.-smoothstep(.018,.11,minf(until,second))
 	_skin.set_shader_parameter(&"jaw",clampf(speech,0.,1.))
+	Portrait.Acting.react(self,_skin,t,speech,.33*smile,.13*attention,2.4)
 	_skin.set_shader_parameter(&"smile",clampf(smile,0.,1.))
 	_skin.set_shader_parameter(&"blink",blink)
 	var sight := Vector2(1.4*face_boy,-1.1+.81*face_boy-.63*point)

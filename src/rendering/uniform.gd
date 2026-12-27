@@ -260,16 +260,20 @@ class Pattern:
 			var x := sin(a)
 			var front := -cos(a)
 			var outer := side * x
-			v[13 * 20 + i] = Vector3(0.078 * x - 0.006 * side,
-					0.26 - 0.006 * outer, 0.091 * front + 0.003)
-			v[14 * 20 + i] = Vector3(0.072 * x - 0.013 * side,
-					0.301 - 0.016 * outer, 0.081 * front)
+			v[15 * 20 + i] = Vector3(0.074 * x - 0.004 * side,
+					0.248 - 0.004 * outer, 0.085 * front + 0.003)
+			v[16 * 20 + i] = Vector3(0.077 * x - 0.008 * side,
+					0.277 - 0.009 * outer, 0.087 * front + 0.002)
+			v[17 * 20 + i] = Vector3(0.071 * x - 0.013 * side,
+					0.301 - 0.014 * outer, 0.081 * front)
+			v[18 * 20 + i] = Vector3(0.057 * x - 0.017 * side,
+					0.317 - 0.009 * outer, 0.068 * front)
 			var crown := Vector3(0.044 * x - 0.021 * side,
 					0.325 - 0.005 * outer, 0.053 * front)
-			v[15 * 20 + i] = crown
-			v[17 * 20 + i] = crown
-			n[17 * 20 + i] = Vector3(0.114 * side, 1, 0).normalized()
-		_renormalize(20, 16, 12, 15)
+			v[19 * 20 + i] = crown
+			v[21 * 20 + i] = crown
+			n[21 * 20 + i] = Vector3(0.114 * side, 1, 0).normalized()
+		_renormalize(20, 20, 14, 19)
 
 
 	# A series of short tapered sections follows each curled finger.
@@ -312,7 +316,7 @@ class Pattern:
 			var z := -cos(a)
 			var pad := Vector3(x * 0.018 + side * 0.002, -0.333 + 0.006 * z, -0.133 + 0.043 * z)
 			v[i] = pad
-			v[16 * 20 + i] = pad
+			v[20 * 20 + i] = pad
 			v[20 + i] = Vector3(0.026 * x, -0.316 + 0.006 * z, -0.13 + z * 0.049)
 			v[40 + i] = Vector3(0.027 * x, -0.282 + 0.005 * z, -0.112 + z * 0.044)
 			v[60 + i] = Vector3(0.028 * x, -0.246, -0.097 + z * 0.037)
@@ -321,7 +325,7 @@ class Pattern:
 				if j == 1:
 					shade -= 0.06
 				c[20 * j + i] = Color(0, shade, 0)
-		_renormalize(20, 16, 0, 3)
+		_renormalize(20, 20, 0, 3)
 		var lengths := PackedFloat32Array([0.081, 0.088, 0.081, 0.066])
 		for i in 4:
 			var t := float(i)
@@ -352,7 +356,7 @@ class Pattern:
 	func boot(variant: int) -> void:
 		# Continue upward from the original knee ring at y=.25, without
 		# moving that ring, the sole or the ankle. Keep the two thighs apart.
-		var old := 9 * 20
+		var old := 15 * 20
 		for row: Vector4 in [Vector4(0.315, 0.087, 0.103, -0.006),
 				Vector4(0.423, 0.093, 0.108, 0.001), Vector4(0.57, 0.094, 0.109, 0.003)]:
 			var first := v.size()
@@ -367,9 +371,9 @@ class Pattern:
 			idx.append_array(PackedInt32Array([old, old + i, old + i + 1]))
 		_binding(20, 0, 0.015, 0.7, 0.0048, -0.72)
 		_binding(20, 0, 0.7, 0.88, 0.005, -0.07)
-		_binding(20, 5, 0.82, 0.99, 0.004, -0.19)
+		_binding(20, 9, 0.82, 0.99, 0.004, -0.19)
 		if variant < 3:
-			_binding(20, 4, 0.17, 0.28, 0.0042, -0.63)
+			_binding(20, 7, 0.17, 0.28, 0.0042, -0.63)
 
 
 	func helmet() -> void:
@@ -415,7 +419,7 @@ class Pattern:
 	# second idealised cylinder to its varying chest, waist and hem.
 	func _at(x: float, y: float, lift: float, back := false) -> Vector3:
 		var j := 0
-		while j < 17 and v[(j + 1) * 36].y < y:
+		while j < 21 and v[(j + 1) * 36].y < y:
 			j += 1
 		var t := inverse_lerp(v[j * 36].y, v[(j + 1) * 36].y, y)
 		var left := Vector3.ZERO
@@ -595,9 +599,9 @@ class Pattern:
 			var x := sin(a)
 			var z := -cos(a)
 			var t := absf(x)
-			v[15 * 36 + i] = Vector3(x * 0.24, 0.445 - t * 0.014, z * 0.135 + 0.001)
-			v[16 * 36 + i] = Vector3(x * 0.224, 0.48 - t * 0.014, z * 0.116 + 0.008)
-		_renormalize(36, 19, 14, 17)
+			v[17 * 36 + i] = Vector3(x * 0.24, 0.445 - t * 0.014, z * 0.135 + 0.001)
+			v[18 * 36 + i] = Vector3(x * 0.224, 0.472 - t * 0.014, z * 0.122 + 0.008)
+		_renormalize(36, 23, 16, 19)
 		for s: float in [-1.0, 1.0]:
 			# Plain fabric shoulder tab, with turned edges. The plaster
 			# shoulder pieces cover the shorter tabs in the interview.

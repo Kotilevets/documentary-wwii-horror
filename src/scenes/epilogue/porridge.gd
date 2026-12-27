@@ -246,6 +246,9 @@ func _dialogue() -> void:
 
 
 func _voice() -> float:
+	var index := line-_line_base-1
+	var clip84 := str(_cast[index].clip) if index>=0 and index<_cast.size() and not still else ""
+	preload("res://src/rendering/performance84.gd").mark(self,clip84,speech)
 	if line<=_line_base or still:
 		return 0.
 	var levels: Array = _cast[line-_line_base-1].get("levels",[])

@@ -51,9 +51,7 @@ func _portrait() -> void:
 	head.material_override = _skin
 	_head.add_child(head)
 	_begin()
-	for j in 16:
-		var a := (j-7.5)*.26
-		_oval(Vector3(.09*sin(a),.037,.102*cos(a)),Vector3(.017,.042,.022),HAIR,Vector3(0,a,.08*sin(j)))
+	Hair.new().stage(_head,Hair.Style.CAP,HAIR,_fine)
 	match job:
 		Job.COOK:
 			_form([[.043,.105,.119,0],[.071,.112,.133,0],[.129,.121,.151,.019],
@@ -75,10 +73,6 @@ func _portrait() -> void:
 				_curved(Vector3(.082*s,.074,-.074),Vector3(.033*s,-.084,.103),
 						Vector3(.048*s,0,.011),.034,LINEN,.048)
 				_oval(Vector3(s*.031,-.095,.147),Vector3(.026,.081,.022),LINEN,Vector3(-.33,0,.42*s))
-				for k in 8:
-					var a := Vector3((.012+.004*k)*s,.065,-.104+.001*k)
-					var b := Vector3((.077+.0009*k)*s,.027+.002*k,-.061)
-					_curved(a,b,Vector3(.001*s,.002,-.018),.0032,HAIR.lightened(.006*(k%3)),.0007)
 		Job.RADIO:
 			_form([[.048,.105,.125,0],[.091,.111,.132,.007],
 					[.128,.089,.116,.012],[.157,.028,.089,.006],[.158,.002,.019,0]],WOOL,.89,46)
@@ -131,7 +125,7 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 		active = false
 	var talk := 0.
 	if active:
-		talk = smoothstep(.04,.13,elapsed)*clampf(.41+.28*sin(elapsed*21.)+.29*sin(elapsed*37.),.03,.92)
+		talk = Portrait.Acting.aperture("camp_%02d"%line,elapsed)
 	if offering and not still:
 		talk = invitation_voice
 	var time := t+job*2.3
@@ -150,6 +144,7 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 	_head.basis = gaze*Basis(Vector3.BACK,.028*sin(time*.74))*Basis(Vector3.UP,PI)
 	_head.scale = Vector3(.891,.938,.923) if job==Job.NURSE else Vector3(.946,.988,.945)
 	_skin.set_shader_parameter("jaw",talk)
+	Portrait.Acting.react(self,_skin,time,talk,.18*float(offering),.19,float(job))
 	_skin.set_shader_parameter("blink",1.-smoothstep(.017,.125,absf(fposmod(time,3.74)-1.02)))
 	_skin.set_shader_parameter("glance",Vector2(-2.*yaw,-1.8*gesture+1.1*engagement))
 	if job==Job.RADIO:

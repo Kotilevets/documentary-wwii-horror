@@ -287,6 +287,8 @@ func _walk(dt: float, movement: Vector2) -> void:
 
 
 func _present() -> void:
+	if line<100:
+		preload("res://src/rendering/performance84.gd").mark(self,"camp_%02d"%line if line>0 and line<17 and not still else "",speech)
 	world.live(clock,line,speech)
 	var early := 1.-smoothstep(2.42,3.8,clock)
 	_chapter.modulate.a = early

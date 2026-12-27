@@ -3,6 +3,7 @@
 uniform sampler2D cast_atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 cast_eyes = vec4(0.);
 uniform vec4 cast_lips = vec4(0.);
+#include "res://src/rendering/shaders/facial84.gdshaderinc"
 
 // Radial colouring comes from the iris only. Its centre follows the
 // actor's gaze in corneal space while the lids slide independently.
@@ -65,9 +66,8 @@ vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float 
 	tint*=1.-eyelids*(.08+.22*(1.-blink));
 	float slit=1.-smoothstep(.46,1.55,abs(seam));
 	float width=1.-smoothstep(14.,29.,x);
-	float parted=slit*width*smoothstep(.04,.31,voice);
-	tint=mix(tint,vec3(.029,.008,.006),parted);
-	float teeth=(1.-smoothstep(.09,.49,abs(seam-.5)))*smoothstep(.34,.89,voice);
-	tint=mix(tint,vec3(.44,.343,.263),parted*teeth*.77);
+	float parted=slit*width*smoothstep(.04,.31,voice)*(1.-mouth84.x);
+	tint=mix(tint,vec3(.068,.015,.012),parted);
+	tint=tissue84(tint,mm,zone,seam,voice*(1.-mouth84.x));
 	return mix(base,tint,blend*mix(.86,.95,brow));
 }

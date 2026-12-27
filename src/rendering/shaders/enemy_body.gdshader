@@ -87,6 +87,7 @@ void vertex() {
 	}
 	if (fabric == 1.0) {
 		if (effort.w > 0.0) { expression_pose(VERTEX, NORMAL, UV, UV2); }
+		VERTEX+=smoothstep(.049,.091,-rest_position.z)*muscles84(rest_position.xy*1000.,joint.x,eyes.z,effort.x);
 		if (grooming.x > 0.0) { carve_person(VERTEX, NORMAL, rest_position); }
 	} else if (fabric == 3.0) {
 		// 125 mm ankle, 500 mm knee. Foot and thigh follow different

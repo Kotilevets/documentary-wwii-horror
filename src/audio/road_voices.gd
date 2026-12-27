@@ -56,6 +56,10 @@ func attach(level: LevelBase, data: Dictionary) -> void:
 	_sub.hide()
 
 
+func line_age() -> float:
+	return _length-_remaining if not idle() else -1.
+
+
 func level_at(key: String) -> float:
 	if key != line_id or idle():
 		return 0.

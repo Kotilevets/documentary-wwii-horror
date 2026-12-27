@@ -520,6 +520,7 @@ class Pavel extends Friends.Sitter:
 		profile[1] = [-.112,.043,.049,.008]
 		features.mesh = carving.build(profile,0)
 		Portrait.bind_skin(_face, Portrait.Cast.SOLDIER)
+		Hair.new().stage(_head,Hair.Style.CAP,Color(.094,.047,.021),_detail)
 		_face.shader.code = FACE.replace("2.694*u*u","2.26*u*u").replace(".0087+",".0121+").replace(
 				"vec3(.356,.347,.319)","vec3(.079,.042,.024)").replace(
 				"vec3(.082,.152,.172)","vec3(.123,.067,.028)").replace("front*shade","front*.43*shade")
@@ -535,13 +536,6 @@ class Pavel extends Friends.Sitter:
 			[.083,.024,.021,-.077]],WALNUT,.126,62,slant)
 		_cut([[.153,.008,.008,.006],[.159,.006,.006,.006],[.16,.0,.0,.006]],STRAP,.0,18,slant)
 		for s: float in [-1,1]:
-			for i in 18:
-				var a := i*.085-.59
-				var p := Vector3(.097*s*cos(a),.082,.107*sin(a))
-				var q := Vector3(.09*s*cos(a+.056),.007+.009*sin(i*1.76),.106*sin(a+.056))
-				var tint := Color(.094,.047,.021,.733).darkened(.25*sin(i*1.66)+.27)
-				_cut([[.0,.008,.008,0],[p.distance_to(q),.004,.003,.0]],tint,.0,8,
-					Transform3D(Basis(Quaternion(Vector3.UP,p.direction_to(q))),p))
 			for i in 36:
 				var u := i/35.
 				var x := s*(.001+.032*u)

@@ -13,24 +13,31 @@ const SECTIONS := {
 		[-0.06, 0.186, 0.139, 0.0], [0.02, 0.172, 0.138, -0.003],
 		[0.043, 0.181, 0.145, -0.003], [0.091, 0.18, 0.144, -0.003],
 		[0.103, 0.176, 0.136, -0.003], [0.27, 0.206, 0.162, -0.01],
-		[0.38, 0.226, 0.152, -0.006], [0.445, 0.232, 0.135, 0.001],
-		[0.48, 0.185, 0.116, 0.008], [0.513, 0.125, 0.105, 0.004],
+		[0.333, 0.216, 0.159, -0.007], [0.38, 0.219, 0.152, -0.006],
+		[0.407, 0.225, 0.146, -0.003], [0.44, 0.224, 0.135, 0.001],
+		[0.467, 0.202, 0.122, 0.004], [0.487, 0.158, 0.113, 0.005],
+		[0.505, 0.131, 0.107, 0.004], [0.513, 0.125, 0.105, 0.004],
 		[0.525, 0.097, 0.083, 0.005]],
 	"Leg": [
 		[-0.25, 0.078, 0.146, -0.055], [-0.225, 0.079, 0.147, -0.055],
-		[-0.188, 0.076, 0.135, -0.051], [-0.146, 0.065, 0.085, -0.01],
-		[-0.119, 0.061, 0.074, 0.003], [0.022, 0.077, 0.09, 0.014],
+		[-0.207, 0.077, 0.147, -0.054], [-0.188, 0.074, 0.135, -0.051],
+		[-0.169, 0.068, 0.103, -0.03], [-0.146, 0.063, 0.085, -0.01],
+		[-0.119, 0.057, 0.071, 0.003], [-0.084, 0.056, 0.065, 0.003],
+		[-0.046, 0.062, 0.074, 0.009], [0.022, 0.074, 0.088, 0.015],
 		[0.097, 0.081, 0.092, 0.008], [0.11, 0.075, 0.087, 0.01],
-		[0.138, 0.086, 0.096, -0.001], [0.25, 0.082, 0.103, -0.007]],
+		[0.138, 0.081, 0.088, -0.001], [0.181, 0.078, 0.092, -0.009],
+		[0.215, 0.081, 0.097, -0.012], [0.25, 0.082, 0.103, -0.007]],
 	"Arm": [
 		[-0.365, 0.022, 0.03, -0.116], [-0.342, 0.036, 0.048, -0.13],
 		[-0.289, 0.042, 0.054, -0.123], [-0.246, 0.036, 0.04, -0.097],
 		[-0.238, 0.057, 0.066, -0.093], [-0.191, 0.059, 0.068, -0.075],
 		[-0.181, 0.055, 0.062, -0.069], [-0.08, 0.069, 0.076, -0.016],
 		[-0.038, 0.068, 0.076, 0.012], [0.012, 0.067, 0.076, 0.028],
-		[0.072, 0.065, 0.068, 0.012], [0.105, 0.066, 0.069, 0.004],
-		[0.212, 0.068, 0.071, 0.0], [0.265, 0.075, 0.089, 0.003],
-		[0.306, 0.071, 0.081, 0.0], [0.33, 0.035, 0.047, 0.0]],
+		[0.042, 0.067, 0.071, 0.023], [0.072, 0.063, 0.067, 0.012],
+		[0.105, 0.066, 0.069, 0.004], [0.158, 0.071, 0.075, 0.001],
+		[0.212, 0.068, 0.071, 0.0], [0.248, 0.073, 0.081, 0.003],
+		[0.278, 0.074, 0.084, 0.002], [0.302, 0.067, 0.075, 0.0],
+		[0.32, 0.055, 0.064, 0.0], [0.33, 0.035, 0.047, 0.0]],
 	"Head": [
 		[-0.154, 0.069, 0.069, 0.014], [-0.118, 0.06, 0.069, 0.017],
 		[-0.096, 0.054, 0.079, -0.002], [-0.085, 0.059, 0.091, -0.011],
@@ -167,11 +174,32 @@ static func _oval(vertices: PackedVector3Array, normals: PackedVector3Array,
 static func _fingers(vertices: PackedVector3Array, normals: PackedVector3Array,
 		colors: PackedColorArray, index: PackedInt32Array, side: float) -> void:
 	var palm := Vector3(-side * 0.251, -0.111 - side * 0.014, -0.239 + side * 0.031)
+	# Follow the back of each crossed hand around the other wrist.
+	# Convert the digit's nail and crease values to the two channels
+	# expected by the interview shader, below its sleeve threshold.
+	const Body := preload("res://src/rendering/stage84.gd")
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var first := 0
+	var skin := Color(.5,.4,.3)
 	for i in 4:
-		var at := palm + Vector3(-side * (0.026 - 0.005 * i), 0.028 - 0.018 * i, -0.017)
-		_oval(vertices, normals, colors, index, Vector3(0.048 - 0.004 * i, 0.009, 0.012), at, -0.36 - 0.044 * i)
-	_oval(vertices, normals, colors, index, Vector3(0.038, 0.016, 0.018),
-			palm + Vector3(side * 0.039, 0.034, -0.025), -0.29)
+		var at := palm+Vector3(side*.008,.028-.018*i,-.017)
+		var d := Vector3(-side*(.08-.004*i),-.004+.001*i,0.)
+		var path := [at,at+d*.42+Vector3.FORWARD*.004,at+d*.74,at+d+Vector3.BACK*.011]
+		first += Body.digit(s,first,path,.0103-.0005*i,Vector3.FORWARD,skin,true)
+	var thumb := palm+Vector3(side*.079,.021,-.021)
+	var thumb_path := [thumb,thumb+Vector3(-side*.027,.014,-.011),
+			thumb+Vector3(-side*.051,.023,-.01),thumb+Vector3(-side*.07,.021,-.004)]
+	Body.digit(s,first,thumb_path,.0145,Vector3.FORWARD,skin,true)
+	s.generate_normals()
+	var data := s.commit_to_arrays()
+	var offset := vertices.size()
+	vertices.append_array(data[Mesh.ARRAY_VERTEX])
+	normals.append_array(data[Mesh.ARRAY_NORMAL])
+	for c: Color in data[Mesh.ARRAY_COLOR]:
+		colors.append(_tone(c.r-.842))
+	for j: int in data[Mesh.ARRAY_INDEX]:
+		index.append(offset+j)
 
 
 static func _surface(key: String, sections: Array, steps: int, folded: float, role: int, hand: float,
@@ -193,6 +221,14 @@ static func _surface(key: String, sections: Array, steps: int, folded: float, ro
 				relief = -0.42 if float(row[1]) < 0.11 and y < 0.0 else 0.12 * lip
 				y += 0.081 * lip * smoothstep(0.25, 0.72, cos(a))
 			elif key == "Coat":
+				# Shoulder blade contours and a hollow along the spine. The
+				# breast insignia and kit on the front retain their depth.
+				var shoulder := smoothstep(.34,.459,y)*(1.-smoothstep(.461,.511,y))
+				y -= .015*shoulder*absf(sin(a))
+				if z>0.:
+					var blade := smoothstep(.166,.35,y)*(1.-smoothstep(.414,.503,y))
+					var ridge := smoothstep(.027,.121,absf(x))*(1.-smoothstep(.151,.221,absf(x)))
+					z += blade*(.011*ridge-.004*(1.-smoothstep(.0,.052,absf(x))))
 				if y < -0.04:
 					z += 0.015 * cos(8.0 * a) * cos(a) * -y / 0.525
 					relief = 0.17 * cos(8.0 * a)

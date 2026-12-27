@@ -153,6 +153,8 @@ func pose(time: float, action: float, elder_speech := 0., younger_speech := 0.) 
 	_younger.expression(time,yield_back,Vector2(-1.53+3.51*check_road,.15+1.27*check_road))
 	_older.fabric.set_shader_parameter("speech",elder_speech)
 	_younger.fabric.set_shader_parameter("speech",younger_speech)
+	Family.Head.Portrait.Acting.react(self,_older.fabric,time,elder_speech,-.16,.42+.45*yield_back,1.08)
+	Family.Head.Portrait.Acting.react(self,_younger.fabric,time,younger_speech,-.1,.37+.51*yield_back,.11)
 	_page.visible = a < 3.53
 	var chest := _older.to_global(_older.hips+_older.spine*Vector3(-.031,.299,-.118))
 	var tuck := to_local(chest)

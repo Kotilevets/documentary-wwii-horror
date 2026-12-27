@@ -4,6 +4,8 @@ extends "res://src/rendering/village_people.gd".Pattern
 ## to the camera or to the world as people talk, turn or lift their arms.
 const FACES := preload("res://src/rendering/street_portrait.gd")
 const Needle := preload("res://src/rendering/cloth83.gd")
+const Shape84 := preload("res://src/rendering/anatomy84.gd")
+const Hair := preload("res://src/rendering/hair84.gd")
 const HAND := Color(.351,.213,.148,.665)
 const LEATHER := Color(.059,.038,.025,.954)
 const METAL := Color(.201,.165,.102,.958)
@@ -40,11 +42,14 @@ var light := false
 var name_tag := ""
 var head_wrap := false
 var sewing_hem := false
+var sewing_bow := false
 
 
 func point(at: Vector3, normal: Vector3, uv: Vector2, c: Color) -> void:
+	if sewing_bow:
+		uv.y += 4.
 	if sewing_hem:
-		var drop := clampf((.02-at.y)*2.97,.0,1.)
+		var drop := clampf((.042-at.y)*3.49,.0,1.)
 		var portion := drop*smoothstep(.019,.087,-at.z)
 		surface.set_bones(PackedInt32Array([0,2,0,0]))
 		surface.set_weights(PackedFloat32Array([1.-portion,portion,.0,.0]))
@@ -58,6 +63,8 @@ func sew(id: String, cut: int, quality: int, wardrobe := "", summer := false) ->
 	which = cut
 	guard = person=="guard"
 	young = person in ["boy","girl"]
+	petite = young
+	frame_width = .855 if young else .913 if person in ["mother","teacher"] else .958 if person=="grandma" else 1.
 	kerchief = person in ["grandma","mother","girl"]
 	head_wrap = person in ["grandma","mother"] or name_tag in ["Нюра","Дуня","Вера","Сторожиха","Женщина с рынка","Женщина с подводы"]
 	light = summer and not guard
@@ -122,7 +129,7 @@ func _dress() -> void:
 	_loft(body,coat,56,1,Needle.Cut.JACKET)
 	var under := coat.darkened(.66)
 	egg(Vector3(.0,hem+.01,.016),Vector3(width*.98,.013,depth),under,Vector3.ZERO,15)
-	tube(Vector3(.0,.51,.0),Vector3(.0,.655,-.029),.053,HAND.darkened(.29),.052,16)
+	Shape84.neck(self,HAND.darkened(.18))
 	var facing := LINEN.darkened(.19) if person=="teacher" or (young and light) else trim
 	_loft([[.477,.116,.111,-.015,.002],[.499,.11,.107,-.016,.002],
 		[.523,.094,.084,-.014,.002],[.548,.081,.069,-.011,.002],
@@ -154,7 +161,7 @@ func _dress() -> void:
 		elif not light:
 			_pockets()
 		if young:
-			_loft([[.084,.166,.143,.0,.002],[.113,.168,.146,.0,.003]],trim,35,0)
+			_loft([[.084,.155,.143,.0,.002],[.113,.154,.146,.0,.003]],trim,35,0)
 		return
 	if not light:
 		_pockets()
@@ -162,7 +169,9 @@ func _dress() -> void:
 	if person=="boy" and not light:
 		return
 	var belt := Color(.127,.047,.021,.78) if light else LEATHER
-	_loft([[.083,.165,.146,0,.0],[.087,.167,.148,0,.0],[.115,.168,.149,0,.0],[.121,.167,.147,0,.0]],belt,38,1)
+	var strap := .154 if young else .159
+	_loft([[.083,strap,.146,0,.0],[.087,strap+.002,.148,0,.0],
+			[.115,strap+.002,.149,0,.0],[.121,strap,.147,0,.0]],belt,38,1)
 	if light:
 		rail(Vector3(-.09,.106,-.13),Vector3(-.114,-.099,-.164),.028,.009,belt)
 	else:
@@ -275,6 +284,7 @@ func _webbing() -> void:
 func _head() -> void:
 	if guard:
 		FACES.mount(self,1 if which!=2 else 4,1.,false,false,person,fine)
+		Hair.new().sew(self,Hair.Style.CROPPED,HAIR,1.)
 		var iron := Color(.044,.051,.041)
 		Needle.helmet(self,iron)
 		for s: float in [-1.,1.]:
@@ -294,25 +304,30 @@ func _head() -> void:
 	if person=="grandma":
 		hair = Color(.213,.184,.146,.9)
 	if head_wrap:
-		Needle.hairline(self,size,hair,true,person=="grandma")
+		Hair.new().sew(self,Hair.Style.SCARF,hair,size)
 		Needle.scarf_front(self,scarf,size)
 		return
-	egg(Vector3(.0,.042,.045)*size,Vector3(.095,.111,.089)*size,hair,Vector3.ZERO,16)
 	if person in ["boy","father"] and name_tag!="Сашка":
-		Needle.hairline(self,size,hair,true,false)
+		Hair.new().sew(self,Hair.Style.CAP,hair,size)
 		_flat_cap(size)
 		return
-	Needle.hairline(self,size,hair,false,false)
-	egg(Vector3(.0,.082,.016)*size,Vector3(.097,.066,.104)*size,hair,Vector3(.116,.0,.0),22)
+	var cut := Hair.Style.PART
+	if person=="teacher":
+		cut = Hair.Style.PINNED
+	if person=="boy":
+		cut = Hair.Style.BOY
+	if person=="girl":
+		cut = Hair.Style.BRAIDS
+	if name_tag=="Мельник":
+		cut = Hair.Style.GREY
+	Hair.new().sew(self,cut,hair,size)
 	for s: float in [-1.,1.]:
-		egg(Vector3(.088*s,.046,.026)*size,Vector3(.012,.061,.061)*size,hair,Vector3(.0,.0,.093*s),14)
 		if person=="girl":
-			for i in 11:
-				var p := Vector3((.103+.004*sin(i*PI*.54))*s,.025-.024*i,.044+.003*i)
-				egg(p,Vector3(.024,.043,.027),hair,Vector3(.0,.0,s*(.42 if i%2 else -.42)),11)
-			var bow := Vector3(.103*s,-.199,.068)
+			var bow := Vector3(.111*s,-.151,-.068)
+			sewing_bow = true
 			for k: float in [-1.,1.]:
 				egg(bow+Vector3(.021*k,.005*k,.0),Vector3(.026,.013,.014),scarf,Vector3(.0,.0,.4*k),10)
+			sewing_bow = false
 		elif person=="neighbour" and name_tag!="Мельник":
 			for i in 5:
 				var p := Vector3(.005+i*.0066,-.036-.0008*i-.00032*i*i,-.114+.00061*i*i)
@@ -357,27 +372,7 @@ func _flat_cap(size: float) -> void:
 func _limb(j: int) -> void:
 	var side := 2.*j-1.
 	_bind(3+j*2)
-	Needle.sleeve(self,side,coat,light,person in ["boy","father","neighbour"])
-	Needle.hand(self,side,LEATHER if guard else HAND,guard or person=="teacher" and j==1)
-	_bind(7+3*j)
+	Shape84.arm(self,side,coat,light,person in ["boy","father","neighbour"],false)
+	Shape84.hand(self,side,LEATHER if guard else HAND,guard or person=="teacher" and j==1 and not head_wrap)
 	var legs := Color(.061,.056,.049) if guard else Color(.071,.058,.051) if kerchief or person=="teacher" else Color(.087,.073,.053)
-	_loft([[-.408,.065,.067,0,.002],[-.371,.077,.075,0,.003],[-.332,.079,.084,0,.003],
-		[-.267,.079,.078,0,.003],[-.214,.084,.085,0,.004],[-.149,.091,.087,0,.004],
-		[-.083,.095,.089,0,.003],[.03,.095,.086,0,.003]],legs,20,1,Needle.Cut.LEG)
-	_bind(8+3*j)
-	egg(Vector3.ZERO,Vector3(.077,.075,.075),legs,Vector3.ZERO,10)
-	_loft([[-.311,.062,.063,0,.002],[-.238,.073,.073,0,.003],[-.218,.08,.08,0,.005],
-		[-.202,.074,.075,0,.005],[-.18,.081,.081,0,.004],[-.116,.081,.081,0,.003],
-		[-.053,.079,.075,0,.004],[.023,.074,.074,0,.002]],legs,22,3,Needle.Cut.LEG)
-	var boot := .091 if guard else .32 if light else .24
-	tube(Vector3.DOWN*boot,Vector3.DOWN*.419,.073,LEATHER,.061,17)
-	tube(Vector3.DOWN*.355,Vector3.DOWN*.37,.07,LEATHER.darkened(.28),.068,15)
-	tube(Vector3.DOWN*boot,Vector3.DOWN*(boot+.019),.081,BLACK,.077,12)
-	_bind(9+3*j)
-	egg(Vector3(.0,-.021,-.054),Vector3(.062,.059,.13),LEATHER,Vector3(.12,.0,.0),12)
-	egg(Vector3(.0,-.061,-.059),Vector3(.066,.019,.132),BLACK,Vector3.ZERO,12)
-	box(Vector3(.0,-.067,.014),Vector3(.112,.023,.1),BLACK)
-	if young and fine:
-		for i in 3:
-			var z := -.075-i*.021
-			tube(Vector3(-.033,.035-i*.003,z),Vector3(.034,.033-i*.003,z-.012),.0025,LEATHER.lightened(.054),.0025,6)
+	Shape84.leg(self,side,legs,LEATHER,BLACK,.091 if guard else .32 if light else .24,young)

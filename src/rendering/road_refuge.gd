@@ -46,10 +46,15 @@ func attach(level: Node3D) -> void:
 
 func pose(seconds: float, alarm := 0., exchange := -1.) -> void:
 	_pair.listen(seconds,alarm,exchange)
+	preload("res://src/rendering/performance84.gd").stage(_pair._eyes,seconds,-.16,.41+.52*alarm,.52,.57)
+	preload("res://src/rendering/performance84.gd").stage(_pair._skin,seconds,-.09,.48+.41*alarm,.72,1.71)
 	_glow.light_energy = .46+.022*sin(seconds*2.7)+.009*sin(seconds*6.79)
 
 
 func talk(girl: float, mother: float) -> void:
+	var cue := preload("res://src/rendering/performance84.gd").cue_for(self)
+	_pair._eyes.set_shader_parameter(&"mouth84",cue if girl>.001 else Vector4.ZERO)
+	_pair._skin.set_shader_parameter(&"mouth84",cue if mother>.001 else Vector4.ZERO)
 	_pair._eyes.set_shader_parameter("speech",clampf(girl,.0,1.))
 	_pair._skin.set_shader_parameter("speech",clampf(mother,.0,1.))
 
@@ -242,6 +247,8 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 
 	var _embrace := Node3D.new()
 	var _clasp := Node3D.new()
+	var _bows := Node3D.new()
+	var _locks: MeshInstance3D
 	const ELBOW := Vector3(-.355,.159,.165)
 	const NEAR_SHOULDER := Vector3(-.047,.434,-.009)
 
@@ -280,11 +287,19 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 				[.552,width*.78,.131,.03]],c,1.52,46,at)
 		for side: float in [-1,1]:
 			var p := at+Vector3(side*width*.487,ankle,knee)
-			_rod(p+Vector3(0,.039,.037),p+Vector3(0,.209 if small else .316,.003),.049,WOOL,.058)
+			var top := .209 if small else .316
+			var r := .036 if small else .044
+			_form([[.04,r,r,.021],[top*.33,r*.92,r,.017],[top*.5,r*1.04,r*1.1,.008],
+					[top*.68,r*1.18,r*1.34,.0],[top*.86,r*1.24,r*1.27,-.004],
+					[top,r*1.23,r*1.21,.002]],WOOL,.41,24,p)
 			var shoe := Vector3(.047,.036,.087) if small else Vector3(.072,.058,.141)
-			_oval(p+Vector3(0.,shoe.y,.07),shoe,BOOT,Vector3(.0,.13*side,.0),20)
-			_oval(p+Vector3(0.,.019,.067),shoe*Vector3(1.02,.37,1.02),HAIR,Vector3(.0,.14*side,.0))
-			_oval(p+Vector3(0.,.096,.016),Vector3(shoe.x,.073,shoe.x),BOOT)
+			var sole := Basis(Vector3.UP,.14*side)
+			_form([[.0,shoe.x*.9,shoe.z*.99,.064],[.011,shoe.x,shoe.z,.065],
+					[.018,shoe.x,shoe.z,.065]],HAIR,0.,28,p,sole)
+			_form([[.016,shoe.x*.94,shoe.z,.065],[.04,shoe.x*.96,shoe.z*.97,.063],
+					[.06,shoe.x*.92,shoe.z*.9,.061],[.079,shoe.x*.82,shoe.z*.62,.039],
+					[.114,shoe.x*.81,shoe.z*.53,.023],[.157,shoe.x*.856,shoe.z*.51,.012]],
+					BOOT,.13,28,p,sole)
 			if not small:
 				var toe := p+Vector3(side*.025,.077,.188)
 				_oval(toe,Vector3(.024,.014,.017),SEAM)
@@ -296,19 +311,11 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 
 	func _braids() -> void:
 		_begin()
-		_oval(Vector3(0,.078,.018),Vector3(.112,.094,.12),HAIR,Vector3.ZERO,32)
-		for i in 19:
-			var u := (i-9.)/9.
-			var a := Vector3(.08*u,.105-.034*absf(u),-.088+.028*u*u)
-			_curved(a,a+Vector3(-.026-.018*u,.008*sin(i*1.7)-.052,-.013),Vector3(.0,.001,-.006),.013,HAIR.lightened(.007*(i%3)),.004)
-			_curved(Vector3(.023,.16,.009),a,Vector3(.017*u,.022,-.021),.008,HAIR.lightened(.006*(i%4)),.009)
+		_little.add_child(_bows)
+		_locks = Hair.new().stage(_little,Hair.Style.ROAD,HAIR,_fine)
 		for s: float in [-1.,1.]:
-			_oval(Vector3(.089*s,.006,.02),Vector3(.024,.088,.09),HAIR)
-			for i in 11:
-				var h := Vector3(.095*s+.009*sin(2.5*i),-.046-i*.016,.017-.012*i)
-				_oval(h,Vector3(.016,.022,.021),HAIR.lightened(.021*(i%3)),Vector3(.72,.0,s*.77))
 			_oval(Vector3(.095*s,-.202,-.113),Vector3(.023,.011,.032),PLAIN)
-		_end(_little)
+		_end(_bows)
 
 	func _jackets() -> void:
 		# Quilted work jacket, unbuttoned at the neck. A split seam exposes
@@ -326,7 +333,8 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		for j in 5:
 			var p := base+Vector3(.016,.076+.076*j,.182-.011*j)
 			_oval(p,Vector3(.014,.014,.006),BOOT)
-		_rod(base+Vector3(0,.43,.01),base+Vector3(0,.647,.062),.059,SKIN)
+		_form([[.431,.073,.069,.014],[.498,.061,.063,.029],[.554,.05,.058,.043],
+				[.598,.05,.06,.053],[.641,.055,.061,.063]],SKIN,0.,30,base)
 		_oval(base+Vector3(0,.496,.031),Vector3(.178,.068,.15),SHAWL)
 		# A faded woven point hangs below the knot. Thin concentric folds
 		# keep the cloth close to the underlying quilted panels.
@@ -346,7 +354,8 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		var girl := Vector3(.185,0,.052)
 		_form([[-.047,.139,.147,.085],[.056,.124,.113,.048],[.239,.119,.096,.018],
 				[.319,.139,.107,.013],[.365,.126,.083,.0],[.416,.059,.059,.0]],DRESS,1.23,36,girl)
-		_rod(girl+Vector3(0,.374,.013),girl+Vector3(-.024,.507,.04),.053,SKIN)
+		_form([[-.024,.053,.054,.014],[.004,.048,.045,.02],[.037,.039,.042,.022],
+				[.095,.044,.046,.026]],SKIN,0.,24,girl+Vector3(0,.399,.0),Basis(Vector3.BACK,.173))
 		_oval(girl+Vector3(-.013,.388,.023),Vector3(.128,.051,.118),PLAIN)
 		for i in 3:
 			_oval(girl+Vector3(-.015,.143+.066*i,.138-i*.005),Vector3(.011,.011,.005),BOOT)
@@ -355,14 +364,19 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		var d := p.direction_to(towards)
 		var b := Basis(Quaternion(Vector3.BACK,d))
 		var k := .77 if small else 1.
-		_oval(p+d*.036*k,Vector3(.041,.019,.054)*k,SKIN,b.get_euler())
+		var palm := b*Basis(Vector3.RIGHT,PI*.5)
+		_form([[-.019,.024,.021,0],[.004,.032,.021,.0],[.034,.039,.021,.0],
+				[.056,.042,.019,.0],[.075,.039,.016,.0],[.083,.022,.011,.0]],
+				SKIN,.0,24,p,palm.scaled(Vector3.ONE*k))
 		for j in 4:
-			var a := p+b*Vector3((j-1.5)*.017,.0,.058)*k
-			var tip := a+d*(.092-.012*absf(j-1.46))*k
-			_oval((a+tip)*.5,Vector3(.01,.009,(tip-a).length()*.54/k)*k,SKIN,b.get_euler(),12)
-			_oval(tip,Vector3.ONE*.007*k,SKIN)
-		_rod(p+b*Vector3(.03,0.,.014)*k,p+b*Vector3(.055,.0,.063)*k,.014*k,SKIN,.01*k)
-		_oval(p+d*.072*k,Vector3(.038,.015,.047)*k,SKIN,b.get_euler())
+			var a := p+b*Vector3((j-1.5)*.017,.0,.059)*k
+			var tip := a+d*(.089-.012*absf(j-1.38))*k
+			var path := [a,a.lerp(tip,.46)+b.y*.004*k,a.lerp(tip,.78)-b.y*.002*k,
+					tip-b.y*(.009+.003*absf(j-1.))*k]
+			_first += Costume.Body.digit(_st,_first,path,(.0098-j*.0004)*k,b.y,SKIN,_fine)
+		var thumb := [p+b*Vector3(.021,0,.011)*k,p+b*Vector3(.039,.003,.036)*k,
+				p+b*Vector3(.054,.0,.061)*k,p+b*Vector3(.055,-.007,.079)*k]
+		_first += Costume.Body.digit(_st,_first,thumb,.012*k,b.x,SKIN,_fine)
 
 	func _gesture() -> void:
 		# The mother's left arm circles her daughter. Her other hand covers
@@ -393,10 +407,15 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 			var start := Vector3(.171+.103*side,.324,.09)
 			var bend := Vector3(.168+.116*side,.094,.142)
 			var end := Vector3(.114+.041*side,.075,.284)
-			_rod(start,bend,.056,PLAIN,.05)
-			_oval(start,Vector3(.054,.059,.054),PLAIN)
-			_oval(bend,Vector3(.05,.052,.054),PLAIN)
-			_rod(bend,end,.052,PLAIN,.044)
+			var span := start.distance_to(bend)
+			_form([[-.047,.015,.016,0],[-.036,.038,.039,0],[.004,.053,.054,0],
+					[.057,.05,.049,0],[.113,.047,.046,.003],[span-.022,.049,.048,0],
+					[span,.044,.047,0],[span+.031,.033,.031,0],[span+.042,.006,.003,0]],
+					PLAIN,.64,26,start,Basis(Quaternion(Vector3.UP,start.direction_to(bend))))
+			span = bend.distance_to(end)
+			_form([[-.039,.016,.017,0],[.0,.046,.046,0],[.052,.049,.046,.003],
+					[span*.72,.038,.038,0],[span-.017,.043,.039,0],[span,.035,.035,0]],
+					PLAIN,.51,24,bend,Basis(Quaternion(Vector3.UP,bend.direction_to(end))))
 			_palm(end,Vector3(-.014,.092,.331),true)
 
 	func _turn_about(part: Node3D,pivot: Vector3,angles: Vector3) -> void:
@@ -428,6 +447,11 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		_little.rotation = Vector3(.042+.079*turn-.27*alarm+.17*child-.092*relax,
 				PI-.26+.103*lean-.56*child,.174+.038*lean+.14*alarm+.058*relax)
 		_little.scale = Vector3.ONE*.88
+		# Sample the same turn slightly earlier, so the pose also works
+		# after a skip or a rewind. Both knots stay on their braid ends.
+		var delay := smoothstep(.0,.49,exchange-.14)*(1.-smoothstep(4.67,6.36,exchange-.14))
+		_bows.position = Vector3(.037*(delay-child)-.002*lean,.001*lean,.014*(delay-child))*strength
+		_locks.set_instance_shader_parameter("braid_tip84",_bows.position)
 		_eyes.set_shader_parameter("blink",maxf(_blink(t+.17,3.98),alarm))
 		_eyes.set_shader_parameter("smile",-.15+.037*answer)
 		_eyes.set_shader_parameter("look",Vector2(1.24*lean+1.89*child,-.53-.87*turn+2.47*child))

@@ -126,6 +126,7 @@ func sample(t: float) -> void:
 		caption.text = str(rows[current].text) if current>=0 else ""
 	_black.modulate.a = maxf(1.0-smoothstep(0,0.42,t),smoothstep(DURATION-0.62,DURATION,t))
 	chart.pose(t,still)
+	preload("res://src/rendering/performance84.gd").mark(self,str(rows[current].clip) if current>=0 and not still else "",t-float(rows[current].at) if current>=0 else -.1)
 	man.pose(t,speech,still)
 	room.animate_room(t,still)
 	_compose(t)

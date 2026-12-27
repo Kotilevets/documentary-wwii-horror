@@ -91,6 +91,9 @@ void fragment() {
 	float near_face=1.-smoothstep(2.4,6.1,-VERTEX.z);
 	float bounce=max(0.,dot(NORMAL,normalize(vec3(-.69,.55,.44))));
 	EMISSION=base*(.027+.101*rim*rim*rim+near_face*(.031+.138*bounce));
+	if (COLOR.a>.881 && COLOR.a<.932){
+		EMISSION+=strand_gloss(UV,VERTEX,NORMAL,VIEW)*near_face*smoothstep(.0,.126,base.r);
+	}
 	ROUGHNESS=gloss;
 	SPECULAR=shine;
 }
@@ -111,6 +114,9 @@ var _gaze := Vector2.ZERO
 var _emphasis := .0
 var _last_accent := -2.
 var _ease := 1.
+var _warmth := .0
+var _braid_heading := .0
+var _braid_pitch := .0
 
 
 static func lip_cue(blocks: String, sample: float) -> Vector2:
@@ -128,6 +134,13 @@ func articulate(cue: Vector2) -> void:
 	_actor.fabric.set_shader_parameter("articulation",cue)
 
 
+func pronounce(id: String, moment: float, level: float) -> float:
+	Portrait.Portrait.Acting.speak(_actor.fabric,id,moment)
+	if id.is_empty() or moment<.0:
+		return level
+	return lerpf(level,Portrait.Portrait.Acting.aperture(id,moment),.58)
+
+
 func build(role: String, variant: int) -> void:
 	if _actor:
 		_actor.free()
@@ -137,6 +150,9 @@ func build(role: String, variant: int) -> void:
 	var costume: Array = get_meta("costume",["",""])
 	var period := str(costume[0])
 	var tag := str(costume[1])
+	_warmth = float({"mother":.52,"grandma":.55,"father":.46,"girl":.62,"boy":.51,"teacher":.32}.get(_role,.12))
+	if _role=="guard":
+		_warmth = -.13
 	_has_book = tag not in ["Сторожиха","Женщина с рынка","Женщина с подводы"]
 	var summer := period.begins_with("Май") or period.begins_with("Июн") or period.begins_with("Июл") or "лет" in period.to_lower()
 	var key := "%s/%d/%d/%s/%s" % [_role,cut,mini(quality,1),tag,summer]
@@ -238,10 +254,26 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 	var head := Basis.from_euler(Vector3(chin,_gaze.x*.92,.038*idle+.013*weight*_ease-.019*offer))
 	_actor._joint(0,root,back)
 	_actor._joint(1,neck,head)
+	if _role=="girl":
+		# Follow the turn more slowly than the head. No impulse across
+		# teleports or a seek, and no movement while the clock is paused.
+		var heading := facing+.92*_gaze.x
+		var drag := 1.-exp(-8.1*step)
+		_braid_heading = heading if reset else lerp_angle(_braid_heading,heading,drag)
+		_braid_pitch = chin if reset else lerpf(_braid_pitch,chin,drag)
+		var lag := clampf(angle_difference(_braid_heading,heading)*.048,-.015,.015)
+		var lift := clampf((_braid_pitch-chin)*.073,-.009,.009)
+		var offset := Vector3(lag+.008*forward,.003*dip,lift-.005*weight)
+		_actor.fabric.set_shader_parameter("braid_tip84",head*offset.limit_length(.023)*_ease)
 	# Positive yaw faces -X. The irises move in head-space millimetres,
 	# correcting the residual angle before the slower neck catches up.
 	var residual := wanted-Vector2(.92*_gaze.x,chin)
 	_actor.expression(t,tense,(residual*Vector2(-9.2,9.2)).limit_length(2.94))
+	var ease_in := 1.-smoothstep(.07,.55,tense)
+	var smile := _warmth*ease_in*(.38+.28*focus+.45*offer+.089*idle)
+	var mood := Portrait.Portrait.Acting.expression(t,smile,tense,focus*_ease,_shift)
+	mood.z += emphasis*.55
+	_actor.fabric.set_shader_parameter(&"action84",mood)
 	_actor.fabric.set_shader_parameter("speech",_voice)
 	var load_at := Vector3(.0,.288+.006*breath+.047*tense,-.272)
 	if guard:
@@ -253,13 +285,16 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 		var knee := _foot(j,s,cycle,pace,root+hips*Vector3(.098*s,.0,.0))
 		hem = maxf(hem,-(back.transposed()*(knee-root)).z)
 		var shrug := (.019*offer+.009*emphasis) if j==0 and not guard else .0
-		var shoulder := root+back*Vector3(.19*s,.461+.004*breath+.012*tense+shrug,-.92*shrug)
+		var child := _role in ["boy","girl"]
+		var width := .153 if child else .164 if _role in ["mother","grandma","teacher"] else .179
+		var shoulder := root+back*Vector3(width*s,.454+.004*breath+.012*tense+shrug,-.92*shrug)
 		var hand := _hand(t,j,s,cycle,pace,tense,load_at)
 		var fold := smoothstep(-.068,.15,hand.y)
-		var pole := Vector3(.32*s,-.87*fold,1.-.63*fold)
+		var pole := Vector3(.211*s,-.87*fold,1.-.63*fold)
 		var book := _role=="teacher" and j==1 and _has_book
 		if book:
 			# Bring the sleeve around the outside edge of the volume.
+			shoulder = root+back*Vector3(.19,.461+.004*breath+.012*tense,.0)
 			pole = Vector3(1.04,-.88,-1.16)
 		_actor._bend(3+2*j,shoulder,root+back*hand,back*pole,.31)
 		# Pronation is around the elbow-to-palm line so the grip stays put.
@@ -273,6 +308,14 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 			var axis := (back.transposed()*(elbow-root)).direction_to(hand)
 			var wrist := back*Basis(Quaternion(Vector3.DOWN,axis))*Basis(Vector3.DOWN,-1.64)
 			_actor.set_bone_pose_rotation(6,wrist.get_rotation_quaternion())
+			_actor.set_bone_pose_rotation(5,_actor.get_bone_pose_rotation(5)*Quaternion(Vector3.DOWN,-.82))
+		# Forearm-space flexion. Only unoccupied metacarpals and digits
+		# carry the mark. The book, the rifle and their grips remain rigid.
+		var squeeze := .65*tense+.27*rush+.08*breath
+		if j==0:
+			squeeze += .18*emphasis-.53*offer
+		var fingers := _actor.get_bone_pose_rotation(4+2*j)*Vector3(-.015*s,.012,.0)
+		_actor.fabric.set_shader_parameter("curl_left" if j==0 else "curl_right",fingers*squeeze)
 	if not guard:
 		# The skirts share the same rig as the coat. Guide the front of
 		# the hem past the nearest knee while leaving the waistband still.
@@ -282,7 +325,7 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 func _hand(t: float, j: int, s: float, cycle: float, pace: float, alarm: float, load_at: Vector3) -> Vector3:
 	var rush := _balance.run*pace
 	var swing := cos(TAU*(cycle-.042-.017*rush))*pace
-	var hand := Vector3(s*(.261+.017*alarm),-.074+.057*swing*swing,-.056+.211*swing)
+	var hand := Vector3(s*(.227+.021*alarm),-.111+.067*swing*swing,-.043+.211*swing)
 	if _role=="guard":
 		return load_at+Vector3(.202*s,.022+.079*s,-.028)
 	if _role=="teacher" and j==1 and _has_book:

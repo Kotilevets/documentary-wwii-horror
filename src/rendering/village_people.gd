@@ -6,6 +6,8 @@ const Studies := preload("res://src/rendering/study_props.gd")
 const Head := preload("res://src/rendering/street_portrait.gd")
 const Locomotion := preload("res://src/rendering/motion83.gd")
 const Weave := preload("res://src/rendering/cloth83.gd")
+const Body := preload("res://src/rendering/anatomy84.gd")
+const Hair := preload("res://src/rendering/hair84.gd")
 const Cloth := """
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
@@ -186,7 +188,8 @@ func _flight(person: Walker, time: float, quiet: bool) -> void:
 
 
 ## One skinned surface per figure, including headdress, bundle and footwear.
-## Bind vertices are authored about each joint. Independent bone targets
+## Limb chains have a common neutral space for the seam across each bend.
+## Independent bone targets
 ## allow level feet, and two different figures to share a world-space grip.
 class Walker extends Skeleton3D:
 	var role := 0
@@ -210,7 +213,7 @@ class Walker extends Skeleton3D:
 		var binds := Skin.new()
 		for bone in BONE_NAMES:
 			var id := add_bone(bone)
-			binds.add_bind(id,Transform3D.IDENTITY)
+			binds.add_bind(id,Transform3D(Basis.IDENTITY,-Body.REST[id]))
 		piece.mesh = mesh
 		piece.name = "Clothes"
 		piece.material_override = fabric
@@ -250,6 +253,7 @@ class Walker extends Skeleton3D:
 		look += Locomotion.fixation(time,phase)*(.31+.69*free)
 		look = look.limit_length(3.43)
 		fabric.set_shader_parameter("gaze",Vector4(look.x,look.y,blink,alarm))
+		Head.Portrait.Acting.stage(fabric,time,.0,alarm,.39,phase)
 
 	func _joint(id: int,at: Vector3,axes: Basis) -> void:
 		if id==1:
@@ -338,8 +342,9 @@ class Walker extends Skeleton3D:
 			var hip := root+pelvis*Vector3(side*.093,.0,.0)
 			_step(j,side,cycle,stride,support,hip,drive)
 			var effort := cos(TAU*(cycle+.062))*drive
-			var shoulder := root+back*Vector3(side*.196,.49+.004*breath+.006*effort,.009*effort)
-			var hand := root+back*Vector3(side*.239,-.064,-.09)
+			var width := .181 if escort else .151 if role in [Role.CHILD,Role.YOUTH] else .166
+			var shoulder := root+back*Vector3(side*width,.456+.004*breath+.006*effort,.009*effort)
+			var hand := root+back*Vector3(side*.224,-.096,-.09)
 			if parcel:
 				hand = root+back*(load+Vector3(side*.094,-.048,-.147))
 			elif escort:
@@ -382,18 +387,54 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 	var guard := false
 	var kerchief := false
 	var drape := false
+	var frame_width := 1.
+	var petite := false
+	var attachment := 0
+	var finger_side := .0
+
+	func trunk(p: Vector3) -> Vector3:
+		return Body.trunk(p,frame_width,petite)
+
+	func _blend(a: int,b: int,w: float) -> void:
+		surface.set_bones(PackedInt32Array([a,b,0,0]))
+		surface.set_weights(PackedFloat32Array([1.-w,w,0.,0.]))
 
 	func point(at: Vector3, normal: Vector3, uv: Vector2, c: Color) -> void:
 		if drape:
-			var front := smoothstep(-.037,.069,-at.z)*clampf((.034-at.y)*3.3,.0,1.)
-			surface.set_bones(PackedInt32Array([0,2,0,0]))
-			surface.set_weights(PackedFloat32Array([1.-front,front,.0,.0]))
+			var front := smoothstep(-.042,.05,-at.z)*clampf((.067-at.y)*4.18,.0,1.)
+			_blend(0,2,front)
+		if attachment==1 and c.a<.65 and uv.y< -103.:
+			# Short taper under the jaw. The neckline itself follows
+			# the clavicles, so turning the head cannot turn the shirt.
+			var low := smoothstep(103.,142.,-uv.y)
+			at.x *= 1.-.21*low
+			at.z *= 1.-.21*low
+			at.y += .011*low
+		elif attachment>=3 and attachment<=12:
+			var y := at.y
+			if attachment in [3,5]:
+				if y>-.119:
+					var outside := at.x*(-1. if attachment==3 else 1.)
+					var arc := smoothstep(-.065,.054,y-.59*outside)
+					_blend(attachment,0,arc)
+				else:
+					var elbow := smoothstep(.239,.381,-y-.29*at.z)
+					_blend(attachment,attachment+1,elbow)
+			elif attachment in [7,10]:
+				var knee := smoothstep(.328,.496,-y+.29*at.z)
+				_blend(attachment,attachment+1,knee)
+			elif attachment in [8,11]:
+				_blend(attachment,attachment+1,smoothstep(.334,.417,-y))
+			if finger_side!=.0:
+				uv.x = finger_side*(2.+clampf((-y-.31)/.089,0.,1.))
+			at += Body.REST[attachment]
 		super.point(at,normal,uv,c)
 
 	func _tone(tone: float) -> Color:
 		return Color(tone,tone,tone)
 
 	func _bind(id: int) -> void:
+		attachment = id
 		surface.set_bones(PackedInt32Array([id,0,0,0]))
 		surface.set_weights(PackedFloat32Array([1.,0.,0.,0.]))
 
@@ -402,6 +443,8 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 		fine = quality > 0
 		guard = role in [Role.ESCORT,Role.REAR]
 		kerchief = role in [Role.KERCHIEF,Role.MOTHER,Role.BUNDLE,Role.FLEEING,Role.LAST]
+		petite = role in [Role.CHILD,Role.YOUTH]
+		frame_width = .864 if petite else .944 if kerchief else 1.
 		coat = _tone(CLOTHES[role])
 		scarf = _tone(SHAWL[role])
 		scarf.a = .713 if kerchief else .789
@@ -421,29 +464,11 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 		for j in 2:
 			_bind(3+j*2)
 			var side := 2.*j-1.
-			Weave.sleeve(self,side,coat,false,false,true)
-			Weave.hand(self,side,REED if guard else SKIN,guard,true)
-			_bind(7+j*3)
+			Body.arm(self,side,coat,false,false,true)
+			Body.hand(self,side,REED if guard else SKIN,guard,true)
 			var legs := coat.darkened(.32)
 			legs.a = 1.
-			# The upper folds stay under the skirt when the steps overlap.
-			var below := -.261 if kerchief and role!=Role.FLEEING else -.174
-			Weave.shape(self,[[-.409,.049,.048,0,.001],[-.371,.065,.067,0,.003],
-				[below,.074,.073,0,.003],[below+.036,.066,.071,0,.002],[.021,.067,.067,0,.002]],
-				legs,14 if fine else 9,-1,Weave.Cut.LEG,side)
-			_bind(8+j*3)
-			egg(Vector3.ZERO,Vector3(.071,.077,.071),legs,Vector3.ZERO,11)
-			Weave.shape(self,[[-.298,.062,.063,0,.002],[-.223,.066,.067,0,.003],[-.195,.078,.073,0,.003],
-				[-.151,.074,.073,0,.003],[-.121,.072,.077,0,.004],[-.083,.073,.073,0,.004],
-				[-.054,.069,.073,0,.003],[-.022,.066,.066,0,.002],[.031,.055,.057,0,.001]],
-				legs,14 if fine else 9,3,Weave.Cut.LEG,-side)
-			var boot := .091 if guard else .216
-			tube(Vector3.DOWN*boot,Vector3.DOWN*.419,.075,REED,.061,10)
-			tube(Vector3.DOWN*boot,Vector3.DOWN*(boot+.019),.081,SOLE,.077,10)
-			_bind(9+j*3)
-			egg(Vector3(.0,-.021,-.054),Vector3(.071,.061,.14),REED,Vector3(.12,.0,.0),10)
-			egg(Vector3(.0,-.061,-.059),Vector3(.073,.021,.141),SOLE,Vector3.ZERO,10)
-			box(Vector3(.0,-.067,.014),Vector3(.112,.023,.1),SOLE)
+			Body.leg(self,side,legs,REED,SOLE,.091 if guard else .216,petite,true)
 		return surface.commit()
 
 	# One continuous outline from the skirt to the collar. Pleats project
@@ -471,7 +496,7 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			rail(Vector3(.104*s,.003,-.137),Vector3(.162*s,.104,-.055),.024,.018,trim)
 		Weave.tailored_collar(self,trim.darkened(.18),trim)
 		var neck := Color(.272,.166,.117,.665) if guard else SKIN
-		tube(Vector3(.0,.51,.0),Vector3(.0,.65,-.027),.058,neck,.056,14)
+		Body.neck(self,neck)
 		tube(Vector3.UP*.493,Vector3.UP*.562,.111,scarf if kerchief else coat,.092,18)
 		for j in 5:
 			var z := [-.146,-.156,-.174,-.17,-.159]
@@ -495,15 +520,16 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 		var style := 3 if role==Role.CHILD else 2 if role==Role.GRANDFATHER else 1 if guard else 0
 		Head.mount(self,style,factor,young,kerchief)
 		if guard:
+			Hair.new().sew(self,Hair.Style.CROPPED,REED,1.)
 			Weave.helmet(self,REED)
 			for s: float in [-1.,1.]:
 				Weave.chinstrap(self,s,SOLE)
 		elif kerchief:
-			Weave.hairline(self,factor,REED,true,false)
+			Hair.new().sew(self,Hair.Style.SCARF,REED,factor)
 			Weave.scarf_front(self,scarf,factor,true)
 		else:
 			var hair := _tone(.275) if role==Role.GRANDFATHER else REED
-			egg(Vector3(.0,.039,.037),Vector3(.094,.109,.089)*factor,hair,Vector3.ZERO,14)
+			Hair.new().sew(self,Hair.Style.GREY if role==Role.GRANDFATHER else Hair.Style.CAP,hair,factor)
 			if role==Role.GRANDFATHER:
 				_beard(hair)
 			else:

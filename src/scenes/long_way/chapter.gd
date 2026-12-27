@@ -770,11 +770,13 @@ func _pose(delta: float) -> void:
 	var speaking := mode=="talk"
 	var strength := .0
 	var shape := Vector2.ZERO
+	var cue_time := -1.
 	if speaking:
 		voice_time += delta
 		if voice.playing:
 			var moment := voice_time if Player.is_scripted_run() else voice.get_playback_position()+AudioServer.get_time_since_last_mix()
 			var sample := moment*20.
+			cue_time = moment
 			var item := int(sample)
 			if item+1<clip.size():
 				strength = lerpf(clip[item],clip[item+1],sample-item)*.01
@@ -798,7 +800,9 @@ func _pose(delta: float) -> void:
 			obj.rotation.y = lerp_angle(obj.rotation.y,atan2(look.x,look.z),minf(1.,delta*5.5))
 		if obj is Actor:
 			obj.articulate(shape if obj==actor else Vector2.ZERO)
-			obj.pose(clock,partner_walk if obj==partner and not speaking else 0.,strength if obj==actor else 0.,maxf(alert,.49 if road or state.leg>=3 else .01),camera.global_position)
+			var line_id := str(current.clip) if obj==actor and cue_time>=0. else ""
+			var jaw: float = obj.pronounce(line_id,cue_time,strength if obj==actor else .0)
+			obj.pose(clock,partner_walk if obj==partner and not speaking else 0.,jaw,maxf(alert,.49 if road or state.leg>=3 else .01),camera.global_position)
 
 
 func _physics_process(delta: float) -> void:

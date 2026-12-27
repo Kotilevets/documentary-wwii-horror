@@ -2,6 +2,7 @@ extends RefCounted
 ## Rest-space dressmaking for the walkers. No extra passes, textures or bones.
 ## The two front views use the same folds in colour and monochrome.
 const SHADER := """
+#include "res://src/rendering/shaders/hair84.gdshaderinc"
 float loom_grain(vec2 cell) {
 	return fract(52.982*fract(dot(cell,vec2(.06711056,.00583715))));
 }
@@ -24,8 +25,7 @@ vec3 threads(vec3 cloth,vec2 st,float kind,float faded,float px) {
 	float lint=loom_dye(p*vec2(.107,.322))-.5;
 	if(kind<.681) return cloth*(1.+.084*fibre*fine+.081*shade);
 	if(kind>.881 && kind<.932){
-		float wave=sin(p.x*.77+p.y*.047+.37*sin(p.y*.144));
-		return cloth*(.928+medium*.17*wave+fine*(.58*fibre+.11*sin(p.x*3.1))+.35*shade);
+		return strand_pigment(cloth,st);
 	}
 	if(kind>=.932 && kind<.98) return cloth*(.96+.19*lint*medium+.31*fibre*fine+.36*shade);
 	// Interleaved warp and weft. Keep the larger dyed fibres readable
@@ -95,7 +95,7 @@ static func panel(batch, grid: Array, tones: Array, coords: Array, reverse := fa
 
 enum Cut { BINDING, JACKET, SLEEVE, CUFF, LEG }
 
-static func shape(batch, rows: Array, tone: Color, n: int, seam: int, part: Cut, seed: float) -> void:
+static func shape(batch, rows: Array, tone: Color, n: int, seam: int, part: Cut, seed: float, patch := false) -> void:
 	var grid := []
 	var tones := []
 	var coords := []
@@ -132,9 +132,9 @@ static func shape(batch, rows: Array, tone: Color, n: int, seam: int, part: Cut,
 				h += lower*(.004*tuck+.012*sin(3.*a))+.5*edge*bow*gathers
 				shade += edge*(.126*gathers*(.34-lap)+.118*armpit*(.47-fan))
 				shade += .246*smoothstep(.432,.539,y)+.168*pow(absf(x),12.)
-				off = .014*smoothstep(.404,.508,y)*(1.-smoothstep(.508,.554,y))*x
+				off = .005*smoothstep(.404,.508,y)*(1.-smoothstep(.508,.554,y))*x
 			elif part==Cut.SLEEVE or part==Cut.CUFF or part==Cut.LEG:
-				var elbow := 1.-smoothstep(.027,.14,absf(y+.28 if part==Cut.SLEEVE else y+.044))
+				var elbow := 1.-smoothstep(.027,.14,absf(y+.31 if part==Cut.SLEEVE else y+.412))
 				var roll := smoothstep(.012,.065,y-hem)*(1.-smoothstep(.059,.145,y-hem))
 				var tension := minf(1.,.26+.73*elbow+.53*roll)
 				var gather := sin(96.*y+1.7*sin(a+seed)+1.08*x*z)+.38*sin(171.*y-a*3.)
@@ -142,10 +142,17 @@ static func shape(batch, rows: Array, tone: Color, n: int, seam: int, part: Cut,
 				radius += (.0047*gather+.0022*sin(5.*a+seed))*tension
 				shade += tension*(.079-.095*gather)
 				if part==Cut.SLEEVE:
-					off = -.012*signf(seed)*smoothstep(-.097,.058,y)
-					h -= .009*x*signf(seed)*smoothstep(-.097,.05,y)
+					if patch and x*signf(seed)>.88 and absf(y+.259)<.045:
+						# Sew the repair into the weighted sleeve grid.
+						radius += .002
+						shade += .28
+					off = -.043*signf(seed)*smoothstep(-.052,.073,y)
+					var crown := smoothstep(.012,.065,y)
+					h += (.009-.014*crown-.013*x*signf(seed)*(1.-crown))*smoothstep(-.097,.05,y)
 				radius = maxf(radius,-.54*minf(row[1],row[2]))
 			var pos := Vector3((row[1]+radius)*x+off,h,row[3]-(row[2]+radius)*z)
+			if part==Cut.JACKET:
+				pos = batch.trunk(pos)
 			line.append(pos)
 			tint.append(tone.darkened(clampf(shade+(.22 if j==seam else .0),-.14,.54)))
 			pattern.append(Vector2(a*scale,y))
@@ -182,131 +189,8 @@ static func cord(batch, path: PackedVector3Array, widths: Array, tone: Color, n:
 					batch.surface.add_index(idx)
 
 
-static func sleeve(batch, side: float, tone: Color, light: bool, patch: bool, distant := false) -> void:
-	var n := (15 if distant else 26) if batch.fine else 11
-	var upper := [[-.324,.032,.031,0,.001],[-.309,.065,.066,0,.001],[-.293,.067,.067,0,.003],[-.278,.062,.06,.0,.003],
-		[-.256,.069,.069,0,.004],[-.227,.061,.067,0,.004],[-.197,.066,.066,0,.002],
-		[-.166,.064,.067,0,.003],[-.122,.067,.071,0,.004],[-.062,.076,.08,0,.004],
-		[-.03,.074,.091,0,.004],[.007,.075,.09,0,.003],[.034,.066,.079,0,.002],
-		[.049,.057,.06,0,.001],[.061,.027,.039,0,.001],[.064,.003,.003,0,.0]]
-	shape(batch,upper,tone,n,2,Cut.SLEEVE,1.63*side)
-	if patch and batch.fine:
-		var p := Vector3(.064*side,-.243,.004)
-		var rot := Basis.from_euler(Vector3(-.14,-.38*side,.0))
-		var a := rot*Vector3(.0,.034,.023)
-		var b := rot*Vector3(.0,-.034,.023)
-		batch.face(p-a,p-b,p+a,p+b,tone.darkened(.31))
-		cord(batch,[p-a,p-b,p+a,p+b,p-a],[.0013,.0013,.0013,.0013,.0013],tone.lightened(.041),5)
-	batch._bind(4 if side<.0 else 6)
-	var lower := [[-.235,.045,.047,.0,.001],[-.217,.06,.062,.0,.003],[-.204,.064,.061,0,.004],
-		[-.19,.056,.054,.0,.003],[-.173,.063,.065,.0,.003],[-.154,.06,.059,.0,.004],
-		[-.129,.066,.065,0,.003],[-.094,.06,.063,0,.003],[-.071,.063,.068,0,.004],
-		[-.047,.061,.058,.0,.003],[-.028,.069,.069,.0,.003],[.021,.067,.063,0,.001],
-		[.037,.053,.05,.0,.0],[.052,.035,.034,.0,.001],[.06,.002,.001,.0,.0]]
-	batch.egg(Vector3(.0,-.004,.003),Vector3(.068,.063,.071),tone.darkened(.11),Vector3.ZERO,13)
-	shape(batch,lower,tone,n,3,Cut.CUFF,-1.23*side)
-	# Set-in cuff with turned edge and a small button on the wrist.
-	var trim := tone.darkened(.19)
-	var cuff := [[-.258,.03,.032,.0,.0],[-.257,.05,.047,0,.001],[-.252,.05,.048,.0,.001],
-		[-.225,.053,.053,.0,.002],[-.22,.056,.055,0,.0],[-.217,.047,.047,0,.001]]
-	shape(batch,cuff,trim,n,2,Cut.BINDING,.0)
-	if batch.fine:
-		batch.egg(Vector3(.041*side,-.237,-.031),Vector3(.004,.006,.006),Color(.051,.039,.028,.95),Vector3.ZERO,8)
-		if light:
-			batch.tube(Vector3.DOWN*.256,Vector3.DOWN*.265,.043,Color(.31,.245,.173),.041,12)
 
 
-static func hand(batch, side: float, skin: Color, closed: bool, distant := false) -> void:
-	var scale := .93 if distant else 1.
-	var n := 8 if batch.fine and not distant else 6
-	# Back of the hand, palm heel and metacarpals blend into one shell.
-	var palm := [[-.33,.008,.024,.002,.0],[-.321,.015,.038,.0,.0],[-.307,.018,.042,.0,.001],
-		[-.289,.022,.04,-.002,.0],[-.272,.022,.034,-.002,.0],[-.25,.025,.031,.0,.001],
-		[-.238,.027,.032,.0,.0]]
-	shape(batch,palm,skin,n*2,-1,Cut.BINDING,.0)
-	for i in 4:
-		var z := (i-1.5)*.018
-		var length: float = [.071,.081,.074,.057][i]*scale
-		var bend := .38+i*.122 if not closed else 1.37+.043*i
-		var start := Vector3(.002*side,-.308+.004*maxi(0,i-1),z)
-		var knuckle := start+Vector3(.0,-.014,z*.04)
-		var middle := knuckle+Vector3(-.31*bend*side,-.512+.16*bend,.025)*length
-		var tip := middle+Vector3(-.29*side,-.319+.23*bend,.02)*length
-		var end := tip+Vector3(-.143*side,-.148+.205*bend,.022)*length
-		var widths := [.0115,.011,.0102,.009,.006]
-		if i==3:
-			widths = [.010,.0095,.0087,.0072,.0042]
-		cord(batch,[start,knuckle,middle,tip,end],widths,skin.darkened(.029*i),n)
-		if batch.fine and not distant:
-			batch.egg(end,Vector3(.0072,.007,.0068),skin,Vector3.ZERO,8)
-			if not closed:
-				var nail := end.lerp(tip,.43)+Vector3(.003*side,-.0056,.0)
-				batch.egg(nail,Vector3(.006,.0017,.0048),skin.lightened(.074),Vector3(.0,.0,.41*side),8)
-	var thumb := Vector3(-.036*side,-.33,-.021 if closed else -.04)
-	batch.egg(thumb,Vector3(.009,.009,.009),skin,Vector3.ZERO,8)
-	cord(batch,[Vector3(.0,-.27,-.015),Vector3(-.012*side,-.29,-.027),
-		Vector3(-.021*side,-.308,-.041),thumb.lerp(Vector3(-.021*side,-.308,-.041),.34),thumb],
-		[.014,.016,.012,.011,.007],skin,n+2)
-
-
-static func hairline(batch, size: float, hair: Color, covered: bool, old: bool) -> void:
-	var n := 12 if batch.fine else 7
-	var m := (8 if covered else 21) if batch.fine else 6
-	var part := .006 if covered else .013
-	var c := hair
-	c.a = .902
-	for side: float in [-1.,1.]:
-		var grid := []
-		var tones := []
-		var coords := []
-		for j in m+1:
-			var u := float(j)/m*(.23 if covered else 1.)
-			var lock := PackedVector3Array()
-			var tint := PackedColorArray()
-			var comb := PackedVector2Array()
-			for i in n+1:
-				var t := float(i)/n
-				var a := t*1.52
-				var v := sin(a)
-				var wave := sin(31.*u+3.*t)+.67*sin(53.*u-4.*t+side)
-				var layer := (.069 if covered else .059)+(.071 if covered else .081)*sin(u*1.92)+.0012*wave
-				var x := lerpf(part-.001*side,.093*side,v)+.002*v*wave*side
-				var y := .008+layer*cos(a)+(.006+.002*side)*sin(3.41*t)-.003*exp(-5.*t)
-				var z := -.102+.13*(1.-cos(1.63*u))-.0011*wave
-				z = lerpf(z,-.031+.087*u,v*v)
-				if not covered:
-					z -= .019*sin(a*2.)+.005*cos(a)
-					y += .005*sin(t*4.25+.35*side)
-				if j==0:
-					z += .011
-				if covered and j==m:
-					z += .012
-					y -= .007
-				lock.append(Vector3(x,y,z)*size)
-				tint.append(c.darkened(.102+.104*wave+.33*exp(-20.*t)+.18*float(j==0)))
-				comb.append(Vector2(u*.189,t*.151))
-			grid.append(lock)
-			tones.append(tint)
-			coords.append(comb)
-		panel(batch,grid,tones,coords,side>0.)
-		if batch.fine:
-			for j in range(1,mini(m,12),2):
-				var path: PackedVector3Array = grid[j].duplicate()
-				var widths := []
-				for k in path.size():
-					path[k].z -= .00074
-					path[k].y += .0017*sin(k*.95+float(j))-.0038*float(j==1)*sin(PI*k/n)
-					widths.append(.00018+.00034*sin(PI*k/n))
-				var glint := c.lightened(.054 if old else .018)
-				cord(batch,path,widths,glint,4)
-		# Tapered loose wisps below the hairline, not over the eyes.
-		for j in (3 if batch.fine else 1):
-			var offset := Vector3(.002*j*side,.005*j,.008*j)
-			cord(batch,[(Vector3(.074*side,.047,-.053)+offset)*size,
-				(Vector3(.085*side,.028,-.045)+offset)*size,
-				(Vector3(.086*side,.001,-.034)+offset)*size,
-				(Vector3(.084*side,-.013,-.024)+offset)*size],
-				[.0031,.004,.0021,.0002],hair,n,.63)
 
 
 static func scarf_front(batch, tone: Color, scale: float, distant := false) -> void:
@@ -382,8 +266,8 @@ static func shoulder_wrap(batch, wool: Color, distant := false) -> void:
 			var pattern := PackedVector2Array()
 			for i in m+1:
 				var u := float(i)/m
-				var x := lerpf(.218,.091,u)*(1.-t)-(.006+.019*u)*t
-				var y := .462+.08*u-.14*t+.024*arc-.012*t*u
+				var x := lerpf(.229,.091,u)*(1.-t)-(.006+.019*u)*t
+				var y := .465+.077*u-.14*t+.024*arc-.012*t*u
 				var z := -.094-.012*u-.111*sin(t*1.52)-.016*arc-.009*s*t
 				var wave := sin(16.2*u+3.1*t+.74*s)+.47*sin(28.*u+.9*t)
 				var p := Vector3(x*s,y+.004*wave+.008*s*t,z-.004*wave)
@@ -406,9 +290,34 @@ static func shoulder_wrap(batch, wool: Color, distant := false) -> void:
 				var p := edge[i]
 				var q := p+Vector3(.004*s,-.01-.003*sin(i*1.31),-.001)
 				cord(batch,[p,q],[.0011,.00038],thread,4)
-		var tail := Vector3(-.004,.321,.171)
-		batch.face(Vector3(.232*s,.443,-.032),Vector3(.091*s,.54,.093),tail,Vector3(.16*s,.397,.144),garment)
-		batch.face(Vector3(.0,.551,.096),Vector3(.091*s,.54,.093),tail+Vector3(.006,.0,.0),tail,garment)
+		# Continue the first row over the acromion. Keep the two centre
+		# edges together all the way down to the point of the shawl.
+		grid.resize(1)
+		tones.resize(1)
+		coords.resize(1)
+		var rows := [[.247,.456,-.044,.067,.577,.046],[.25,.461,.012,.0,.579,.081],
+			[.237,.45,.069,.0,.567,.117],[.209,.437,.112,.0,.526,.143],
+			[.173,.416,.139,.0,.481,.156],[.123,.387,.154,.0,.434,.166],
+			[.065,.351,.163,.0,.38,.171],[.004,.31,.17,.0,.319,.173]]
+		for j in rows.size():
+			var r: Array=rows[j]
+			var line := PackedVector3Array()
+			var tint := PackedColorArray()
+			var pattern := PackedVector2Array()
+			for i in m+1:
+				var u := float(i)/m
+				var p := Vector3(s*r[0],r[1],r[2]).lerp(Vector3(s*r[3],r[4],r[5]),u)
+				var arch := sin(PI*u)
+				var fold := sin(17.*u+.45*j)*arch
+				p.y += (.021*arch+.004*fold)*(1.-smoothstep(2.,5.,j))
+				p.z += (.019*arch+.004*fold)*smoothstep(1.,4.,j)
+				line.append(p)
+				tint.append(garment.darkened(.1-.085*fold))
+				pattern.append(Vector2(-.051*(1.+j),u*.135))
+			grid.append(line)
+			tones.append(tint)
+			coords.append(pattern)
+		panel(batch,grid,tones,coords,s>0.)
 	batch.egg(Vector3(.0,.345,-.211),Vector3(.024,.024,.021),wool.darkened(.22),Vector3(.0,.0,.32),12)
 
 
@@ -429,7 +338,7 @@ static func tailored_collar(batch, lining: Color, facing: Color) -> void:
 				var u := i/5.
 				var a := Vector3(s*.109,.501,-.09)
 				var b := Vector3(s*.067,.422+.006*s,-.151)
-				var c := Vector3(s*.079,.555,-.04)
+				var c := Vector3(s*.068,.548,-.046)
 				var d := Vector3(s*.002,.478,-.141)
 				var p := a.lerp(b,t).lerp(c.lerp(d,t),u)
 				p += Vector3(.012*s,.021,-.023)*sin(PI*t)

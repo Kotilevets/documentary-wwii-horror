@@ -15,6 +15,9 @@ uniform float speech = 0.;
 uniform vec2 articulation = vec2(0.);
 uniform vec3 head_up = vec3(0.,1.,0.);
 uniform vec3 head_right = vec3(1.,0.,0.);
+uniform vec3 curl_left = vec3(0.);
+uniform vec3 curl_right = vec3(0.);
+uniform vec3 braid_tip84 = vec3(0.);
 void vertex(){
 	if (COLOR.a < .65) {
 		float closure=(COLOR.b-.50196)*.016;
@@ -24,7 +27,7 @@ void vertex(){
 		float lip=(1.-smoothstep(13.,38.,x))*(1.-smoothstep(-2.,1.,line));
 		float jaw=max(lip,1.-smoothstep(-91.,-61.,UV.y));
 		float brow=smoothstep(32.,43.,UV.y)*(1.-smoothstep(49.,64.,UV.y));
-		float voice=clamp(speech,0.,1.)*(1.-.53*articulation.y);
+		float voice=clamp(speech,0.,1.)*(1.-.39*articulation.y)*(1.-mouth84.x);
 		float alarm=clamp(gaze.w,0.,1.);
 		float inner=1.-smoothstep(18.,54.,x);
 		float rise=brow*inner*(.0038*alarm+.0018*voice+.00057*gaze.y-.00093*gaze.z);
@@ -40,7 +43,20 @@ void vertex(){
 		float push=.0021*jaw*voice-.0029*roundness*mouth-.0013*cheek*voice;
 		VERTEX+=head_up*(closure*closed+exposed*(rise+lift-.0116*voice*jaw+cheek*.0016*voice));
 		VERTEX+=exposed*(head_right*pull+cross(head_right,head_up)*push);
+		if(COLOR.g<.64) {
+			vec3 delta84=muscles84(UV,voice,closed,alarm)*exposed;
+			VERTEX+=head_right*delta84.x+head_up*delta84.y+cross(head_right,head_up)*delta84.z;
+		}
 		if(COLOR.g>.64) UV.y+=closure*1000.*closed;
+	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.x)>1.5) {
+		float pad=clamp(abs(UV.x)-2.,0.,1.);
+		VERTEX+=(UV.x<0.?curl_left:curl_right)*pad*pad;
+	} else if(COLOR.a>.881 && COLOR.a<.932 && UV.y>.99){
+		UV.y-=1.;
+		VERTEX+=braid_tip84*smoothstep(.04,.31,UV.y);
+	} else if(COLOR.a>.98 && UV.y>3.9 && UV.y<4.2){
+		UV.y-=4.;
+		VERTEX+=braid_tip84;
 	}
 }
 vec3 portrait_skin(vec3 colour,vec4 paint,vec2 uv) {

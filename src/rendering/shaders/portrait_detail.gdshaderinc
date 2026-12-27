@@ -36,7 +36,7 @@ void speaking_pose(inout vec3 pos, inout vec3 n, inout vec2 uv, vec2 seam,
 	// The far corners are pulled into the cheeks. Small accompanying
 	// changes in the normal let the upper lip catch the light in profile.
 	float voice = clamp(mouth,0.,1.);
-	float roundness = 4.*voice*(1.-voice);
+	float roundness = 2.45*voice*(1.-voice);
 	float v = p.y+42.+.034*p.x+.0026*x*x;
 	float band = front*(1.-smoothstep(4.,18.,abs(v)));
 	float lip = band*(1.-smoothstep(15.,35.,x));
@@ -45,6 +45,8 @@ void speaking_pose(inout vec3 pos, inout vec3 n, inout vec2 uv, vec2 seam,
 	pos.x += .001*sign(p.x)*(corner*voice*1.62-lip*roundness*x*.102);
 	pos.y += .001*(lip*upper*voice*1.69-corner*voice*(.95+.013*p.x));
 	pos.z -= .001*lip*(2.35*roundness+.78*voice);
+	pos += front*muscles84(p.xy,voice,lid,.0);
+	pos.y += .0095*mouth84.x*voice*front*max(1.-smoothstep(-85.,-54.,p.y),lip*(1.-smoothstep(-1.5,1.1,v)));
 	n.y -= upper*lip*roundness*.159;
 	n.x += corner*voice*.122*sign(p.x);
 	n = normalize(n);
