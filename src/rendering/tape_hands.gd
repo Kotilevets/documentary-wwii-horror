@@ -2,7 +2,6 @@ extends Node3D
 ## Local XY is the top of the recorder. The two grips share the same
 ## five bone chains and keep the working pad on the moving key or leader.
 const Hand := preload("res://src/player/hand_rig.gd")
-const Keepsake := preload("res://src/rendering/keepsake_hands.gd")
 const SCALE := .816
 const KNIT := """
 shader_type spatial;
@@ -35,10 +34,7 @@ func build(quality: int) -> void:
 	add_child(grip)
 	grip.scale = Vector3.ONE*SCALE
 	hand.mount(grip)
-	var skin := ShaderMaterial.new()
-	skin.shader = Shader.new()
-	skin.shader.code = Keepsake.SKIN
-	hand.skin.material_override = skin
+	hand.tint_skin(Color("cd9776"),.12,.07)
 	var cotton := ShaderMaterial.new()
 	cotton.shader = Shader.new()
 	cotton.shader.code = KNIT

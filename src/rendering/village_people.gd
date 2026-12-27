@@ -17,11 +17,17 @@ void fragment() {
 	// Dissolve only at the two distant edges of the street, behind cover.
 	if(edge < 1. && fract(52.982 * fract(dot(floor(FRAGCOORD.xy),vec2(.06711,.00583)))) > edge) discard;
 	float pixels = length(fwidth(UV*1000.));
-	float tint = COLOR.a < .65 ? silver_portrait(COLOR,UV) : threads(COLOR.rgb,UV,COLOR.a,.24,pixels).r;
+	float tint = COLOR.a < .65 ? silver_portrait(COLOR,UV,VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))) : threads(COLOR.rgb,UV,COLOR.a,.24,pixels).r;
 	float grazing = 1.-abs(dot(NORMAL,VIEW));
 	ALBEDO = vec3(tint);
 	EMISSION = vec3(tint*(.031+.15*grazing*grazing*grazing));
 	ROUGHNESS = .91;
+	if(COLOR.a<.65){
+		float gloss87=.91,shine87=.17;
+		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss87,shine87);
+		ROUGHNESS=gloss87;
+		SPECULAR=shine87;
+	}
 }
 """
 const BONE_NAMES := ["Back", "Head", "Load", "UpperArmL", "ForearmL", "UpperArmR", "ForearmR",
@@ -292,6 +298,17 @@ class Walker extends Skeleton3D:
 		_segment(id,start,bend,length)
 		_segment(id+1,bend,end,length)
 
+	func _carry(id: int,shoulder: Vector3,side: float,pole: Vector3,form: int) -> void:
+		var grip := get_bone_pose(2)*Body.Palm.frame(form,side)
+		var wrist := grip*Vector3(0.,-.044,0.)
+		var pad := grip.origin
+		# Sleeve, cuff and visible wrist share one line. The final wrist
+		# segment enters the fleshy heel of the hand, never the object.
+		for i in 3:
+			_bend(id,shoulder,pad,pole,.31)
+			var elbow := get_bone_pose_position(id+1)
+			pad = wrist+elbow.direction_to(wrist)*.041
+
 	func gait(distance: float,yaw: float,quiet: bool,clock := -1.) -> void:
 		basis = Basis(Vector3.UP,yaw).scaled(Vector3.ONE*height)
 		# Feet are driven by distance, so slowing the column changes cadence
@@ -383,7 +400,10 @@ class Walker extends Skeleton3D:
 					hand.y += .212-.155*drive_arm
 			var tucked := parcel or escort or (role==Role.GRANDFATHER and j==1)
 			var pole := Vector3(side*.51,-.82,.33) if tucked else Vector3(side*.2,0.,1.)
-			_bend(3+j*2,shoulder,hand,back*pole,.31)
+			if escort or parcel:
+				_carry(3+j*2,shoulder,side,back*pole,Body.Palm.Form.STOCK if escort else Body.Palm.Form.BUNDLE)
+			else:
+				_bend(3+j*2,shoulder,hand,back*pole,.31)
 		if not escort and not parcel:
 			# When the load pivot is free, the advancing knee carries
 			# the front of the coat while its shoulders stay fixed.
@@ -411,6 +431,7 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 	var frame_width := 1.
 	var petite := false
 	var attachment := 0
+	var lid_motion87 := Vector2.ZERO
 	var finger_side := .0
 	var cloth_tag := .0
 
@@ -460,7 +481,7 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			if finger_side!=.0:
 				uv.x = finger_side*(2.+clampf((-y-.31)/.089,0.,1.))
 			at += Body.REST[attachment]
-		surface.set_uv2(tag)
+		surface.set_uv2(lid_motion87 if attachment==1 and c.a<.65 else tag)
 		super.point(at,normal,uv,c)
 
 	func _tone(tone: float) -> Color:
@@ -517,7 +538,12 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			_bind(3+j*2)
 			var side := 2.*j-1.
 			Body.arm(self,side,coat,false,false,true)
-			Body.hand(self,side,REED if guard else SKIN,guard,true)
+			var grasp := Body.Palm.Form.STOCK if guard else Body.Palm.Form.LOOSE
+			if role in [Role.BUNDLE,Role.FLEEING]:
+				grasp = Body.Palm.Form.BUNDLE
+			elif role==Role.CHILD and j==0 or role==Role.MOTHER and j==1:
+				grasp = Body.Palm.Form.CLASP
+			Body.hand(self,side,REED if guard else SKIN,grasp,true)
 			var legs := coat.darkened(.32)
 			legs.a = 1.
 			Body.leg(self,side,legs,REED,SOLE,.091 if guard else .216,petite,true)

@@ -245,7 +245,14 @@ void fragment(){
 		skin=mix(skin,vec3(.473,.437,.384),temple_fade);
 		skin*=.931+.647*grain+.134*cos(p.x*1.73+.461*y);
 	}
-	skin=portrait_tone(skin,p,UV*1000.,COLOR.b,gap,speech,blink,glance,EMISSION);
+	vec3 anchor87=p;
+	vec2 sight87=(VIEW * (mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
+	skin=portrait_tone(skin,p,UV*1000.,COLOR.b,gap,speech,blink,glance,EMISSION,sight87);
+	float finish87=ROUGHNESS;
+	float shine87=.19;
+	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	ROUGHNESS=finish87;
+	SPECULAR=shine87;
 	ALBEDO=max(vec3(.004),skin);
 }
 """
@@ -347,9 +354,7 @@ void fragment(){
 			hand.mount(self,null if i==0 else _hands[0])
 			hand.sleeve.hide()
 			hand.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			var skin := hand.skin.get_active_material(0).duplicate() as StandardMaterial3D
-			skin.albedo_color = Color("c99072") if adult else Color("daa17a")
-			hand.skin.material_override = skin
+			hand.tint_skin(Color("c99072") if adult else Color("daa17a"),.86 if adult else .12,.07)
 			_hands.append(hand)
 
 

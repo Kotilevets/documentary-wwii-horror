@@ -65,6 +65,45 @@ func _place(rig: Hand, targets: Array) -> void:
 			side = bone.x
 
 
+	if rig==_write:
+		_fit_pencil()
+
+
+# Rotate the two outer links as a unit about the PIP in pencil space.
+# The knuckle and pencil point stay fixed. Distance is to the pencil
+# axis minus the painted wood and the local finger pad, all in mm.
+func _fit_pencil() -> void:
+	var w := _write.wrist
+	var base := pencil.transform.affine_inverse()*w.transform
+	for digit in [0,1,4]:
+		var j: int = 1+3*digit
+		var proximal := base*w.get_bone_global_pose(j)
+		var hinge := base*w.get_bone_global_pose(j+1)
+		var tip := base*w.get_bone_global_pose(j+2)
+		var rot := Basis.IDENTITY
+		var pivot := hinge.origin*1000.
+		var reach := (tip.origin-hinge.origin)*1000.
+		for step in 5:
+			var gap := INF
+			var move := Vector3.ZERO
+			for i in 12:
+				var u := float(i)/11.
+				var a: Vector3 = rot*(reach-tip.basis.z*(u*Hand.LENGTH[digit].z))
+				var p := pivot+a
+				var offset := Vector3(p.x,p.y,.0)
+				var pad: float = Hand.WIDTH[digit]*(.822-.749*smoothstep(.71,1.,u))
+				var separation := offset.length()-3.95-pad
+				if separation<gap:
+					gap = separation
+					move = a.cross(offset.normalized())
+			if absf(gap)<.06 or move.length_squared()<.001:
+				break
+			var d := clampf(-gap/move.length(),-.12,.12)
+			rot = Basis(move.normalized(),d)*rot
+		var relative := proximal.basis.inverse()*rot*hinge.basis
+		w.set_bone_pose_rotation(j+1,relative.orthonormalized().get_rotation_quaternion())
+
+
 func sample(tip: Vector3, clock: float, still: bool) -> void:
 	var yaw := 0. if still else .023*sin(clock*2.9)+.013*sin(clock*6.7)
 	# Roll the whole grip about the lead, never sliding the point across ink.

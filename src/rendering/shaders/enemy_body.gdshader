@@ -134,8 +134,15 @@ void vertex() {
 			vec3 p = rest_position;
 			float s = -p.y - 0.315;
 			float finger = max(s, 0.0);
-			float bend = side * min(2.93, finger * 35.0);
+			// A shorter little finger wraps sooner. Share the rotation
+			// between flexion at the palm and the two phalanx joints.
+			float outer87 = smoothstep(-0.15, -0.10, p.z);
+			float run87 = finger * (1.0 + outer87 * 0.19);
+			float hinge87 = smoothstep(0.018, 0.046, run87);
+			float tip87 = smoothstep(0.047, 0.071, run87);
+			float bend = side * min(2.93, run87 * 27.1 + 0.39 * hinge87 + 0.31 * tip87);
 			float r = 0.036 + p.x * side + 0.029 * smoothstep(0.035, 0.087, finger);
+			r = max(r, 0.024 + 0.002 * hinge87);
 			vec3 curled = vec3(side * r * cos(bend), -side * r * sin(bend) - min(s, 0.0) - 0.012, p.z + 0.134);
 			if (COLOR.a < 0.75) {
 				// The thumb comes over the top, opposite the fingertips.
@@ -148,7 +155,7 @@ void vertex() {
 			}
 			// The idle pose seats a relaxed glove by its palm, fingers out.
 			vec3 open_hand = p + vec3(0.,0.300,0.120);
-			open_hand.x += side * 0.018 * smoothstep(0.044, 0.086, finger);
+			open_hand.x += side * (0.017 - outer87 * 0.007) * smoothstep(0.044, 0.086, finger);
 			curled = mix(curled, open_hand, grasp.z);
 			bend *= 1.0 - grasp.z;
 			vec4 q = glove_basis;
@@ -259,25 +266,12 @@ void fragment() {
 	if (fabric == 1.0) {
 		// Eye UVs are in metres from the iris centre in rest space.
 		if (COLOR.b > 0.665) {
-			vec2 eye = UV * 1000.0 - eyes.xy;
-			float pupil = length(eye);
-			float iris = 1.0 - smoothstep(5.8, 6.8, pupil);
-			float spot = 1.0 - smoothstep(0.34, 1.29, distance(eye, vec2(-2.2, 1.66)));
-			float rim = smoothstep(4.85, 6.15, pupil);
-			float fibre = fibres_at(eye / max(0.5, pupil) * 24.0 + vec2(0.6*pupil));
-			float ring = mix(0.156 + fibre * 0.22, 0.062, rim);
-			float corner = smoothstep(6.7, 15.4, abs(UV.x*1000.0));
-			float value = mix(0.61 - 0.31*corner, ring, iris);
-			float duct = 1.0 - smoothstep(0.026, 0.033, abs(p.x));
-			value = mix(value,0.148,duct*0.74);
-			value *= 1.0 - 0.45 * smoothstep(0.0004, 0.0039, UV.y);
-			value *= mix(0.046, 1.0, smoothstep(2.6, 3.13, pupil));
-			float wet = 1.0 - smoothstep(0.76, 0.99, eyes.z);
-			base = albedo * (mix(0.046, value, wet) + 2.45 * spot * detail * wet);
-			finish = mix(0.69, 0.52, wet);
-			// A single corneal glint should survive a bright lantern. A
-			// broad light's specular disc would wash out the whole pupil.
-			SPECULAR = 0.038;
+			vec2 sight87=(VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
+			vec3 irisTone87=living_eye(base,UV*1000.,eyes.xy,eyes.z,sign(p.x),sight87);
+			// Preserve the monochrome grade, including the patrol's distance fade.
+			base=albedo*min(1.65,dot(irisTone87,vec3(.27,.61,.12))*1.68);
+			finish=.295;
+			SPECULAR=.134;
 		} else {
 			float beard = smoothstep(0.008, 0.056, -p.y) * smoothstep(0.018, 0.072, -p.z);
 			vec2 cheek = vec2(abs(p.x), p.y) * 1000.0;
@@ -341,7 +335,9 @@ void fragment() {
 				base = mix(base,albedo*0.76,teeth*opening*smoothstep(0.28,0.92,joint.x));
 			}
 			finish = 0.75 + beard * 0.09;
-			SPECULAR = 0.20;
+			float oil87=.20;
+			surface87(p.xy*1000.,front,COLOR.b,VERTEX,VIEW,NORMAL,finish,oil87);
+			SPECULAR=oil87;
 		}
 	} else if (fabric > 1.5) {
 		bool metal = COLOR.b > 0.88;

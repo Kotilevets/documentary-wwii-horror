@@ -27,28 +27,6 @@ void fragment(){
 	SPECULAR=.26;
 }
 """
-const SKIN := """
-shader_type spatial;
-varying vec3 p;
-void vertex(){p=VERTEX*1000.;}
-void fragment(){
-	float v=COLOR.r;
-	float nail=smoothstep(.62,.694,v);
-	float crease=1.-smoothstep(.399,.539,v);
-	float pore=fract(52.982*fract(dot(floor(p*2.7),vec3(.06711,.00583,.12615))))-.5;
-	float tint=.52*sin(.26*p.x+.4*sin(.13*p.z))+.48*cos(.44*p.z+.19*p.y);
-	// A shallow vein and the warmer skin across the knuckles.
-	float back=smoothstep(8.,14.,p.y)*(1.-smoothstep(51.,69.,-p.z));
-	float vein=abs(p.x+.201*p.z+2.35*sin(.119*p.z)+3.);
-	vec3 skin=vec3(.365,.188,.115)+vec3(.018,.006,.003)*tint;
-	skin=mix(skin,vec3(.251,.176,.124),back*(1.-smoothstep(.03,1.97,vein))*.56);
-	skin+=vec3(.033,.002,.001)*smoothstep(46.,71.,-p.z);
-	skin=mix(skin,vec3(.449,.254,.178),nail)+smoothstep(.72,.78,v)*.058;
-	ALBEDO=skin*(.895+.187*v-.208*crease+.077*pore);
-	ROUGHNESS=mix(.72,.44,nail);
-	SPECULAR=.28+.13*nail;
-}
-"""
 const HIDE := Color(.093,.036,.017,.66)
 const WELT := Color(.189,.078,.031,.66)
 const BRASS := Color(.495,.287,.097,.48)
@@ -64,7 +42,7 @@ func build(quality: int) -> void:
 	rig.build(quality)
 	rig.grip.scale = Vector3.ONE
 	rig.grip.add_child(arm)
-	rig.hand.skin.material_override.shader.code = SKIN
+	rig.hand.tint_skin(Color("be8c70"),.51,.1)
 	rig.hand.sleeve.material_override.shader.code = KNIT
 	var metal := Joinery.new()
 	metal.prepare(quality)

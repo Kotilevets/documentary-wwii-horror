@@ -5,7 +5,6 @@ extends "res://src/rendering/dugout_commander.gd"
 const Props := preload("res://src/rendering/study_props.gd")
 const BOY := Vector3(-.08,.41,.8)
 const BOWL := Vector3(0,.034,.23)
-var _middle := Node3D.new()
 var _shadows: Array[Decal] = []
 var _thighs: Array[Node3D] = []
 var _boots: Array[Node3D] = []
@@ -37,28 +36,9 @@ func _hands() -> void:
 		var side := -1. if i==0 else 1.
 		var hand := _writing if i==0 else _folding
 		_shadows.append(Props.contact(self,"Palm%d"%i,Vector3.ZERO,Vector2(.115,.161)))
-		# The hand origin stays on the wrist. Give the knuckles a slight
-		# arch. Both thumbs point inwards, toward the middle of the desk.
-		_oval(hand,Vector3(0,-.012,.045),Vector3(.046,.026,.067),.61).rotation.x=.12
-		_oval(hand,Vector3(-.022*side,-.016,.043),Vector3(.029,.026,.041),.61).rotation.y=-.34*side
-		_digit(hand,[Vector3(-.026*side,-.015,.043),Vector3(-.050*side,-.022,.071),
-				Vector3(-.061*side,-.032,.094),Vector3(-.058*side,-.035,.112)],.013,Vector3(-.56*side,1,.05))
-		for j in 4:
-			var x := side*(.0215*j-.031)
-			var spread := side*(j-1.6)*.0037
-			var reach := .167-.007*absf(j-1.)-.005*j*j+.004*j
-			var r := .0117-.00063*j
-			var root := Vector3(x,-.013-.001*j,.076-.002*j)
-			var finger := hand
-			var pivot := Vector3.ZERO
-			if i==1 and j==1:
-				hand.add_child(_middle)
-				_middle.position = root
-				finger = _middle
-				pivot = root
-			_digit(finger,[root-pivot,Vector3(x+spread*.56,-.012-.002*j,reach-.043)-pivot,
-					Vector3(x+spread,-.026,reach-.018)-pivot,Vector3(x+spread*1.08,-.046+r*.82,reach)-pivot],r,Vector3.UP)
-			_pin(hand,Vector3(x*.39,.002,.006),root+Vector3.UP*.009,.0054,.61,.007,8)
+		var fingers := _writer87 if i==0 else _reader87
+		fingers.breakfast(side)
+		fingers.place(hand,SKIN87,GameState.graphics_quality()>0)
 		var upper := Node3D.new()
 		var boot := Node3D.new()
 		_thighs.append(upper)
@@ -136,6 +116,13 @@ func _limbs(i: int, u: float, sit: float, receive: float) -> void:
 		roll = .07*receive
 	hand.position = wrist
 	hand.rotation = Vector3(pitch,yaw,roll)
+	# Release pressure while crossing the table. The thumb leads the
+	# other fingertips on the way down to the bread.
+	var loose_fingers := .37*(1.-brace)+.42*sin(PI*brace)
+	if i==1:
+		_reader87.spread(loose_fingers+.74*sin(PI*receive),loose_fingers+.53*sin(PI*receive))
+	else:
+		_writer87.spread(loose_fingers)
 	var shade := _shadows[i]
 	if shade:
 		shade.visible = wrist.y<.085
@@ -154,8 +141,6 @@ func sample(t: float, sitting: float, speech: float, attention: float, nod: floa
 		nod = 0.
 	var u := clampf(sitting,0.,1.)
 	var receive := 0. if still else clampf(accept,0.,1.)*smoothstep(.94,1.,u)
-	# The long central finger settles on the thicker patch of crumb.
-	_middle.rotation.x = -.0183*smoothstep(.72,1.,receive)
 	var glance := smoothstep(0.,.61,receive)
 	var look := clampf(attention,0.,1.)*(1.-glance)
 	var bow := clampf(nod,0.,1.)

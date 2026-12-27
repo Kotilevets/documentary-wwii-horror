@@ -1,0 +1,294 @@
+extends RefCounted
+## Local hand coordinates in metres. +Y follows the middle metacarpal,
+## +Z points out of the back of the hand. Rings share the skin's indices.
+const Panels := preload("res://src/rendering/cloth83.gd")
+enum Form { LOOSE, COVER, STOCK, BUNDLE, REACH, BREAD, CUP, PAPER, HUSH, CLASP }
+const LENGTH := [.073,.080,.073,.058]
+const START := [.027,.029,.026,.019]
+const BOOK := Vector3(.134,.252,-.167)
+const BREAD_SIZE := Vector3(.058,.034,.087)
+
+
+# The adult reaches from the end of the slice. The child's hands approach
+# the underside on opposite sides, keeping the thumbs outside the crust.
+static func loaf(child: bool, side: float) -> Transform3D:
+	if not child:
+		return Transform3D(Basis(Vector3.UP,Vector3.RIGHT,Vector3.FORWARD),Vector3(-.017,.023,-.079))
+	var back := Vector3(.0,-.8,side*.6)
+	var axis := Vector3.RIGHT
+	return Transform3D(Basis(axis.cross(back),axis,back),Vector3(-.035,-.036,side*.05))
+
+
+static func _crust(p: Vector3, side: float, child: bool, clearance: float) -> Vector3:
+	var grip := loaf(child,side)
+	var size := .756 if child else .975
+	var q := (grip*(p*size))/BREAD_SIZE
+	# L3 surface, matching the rounded corners of the visible crust. The
+	# first pass lifts the axes of the finger rings by their radii so the
+	# second pass only presses the soft pads against the slice.
+	var d := pow(pow(absf(q.x),3.)+pow(absf(q.y),3.)+pow(absf(q.z),3.),1./3.)
+	var gradient := (q*q/BREAD_SIZE)/maxf(d*d,.0001)
+	var margin := 1.005+clearance*size*gradient.length()
+	if d<margin:
+		return (grip.affine_inverse()*(q*(margin/maxf(d,.001))*BREAD_SIZE))/size
+	return p
+
+
+static func frame(form: int, side: float) -> Transform3D:
+	if form==Form.COVER:
+		var cover := Transform3D(Basis.from_euler(Vector3(.19,.0,-.214)),BOOK)
+		var d := Vector3(-.905,-.425,.0).normalized()
+		return cover*Transform3D(Basis(d.cross(Vector3.FORWARD),d,Vector3.FORWARD),Vector3(.028,-.033,-.047))
+	if form==Form.STOCK:
+		var a := Vector3(-.52,-.184,.057)
+		var b := Vector3(.596,.26,.046)
+		var stock := a.lerp(b,.286 if side<.0 else .646)
+		var axis := b.direction_to(a)
+		var up := Vector3.FORWARD.cross(axis).normalized()
+		var front := axis.cross(up)
+		return Transform3D(Basis(axis,up,front),stock-up*.026+front*.041)
+	if form==Form.BUNDLE:
+		var normal := Vector3(side*.43,-.35,-.84).normalized()
+		var d := Vector3(-side,.19,.0).slide(normal).normalized()
+		return Transform3D(Basis(d.cross(normal),d,normal),Vector3(.137*side,-.068,-.126))
+	if form==Form.LOOSE or form==Form.CLASP:
+		return Transform3D(Basis(Vector3.BACK*side,Vector3.DOWN,Vector3.RIGHT*side),Vector3.DOWN*.293)
+	return Transform3D.IDENTITY
+
+
+# Clamp the pads in the contact frame at modelling time. The book, stock
+# and bundle have constant dimensions. Their carrier's arm is re-solved
+# against the same frame at every pose, independent of walk or idle sway.
+static func _contact(p: Vector3, form: int, side: float, child := false) -> Vector3:
+	if form==Form.COVER:
+		p.z = maxf(p.z,-.0338)
+	elif form==Form.STOCK:
+		var d := p.y-.026
+		var radius := .029 if absf(p.z+.041)>.017 else .026
+		var hit := Vector2(d,p.z+.041)
+		if hit.length()<radius:
+			hit = hit.normalized()*radius
+			p.y = hit.x+.026
+			p.z = hit.y-.041
+	elif form==Form.BUNDLE:
+		var wrap := Basis.from_euler(Vector3(.0,.104,-.148))
+		var size := Vector3(.236,.147,.154)
+		var hand := frame(form,side)
+		var u := (wrap.transposed()*(hand*p))/size
+		if u.length()<1.:
+			p=hand.affine_inverse()*(wrap*(u.normalized()*size))
+	elif form==Form.PAPER and p.y>.023:
+		p.z=maxf(p.z,-.0205)
+	elif form==Form.BREAD:
+		p=_crust(p,side,child,.0)
+	elif form==Form.CUP:
+		var h := .057+p.y
+		var r := .094+.015*clampf(h/.119,.0,1.)
+		if h<.131:
+			p.z=maxf(p.z,r-.126)
+	return p
+
+
+# Three phalanges. The index leads an opening grip, the little finger
+# closes first. The fingertip centre is inside the rounded terminal cap.
+static func path(i: int, side: float, form: int) -> PackedVector3Array:
+	if i==4:
+		var thumb := PackedVector3Array([Vector3(-.016,-.026,-.004),Vector3(-.033,-.007,-.009),
+				Vector3(-.043,.014,-.018),Vector3(-.047,.034,-.025)])
+		match form:
+			Form.COVER:
+				thumb[2]=Vector3(-.049,.011,-.023)
+				thumb[3]=Vector3(-.057,.029,-.024)
+			Form.STOCK:
+				thumb[1]=Vector3(-.026,-.012,-.022)
+				thumb[2]=Vector3(-.028,-.008,-.049)
+				thumb[3]=Vector3(-.017,.003,-.069)
+			Form.CUP:
+				thumb[2]=Vector3(-.036,.016,-.017)
+				thumb[3]=Vector3(-.037,.039,-.018)
+			Form.PAPER:
+				thumb[1]=Vector3(-.031,-.003,-.009)
+				thumb[2]=Vector3(-.024,.018,-.014)
+				thumb[3]=Vector3(-.017,.04,-.011)
+			Form.BREAD:
+				thumb[1]=Vector3(-.027,-.006,-.013)
+				thumb[2]=Vector3(-.028,.002,-.038)
+				thumb[3]=Vector3(-.021,.014,-.058)
+			Form.HUSH,Form.CLASP:
+				thumb[2]=Vector3(-.036,.022,-.021)
+				thumb[3]=Vector3(-.019,.034,-.032)
+		for j in thumb.size():
+			thumb[j].x*=side
+		return thumb
+	var x := (i-1.5)*.0184*side
+	var base := Vector3(x,START[i],.0015-.0018*absf(i-1.))
+	if form==Form.HUSH and i==0:
+		return PackedVector3Array([base,Vector3(.028,.062,.005),Vector3(.028,.084,.003),Vector3(.028,.101,.0)])
+	if form==Form.REACH and i==1:
+		return PackedVector3Array([base,Vector3(x,.061,.006),Vector3(x,.081,.0),Vector3(-.00976*side,.094,-.013)])
+	var lengths := Vector3(.478,.303,.219)*float(LENGTH[i])
+	var a := .17+i*.077
+	var angles := Vector3(a,a+.26+.067*i,a+.46+.069*i)
+	var spread := .056
+	match form:
+		Form.COVER:
+			angles=Vector3(.43,.29,.12)
+			spread=.074
+		Form.STOCK:
+			angles=Vector3(.57,1.614,2.57)
+			lengths*=1.08
+			spread=.0
+		Form.BUNDLE:
+			angles=Vector3(.18,.37,.53)
+		Form.PAPER:
+			angles=Vector3(.256,.098,-.04)
+		Form.CUP:
+			angles=Vector3(.23,.84,2.18)
+		Form.BREAD:
+			angles=Vector3(.34,.91+i*.04,1.48)
+		Form.HUSH,Form.CLASP:
+			angles=Vector3(.71,1.5,2.19) if form==Form.CLASP else Vector3(.85,1.98,2.69)
+			spread=.0
+	var out := PackedVector3Array([base])
+	for j in 3:
+		out.append(out[-1]+Vector3(x*spread/.028,cos(angles[j]),-sin(angles[j])).normalized()*lengths[j])
+	if form==Form.COVER:
+		# The pupil's book has a flat 26 mm cover. Accommodate the shorter
+		# fourth finger by increasing flexion, without widening the palm.
+		out[0].z=-.0045
+		out[1].z=-.019
+		out[2].z=-.025
+		out[3].z=-.0285
+	return out
+
+
+# A shallow extensor groove separates the metacarpals. The thenar and
+# hypothenar pads are different widths, leaving a hollow across the palm.
+static func build(batch, side: float, skin: Color, form: int, distant := false) -> void:
+	var xf := frame(form,side)
+	var fine: bool = batch.fine and not distant
+	var glove := form==Form.STOCK
+	if not glove: skin.a=.665
+	var n := 40 if fine else 18
+	var rows := [[-.066,.001,.001],[-.061,.014,.014],[-.055,.021,.019],[-.047,.026,.022],[-.035,.028,.021],
+		[-.026,.032,.019],[-.013,.036,.018],[.0,.039,.017],[.011,.039,.015],
+		[.018,.038,.014],[.025,.037,.012],[.032,.034,.008],[.035,.023,.002]]
+	var grid := []
+	var tones := []
+	var coords := []
+	for row in rows:
+		var y: float = row[0]
+		var line := PackedVector3Array()
+		var tint := PackedColorArray()
+		var chart := PackedVector2Array()
+		for j in n+1:
+			var a := TAU*j/n
+			var x: float = row[1]*sin(a)
+			var z: float = row[2]*cos(a)
+			var back := smoothstep(.001,.012,z)
+			var reach := smoothstep(-.044,.022,y)
+			var channel := .0
+			for i in 4:
+				var d := (x-(i-1.5)*.0184*(.54+.46*reach))*157.
+				channel = maxf(channel,exp(-d*d))
+			var knuckle := smoothstep(.004,.023,y)*(1.-smoothstep(.025,.036,y))
+			z += back*channel*(.0027*reach+.0041*knuckle)
+			var pads := smoothstep(.0,.017,-z)*(1.-smoothstep(.0,.042,absf(y+.009)))
+			z += pads*(.005-.011*smoothstep(.002,.021,absf(x-.004*side)))
+			if form==Form.COVER:
+				z += .027*smoothstep(.024,.068,-y)-.008*reach
+			elif form==Form.BREAD and not batch.petite:
+				z += .014*(1.-smoothstep(.0,.034,y))
+			var heel := .017*smoothstep(.026,.066,-y) if form in [Form.CUP,Form.PAPER,Form.STOCK,Form.BUNDLE,Form.BREAD,Form.REACH] else .0
+			var p := Vector3(x,y+heel-.005*smoothstep(.009,.032,x*side)*reach,z)
+			line.append(xf*_contact(p,form,side,batch.petite))
+			var shade := .135*back*reach*(1.-channel)+.078*pads+.081*knuckle
+			var colour := skin.darkened(shade)
+			if not glove:
+				colour.g*=1.-.093*knuckle
+				var vein := exp(-pow((x*side+.008+.004*sin(y*76.))*410.,2.))*back*(1.-reach)
+				colour.r*=1.-.18*vein
+			tint.append(colour)
+			chart.append(Vector2(a*.029,y))
+		grid.append(line)
+		tones.append(tint)
+		coords.append(chart)
+	Panels.panel(batch,grid,tones,coords,true,true)
+	for i in 5:
+		_digit(batch,xf,i,side,skin,form,fine,glove)
+
+
+# Soft rings before and after each hinge keep the knuckles rounded.
+# The shorter half of the terminal ring grows into a flattened nail bed.
+static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, form: int,
+		fine: bool, glove: bool) -> void:
+	var path87 := path(i,side,form)
+	var r := (.0125 if i==4 else .0104-.00042*i)*(1.08 if glove else 1.)
+	var n := 16 if fine else 8
+	var grid := []
+	var tones := []
+	var coords := []
+	var thumb := i==4
+	var edge := Vector3(.62*side,.0,.78) if thumb else Vector3.BACK
+	var loops := [-.35,.0,.26,.68,.84,1.,1.16,1.37,1.78,1.91,2.,2.15,2.35,2.61,2.83,3.,3.18,3.33]
+	var size := [.64,1.04,.94,.863,.852,.97,.869,.82,.778,.813,.879,.798,.777,.77,.749,.686,.527,.025]
+	var width := Vector3.RIGHT
+	if form==Form.BREAD:
+		for j in path87.size():
+			path87[j]=_crust(path87[j],side,batch.petite,r*(1.-.084*j))
+	for j in loops.size():
+		if not fine and j in [2,4,7,9,11,13,16]: continue
+		var t: float = loops[j]
+		var k := clampi(floori(t),0,2)
+		var point := path87[k].lerp(path87[k+1],t-k)
+		if form==Form.BREAD:
+			point=_crust(point,side,batch.petite,r*float(size[j])*.97)
+		var axis := path87[k].direction_to(path87[k+1])
+		if k>0 and t-k<.33:
+			axis=path87[k-1].direction_to(path87[k]).slerp(axis,.5+(t-k)*1.5)
+		elif k<2 and t-k>.67:
+			axis=axis.slerp(path87[k+1].direction_to(path87[k+2]),(t-k-.67)*1.5)
+		if j==0:
+			width=axis.cross(edge).normalized()
+		else:
+			# Parallel-transport the section round a hooked grip. Taking a
+			# new cross product here would flip it at ninety degrees.
+			width=width.slide(axis).normalized()
+		var top := width.cross(axis)
+		var line := PackedVector3Array()
+		var tint := PackedColorArray()
+		var chart := PackedVector2Array()
+		for l in n+1:
+			var a := TAU*l/n
+			var z := cos(a)
+			var x := sin(a)
+			var nail := not glove and t>=2.35 and t<=3. and absf(x)<(.51 if j==12 or j==15 else .77) and z>.0
+			var pad := (1.-smoothstep(.0,.8,absf(t-2.69)))*maxf(.0,-z)
+			var crease := .0
+			if j in [4,9]:
+				crease=.105+.18*maxf(.0,-z)
+			if nail:
+				z=lerpf(z,.937,.61)
+			var p := point+(width*x+top*z*(1.+pad*.179))*r*float(size[j])
+			line.append(xf*_contact(p,form,side,batch.petite))
+			var shade := .049*(1.-z)+.19*maxf(.0,absf(x)-.54)+crease
+			var colour := tone.darkened(shade)
+			if not glove:
+				var warm := .065+.08*pad+.057*float(j in [5,10])
+				colour.g*=1.-warm
+				colour.b*=1.-warm*.78
+			if nail:
+				colour=tone.lightened(.073 if j<15 else .156)
+			tint.append(colour)
+			var uv := Vector2(a*.009,t*.022)
+			if form==Form.LOOSE:
+				var w := .0 if t<.0 else minf(1.,t/3.)*(.81+.061*i if not thumb else .26)
+				uv.x=side*(2.+w)
+			elif form in [Form.PAPER,Form.BREAD]:
+				var w := smoothstep(-.07,2.86,t)
+				uv=Vector2((-.24*side if thumb else (i-1.5)*.121*side)*w,side*(9.+w*(.57 if thumb else 1.)))
+			chart.append(uv)
+		grid.append(line)
+		tones.append(tint)
+		coords.append(chart)
+	Panels.panel(batch,grid,tones,coords,true,true)

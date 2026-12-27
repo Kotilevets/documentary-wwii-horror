@@ -5,24 +5,6 @@ const METRES_PER_PIXEL := .0002
 const CENTRE := Vector2(600,400)
 const PIN := Vector3(.028,.002,.00118)
 const AXIS := Vector3(.742,-.845,1.)
-const SKIN := """
-shader_type spatial;
-varying vec3 at;
-void vertex() { at = VERTEX * 1000.; }
-void fragment() {
-	float v = COLOR.r;
-	float nail = smoothstep(.63,.691,v);
-	float crease = 1.-smoothstep(.392,.53,v);
-	float root = smoothstep(.72,.78,v);
-	float pore = fract(52.982*fract(dot(floor(at.xz*3.7),vec2(.06711,.00583))))-.5;
-	vec3 tone = mix(vec3(.378,.207,.133),vec3(.471,.258,.193),nail);
-	tone += root*vec3(.067,.073,.067);
-	tone *= .92+.149*v-.172*crease+.045*pore;
-	ALBEDO = tone;
-	ROUGHNESS = mix(.71,.43,nail);
-	SPECULAR = .27+.14*nail;
-}
-"""
 const WOOL := """
 shader_type spatial;
 varying vec3 at;
@@ -98,10 +80,9 @@ class WritingGrip extends "res://src/rendering/reply_pencil.gd":
 		fingers[4][2] = Vector3(8,-21,20)
 		_place(_write,fingers)
 		_pin.aim_sleeve(Vector3(.297,-.382,.117))
-		var skin := _paint(SKIN)
 		var wool := _paint(WOOL)
 		for hand in [_pin,_write]:
-			hand.skin.material_override = skin
+			hand.tint_skin(Color("b98768"),.8,.12)
 			hand.sleeve.material_override = wool
 			if rich:
 				hand.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

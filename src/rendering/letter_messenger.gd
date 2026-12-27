@@ -11,7 +11,6 @@ var actor := Runner.new()
 var receiving := Node3D.new()
 var hand := Hand.new()
 var _page := Transform3D.IDENTITY
-var _thumb := Node3D.new()
 
 
 func _ready() -> void:
@@ -25,6 +24,13 @@ func _ready() -> void:
 			"uniform float jaw;\nuniform float smile;").replace(
 			"+2.26*u*u;","+(2.26-6.1*smile)*u*u;")
 	_grip()
+	var spare := actor._hands[1]
+	for part in spare.get_children():
+		part.free()
+	var free_hand := Runner.Grasp87.new()
+	free_hand.open(1.)
+	free_hand.place(spare,Runner.SKIN,GameState.graphics_quality()>0)
+	actor._fingers87[1] = free_hand
 	add_child(receiving)
 	hand.mount(receiving)
 	sample(0.,0.,0.,0.,false)
@@ -39,31 +45,13 @@ func face() -> Vector3:
 
 
 func _grip() -> void:
-	# Replace the fingers that cupped the parcel. In wrist space the fold
-	# starts at x=.060 and the two faces are at z=.079, a millimetre apart.
 	var palm := actor._hands[0]
 	for old in palm.get_children():
 		old.free()
-	actor._begin()
-	actor._oval(Vector3(.026,.004,.032),Vector3(.031,.037,.051),Runner.SKIN,
-			Vector3(.06,.64,.05),22)
-	actor._oval(Vector3(.049,.002,.056),Vector3(.03,.036,.017),Runner.SKIN,
-			Vector3(.0,-.18,.02),18)
-	for i in 4:
-		var y := .032-.0188*i
-		var tip := .134-.007*absf(i-1)-.014*float(i==3)
-		actor._finger([Vector3(.045,y*.78,.052),Vector3(.079,y*.95,.061),
-				Vector3(tip-.023,y+.003,.067),Vector3(tip,y+.002,.071)],
-				.0102-.00061*i,-1.)
-	actor._end(palm)
-	_thumb.position = Vector3(.029,.024,.043)
-	palm.add_child(_thumb)
-	actor._begin()
-	actor._finger([Vector3.ZERO,Vector3(.014,.01,.035),
-			Vector3(.042,.013,.051),Vector3(.070,.01,.046)],.0132,-1.)
-	actor._oval(Vector3(.07,.01,.055),Vector3(.0081,.0063,.0018),
-			Color(.487,.334,.253,.11),Vector3(.0,.18,.0))
-	actor._end(_thumb)
+	var fingers := Runner.Grasp87.new()
+	fingers.page()
+	fingers.place(palm,Runner.SKIN,GameState.graphics_quality()>0)
+	actor._fingers87[0] = fingers
 
 
 func _lane(z: float) -> float:
@@ -97,7 +85,8 @@ func _foot(i: int, t: float, hip: Vector3) -> void:
 func _arms(wave: float, give: float, offer: Transform3D) -> void:
 	var release := smoothstep(.59,.64,give)
 	var rest := smoothstep(.609,.936,give)
-	_thumb.rotation.y = -.44*release
+	actor._fingers87[0].spread(smoothstep(.13,.96,release),release)
+	actor._fingers87[1].spread(.46+.09*wave)
 	for i in 2:
 		var side := float(i*2-1)
 		var shoulder := actor._body.transform*Vector3(.195*side,.433,0.)

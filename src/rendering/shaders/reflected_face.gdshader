@@ -25,7 +25,11 @@ void fragment() {
 	shade = mix(shade, (0.44 + detail * 0.47) * (1.0 - 0.94 * fear), eye);
 	if (wool > 0.0) {
 		shade = wool * (0.50 + 0.64 * key + 0.45 * rim) + 0.06 * rim;
-	} else if (eye < .5) {
+	} else if (eye >= .5) {
+		vec2 sight87=(VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
+		vec3 ball87=living_eye(vec3(shade),UV*1000.,vec2(0.),0.,sign(at.x),sight87);
+		shade=mix(shade,sqrt(max(dot(ball87,vec3(.27,.61,.12)),0.))*(1.-.94*fear),.82*eye);
+	} else {
 		float front=smoothstep(.048,.09,-at.z);
 		vec3 skin=living_skin(vec3(.3),at.xy*1000.,front,COLOR.b,at.y*1000.+42.,0.,0.);
 		shade*=mix(1.,clamp(dot(skin,vec3(.27,.61,.12))*3.4,.37,1.37),.68*front);

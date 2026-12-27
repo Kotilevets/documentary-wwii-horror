@@ -131,7 +131,14 @@ void fragment(){
 	}else if(COLOR.b>.39){
 		c=vec3(.045,.024,.015)*(.5+grain);
 	}
-	c=portrait_tone(c,q,UV*1000.,COLOR.b,lip,jaw,blink,glance,EMISSION);
+	vec3 anchor87=q;
+	vec2 sight87=(VIEW * (mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
+	c=portrait_tone(c,q,UV*1000.,COLOR.b,lip,jaw,blink,glance,EMISSION,sight87);
+	float finish87=ROUGHNESS;
+	float shine87=.19;
+	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	ROUGHNESS=finish87;
+	SPECULAR=shine87;
 	ALBEDO=max(vec3(.006),c);
 }"""
 var _head := Node3D.new()
@@ -142,6 +149,8 @@ var _thighs: Array[Node3D] = []
 var _boots: Array[Node3D] = []
 var _feet: Array[Node3D] = []
 var _hands: Array[Node3D] = []
+const Grasp87 := preload("res://src/rendering/cast_hand87.gd")
+var _fingers87: Array[Grasp87] = [null,null]
 var _load := Transform3D.IDENTITY
 var _skin := ShaderMaterial.new()
 var _thread := ShaderMaterial.new()
@@ -371,8 +380,8 @@ func _limbs(i: int) -> void:
 			[.278,.048,.046,0],[.282,.01,.01,0]],WOOL,1.27,26)
 	_form([[.243,.057,.057,0],[.257,.054,.055,0],[.289,.048,.048,0],
 			[.295,.034,.03,0]],HEM,.61,28)
-	_form([[.264,.034,.027,0],[.292,.032,.024,0],[.309,.03,.021,0],
-			[.324,.023,.015,0],[.33,.012,.008,0]],SKIN,.0,18)
+	_form([[.264,.034,.027,0],[.292,.032,.024,0],[.301,.029,.022,0],
+			[.309,.024,.017,0],[.318,.013,.008,0],[.321,.004,.003,0]],SKIN,.0,26)
 	_oval(Vector3(0,.264,.053),Vector3(.008,.008,.004),BRASS)
 	for j in 15:
 		var a := j*1.33
@@ -401,32 +410,14 @@ func _limbs(i: int) -> void:
 			[-.022,.052,.118,.043],[.002,.049,.091,.023],
 			[.029,.047,.068,.005],[.056,.048,.064,0],[.065,.047,.064,0]],BELT,.18,32)
 	_end(_feet[i])
-	# The hands cup the back corners. Four hooked fingertips travel
-	# down each side while the thumbs hold the folded cloth on top.
-	_begin()
-	var palm := Basis(Vector3.BACK,side*.93)*Basis(Vector3.RIGHT,PI*.5)
-	_form([[-.016,.016,.014,0],[.002,.03,.024,0],[.026,.035,.023,.002],
-			[.055,.042,.022,.001],[.073,.041,.019,-.002],[.09,.031,.013,-.003],
-			[.097,.011,.005,-.004]],SKIN,0.,28,Vector3.ZERO,palm)
-	_oval(Vector3(-.017*side,.002,.048),Vector3(.022,.016,.037),SKIN,Vector3(-.11,-.196*side,.03))
-	for j in 4:
-		var f := j/3.
-		var h := .029-.056*f
-		var z := .108+.032*f
-		var x := side*(.003+.023*f)
-		_finger([Vector3(x,h*.49,.065),Vector3(.014*side,h*.69,.104-.038*f),
-				Vector3(.012*side,h-.017,z-.061*f),Vector3(-.008*side,h-.043,z+.029-.083*f)],
-				.0109-.00071*j,side)
-	_finger([Vector3(-.011*side,.002,.051),Vector3(-.039*side,.008,.074),
-			Vector3(-.066*side,.013,.087),Vector3(-.076*side,.009,.115)],.0131,side)
-	_end(_hands[i])
+	_fingers87[i] = _grip87(i)
+	_fingers87[i].place(_hands[i],SKIN,_fine or GameState.graphics_quality()>0)
 
 
-func _finger(path: Array, r: float, side: float) -> void:
-	var dorsal := Vector3(side,.25,.49) if r<.012 else Vector3(-.22*side,1.,.04)
-	_first += Costume.Body.digit(_st,_first,path,r,dorsal,SKIN,_fine)
-	var end: Vector3 = path[-1]
-	_oval(end+Vector3(0,-.007,.002),Vector3(.0011,.002,.0011),DEW,Vector3.ZERO,8)
+func _grip87(i: int) -> Grasp87:
+	var shape := Grasp87.new()
+	shape.bundle(float(2*i-1))
+	return shape
 
 
 # Two bone solution constrained by the tabletop. Raise any low elbow
@@ -537,6 +528,7 @@ func _grasp(i: int, pull: float) -> void:
 	wrist += Vector3(.04*side,.078,0)*sin(PI*pull)
 	var turn := Basis.from_euler(Vector3(.25,-.26*side,-.51*side))
 	_hands[i].transform = Transform3D(_load.basis.slerp(turn,pull),wrist)
+	_fingers87[i].spread(smoothstep(.03,.54,pull),smoothstep(.0,.37,pull))
 	var shoulder := _body.transform*Vector3(.195*side,.433,0)
 	_solve(shoulder,wrist,Vector3(.79*side,-1.,-.383),.324,.304,_sleeves[i],_arms[i],true,_load)
 

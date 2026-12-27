@@ -9,10 +9,7 @@ func prepare(gift: int) -> void:
 	setup(Mail.DRAWING,Mail.NOTES[1+clampi(gift,-1,1)])
 	_paper.set_shader_parameter("weathered",true)
 	for hand: Hand in [_right,_left]:
-		var skin := hand.skin.get_active_material(0).duplicate() as StandardMaterial3D
-		skin.albedo_color = Color("c39577")
-		skin.roughness = .82
-		hand.skin.material_override = skin
+		hand.tint_skin(Color("c39577"),.79,.06)
 		var wool := hand.sleeve.get_active_material(0).duplicate() as StandardMaterial3D
 		wool.albedo_color = Color("667c89")
 		hand.sleeve.material_override = wool

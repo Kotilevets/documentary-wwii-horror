@@ -18,6 +18,10 @@ uniform vec3 head_up = vec3(0.,1.,0.);
 uniform vec3 head_right = vec3(1.,0.,0.);
 uniform vec3 curl_left = vec3(0.);
 uniform vec3 curl_right = vec3(0.);
+uniform vec3 spread_l87 = vec3(0.);
+uniform vec3 spread_r87 = vec3(0.);
+uniform vec3 open_l87 = vec3(0.);
+uniform vec3 open_r87 = vec3(0.);
 uniform vec3 braid_tip84 = vec3(0.);
 #include "res://src/rendering/shaders/locks85.gdshaderinc"
 uniform vec3 left_mid85 = vec3(0.);
@@ -27,13 +31,17 @@ uniform vec3 lock85 = vec3(0.);
 void vertex(){
 	drape85(VERTEX,NORMAL,UV2,head_right,head_up);
 	if (COLOR.a < .65) {
-		float closure=(COLOR.b-.50196)*.016;
+		// Exact travel, including depth, is carried independently of the
+		// eight-bit colour. Both sides of the eyelid seam use the same pose.
+		float closure=UV2.x;
+		bool globe87=COLOR.g>.64;
+		vec2 rest87=globe87?UV+vec2(sign(COLOR.r-.5)*40.65,26.35):UV;
 		float exposed=1.-smoothstep(.15,.6,COLOR.a);
-		float x=abs(UV.x);
+		float x=abs(rest87.x);
 		float line=UV.y+42.+.035*UV.x+.0025*x*x;
 		float lip=(1.-smoothstep(13.,38.,x))*(1.-smoothstep(-2.,1.,line));
 		float jaw=max(lip,1.-smoothstep(-91.,-61.,UV.y));
-		float brow=smoothstep(32.,43.,UV.y)*(1.-smoothstep(49.,64.,UV.y));
+		float brow=smoothstep(32.,43.,rest87.y)*(1.-smoothstep(49.,64.,rest87.y));
 		float voice=clamp(speech,0.,1.)*(1.-.39*articulation.y)*(1.-mouth84.x);
 		float alarm=clamp(gaze.w,0.,1.);
 		float inner=1.-smoothstep(18.,54.,x);
@@ -42,19 +50,22 @@ void vertex(){
 		float closed=clamp(gaze.z+follow,0.,1.);
 		float mouth=(1.-smoothstep(6.,21.,abs(line)))*(1.-smoothstep(20.,39.,x));
 		float roundness=2.2*voice*(1.-voice)+articulation.x*.84;
-		float cheek=smoothstep(19.,48.,x)*(1.-smoothstep(48.,71.,x))*(1.-smoothstep(2.,33.,abs(UV.y+8.)));
+		float cheek=smoothstep(19.,48.,x)*(1.-smoothstep(48.,71.,x))*(1.-smoothstep(2.,33.,abs(rest87.y+8.)));
 		float lift=.0019*mouth*smoothstep(-.4,2.,line)*voice-.0018*alarm*mouth*(1.-inner);
 		float pull=-.000106*mouth*UV.x*roundness-.0015*alarm*sign(UV.x)*inner*brow;
 		pull+=.000067*mouth*UV.x*articulation.y;
 		lift+=.0018*mouth*articulation.y*(1.-smoothstep(-2.,.0,line));
 		float push=.0021*jaw*voice-.0029*roundness*mouth-.0013*cheek*voice;
 		VERTEX+=head_up*(closure*closed+exposed*(rise+lift-.0116*voice*jaw+cheek*.0016*voice));
-		VERTEX+=exposed*(head_right*pull+cross(head_right,head_up)*push);
-		if(COLOR.g<.64) {
-			vec3 delta84=muscles84(UV,voice,closed,alarm)*exposed;
-			VERTEX+=head_right*delta84.x+head_up*delta84.y+cross(head_right,head_up)*delta84.z;
-		}
-		if(COLOR.g>.64) UV.y+=closure*1000.*closed;
+		VERTEX+=exposed*head_right*pull+cross(head_right,head_up)*(exposed*push+UV2.y*closed);
+		vec3 delta84=muscles84(rest87,voice,closed,alarm)*exposed;
+		VERTEX+=head_right*delta84.x+head_up*delta84.y+cross(head_right,head_up)*delta84.z;
+		if(globe87) UV.y+=(COLOR.b-.50196)*16.*closed;
+	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.y)>8.) {
+		// Palm-local opening. A firm contact returns to the solved shape.
+		float pad87=abs(UV.y)-9.;
+		VERTEX+=(UV.y<0.?open_l87:open_r87)*pad87+(UV.y<0.?spread_l87:spread_r87)*UV.x;
+		UV.y=pad87*.066;
 	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.x)>1.5) {
 		float pad=clamp(abs(UV.x)-2.,0.,1.);
 		VERTEX+=(UV.x<0.?curl_left:curl_right)*pad*pad;
@@ -102,7 +113,14 @@ float portrait(vec4 paint,vec2 uv) {
 	float tint=paint.r*(1.-exposed*(.085*warm+.22*socket+.35*nares+.24*lash));
 	return mix(tint,.021,exposed*open*(.54+.45*smoothstep(0.,.21,speech)));
 }
-float silver_portrait(vec4 paint, vec2 uv) {
+vec2 local87(vec3 to_view87) {
+	return vec2(dot(to_view87,head_right),dot(to_view87,head_up));
+}
+float silver_portrait(vec4 paint, vec2 uv, vec3 to_view87) {
+	if(paint.g>.64) {
+		vec3 eye87=living_eye(paint.rgb,uv,gaze.xy,gaze.z,sign(paint.r-.5),local87(to_view87));
+		return dot(eye87,vec3(.27,.61,.12));
+	}
 	float value=portrait(paint,uv);
 	return dot(portrait_skin(vec3(value),paint,uv),vec3(.27,.61,.12));
 }
@@ -160,8 +178,17 @@ static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl
 		if tone.b > .39 and tone.b < .65:
 			luminance = .057 if style != 2 else .155 + .048*tone.r
 		var uv := eye[i]*1000. if tone.b>.65 else Vector2(p.x,p.y)*1000.
-		var shift := travel[i].x*size*(1.22 if child else 1.083)
-		var ink := Color(luminance,tone.b,.50196+shift/.016,.6-.49*front)
+		batch.lid_motion87 = Vector2.ZERO
+		if travel[i]!=Vector2.ZERO:
+			var closed := p.y+travel[i].x
+			var arch := 1.-smoothstep(.005,.022,absf(closed-.026))
+			var seam_y := closed*(.875 if child else .949)-.012
+			seam_y += (.35 if child else .134)*arch*(closed-.026)*front
+			batch.lid_motion87 = Vector2(seam_y*form.y-shape.y,travel[i].y)*size
+		if tone.b>.65:
+			luminance = .86 if p.x>.0 else .14
+		var ink := Color(luminance,tone.b,.50196+travel[i].x/.016,.6-.49*front)
 		batch.point(shape*size,normals[i],uv,ink)
+	batch.lid_motion87 = Vector2.ZERO
 	for index in ids:
 		batch.surface.add_index(first+index)

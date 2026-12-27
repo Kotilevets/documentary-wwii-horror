@@ -53,20 +53,12 @@ void speaking_pose(inout vec3 pos, inout vec3 n, inout vec2 uv, vec2 seam,
 }
 
 vec3 portrait_tone(vec3 colour, vec3 p, vec2 uv, float zone, float line,
-		float voice, float lid, vec2 aim, inout vec3 reflection) {
+		float voice, float lid, vec2 aim, inout vec3 reflection, vec2 sight87) {
 	float x = abs(p.x);
 	float front = smoothstep(49.,91.,-p.z);
 	if (zone > .65) {
-		// Thin upper-lid shadow and the warm inner corner. Fade the
-		// existing catchlights before the lids meet.
-		float side = smoothstep(7.2,15.7,abs(uv.x));
-		float shadow = smoothstep(-.15,3.9,uv.y);
-		float duct = 1.-smoothstep(26.,33.,x);
-		float wet = 1.-smoothstep(.44,.93,lid);
-		reflection *= .52*wet*(1.-.36*shadow);
-		colour *= .79-.32*side-.32*shadow;
-		colour = mix(colour,vec3(.207,.073,.061),.67*duct);
-		return living_eye(mix(vec3(.036,.018,.014),colour,wet),uv,aim,lid);
+		reflection=vec3(0.);
+		return living_eye(colour,uv,aim,lid,sign(p.x),sight87);
 	}
 	if (front <= .0) return colour;
 	if (zone > .39) return living_skin(colour,p.xy,front,zone,line,voice,lid);

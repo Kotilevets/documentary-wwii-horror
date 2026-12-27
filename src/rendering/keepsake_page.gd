@@ -4,7 +4,6 @@ extends Node3D
 const Bench := preload("res://src/rendering/camp_photographer.gd").Joinery
 const CampPhoto := preload("res://assets/textures/ui/camp_print.png")
 const Hand := preload("res://src/player/hand_rig.gd")
-const PALM := preload("res://src/rendering/keepsake_hands.gd")
 const PLUS := Vector3(.157,0.,.0016)
 const LEATHER := Color(.028,.087,.078,.67)
 const EDGE := Color(.334,.193,.083,.46)
@@ -94,10 +93,7 @@ func build(image: Image, quality: int) -> void:
 	add_child(_grip)
 	_hand.mount(_grip)
 	_hand.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var skin := ShaderMaterial.new()
-	skin.shader = Shader.new()
-	skin.shader.code = PALM.SKIN
-	_hand.skin.material_override = skin
+	_hand.tint_skin(Color("cd9776"),.12,.07)
 	var cotton := StandardMaterial3D.new()
 	cotton.albedo_color = Color("378c97")
 	cotton.roughness = .86

@@ -41,7 +41,8 @@ void fragment() {
 			float r=length(UV-gaze.xy);
 			vec3 tint=mix(iris,vec3(.96,.887,.835),smoothstep(5.,7.,r));
 			base=l*mix(tint,vec3(1.),smoothstep(.3,.59,l));
-			base=living_eye(base,UV,gaze.xy,gaze.z);
+			vec3 toView87=VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX));
+			base=living_eye(base,UV,gaze.xy,gaze.z,sign(COLOR.r-.5),local87(toView87));
 			gloss=.34;
 			shine=.145;
 		}else if(COLOR.g>.39){
@@ -83,6 +84,9 @@ void fragment() {
 			gloss=.49;
 			shine=.29;
 		}
+	}
+	if(COLOR.a<.65){
+		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss,shine);
 	}
 	float rim=1.-abs(dot(NORMAL,VIEW));
 	ALBEDO=base;
@@ -290,7 +294,10 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 			# Bring the sleeve around the outside edge of the volume.
 			shoulder = root+back*Vector3(.19,.461+.004*breath+.012*tense,.0)
 			pole = Vector3(1.04,-.88,-1.16)
-		_actor._bend(3+2*j,shoulder,root+back*hand,back*pole,.31)
+		if guard:
+			_actor._carry(3+2*j,shoulder,s,back*Vector3(.32*s,-.91,.37),People.Body.Palm.Form.STOCK)
+		else:
+			_actor._bend(3+2*j,shoulder,root+back*hand,back*pole,.31)
 		# Pronation is around the elbow-to-palm line so the grip stays put.
 		if not guard and j==0:
 			var twist := -.066*forward+(.55+.16*sin(2.14*t))*offer

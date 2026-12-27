@@ -1,0 +1,369 @@
+extends RefCounted
+## Local grip frames. Each target has a different palm cross-section and
+## five centre lines from the knuckles to the pads. Measurements in mm,
+## converted once on creation. A second pose contains relaxed tendons.
+const SKIN := preload("res://src/rendering/shaders/cast_hand87.gdshader")
+const HAND := &"Hand87"
+var base := Vector3.ZERO
+var back := Vector3.UP
+var width := 1.
+var fingers := []
+var mesh: MeshInstance3D
+var tips := PackedVector3Array()
+var free_tips := PackedVector3Array()
+var release := .0
+var _knuckles := Vector3.ZERO
+var _n := 0
+var _s: SurfaceTool
+var _fine := true
+
+
+func digit(a: Vector3, b: Vector3, c: Vector3, d: Vector3, radius: float, nail: Vector3,
+		relax := Vector3.ZERO) -> void:
+	fingers.append([a*.001,b*.001,c*.001,d*.001,radius*.001,nail.normalized(),relax*.001])
+	tips.append(d*.001)
+	free_tips.append((d+relax)*.001)
+
+
+func place(parent: Node3D, skin: Color, fine := true) -> void:
+	_fine = fine
+	var body := ArrayMesh.new()
+	var rest := _surface(0.)
+	var shapes: Array[Array] = []
+	# One channel for the four fingers, one for the opposed thumb.
+	# Two independent relative targets keep the nail orientation intact.
+	for part in [1,2]:
+		body.add_blend_shape("Uncurl" if part==1 else "Thumb")
+		var pose := _surface(float(part))
+		for k in pose.size():
+			if k in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL]:
+				var delta: PackedVector3Array = pose[k]
+				var ref: PackedVector3Array = rest[k]
+				for j in ref.size():
+					delta[j] -= ref[j]
+				pose[k] = delta
+			else:
+				pose[k] = null
+		shapes.append(pose)
+	body.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
+	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,rest,shapes)
+	var mat := ShaderMaterial.new()
+	mat.shader = SKIN
+	mat.set_shader_parameter("tint",Vector3(skin.r,skin.g,skin.b))
+	mesh = MeshInstance3D.new()
+	mesh.name = HAND
+	mesh.mesh = body
+	mesh.material_override = mat
+	parent.add_child(mesh)
+
+
+func spread(four: float, thumb := -1.) -> void:
+	release = clampf(four,.0,1.)
+	mesh.set_blend_shape_value(0,release)
+	mesh.set_blend_shape_value(1,release if thumb<0. else clampf(thumb,0.,1.))
+
+
+func _surface(part: float) -> Array:
+	_s = SurfaceTool.new()
+	_s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_n = 0
+	_palm()
+	for i in fingers.size():
+		var loose := part==2. if i==4 else part==1.
+		_tube(fingers[i],loose)
+	_s.generate_normals()
+	var data := _s.commit_to_arrays()
+	_s = null
+	return data
+
+
+func _ring(n: int) -> void:
+	for i in n:
+		var a := _n-n+i
+		var b := _n-n+(i+1)%n
+		for k: int in [a,a+n,b,b,a+n,b+n]:
+			_s.add_index(k)
+
+
+func _cap(n: int, begin: int) -> void:
+	var tip := _n-n
+	for i in range(1,n-1):
+		for k: int in [begin,begin+i,begin+i+1,tip,tip+i+1,tip+i]:
+			_s.add_index(k)
+
+
+# The palm widens from the sleeve to four metacarpal heads. The ridge
+# on the back of each follows its own knuckle. Pad the opposing thumb.
+func _palm() -> void:
+	var begin := _n
+	var end: Vector3 = (fingers[0][0]+fingers[1][0]+fingers[2][0]+fingers[3][0])*.25
+	_knuckles = end
+	var ray := base.direction_to(end)
+	var normal := back.slide(ray).normalized()
+	var side := ray.cross(normal).normalized()
+	var outer: Vector3 = fingers[0][0]-fingers[3][0]
+	var half := clampf(absf(outer.dot(side))*.5+.010,.035,.049)
+	var radial := signf(side.dot(outer))
+	var n := 52 if _fine else 30
+	var rows := 19 if _fine else 12
+	for j in rows+1:
+		var u := float(j)/rows
+		var v := lerpf(-.312,1.147,u)
+		var arc := sin(u*PI)
+		var late := smoothstep(.878,1.,u)
+		var taper := smoothstep(.0,.21,u)
+		var w := lerpf(.031*width,half,smoothstep(.19,.77,u))+.002*arc
+		var h := width*(.022+.004*arc-.009*smoothstep(.43,1.,u))
+		var p := base.lerp(end,v)+normal*(.002*arc)
+		for i in n:
+			var a := TAU*i/n
+			var x := sin(a)
+			var z := cos(a)
+			var edge := x*radial
+			var thumb := smoothstep(-.4,.74,edge)*arc
+			var tendon := cos((edge+.23)*PI*3.93)*z*smoothstep(.1,.85,u)
+			var pad := .0035*thumb-.0016*arc
+			var ridge := .00123*tendon+.001*arc*(1.-edge*edge)
+			var y := (z*h+(pad if z<0. else ridge)*z*z*signf(z))*(1.-late*.76)
+			var span := (1.-.159*late)*(.31+.69*taper)
+			y *= .26+.74*taper
+			var curve := (.004*edge-.006*edge*edge)*v
+			_s.set_uv(Vector2(edge,z))
+			_s.set_uv2(Vector2(u,-1.))
+			_s.add_vertex(p+side*(x*w*span)+normal*y+ray*curve)
+		if j>0: _ring(n)
+		_n += n
+	_cap(n,begin)
+
+
+# The angle bisectors are transported from the nail back to the base,
+# keeping a continuous back and a fleshy pad even on a tight grip.
+func _tube(row: Array, loose: bool) -> void:
+	var a: Vector3 = row[0]
+	var b: Vector3 = row[1]
+	var c: Vector3 = row[2]
+	var d: Vector3 = row[3]
+	var r: float = row[4]
+	var opening: Vector3 = row[6] if loose else Vector3.ZERO
+	b += opening*.15
+	c += opening*.51
+	d += opening
+	var rail := PackedVector3Array()
+	var nodes := [a,b,c,d]
+	var along := PackedFloat32Array()
+	# Pad the web between the palm and knuckle. The cut end of
+	# each finger is buried inside the palm in either target pose.
+	var socket := a.lerp(base.lerp(_knuckles,.62),.56)
+	if row==fingers[4]:
+		socket = base.lerp(_knuckles,.38)
+	for k in 4:
+		var u := float(k)*.25
+		rail.append(socket.lerp(a,u))
+		along.append(-.76+.19*k)
+	var sections := 7 if _fine else 4
+	for j in 3:
+		var p: Vector3 = nodes[j]
+		var q: Vector3 = nodes[j+1]
+		for k in sections:
+			var u := float(k)/sections
+			var v := p.lerp(q,u)
+			if j and u<.34:
+				var prior: Vector3 = nodes[j-1]
+				v += (q+prior-2.*p)*.091*pow(1.-u/.34,2.)
+			if j<2 and u>.66:
+				var next: Vector3 = nodes[j+2]
+				v += (p+next-2.*q)*.091*pow((u-.66)/.34,2.)
+			rail.append(v)
+			along.append(j+u)
+	var ray := c.direction_to(d)
+	for j in 5:
+		rail.append(d+ray*(r*.76*sin(PI*.125*j)))
+		along.append(3.+.09*j)
+	var up: Vector3 = row[5].slide(ray).normalized()
+	if up.length_squared()<.2:
+		up = ray.cross(Vector3.UP if absf(ray.y)<.8 else Vector3.RIGHT).normalized()
+	var axes: Array[Basis] = []
+	for j in range(rail.size()-1,-1,-1):
+		var next := rail[maxi(0,j-1)].direction_to(rail[mini(rail.size()-1,j+1)])
+		up = Basis(Quaternion(ray,next))*up
+		ray = next
+		axes.push_front(Basis(ray.cross(up),ray,up))
+	var n := 20 if _fine else 12
+	var begin := _n
+	for j in rail.size():
+		var t := along[j]
+		var axis := axes[j]
+		var joint := minf(absf(t-1.),absf(t-2.))
+		var bump := 1.-smoothstep(.0,.244,joint)
+		var size := r*(1.008-.084*t+.081*bump+.022*sin(PI*t))
+		size *= .46+.54*smoothstep(-.76,-.28,t)
+		size *= 1.+.118*(1.-smoothstep(-.13,.53,t))
+		size *= maxf(.036,cos(PI*.5*maxf(0.,t-3.)/.36))
+		for i in n:
+			var angle := TAU*i/n
+			var x := sin(angle)
+			var z := cos(angle)
+			var nail := smoothstep(.43,.88,z)*smoothstep(2.23,2.44,t)*(1.-smoothstep(3.,3.2,t))
+			var h := z*(.956 if z>0. else 1.074)
+			h += bump*(.064+.073*z*z)
+			h = lerpf(h,.929-.245*x*x,nail)
+			_s.set_uv(Vector2(x,z))
+			_s.set_uv2(Vector2(t,1.))
+			_s.add_vertex(rail[j]+size*(axis.x*x+axis.z*h))
+		if j>0: _ring(n)
+		_n += n
+	_cap(n,begin)
+
+
+# Every point is authored in the moving object's coordinates. Subtract
+# its wrist anchor once, before the skin is generated. The same transform
+# also drives the sleeve IK, so turning a load never translates the grip.
+func _prop(a: Vector3,b: Vector3,c: Vector3,d: Vector3,r: float,dorsal: Vector3,
+		loose: Vector3,wrist: Vector3,side: float) -> void:
+	var mirror := Vector3(side,1.,1.)
+	digit((a-wrist)*mirror,(b-wrist)*mirror,(c-wrist)*mirror,(d-wrist)*mirror,
+			r,dorsal*mirror,loose*mirror)
+
+
+func bundle(s: float) -> void:
+	var wrist := Vector3(117,93,-88)
+	back = Vector3(s,.36,.0)
+	for i in 4:
+		var y := 73.-18.6*i
+		_prop(Vector3(124.,y+4.,-10.-3.*i),Vector3(119.,y+3.,22.-4.*i),
+				Vector3(112.,y-4.,47.-4.*i),Vector3(105.,y-8.,61.-5.*i),
+				11.4-.64*i,Vector3(1,.05,.67),Vector3(17.-i,4.-2.*i,5.),wrist,s)
+	_prop(Vector3(115.,87.,-50.),Vector3(83.,99.,-35.),Vector3(63.,99.,-13.),Vector3(48.,97.,9.),
+			13.8,Vector3(-.2,1.,.04),Vector3(19.,23.,-2.),wrist,s)
+
+
+func dishes(s: float, linen: bool) -> void:
+	width = .918
+	back = Vector3(s,-.27,.0)
+	if linen:
+		var wrist := Vector3(171,16,-78)
+		for i in 4:
+			var y := 49.-19.75*i
+			_prop(Vector3(173.,y,-9.-i*3.),Vector3(169.-2.*i,y-3.,23.-3.*i),
+					Vector3(154.-4.*i,y-4.,45.-4.*i),Vector3(136.-9.*i,maxf(y-8.,-19.),60.-4.*i),
+					10.4-.55*i,Vector3(.66,-.13,1.),Vector3(3,0,1),wrist,s)
+		var drift := -s*10.
+		_prop(Vector3(167,41,-52),Vector3(171+drift*.7,67,-32),
+				Vector3(165+drift,91,-12),Vector3(169+drift,113,4),
+				12.2,Vector3(1,.11,-.18),Vector3(3,1,1),wrist,s)
+	else:
+		var wrist := Vector3(134,23,-75)
+		for i in 4:
+			var y := 54.-16.*i
+			var x := 103.-12.*i
+			_prop(Vector3(130.-10.*i,y,-5.-3.*i),Vector3(121.-11.*i,y-5.,25.-2.*i),
+					Vector3(x+9.,y-6.,44.-2.*i),Vector3(x-9.,y-11.,57.-4.*i),
+					10.2-.51*i,Vector3(.59,-.57,.79),Vector3(3.,-1.,1.),wrist,s)
+		_prop(Vector3(127,46,-46),Vector3(128,74,-32),Vector3(117,94,-27),Vector3(101,94,-17),
+				12.1,Vector3(-.18,1.,.01),Vector3(3.,2.,1.),wrist,s)
+
+
+func handset() -> void:
+	var wrist := Vector3(64,-19,78)
+	back = Vector3(1.,.17,.09)
+	for i in 4:
+		var y := 32.-19.5*i
+		var x := 23.-(y+3.)*(y+3.)*.004089
+		_prop(Vector3(x+36.,y,-2.),Vector3(x+20.,y,-29.),Vector3(x-7.,y,-30.),
+				Vector3(x-24.,y,-12.),11.2-.64*i,Vector3(-.93,.0,-.7),Vector3(-1,0,-2),wrist,1.)
+	_prop(Vector3(53.,9.,41.),Vector3(33.,22.,32.),Vector3(12.,27.,28.),Vector3(-3.,29.,17.),
+			12.4,Vector3(-1.,.0,.48),Vector3(-2,1,3),wrist,1.)
+
+
+func open(s: float) -> void:
+	back = Vector3(.21*s,1.,.05)
+	for i in 4:
+		var x := (i*20.8-31.)*s
+		var l := 170.-absf(i-1.)*7.-i*i*1.7
+		digit(Vector3(x,-.25*i,76.-i),Vector3(x*1.02,-4.,l-49.),
+				Vector3(x*1.09,-13.,l-22.),Vector3(x*1.09,-23.-1.4*i,l),
+				11.7-.64*i,Vector3.UP,Vector3(-x*.11,-28.-4.*i,-22.-1.3*i))
+	digit(Vector3(-20.*s,-6,32),Vector3(-45.*s,-13,55),
+			Vector3(-55.*s,-21,78),Vector3(-52.*s,-34,96),
+			13.4,Vector3(-s,.4,0),Vector3(12.*s,-14.,-10.))
+
+
+func point() -> void:
+	for i in 4:
+		var x := i*21.6-33.
+		if i==0:
+			digit(Vector3(-32,0,-72),Vector3(-34,-1,-114),
+					Vector3(-35,-4,-146),Vector3(-35,-9,-177),11.97,Vector3.UP,Vector3(3,-53,28))
+		else:
+			digit(Vector3(x,0,-76),Vector3(x,-4,-122+i*5),
+					Vector3(x,-34,-116+i*5),Vector3(x,-43,-91+i*4),
+					12.3-.85*i,Vector3.DOWN,Vector3(1,-11,-13))
+	digit(Vector3(-24,-5,-34),Vector3(-48,-24,-53),Vector3(-51,-35,-77),
+			Vector3(-36,-42,-95),14.1,Vector3(-.82,-.7,0),Vector3(8,3,7))
+
+
+func pole() -> void:
+	base = Vector3(.031,.019,.11)
+	back = Vector3(.43,1.,.12)
+	for i in 4:
+		var z := -31.+21.6*i
+		# The taper changes direction at the middle of the hand.
+		var x := z*(.266 if z<0. else .142)
+		var y := -z*(.244 if z<0. else .174)
+		digit(Vector3(x-9,y+29,z),Vector3(x-30,y+1,z),
+				Vector3(x-16,y-20,z),Vector3(x+7,y-20,z),
+				11.9-.53*i,Vector3(0,-1.,-.1),Vector3(-.9,-1.7,0))
+	digit(Vector3(26,17,53),Vector3(32,12,16),Vector3(23,16,-16),
+			Vector3(4,26,-32),13.1,Vector3(.37,1.,.23),Vector3(1.,2.,2.))
+
+
+func page() -> void:
+	back = Vector3(0.,0.,-1.)
+	for i in 4:
+		var y := 32.-18.8*i
+		var tip := 134.-7.*absf(i-1)-14.*float(i==3)
+		digit(Vector3(56,y*.91,51),Vector3(82,y*.99,61),
+				Vector3(tip-23.,y+3,66),Vector3(tip,y+2,70.+.44*i),
+				10.6-.61*i,Vector3.FORWARD,Vector3(-2,-2,-18.-1.4*i))
+	digit(Vector3(32,21,54),Vector3(45,34,79),Vector3(71,37,96),
+			Vector3(99,34,90),13.2,Vector3.BACK,Vector3(-20,1,24))
+
+
+func write() -> void:
+	base = Vector3(-.115,.067,-.111)
+	back = Vector3(-.42,1.,.49)
+	digit(Vector3(-81,75,-47),Vector3(-35,68,-11),Vector3(-27,45,-11),
+			Vector3(-28,32,-13),11.9,Vector3(0,.19,1),Vector3(-3,4,0))
+	for i in 3:
+		var f := float(i)
+		digit(Vector3(-88-f*8,63-f*12,-48-f*10),Vector3(-48-f*12,43-f*10,-17-f*12),
+				Vector3(-32-f*13,23-f*5,-12-f*12),Vector3(-17-f*18,14-f*2,-19-f*13),
+				11.9-f*.9,Vector3(-.28,-.35,1.),Vector3(-2,4,0))
+	digit(Vector3(-62,57,-70),Vector3(-31,48,-53),Vector3(-9,40,-34),
+			Vector3(-2,30,-24),14.,Vector3(1,.1,.1),Vector3(3,2,-1))
+
+
+func map_grip() -> void:
+	base = Vector3(.026,.032,-.147)
+	for i in 4:
+		var x := 21.*i
+		var z := 7.*i+3.*i*i
+		digit(Vector3(x,38,-62.),Vector3(x,31,-31-z*.46),
+				Vector3(x,12,-13-z*.86),Vector3(x,8,-z),11.7-.6*i,Vector3.UP,Vector3(2,12.+2*i,-5))
+	digit(Vector3(4,36,-83),Vector3(-23,28,-57),Vector3(-23,11,-30),
+			Vector3(-12,9,-13),13.9,Vector3(-.7,1.,0),Vector3(-6,13,-4))
+
+
+func breakfast(s: float) -> void:
+	for i in 4:
+		var x := s*(21.5*i-31.)
+		var reach := 167.-7.*absf(i-1.)-5.*i*i+4.*i
+		var fan := s*(i-1.6)*3.7
+		var radius := 11.7-.63*i
+		# The middle finger lies across the thicker patch of crumb.
+		var pad := -46.+radius*.82+float(i==1)*1.6
+		digit(Vector3(x,-13.-i,76.-2.*i),Vector3(x+fan*.56,-12.-2.*i,reach-43.),
+				Vector3(x+fan,-26.,reach-18.),Vector3(x+fan*1.08,pad,reach),
+				radius,Vector3.UP,Vector3(-.16*fan,16.-i,-4.))
+	digit(Vector3(-26.*s,-15,43),Vector3(-50.*s,-22,71),Vector3(-61.*s,-32,94),
+			Vector3(-58.*s,-35,112),13.,Vector3(-.56*s,1.,.05),Vector3(-3.*s,13,1))

@@ -11,6 +11,9 @@ const FERRY := Map.CROSSING
 const BOAT := Vector3(-0.056,0.0017,-0.044)
 const WRIST := Vector3(-0.115,0.067,-0.111)
 const AXIS := Vector3(-0.365,0.839,-0.404)
+const SKIN87 := Color(.324,.255,.209)
+var _writer87 := preload("res://src/rendering/cast_hand87.gd").new()
+var _reader87 := preload("res://src/rendering/cast_hand87.gd").new()
 const FACE := """
 shader_type spatial;
 #include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
@@ -63,7 +66,14 @@ void fragment(){
 		float grey=(1.0-smoothstep(18.0,65.0,abs(p.y)))*smoothstep(72.0,90.0,abs(p.x));
 		tone=vec3(0.027+freckles*0.035+grey*0.095);
 	}
-	tone=portrait_tone(tone,rest*1000.,UV*1000.,COLOR.b,gap*1000.,jaw,blink,glance,EMISSION);
+	vec3 anchor87=rest*1000.;
+	vec2 sight87=(VIEW * (mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
+	tone=portrait_tone(tone,rest*1000.,UV*1000.,COLOR.b,gap*1000.,jaw,blink,glance,EMISSION,sight87);
+	float finish87=ROUGHNESS;
+	float shine87=.19;
+	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	ROUGHNESS=finish87;
+	SPECULAR=shine87;
 	ALBEDO=max(tone,vec3(0.005));
 }
 """
@@ -296,56 +306,23 @@ func _coat() -> void:
 				[0.138,0.069,0.067,0],[0.158,0.061,0.061,0],[0.175,0.067,0.065,0],
 				[0.233,0.053,0.054,0],[0.245,0.049,0.05,0],[0.249,0.03,0.034,0]],-0.518,0.81)
 		_pin(forearm,Vector3(0,0.225,0),Vector3(0,0.268,0),0.055,-0.372,0.048,24)
-		_pin(forearm,Vector3(0,0.248,0),Vector3(0,0.299,0),0.036,0.61,0.032,18)
+		_loft(forearm,[[.248,.035,.032,0],[.263,.034,.029,0],[.274,.031,.026,0],
+				[.282,.028,.024,0],[.292,.022,.018,0],[.299,.006,.005,0]],.61,.0,28)
 		for y: float in [0.226,0.26]:
 			_pin(forearm,Vector3(0,y,0),Vector3(0,y+0.003,0),0.056-(y-0.226)*0.172,-0.22, -1,24)
 
 
-func _digit(hand: Node3D, row: Array, size: float, nail: Vector3) -> void:
-	var skin := SurfaceTool.new()
-	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
-	Costume.Body.digit(skin,0,row,size,nail,Color(.83,.83,.83),GameState.graphics_quality()>0)
-	skin.generate_normals()
-	var item := _part(hand,skin.commit(),Vector3.ZERO,.61)
-	var tint := item.material_override.duplicate() as StandardMaterial3D
-	tint.vertex_color_use_as_albedo = true
-	item.material_override = tint
-
-
 func _hands() -> void:
 	var r := _writing
-	_oval(r,Vector3(-0.095,0.060,-0.083),Vector3(0.044,0.034,0.073),0.61).rotation=Vector3(0.08,0.61,-0.24)
-	# Thumb on the inside, index finger laid across the shaft, middle
-	# finger cradling the pencil. The other knuckles rest on the sheet.
-	_oval(r,Vector3(-0.078,0.059,-0.062),Vector3(0.038,0.035,0.047),0.61).rotation=Vector3(-0.19,0.72,-0.44)
-	_oval(r,Vector3(-0.057,0.058,-0.066),Vector3(0.032,0.028,0.046),0.61).rotation.y=0.63
-	_digit(r,[Vector3(-0.069,0.080,-0.038),Vector3(-0.035,0.068,-0.011),
-			Vector3(-0.027,0.045,-0.011),Vector3(-0.024,0.032,-0.014)],0.0119,Vector3(0,0.19,1))
-	_digit(r,[Vector3(-0.058,0.057,-0.065),Vector3(-0.031,0.048,-0.053),
-			Vector3(-0.009,0.040,-0.034),Vector3(-0.008,0.03,-0.023)],0.014,Vector3(1,0.1,0.1))
-	for i in 3:
-		var f := float(i)
-		_digit(r,[Vector3(-0.083-f*0.008,0.066-f*0.012,-0.041-f*0.01),
-				Vector3(-0.048-f*0.012,0.045-f*0.01,-0.017-f*0.012),
-				Vector3(-0.032-f*0.013,0.023-f*0.005,-0.012-f*0.012),
-				Vector3(-0.016-f*0.018,0.014-f*0.002,-0.017-f*0.013)],0.0119-f*0.0009,Vector3(0,0.28,1))
+	_writer87.write()
+	_writer87.place(r,SKIN87,GameState.graphics_quality()>0)
 	_pin(r,Vector3.ZERO,AXIS*0.004,0.00042,0.074,0.0015,8)
 	_pin(r,AXIS*0.004,AXIS*0.018,0.00145,0.84,0.0048,6)
 	_pin(r,AXIS*0.018,AXIS*0.174,0.0048,0.308,-1,6)
 	_pin(r,AXIS*0.162,AXIS*0.165,0.00491,0.77,-1,6)
 	_pin(r,AXIS*0.174,AXIS*0.176,0.0048,0.17,-1,6)
-	var l := _folding
-	var palm := _loft(l,[[.0,.021,.016,0],[.018,.032,.024,0],[.037,.036,.023,0],
-			[.07,.043,.023,.003],[.087,.044,.02,.004],[.102,.035,.013,.004],
-			[.112,.009,.006,.003]],.61)
-	palm.transform = Transform3D(Basis(Vector3.RIGHT,PI*.5-.05),Vector3(.026,.032,-.147))
-	_digit(l,[Vector3(0.004,0.036,-0.083),Vector3(-0.023,0.028,-0.057),
-			Vector3(-0.023,0.011,-0.030),Vector3(-0.012,0.008,-0.013)],0.0139,Vector3(-0.7,1,0))
-	for i in 4:
-		var x := 0.021*float(i)
-		var back := 0.007*i+0.003*i*i
-		_digit(l,[Vector3(x,0.038,-0.059),Vector3(x,0.031,-0.031-back*0.46),
-				Vector3(x,0.012,-0.013-back*0.86),Vector3(x,0.008,-back)],0.0117-0.0006*i,Vector3.UP)
+	_reader87.map_grip()
+	_reader87.place(_folding,SKIN87,GameState.graphics_quality()>0)
 
 
 func _window(t: float, a: float, b: float, c: float, d: float) -> float:
@@ -388,6 +365,7 @@ func _write(t: float) -> void:
 	var radius := Map.PEN_RADIUS*smoothstep(9.48,10.15,t)
 	var target := FERRY+Vector3(cos(angle),0,sin(angle))*radius
 	var lifting := _window(t,9.13,10.15,11.48,12.19)
+	_writer87.spread(.37*(1.-maxf(lifting,again)),.31*(1.-maxf(lifting,again)))
 	target.y += 0.017*(1.0-lifting)
 	var settle := smoothstep(17.4,19.54,t)
 	var rest := Vector3(-0.312,0.106,-0.221).lerp(Vector3(-0.212,0.060,-0.212),settle)
@@ -408,6 +386,7 @@ func _write(t: float) -> void:
 func _open(t: float) -> void:
 	var turn := smoothstep(4.0,7.2,t)
 	var cross := _window(t,2.61,4.0,7.2,8.49)
+	_reader87.spread(.46*(1.-cross),1.-cross)
 	var rest := Vector3(0.318+0.013*sin(t*1.1),0.002,-0.165)
 	var grip := Map.grip(t)
 	_folding.position = rest.lerp(grip,cross)+Vector3.UP*0.44*cross*(1.0-cross)

@@ -101,7 +101,14 @@ void fragment(){
 		vec3 grey=vec3(.356,.347,.319)*(.89+speckle*.37+.17*tuft);
 		c=mix(grey,brow,front);
 	}
-	c=portrait_tone(c,p,UV*1000.,COLOR.b,gap,jaw,blink,glance,EMISSION);
+	vec3 anchor87=p;
+	vec2 sight87=(VIEW * (mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
+	c=portrait_tone(c,p,UV*1000.,COLOR.b,gap,jaw,blink,glance,EMISSION,sight87);
+	float finish87=ROUGHNESS;
+	float shine87=.19;
+	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	ROUGHNESS=finish87;
+	SPECULAR=shine87;
 	ALBEDO=max(vec3(.004),c);
 }
 """
@@ -195,9 +202,7 @@ func build(quality: int) -> void:
 	_right.mount(self)
 	_right.sleeve.hide()
 	_right.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var skin := _right.skin.get_active_material(0).duplicate() as StandardMaterial3D
-	skin.albedo_color = Color("be8b6a")
-	_right.skin.material_override = skin
+	_right.tint_skin(Color("be8b6a"),.78,.11)
 	_right.pose(Vector4(.28,.334,.36,.404),.245,.23)
 	sample(.0,.0,.0,Vector3(.28,.84,.12),false)
 

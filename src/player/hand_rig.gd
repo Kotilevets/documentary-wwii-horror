@@ -13,6 +13,11 @@ const DIGITS := ["Index", "Middle", "Ring", "Little", "Thumb"]
 const WET_SLEEVE := preload("res://src/rendering/shaders/wet_sleeve.gdshader")
 const Wear := preload("res://src/rendering/road_wear.gd")
 
+const FLESH := preload("res://src/player/hand_skin87.gdshader")
+const SIDES := 32
+static var _shared_skin: ArrayMesh
+static var _shared_wool: ArrayMesh
+
 var wrist: Skeleton3D
 var sleeve: MeshInstance3D
 var skin: MeshInstance3D
@@ -75,12 +80,16 @@ func mount(root: Node3D, other: HandRig = null) -> void:
 			wrist.reset_bone_pose(id)
 			if other == null:
 				binds.add_bind(id, Transform3D(Basis.IDENTITY, -origin))
-	skin = _part(wrist, _hand_mesh() if other == null else other.skin.mesh)
+	if not _shared_skin:
+		_shared_skin = _hand_mesh()
+		_shared_wool = _sleeve_mesh()
+	skin = _part(wrist, _shared_skin)
+	tint_skin(Color("be8d73"),.13,.37)
 	skin.name = "Hand"
 	skin.skeleton = ^".."
 	skin.skin = binds
 	skin.custom_aabb = AABB(Vector3(-0.13, -0.13, -0.18), Vector3(0.23, 0.20, 0.25))
-	sleeve = _part(root, _sleeve_mesh() if other == null else other.sleeve.mesh)
+	sleeve = _part(root, _shared_wool)
 	sleeve.name = "Sleeve"
 	var ancestor: Node = root
 	while ancestor != null and not ancestor is Player:
@@ -88,9 +97,21 @@ func mount(root: Node3D, other: HandRig = null) -> void:
 	_player = ancestor as Player
 
 
+func tint_skin(tint: Color, maturity := .35, dirt := .12) -> void:
+	var custom := ShaderMaterial.new()
+	custom.shader = FLESH
+	custom.set_shader_parameter(&"complexion",tint)
+	custom.set_shader_parameter(&"age",maturity)
+	custom.set_shader_parameter(&"soil",dirt)
+	skin.material_override = custom
+
+
 ## Override just this instance. Sleeves share a mesh and the shelter view
 ## assigns its own darker wool after mount, before posing the hand.
 func set_wetness(amount: float) -> void:
+	var palm := skin.material_override as ShaderMaterial
+	if palm and palm.shader==FLESH:
+		palm.set_shader_parameter(&"damp",clampf(amount,0.,1.))
 	if amount <= 0.0:
 		if _wet != null and sleeve.material_override == _wet:
 			sleeve.material_override = _dry
@@ -151,6 +172,56 @@ func pose(curl: Vector4, thumb: float, spread: float) -> void:
 	_rotate(13, -7.0 - 38.0 * thumb, 54.0 - 27.0 * thumb, 53.0 + 19.0 * thumb)
 	_rotate(14, -17.0 - 34.0 * thumb, -12.0 - 17.0 * thumb, 0.0)
 	_rotate(15, -7.0 - 28.0 * thumb, 0.0, 0.0)
+
+
+## A transverse handle in wrist space. Each joint takes the tangent
+## to its own section of the inflated object. The thumb bends around
+## the opposite edge. All five chains retain their rest lengths.
+func clasp(center: Vector3, cross_section: Vector2, amount: float, half_length := .0,
+		opposition := true) -> void:
+	if amount<=.0:
+		return
+	var reach := clampf(amount,.0,1.)
+	for digit in (5 if opposition else 4):
+		var thumb := digit==4
+		var point: Vector3 = BASE[digit]*.001
+		var side := -1. if thumb else 1.
+		var parent := Basis.IDENTITY
+		var previous := -.23
+		for i in 3:
+			var segment: float = LENGTH[digit][i]*.001
+			var dx := .0
+			if thumb:
+				dx = [-.008,.005,.012][i]
+			var off := absf(point.x+.5*dx-center.x)
+			var radius := Vector2(cross_section.y,cross_section.x)
+			if half_length>0.:
+				# The shoulders of the loaf narrow towards the two ends.
+				radius *= sqrt(maxf(.18,1.-pow(off/half_length,2.)))
+			var pulp: float = WIDTH[digit]*[.994,.922,.858][i]*.001
+			var axes := radius+Vector2.ONE*pulp
+			var d := point-center
+			var ray := Vector2(side*d.z,d.y)/axes
+			var tangent := ray.angle()-asin(1./maxf(1.,ray.length()))
+			var dir := Vector2.from_angle(tangent)*axes
+			var a := dir.angle()
+			if a<previous-PI:
+				a += TAU
+			# Limit the interphalangeal joints even on a narrow haft.
+			a = clampf(a,previous,previous+[1.83,1.8,1.16][i])
+			var extent := sqrt(maxf(.0,segment*segment-dx*dx))
+			var target := Vector3(dx,-sin(a)*extent,-side*cos(a)*extent)
+			var up := Vector3(.0,cos(a),-side*sin(a))
+			if thumb:
+				up = up.rotated(target.normalized(),.49)
+			var basis := Basis.looking_at(target.normalized(),up)
+			var joint := 1+digit*3+i
+			var local := (parent.inverse()*basis).get_rotation_quaternion()
+			var follow := smoothstep(.032*digit+.049*i,1.,reach)
+			wrist.set_bone_pose_rotation(joint,wrist.get_bone_pose_rotation(joint).slerp(local,follow))
+			parent = basis
+			previous = a
+			point += target
 
 
 func _rotate(id: int, x: float, y: float, z: float) -> void:
@@ -215,7 +286,15 @@ func _hand_mesh() -> ArrayMesh:
 		Vector3(76, 24, 7), Vector3(78, 13, 4), Vector3(79, 0.1, 0.1)
 	]
 	_weights(surface, 0, 0, 0.0)
-	for r: Vector3 in rings:
+	var palm: Array[Vector3] = []
+	for j in range(1,rings.size()):
+		var low: Vector3 = rings[j-1]
+		var high: Vector3 = rings[j]
+		var steps := ceili((high.x-low.x)/2.5)
+		for k in steps:
+			palm.append(low.lerp(high,float(k)/steps))
+	palm.append(rings.back())
+	for r: Vector3 in palm:
 		for j in 56:
 			var angle := TAU * j / 56.0
 			var x := r.y * cos(angle)
@@ -235,7 +314,10 @@ func _hand_mesh() -> ArrayMesh:
 					tendon += exp(-pow((x - axis) / 2.9, 2.0))
 					knuckles += exp(-pow((x - axis) / 5.3, 2.0) - pow((r.x + knuckle.z + 3.0) / 6.7, 2.0))
 				var ridge := tendon * smoothstep(-8.0, 26.0, r.x) * (1.0 - smoothstep(56.0, 73.0, r.x))
-				y += 1.1 * ridge + 2.4 * knuckles
+				y += 1.04 * ridge + 2.9 * knuckles
+				# Dorsal venous arch, blending out near the base of each finger.
+				var path := x-.176*r.x-2.18*sin(.117*r.x+1.)+6.
+				y += .39*exp(-path*path/3.3)*smoothstep(4.,15.,r.x)*(1.-smoothstep(44.,61.,r.x))
 				value = 0.57 + 0.055 * ridge - 0.049 * knuckles
 			elif r.x > 0.0:
 				# The arch between the two pads runs out under the fingers.
@@ -249,13 +331,23 @@ func _hand_mesh() -> ArrayMesh:
 				y += 2.05 * hollow - 1.84 * heel + 0.64 * crease
 				value += 0.03 * heel - 0.045 * hollow - 0.092 * crease
 			z += 8.0 * pow(absf(x / 34.0), 2.0) * smoothstep(44.0, 74.0, r.x)
+			surface.set_uv(Vector2(x,r.x))
+			surface.set_uv2(Vector2(sin(angle),.0))
 			_vertex(surface, Vector3(x, y, z), value)
-	_strip(surface, 0, rings.size(), 56)
-	var first := rings.size() * 56
+	_strip(surface, 0, palm.size(), 56)
+	_close(surface,(palm.size()-1)*56,56)
+	var first := palm.size() * 56
 	for digit in 5:
 		first = _finger(surface, first, digit)
 	surface.generate_normals()
 	return surface.commit()
+
+
+static func _close(surface: SurfaceTool, first: int, n: int) -> void:
+	for i in range(1,n-1):
+		surface.add_index(first)
+		surface.add_index(first+i)
+		surface.add_index(first+i+1)
 
 
 ## One continuous tube per finger, blended across each hinge rather than
@@ -271,13 +363,15 @@ func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
 	var rings := [
 		Vector2(-10, 0.05), Vector2(-7, 0.9), Vector2(-3, 1.07), Vector2(1, 1.09),
 		Vector2(5, 1.02), Vector2(11, 0.94), Vector2(mid - 8, 0.88),
-		Vector2(mid - 4, 0.92), Vector2(mid - 1, 0.99), Vector2(mid, 0.96),
-		Vector2(mid + 1, 0.98), Vector2(mid + 4, 0.94), Vector2(mid + 8, 0.83),
+		Vector2(mid - 4, 0.935), Vector2(mid - 2, 0.981), Vector2(mid, 1.01),
+		Vector2(mid + 2, 0.988), Vector2(mid + 4, 0.952), Vector2(mid + 7, 0.839),
 		Vector2(distal - 5, 0.79), Vector2(distal - 2, 0.83), Vector2(distal, 0.81),
 		Vector2(distal + 2, 0.85), Vector2(distal + tip * 0.22, 0.84),
-		Vector2(distal + tip * 0.35, 0.855), Vector2(distal + tip * 0.59, 0.84),
-		Vector2(distal + tip * 0.76, 0.76), Vector2(distal + tip * 0.88, 0.61),
-		Vector2(distal + tip * 0.96, 0.41), Vector2(distal + tip, 0.06)
+		Vector2(distal + tip * 0.32, 0.856), Vector2(distal + tip * 0.49, 0.852),
+		Vector2(distal + tip * 0.65, 0.815), Vector2(distal + tip * 0.76, 0.76),
+		Vector2(distal + tip * 0.83, 0.7), Vector2(distal + tip * 0.884, 0.64),
+		Vector2(distal + tip * 0.919, 0.56), Vector2(distal + tip * 0.959, 0.44),
+		Vector2(distal + tip * 0.99, 0.25), Vector2(distal + tip, 0.06)
 	]
 	for r: Vector2 in rings:
 		var d := r.x
@@ -287,8 +381,8 @@ func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
 			_weights(surface, id, id + 1, smoothstep(mid - 6, mid + 6, d))
 		else:
 			_weights(surface, id + 1, id + 2, smoothstep(distal - 5, distal + 5, d))
-		for j in 24:
-			var angle := TAU * j / 24.0
+		for j in SIDES:
+			var angle := TAU * j / SIDES
 			var x := cos(angle) * width * r.y
 			var y := sin(angle) * width * r.y
 			var value := 0.56 + 0.04 * sin(angle)
@@ -297,23 +391,31 @@ func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
 			var joint := minf(absf(d - mid), absf(d - distal))
 			var fold := exp(-pow(joint / 1.35, 2.0))
 			var palm := maxf(-sin(angle), 0.0)
-			y += 0.68 * fold * palm
+			y += 0.46 * fold * palm
+			# Volar pads and broad dorsal hinge. Smooth the loss of volume
+			# caused by linear skinning when neighbouring bones turn apart.
+			y -= .64*palm*exp(-pow((d-mid*.48)/10.,2.))
+			y += .76*maxf(sin(angle),.0)*exp(-pow(joint/3.5,2.))
 			value -= (0.036 + 0.12 * palm) * fold
 			value += 0.029 * maxf(sin(angle), 0.0) * exp(-pow(x / 2.8, 2.0))
 			if d >= distal + 2:
 				var u := (d - distal) / tip
 				y -= 1.65 * u
-				# Nail bed follows the arch of the finger. A narrow, dirty
-				# crescent under the free edge and a lighter half moon.
-				var rim := 0.625 * sqrt(maxf(0.0, 1.0 - pow((u - 0.55 + x * 0.003) / 0.375, 4.0)))
-				if y > 0.0 and absf(x) < width * rim:
-					y = width * (0.84 - 0.25 * u * u) - x * x / (2.1 * width)
-					value = 0.78 if u < 0.3 else (0.70 if u < 0.8 else 0.43)
-				elif u > 0.67:
-					value *= 0.87
+				# Compress the pulp below the nail, raise the plate and roll
+				# its distal edge into the soft tip without a detached shell.
+				var a := (u-.527+.015*x/width)/.375
+				var b := x/(width*(.595+.037*u))
+				var edge := 1.-pow(absf(a),4.)-pow(absf(b),3.)
+				if y > 0. and edge>-.64:
+					var plate := width*(.816-.249*u*u)-x*x/(2.27*width)
+					y = lerpf(y,plate+.16,smoothstep(-.64,.15,edge))
+					value += .025
+			surface.set_uv(Vector2(x,d))
+			surface.set_uv2(Vector2(sin(angle),float(digit+1)))
 			_vertex(surface, base + Vector3(x, y, -d), value)
-	_strip(surface, first, rings.size(), 24)
-	return first + rings.size() * 24
+	_strip(surface, first, rings.size(), SIDES)
+	_close(surface,first+(rings.size()-1)*SIDES,SIDES)
+	return first + rings.size() * SIDES
 
 
 func _sleeve_mesh() -> ArrayMesh:

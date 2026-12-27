@@ -21,10 +21,7 @@ func build(left: bool, guest: bool) -> void:
 	_mount.scale.x = -1. if left else 1.
 	hand.mount(_mount)
 	hand.wrist.basis = PALM_UP.scaled(Vector3.ONE*_size)
-	var skin := hand.skin.get_active_material(0).duplicate() as StandardMaterial3D
-	skin.albedo_color = Color("c39370") if guest else Color("c39577")
-	skin.roughness = .82
-	hand.skin.material_override = skin
+	hand.tint_skin(Color("c39370") if guest else Color("c39577"),.81,.06)
 	hand.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if guest:
 		hand.sleeve.hide()

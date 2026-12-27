@@ -72,82 +72,23 @@ static func arm(batch, side: float, cloth: Color, light: bool, patch: bool, dist
 		if light:
 			batch.tube(Vector3.DOWN*.256,Vector3.DOWN*.265,.037,Color(.31,.245,.173),.036,12)
 	if wrist:
-		batch.tube(Vector3.DOWN*.25,Vector3.DOWN*.324,.031,Color(.344,.344,.344,.665),.024,12)
+		Cloth.cord(batch,[Vector3.DOWN*.249,Vector3.DOWN*.266,Vector3.DOWN*.298,
+				Vector3.DOWN*.316,Vector3.DOWN*.329,Vector3.DOWN*.335],
+				[.029,.026,.023,.021,.015,.001],Color(.344,.344,.344,.665),14)
 
 
-# The metacarpals fan from the carpus. Shorter outer fingers leave an
-# oblique row of knuckles. The thumb opposes the palm from the radial side.
-static func hand(batch, side: float, skin: Color, closed: bool, distant := false) -> void:
-	var n := 8 if batch.fine and not distant else 6
-	var scale := .94 if distant else 1.
-	var tone := skin
-	if skin.a>.98:
-		tone.a=.665
-	var palm := [[-.329,.006,.022,.002,.0],[-.322,.012,.036,.0,.0],[-.313,.014,.04,.0,.0],
-		[-.299,.016,.04,-.002,.0],[-.281,.02,.036,-.002,.0],[-.267,.02,.031,.0,.0],
-		[-.249,.023,.029,.0,.0],[-.239,.025,.031,.0,.0]]
-	_palm(batch,side,palm,tone,40 if batch.fine and not distant else 14)
-	var pads := tone.lerp(Color(tone.r*1.03,tone.g*.84,tone.b*.81,tone.a),.7)
-	for i in 4:
-		var z := (i-1.5)*.0185
-		var length: float = [.072,.081,.074,.057][i]*scale
-		var bend := .39+i*.126 if not closed else 1.37+.043*i
-		var start := Vector3(.002*side,-.304+.004*maxi(0,i-1),z)
-		var knuckle := start+Vector3(.0,-.018,z*.04)
-		var middle := knuckle+Vector3(-.31*bend*side,-.512+.16*bend,.025)*length
-		var tip := middle+Vector3(-.29*side,-.319+.23*bend,.02)*length
-		var end := tip+Vector3(-.143*side,-.148+.205*bend,.022)*length
-		var r := .0093 if i==3 else .0104
-		var path := PackedVector3Array([start,knuckle,middle.lerp(knuckle,.2),middle,
-				middle.lerp(tip,.16),tip,tip.lerp(end,.53),end,end+(end-tip).normalized()*.004])
-		var widths := [r*1.09,r,r*.86,r*.935,r*.858,r*.791,r*.728,r*.61,.0003]
-		if not closed and not distant:
-			batch.finger_side=side
-		Cloth.cord(batch,path,widths,pads.darkened(.024*i),n)
-		if batch.fine and not distant and not closed:
-			var tangent := tip.direction_to(end)
-			var normal := Vector3(-side*tangent.y,side*tangent.x,.0)
-			var nail := end.lerp(tip,.34)+normal*.0062
-			batch.egg(nail,Vector3(.0012,.0057,.0049),tone.lightened(.094),Vector3(.0,.0,atan2(-tangent.x,tangent.y)),8)
-		batch.finger_side=0.
-	var thumb := Vector3(-.036*side,-.33,-.021 if closed else -.04)
-	batch.egg(Vector3(-.009*side,-.285,-.021),Vector3(.017,.027,.018),tone,Vector3(.22,.0,-.27*side),n)
-	var first := Vector3(-.021*side,-.308,-.041)
-	Cloth.cord(batch,[Vector3(.0,-.27,-.015),Vector3(-.012*side,-.29,-.027),
-		first,thumb.lerp(first,.55),thumb,thumb+first.direction_to(thumb)*.005],
-		[.014,.016,.012,.011,.0085,.0003],pads,n+2)
+const Palm := preload("res://src/rendering/palm87.gd")
 
 
-# Model the shallow tendons within the dorsal surface. At the wrist their
-# paths converge and at the knuckles they spread to the finger centres.
-static func _palm(batch, side: float, rows: Array, tone: Color, n: int) -> void:
-	var grid := []
-	var tones := []
-	var coords := []
-	for row in rows:
-		var y: float = row[0]
-		var line := PackedVector3Array()
-		var tint := PackedColorArray()
-		var pattern := PackedVector2Array()
-		var spread := .48+.52*smoothstep(.25,.316,-y)
-		var strength := smoothstep(.247,.29,-y)*(1.-smoothstep(.316,.331,-y))
-		for j in n+1:
-			var a := TAU*j/n
-			var x: float = row[1]*sin(a)
-			var z: float = row[3]-row[2]*cos(a)
-			var ridge := .0
-			for i in 4:
-				var d := (z-(i-1.5)*.0185*spread)*163.
-				ridge=maxf(ridge,exp(-d*d))
-			var back := smoothstep(.0,.009,x*side)*strength
-			x += (.0014+.0038*smoothstep(.29,.316,-y))*ridge*back*side
-			line.append(Vector3(x,y,z))
-			tint.append(tone.darkened(.082*(1.-ridge)*back+.047*strength))
-			pattern.append(Vector2(a*.03,y))
-		grid.append(line)
-		tones.append(tint)
-		coords.append(pattern)
-	Cloth.panel(batch,grid,tones,coords,false,true)
+# Grasped objects share the bind of the hand. For a moving sleeve, the
+# last short length of wrist follows the bones under the fixed palm.
+static func hand(batch, side: float, skin: Color, form: int, distant := false) -> void:
+	if form in [Palm.Form.STOCK,Palm.Form.BUNDLE,Palm.Form.COVER]:
+		if form!=Palm.Form.COVER:
+			Cloth.cord(batch,[Vector3.DOWN*.25,Vector3.DOWN*.264,Vector3.DOWN*.275,
+					Vector3.DOWN*.284,Vector3.DOWN*.29],[.028,.026,.021,.013,.001],skin,12)
+		batch._bind(0 if form==Palm.Form.COVER else 2)
+	Palm.build(batch,side,skin,form,distant)
 
 
 # One leg panel passes behind the kneecap and down the shin. Leave extra

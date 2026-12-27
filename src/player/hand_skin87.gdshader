@@ -1,0 +1,115 @@
+shader_type spatial;
+// Rest coordinates (mm) survive skinning. Joint colour, nail beds and
+// creases should stay in place as the fingers curl around a prop.
+uniform vec3 complexion : source_color = vec3(.741,.546,.435);
+uniform float age : hint_range(0.,1.) = .14;
+uniform float soil : hint_range(0.,1.) = .33;
+uniform float damp : hint_range(0.,1.) = .0;
+const float mcp[5] = float[5](34.,37.,35.,28.,32.);
+const float dip[5] = float[5](56.,61.,57.,45.,56.);
+const float last[5] = float[5](17.,18.,17.,15.,20.);
+const float width[5] = float[5](8.4,8.6,8.,7.,10.1);
+
+float grain(vec2 p) {
+	vec3 v=fract(p.xyx*vec3(.11369,.13787,.10987));
+	v+=dot(v,v.yzx+19.19);
+	return fract((v.x+v.y)*v.z);
+}
+float cells(vec2 uv) {
+	vec2 i=floor(uv);
+	vec2 f=fract(uv);
+	f=f*f*(3.-2.*f);
+	return mix(mix(grain(i),grain(i+vec2(1.,0.)),f.x),
+			mix(grain(i+vec2(0.,1.)),grain(i+vec2(1.)),f.x),f.y);
+}
+float line(float d,float w,float pixel) {
+	return 1.-smoothstep(.0,w+pixel,abs(d));
+}
+void fragment() {
+	vec2 p=UV;
+	int index=int(round(UV2.y));
+	vec2 st=p+vec2(float(index)*70.,UV2.x*2.);
+	float pixel=max(.016,length(fwidth(st))*.56);
+	float broad=cells(st*.137)-.5;
+	float fine=1.-smoothstep(.18,.73,pixel);
+	float pore=(cells(st*3.1)-.5)*fine;
+	float back=smoothstep(.04,.41,UV2.x);
+	float pad=smoothstep(.04,.46,-UV2.x);
+	float skin=clamp(.81+.35*COLOR.r,.78,1.08);
+	float fold=.0;
+	float blush=.0;
+	float vein=.0;
+	float nail=.0;
+	float root=.0;
+	float rim=.0;
+	float edge=.0;
+	float ridge=.0;
+	float height=.0;
+	if(index==0) {
+		float x=p.x;
+		float y=p.y;
+		// The three main palmar creases join the pads of the thumb and little finger.
+		float life=x+3.+.028*(y-25.)*(y-25.);
+		float head=y-42.+.12*x+.006*x*x;
+		float heart=y-55.-.17*x+.003*x*x;
+		float l=line(life+.59*broad,.73,pixel)*smoothstep(4.,24.,y);
+		l+=line(head+.4*broad,.58,pixel)*smoothstep(-30.,-13.,x);
+		l+=line(heart+.57*broad,.73,pixel)*smoothstep(-12.,9.,x);
+		l+=.67*line(y-8.-.09*x,.72,pixel);
+		fold=pad*l;
+		float strand=x-.176*y-2.18*sin(.117*y+1.)+6.;
+		float branch=strand+.53*(y-32.)+1.23*sin(.223*y);
+		vein=back*(.86*line(strand,2.4,pixel)+.62*line(branch,1.76,pixel)*smoothstep(32.,41.,y));
+		vein*=smoothstep(-2.,12.,y)*(1.-smoothstep(44.,63.,y))*(.21+.68*age);
+		blush=back*smoothstep(42.,66.,y)*(.75+.33*cos(.39*x));
+		ridge=.26*pad*sin(13.*(y+.013*x*x)+2.*broad);
+	} else {
+		int i=clamp(index-1,0,4);
+		float u=p.x/width[i];
+		float v=(p.y-dip[i])/last[i];
+		float nearest=p.y-(p.y<.5*(mcp[i]+dip[i])?mcp[i]:dip[i]);
+		float offset=nearest+.68*u*u+.34*broad;
+		blush=.6*line(nearest,8.,pixel)+.46*smoothstep(.2,.8,v)+.31*line(p.y,6.,pixel);
+		fold=.59*line(offset,.58,pixel)+.29*line(offset+1.45,.49,pixel)+.27*line(offset-1.6,.6,pixel);
+		fold*=.44*back+.87*pad;
+		ridge=pad*sin(12.88*length(vec2(p.x*.8,(v-.67)*last[i]))+.81*broad);
+		// Crown and cuticle follow the sculpted nail. The pale lunula is
+		// distinct from the lighter free edge, even on a thumbnail.
+		float a=(v-.527+.015*u)/.375;
+		float b=u/(.595+.037*v);
+		float dist=(1.-pow(abs(a),4.)-pow(abs(b),3.))*.96;
+		float aa=max(.074,.86*pixel);
+		nail=back*smoothstep(-aa,aa,dist);
+		rim=back*line(dist+.18,.31,pixel);
+		root=nail*(1.-smoothstep(.238,.303,v+.20*u*u));
+		edge=nail*smoothstep(.748,.801,v+.114*u*u+.017*broad);
+		height+=.12*nail-.069*rim;
+	}
+	float rough=(cells(st*.74)-.5)*(1.-smoothstep(.47,1.3,pixel));
+	float dry=(.65*pore+.35*rough)+ridge*.23*fine;
+	vec3 tint=complexion*skin*(.984+.083*broad+.086*dry);
+	tint*=vec3(1.+.059*blush,1.-.104*blush,1.-.054*blush);
+	tint=mix(tint,tint*vec3(1.127,1.088,1.15),pad);
+	tint*=vec3(1.-.28*vein,1.-.037*vein,1.+.04*vein);
+	tint*=1.-(.25+.14*age)*fold;
+	tint*=1.-soil*(.073+.25*max(.0,rough)+.24*rim);
+	vec3 plate=complexion*vec3(1.07,1.08,1.26)+vec3(.024,.01,.014);
+	plate+=vec3(.069,.061,.055)*root;
+	plate=mix(plate,vec3(.674,.541,.415)*(.99-.35*soil),edge);
+	tint=mix(tint,plate,nail);
+	tint*=1.-rim*(.159+.291*soil);
+	height+=.062*dry*(1.-nail)+.061*vein-.105*fold;
+	// Finite surface gradient in view space, independent of UV seams
+	// and of the mirrored skeleton used by the left hand.
+	vec3 dx=dFdx(VERTEX)*1000.;
+	vec3 dy=dFdy(VERTEX)*1000.;
+	vec3 r1=cross(dy,NORMAL);
+	vec3 r2=cross(NORMAL,dx);
+	float det=dot(dx,r1);
+	vec3 grad=(dFdx(height)*r1+dFdy(height)*r2)*sign(det)/max(1.e-6,abs(det));
+	NORMAL=normalize(NORMAL-clamp(grad,vec3(-.25),vec3(.25)));
+	ALBEDO=tint;
+	ROUGHNESS=mix(.649+.039*rough-.18*damp,.385,nail);
+	SPECULAR=.302+.124*nail+.041*damp;
+	SSS_STRENGTH=.117*(1.-nail);
+}

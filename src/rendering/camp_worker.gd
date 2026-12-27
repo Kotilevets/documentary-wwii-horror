@@ -11,6 +11,17 @@ var invitation_voice := 0.
 var _prop := Node3D.new()
 
 
+func _grip87(i: int) -> Grasp87:
+	var hand := Grasp87.new()
+	if job!=Job.RADIO:
+		hand.dishes(float(2*i-1),job==Job.NURSE)
+	elif i==1:
+		hand.handset()
+	else:
+		hand.open(-1.)
+	return hand
+
+
 func dress(as_job: Job) -> void:
 	job = as_job
 	build(0)
@@ -166,15 +177,17 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 		var wrist: Vector3
 		var hand: Basis
 		if job!=Job.RADIO:
-			var half_width := .132 if job==Job.COOK else .154
-			wrist = _prop.transform*Vector3(side*half_width,.046,-.066)
-			hand = _prop.basis*Basis.from_euler(Vector3(.11,-.24*side,.57*side))
+			var anchor := Vector3(side*.134,.023,-.075) if job==Job.COOK else Vector3(side*.171,.016,-.078)
+			wrist = _prop.transform*anchor
+			hand = _prop.basis
 		elif i==1:
-			wrist = _prop.transform*Vector3(.061,-.066,.083)
-			hand = _prop.basis*Basis.from_euler(Vector3(-.54,-2.598,-.07))
+			wrist = _prop.transform*Vector3(.064,-.019,.078)
+			hand = _prop.basis
 		else:
 			wrist = Vector3(-.146-.039*gesture,.857,.353+.052*breath)
 			hand = Basis.from_euler(Vector3(.132,.39,1.32))
 		_hands[i].transform = Transform3D(hand,wrist)
+		var loose := job==Job.RADIO and i==0
+		_fingers87[i].spread(.47+.17*gesture if loose else .076+.12*engagement)
 		var shoulder := _body.transform*Vector3(.193*side,.432,0)
 		_solve(shoulder,wrist,Vector3(.55*side,-1.,-.18),.324,.304,_sleeves[i],_arms[i],true)

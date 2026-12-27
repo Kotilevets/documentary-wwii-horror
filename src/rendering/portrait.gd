@@ -22,6 +22,19 @@ const LANDMARKS := [
 	[220,990,66,1080,1140,1222,57], [633,982,63,1068,1124,1216,55],
 	[1057,986,63,1073,1128,1213,56]
 ]
+# Linear iris reflectance and pupil radius (millimetres). Linked to the
+# actor, so changing a headscarf or a coat cannot change their eyes.
+const IRIS87 := [
+	Vector4(.125,.065,.028,2.38), Vector4(.061,.108,.122,2.32), Vector4(.092,.123,.119,2.06),
+	Vector4(.097,.107,.052,2.64), Vector4(.057,.104,.145,2.66), Vector4(.096,.080,.045,2.54),
+	Vector4(.067,.098,.105,2.23), Vector4(.130,.071,.032,2.28), Vector4(.071,.083,.061,2.23),
+	Vector4(.089,.107,.066,2.39), Vector4(.115,.069,.032,2.24), Vector4(.089,.103,.124,2.13),
+	Vector4(.069,.096,.131,2.58), Vector4(.122,.079,.036,2.64), Vector4(.098,.112,.071,2.63),
+	Vector4(.081,.109,.133,2.36), Vector4(.117,.079,.037,2.28), Vector4(.073,.094,.084,2.14)
+]
+# Age and relative mottling of the exposed skin. Values are artistic,
+# independent of the actors' historical prototypes.
+const AGE87 := [.40,.36,.95,.08,.07,.18,.51,.69,.32,.33,.51,.73,.11,.08,.06,.52,.36,.68]
 const NEIGHBOURS := {
 	"mother":Cast.MOTHER, "teacher":Cast.TEACHER, "grandma":Cast.ELDER, "girl":Cast.GIRL,
 	"boy":Cast.BOY, "father":Cast.FATHER, "neighbour":Cast.NEIGHBOUR, "guard":Cast.SOLDIER
@@ -40,6 +53,9 @@ static func identity(role: String, tag: String) -> int:
 
 static func bind_skin(material: ShaderMaterial, face: int) -> void:
 	var row: Array = LANDMARKS[face]
+	material.set_shader_parameter(&"iris87",IRIS87[face])
+	material.set_shader_parameter(&"complexion87", Vector3(AGE87[face],float(face)+1.,
+			.83 if face in [Cast.GIRL,Cast.BOY,Cast.MITYA,Cast.VERA] else .32))
 	material.set_shader_parameter(&"cast_atlas", ATLAS if face < 9 else RETURN)
 	material.set_shader_parameter(&"cast_eyes", Vector4(row[0], row[1], row[2], row[3]))
 	material.set_shader_parameter(&"cast_lips", Vector4(row[4], row[5], row[6], face % 9))
@@ -288,7 +304,10 @@ class Carving:
 		var gaze := Vector2(40.65 * side, 26.57 - _tired * 0.55)
 		var iris_shade := 0.53 + 0.047 * _role
 		var seam := PackedVector2Array()
-		for row in 23:
+		# Separate the two UV charts at each rim. Duplicate positions and
+		# blink travel exactly. Never interpolate a skin coordinate over the iris.
+		for ring in 25:
+			var row := ring if ring<7 else ring-1 if ring<18 else ring-2
 			for i in steps + 1:
 				var u := 2.0 * i / steps - 1.0
 				var arch := maxf(0.048, 1.0 - u * u)
@@ -307,8 +326,14 @@ class Carving:
 				# about three quarters of the opening. The iris stays round.
 				if row == 0:
 					seam.append(Vector2(lerpf(bottom, top, 0.24), z - 0.14 * arch))
+				var dome := _g(x-gaze.x,6.85) * _g(y-axis,7.36)
+				z -= .76*dome*arch
+				if row==0:
+					seam[i].y = z-.23*arch
 				var travel := seam[i] - Vector2(y, z)
-				if row >= 6 and row <= 16:
+				if ring==6 or ring==18:
+					_point(Vector3(x,y,z),-.84 if ring==18 else -.37,.367,Vector2.ZERO,travel)
+				elif row >= 6 and row <= 16:
 					var v := Vector2(x, y) - gaze
 					var r := v.length()
 					var shade := 0.17 - 0.29 * u * u - 0.37 * smoothstep(11.0, 16.0, row)
@@ -335,13 +360,45 @@ class Carving:
 					var falloff := float([1.0, 0.84, 0.54, 0.25, 0.08, 0.0][step_i])
 					var edge_uv := (Vector2(x, y) - gaze) * 0.001 if step_i == 0 else Vector2.ZERO
 					_point(Vector3(x, y, z), tone, SKIN, edge_uv, travel * falloff)
-		_grid(first, steps + 1, 23)
+		var width := steps+1
+		_grid(first,width,7)
+		_grid(first+7*width,width,11)
+		_grid(first+18*width,width,7)
 		for j in 6:
 			for i in steps + 1:
 				var edge := 1.0 - smoothstep(0.0, 3.2, mini(i, steps-i))
 				var amount := maxf(edge, 1.0 - smoothstep(0.4, 3.2, j))
 				_blend(first + (steps + 1)*j + i, amount)
-				_blend(first + (steps + 1)*(22-j) + i, amount)
+				_blend(first + (steps + 1)*(24-j) + i, amount)
+
+		if steps>=18:
+			_lashes87(first+18*width,side,steps)
+
+
+	# The lash roots duplicate the upper rim travel, including its depth.
+	# Short tapered ribbons turn up at the tip and fan out at the temple.
+	func _lashes87(top: int, side: float, steps: int) -> void:
+		for j in 35:
+			var u := (float(j)+.43+.22*sin(14.69*j+side))/35.
+			var along := lerpf(.089,.958,u) if side>0. else lerpf(.042,.911,u)
+			var coord := along*steps
+			var a := top+floori(coord)
+			var w := fposmod(coord,1.)
+			var root := _points[a].lerp(_points[a+1],w)*1000.
+			var follow := _closure[a].lerp(_closure[a+1],w)*1000.
+			var outer := u if side>.0 else 1.-u
+			var size := (.58+.18*sin(12.53*j+side)+.25*outer)*sin(PI*u)
+			var bend := (outer-.35)*side*1.94+.41*cos(5.23*j)
+			var tip := Vector3(bend,.39+1.18*outer+.38*sin(13.71*j),-3.98)*size
+			var begin := _points.size()
+			for k in 3:
+				var t := float(k)*.5
+				var p := root+Vector3(0.,.04,-.06)+tip*t
+				p.y -= sin(t*PI)*.78*size
+				var width := lerpf(.159,.019,t)*(.49+.51*size)
+				for s: float in [-1.,1.]:
+					_point(p+Vector3(s*width,0.,0.),-.94,.589,Vector2.ZERO,follow)
+			_grid(begin,2,3)
 
 
 	# At the perimeter, fade each insert into the skin tone and tangent
@@ -370,7 +427,7 @@ class Carving:
 				h += _tired * 1.08 * side + 0.33 * cos(i * 3.62 + side)
 				var y := h + (j - 2) * (0.6 + 1.87 * (1.0 - t) + 0.64 * arch)
 				var taper := smoothstep(0.0, 0.093, t) * (1.0 - smoothstep(0.83, 1.0, t))
-				var z := _depth(x, y) + absf(j - 2) * .63 + .58 - 1.01 * taper
+				var z := _depth(x, y) + absf(j - 2) * .48 + .69 - .93 * taper
 				var tone := -0.96 + 0.26 * (j - 2) * (j - 2) * 0.51 + 0.07 * sin(i * 3.77)
 				_point(Vector3(x, y, z), tone, HAIR)
 		_grid(first, 17, 5)

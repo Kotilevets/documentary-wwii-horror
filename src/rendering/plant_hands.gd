@@ -207,6 +207,8 @@ func _grip(at: Transform3D, release := 0.) -> void:
 			wrist.set_bone_pose_rotation(13+i,joint.slerp(wrist.get_bone_pose_rotation(13+i),release))
 			last += direction*Hand.LENGTH[4][i]*.001
 			parent = aim
+	var size := .012 if _chip.visible else (.006 if _cup.visible else .009)
+	_right.clasp(Vector3(.0,-.025,-.066),Vector2.ONE*size,1.-release,.0,false)
 	_right.aim_sleeve(wrist.position+Vector3(.13,-.09,.49))
 
 

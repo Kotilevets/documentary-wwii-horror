@@ -127,11 +127,39 @@ func pose(seconds: float) -> void:
 		curl += Vector4(-.052,-.009,.043,.06)*release+Vector4(.039,.07,.109,.118)*stroke
 		curl += Vector4(-.061,-.048,.04,.09)*urge
 		hand.pose(curl,.085+.15*free+.089*urge,.23-.17*rest+.052*stroke)
+		_settle(hand,1.-smoothstep(.0,.128,free)-.63*release)
 		hand.aim_sleeve(Vector3(-.29,.215+.055*slide+.004*breath,-.525+.059*offer))
 		hand.sleeve.scale = Vector3(1.16,1.16,1.07)
 	_camera.position = Vector3(.039-.025*lean,.212-.015*lean+.0017*sin(2.15*t),.567-.02*lean)
 	_camera.look_at(Vector3(.004,.051,.035+.081*lean))
 	_coal.light_energy = .41+.05*sin(5.2*t)+.023*sin(11.13*t)
+
+
+# Keep the pads of the working fingers on the moving slice. The
+# smaller fingers rest beside it. The table remains a lower limit.
+func _settle(hand: Hand, amount: float) -> void:
+	if amount<=.0:
+		return
+	var w := hand.wrist
+	var frame := w.get_parent_node_3d().transform*w.transform
+	var local := _slice.transform.affine_inverse()*frame
+	for i in 4:
+		var j := 1+3*i
+		var mcp := w.get_bone_global_pose(j)
+		var dip := w.get_bone_global_pose(j+2)
+		var pad: Vector3 = dip*Vector3(.0,-Hand.WIDTH[i]*.00091,-Hand.LENGTH[i].z*.00072)
+		var p := local*pad
+		var h := .044 if p.z>.0 else .058
+		var section := Vector2(p.x/.103,p.z/h).length()
+		var food := 1.-smoothstep(.93,1.08,section)
+		var dy := maxf(-p.y,.023*food-p.y)
+		if dy<.0:
+			dy *= food
+		var along := local.basis*(mcp.basis.x.cross(pad-mcp.origin))
+		var drift := clampf(dy/maxf(.036,along.y),-.21,.29)
+		var angle := drift*clampf(amount,.0,1.)
+		var pose := w.get_bone_pose_rotation(j)*Quaternion(Vector3.RIGHT,angle)
+		w.set_bone_pose_rotation(j,pose)
 
 
 func _light() -> void:
@@ -348,9 +376,7 @@ void fragment() {
 		hand.wrist.scale = Vector3(1.11,1.05,1.145)
 		hand.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		hand.sleeve.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var skin := _mat("cd9174")
-		skin.vertex_color_use_as_albedo = true
-		hand.skin.material_override = skin
+		hand.tint_skin(Color("cd9174"),.35,.094)
 		var wool := _mat("e4bfb0")
 		wool.vertex_color_use_as_albedo = true
 		hand.sleeve.material_override = wool

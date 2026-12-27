@@ -343,6 +343,17 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 	func _beat(t: float, a: float, b: float, c: float, d: float) -> float:
 		return smoothstep(a,b,t)-smoothstep(c,d,t)
 
+	func _grip87(i: int) -> Grasp87:
+		var shape := Grasp87.new()
+		shape.open(float(2*i-1))
+		if i==0 and who==0:
+			# Fingertip over the moustache at the pause in his story.
+			shape.fingers[0][1] = Vector3(.033,.002,.107)
+			shape.fingers[0][2] = Vector3(.013,.005,.123)
+			shape.fingers[0][3] = Vector3(-.005,.011,.124)
+			shape.fingers[0][6] = Vector3(.032,-.032,.024)
+		return shape
+
 	func listen(t: float) -> void:
 		# He tells the story to the man opposite him, then turns to the
 		# nearer listener. Their reactions lag his by different amounts.
@@ -417,5 +428,6 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 				hand = hand.lerp(contact-turn*Vector3(-.012,.013,.124),pause)
 				hand += Vector3(-.047,0,.128)*sin(PI*pause)
 			_hands[i].position = hand
+			_fingers87[i].spread((.54+.088*breath-.39*lift)*(1.-pause if i==0 else 1.))
 			_solve(shoulder,hand,Vector3(.65*s,-1.,-.74),.324,.304,_sleeves[i],_arms[i],false)
 		_hem86(t,GameState.flag("reduce_motion"),true)

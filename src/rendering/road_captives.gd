@@ -5,6 +5,7 @@ const Family := preload("res://src/rendering/village_people.gd")
 const LANDING := Vector3(-6.19,.08,-112.1)
 const LIFT := 1.70
 const PASS := 3.45
+const Palm := preload("res://src/rendering/palm87.gd")
 const CLOTH := """
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
@@ -13,10 +14,16 @@ uniform float edge = 1.;
 void fragment() {
 	float nap = fract(52.982 * fract(dot(floor(UV*1170.),vec2(.06711,.00583))))-.5;
 	float folds = sin(UV.y*161.+cos(UV.x*38.)*2.);
-	float m = COLOR.a < .65 ? silver_portrait(COLOR,UV) : COLOR.r*(.99+.12*nap+.055*folds);
+	float m = COLOR.a < .65 ? silver_portrait(COLOR,UV,VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))) : COLOR.r*(.99+.12*nap+.055*folds);
 	float rim = 1.-abs(dot(NORMAL,VIEW));
 	ALBEDO=vec3(m);
 	ROUGHNESS=.96;
+	if(COLOR.a<.65){
+		float gloss87=.96,shine87=.17;
+		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss87,shine87);
+		ROUGHNESS=gloss87;
+		SPECULAR=shine87;
+	}
 	EMISSION=vec3(m*(.057+.15*rim*rim*rim));
 }
 """
@@ -55,7 +62,7 @@ func attach(level: Node3D) -> void:
 		add_child(person)
 		var key := mini(1,_tier)*100+i
 		if not _cache.has(key):
-			_cache[key] = Tailor.new().cut(i, _tier)
+			_cache[key] = Tailor.new().cut(i, _tier,true)
 		person.fit(item[0],cloth,_tier,_cache[key])
 		person.extend_rig()
 		person.position = Vector3(item[1],0.,item[2])
@@ -105,6 +112,15 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 	var motion := .0 if quiet else t
 	mother.reach(t,age,mother.to_local(bread),mother.to_local(young.position),alarm,quiet)
 	young.receive(motion,age,young.to_local(bread),alarm)
+	var holding := smoothstep(.83,1.66,age)*(1.-smoothstep(3.63,4.16,age))
+	var grasp := smoothstep(1.47,1.71,age)*(1.-smoothstep(3.59,3.83,age))
+	var loaf := _piece.global_transform
+	mother.contact(0,loaf*Palm.loaf(false,-1.),holding,grasp)
+	for j in 2:
+		# A brief overlap avoids a weightless pause at the handoff.
+		var lift := smoothstep(2.84+.22*j,3.36+.19*j,age)
+		var pressure := smoothstep(3.24+.17*j,3.58+.18*j,age)
+		young.contact(j,loaf*Palm.loaf(true,j*2.-1.),lift,pressure)
 	var glance := smoothstep(1.98,2.46,age)
 	var watch := smoothstep(.18,.76,age)
 	var lower := smoothstep(3.22,4.43,age)
@@ -129,6 +145,21 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		piece.custom_aabb = AABB(Vector3(-.92,-.25,-1.14),Vector3(1.84,2.41,2.05))
 		piece.visibility_range_end = 52.
 		piece.visibility_range_end_margin = 2.
+
+	func contact(j: int, target: Transform3D, reach: float, pressure: float) -> void:
+		var current := get_bone_pose(13+j)
+		var goal := global_transform.affine_inverse()*target
+		goal.basis=goal.basis.orthonormalized()
+		var hand := current.interpolate_with(goal,reach)
+		if reach>.0:
+			var shoulder := get_bone_pose_position(3+2*j)
+			var elbow := get_bone_pose_position(4+2*j)
+			var pole := elbow-shoulder.lerp(current.origin,.5)
+			_elbow(j,shoulder,hand.origin,pole)
+			_joint(13+j,hand.origin,hand.basis)
+		var open := 1.-pressure
+		fabric.set_shader_parameter(&"spread_l87" if j==0 else &"spread_r87",hand.basis.x*(.033*open))
+		fabric.set_shader_parameter(&"open_l87" if j==0 else &"open_r87",hand.basis*Vector3(.0,.004,.024)*open)
 
 	func _body(root: Vector3, lean: float, twist: float, tilt: float, chin: float, turn: float) -> void:
 		hips = root
@@ -282,8 +313,12 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		if pail:
 			var at := Vector3(.019+.037*transfer,1.009+.017*sway+.028*duck,-.332+.03*duck)
 			_joint(2,at,Basis(Vector3.RIGHT,.063*slow))
-			_arm(0,at+Vector3(-.119,.061,.0))
-			_arm(1,at+Vector3(.119,.061,.0))
+			for j in 2:
+				var s := j*2.-1.
+				var rim := get_bone_pose(2)
+				var hand := rim*Vector3(.126*s,.057,.0)
+				_arm(j,hand)
+				_joint(13+j,hand,rim.basis*Basis(Vector3.UP,PI*.5*s))
 		elif paired:
 			_arm(0,Vector3(.051,.536,-.239))
 			_arm(1,Vector3(.57,.449 if i==2 else .375,.0))
@@ -299,8 +334,10 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 
 class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 	var actor := 0
+	var by_fence := false
 
-	func cut(i: int,quality: int) -> ArrayMesh:
+	func cut(i: int,quality: int,road := false) -> ArrayMesh:
+		by_fence=road
 		actor = i
 		role = PLACES[i][0]
 		fine = quality > 0 and i<5
@@ -359,23 +396,12 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 				egg(Vector3(.023*s,-.042,-.113),Vector3(.029,.009,.011),_tone(.24),Vector3(.14,-.27*s,-.3*s),9)
 
 	func _hand(s: float) -> void:
-		var skin := Family.SKIN
-		var palm := [[-.046,.023,.022,.003,.0],[-.03,.026,.023,.003,.0],
-			[-.01,.035,.02,.0,.0],[.011,.039,.018,.0,.0],[.025,.038,.015,.0,.0],
-			[.033,.033,.011,.0,.0],[.038,.017,.007,.0,.0]]
-		Family.Weave.shape(self,palm,skin,18,-1,Family.Weave.Cut.BINDING,.0)
-		for i in 4:
-			var col := (.017*i-.025)*s
-			var knuckle := Vector3(col,.027,.0)
-			var tip := Vector3(col*1.22,.094-.009*absi(i-1),-.013)
-			var edge := knuckle.lerp(tip,.51)+Vector3.BACK*.009
-			var pad := edge.lerp(tip,.63)+Vector3.BACK*.002
-			var path := [knuckle-Vector3.UP*.009,knuckle,knuckle.lerp(edge,.68),
-				edge,edge.lerp(pad,.32),pad,tip,tip+pad.direction_to(tip)*.005]
-			Family.Weave.cord(self,path,[.011,.01,.008,.009,.008,.0082,.0067,.0004],skin.darkened(.036*i),8)
-		Family.Weave.cord(self,[Vector3(-.013*s,-.024,-.004),Vector3(-.029*s,-.009,-.008),
-			Vector3(-.049*s,.013,-.012),Vector3(-.061*s,.034,-.018),Vector3(-.063*s,.041,-.022)],
-			[.013,.018,.011,.009,.001],skin,10)
+		var form := Palm.Form.REACH
+		if by_fence and (actor==0 and s<.0 or actor==1):
+			form = Palm.Form.BREAD
+		elif actor==4:
+			form = Palm.Form.CUP
+		Palm.build(self,s,Family.SKIN,form,not fine)
 
 	func _bowl() -> void:
 		var iron := _tone(.27)
@@ -394,13 +420,33 @@ class Tailor extends "res://src/rendering/village_people.gd".Pattern:
 
 	func slice() -> ArrayMesh:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var crust := _tone(.144)
-		var rye := _tone(.496)
-		box(Vector3(0.,-.004,0.),Vector3(.089,.053,.147),crust)
-		egg(Vector3.ZERO,Vector3(.058,.034,.087),crust,Vector3.ZERO,17)
-		egg(Vector3(0.,.025,0.),Vector3(.049,.012,.078),rye,Vector3.ZERO,16)
-		for i in 18:
-			var u := .033*cos(i*2.39)
-			var v := .061*sin(i*1.72)
-			egg(Vector3(u,.034,v),Vector3(.003,.002,.003),crust,Vector3.ZERO,6)
+		var crust := _tone(.079)
+		var rye := _tone(.253)
+		# One continuous crust instead of overlapping bread and crumb shells.
+		var rows := []
+		var tones := []
+		var chart := []
+		for i in 25:
+			var latitude := -PI*.5+PI*i/24.
+			var line := PackedVector3Array()
+			var tint := PackedColorArray()
+			var uv := PackedVector2Array()
+			for j in 37:
+				var a := TAU*j/36.
+				var q := Vector3(sin(a)*cos(latitude),sin(latitude),cos(a)*cos(latitude))
+				for k in 3:
+					q[k]=signf(q[k])*pow(absf(q[k]),2./3.)
+				line.append(q*Palm.BREAD_SIZE)
+				tint.append(crust.lerp(rye,smoothstep(.854,.93,q.y)).darkened(.15*sin(j*7.323+i*5.61)))
+				uv.append(Vector2(a*.072,latitude*.04))
+			rows.append(line)
+			tones.append(tint)
+			chart.append(uv)
+		Family.Weave.panel(self,rows,tones,chart,true,true)
+		for i in 32:
+			var u := .037*cos(i*2.39)*(.65+.33*sin(i*.88))
+			var v := .055*sin(i*1.72)
+			var h := .034*pow(1.-pow(absf(u)/.058,3.)-pow(absf(v)/.087,3.),1./3.)
+			var r := .0008+.0012*fposmod(i*1.387,1.)
+			egg(Vector3(u,h,v),Vector3(r,.00045,r*1.23),crust.lightened(.043),Vector3.ZERO,6)
 		return surface.commit()

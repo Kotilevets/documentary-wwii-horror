@@ -156,6 +156,7 @@ func build(quality: int) -> void:
 		_hand.wrist.set_bone_pose_rotation(13+i,(parent.inverse()*next).get_rotation_quaternion())
 		parent = next
 		p += direction*Hand.LENGTH[4][i]*.001
+	_hand.clasp(Vector3(.0,-.0295,-.0605),Vector2(.0134,.0134),1.,.0,false)
 	_stick(_grip,-.206,.148,.014,Color("705336"),.012)
 	for i in 15:
 		var h := -.123+i*.0057
@@ -348,7 +349,7 @@ func _pole_pose(grasp: Vector3, target: Vector3, stress: float, t: float) -> voi
 	_tip = start
 	var side := horizontal.cross(Vector3.UP)
 	_hand.wrist.basis = Basis(-first,side,(-first).cross(side))
-	_hand.wrist.position = grasp+_hand.wrist.basis*Vector3(0,.0265,.0605)
+	_hand.wrist.position = grasp+_hand.wrist.basis*Vector3(0,.0295,.0605)
 	_hand.aim_sleeve(Vector3(.35,.83,1.51))
 	var slack := maxf(.0,2.24-line_length)
 	start = _tip

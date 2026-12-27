@@ -123,7 +123,14 @@ void fragment(){
 	}else if(COLOR.b>.39){
 		tone=vec3(.042,.027,.019)*(.47+grain);
 	}
-	tone=portrait_tone(tone,rest*1000.,UV*1000.,COLOR.b,gap*1000.,jaw,blink,glance,EMISSION);
+	vec3 anchor87=rest*1000.;
+	vec2 sight87=(VIEW * (mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
+	tone=portrait_tone(tone,rest*1000.,UV*1000.,COLOR.b,gap*1000.,jaw,blink,glance,EMISSION,sight87);
+	float finish87=ROUGHNESS;
+	float shine87=.19;
+	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	ROUGHNESS=finish87;
+	SPECULAR=shine87;
 	ALBEDO=max(vec3(.004),tone);
 }
 """
@@ -134,6 +141,8 @@ var _chest := Node3D.new()
 var _pole := Node3D.new()
 var _bobber := Node3D.new()
 var _hand := Node3D.new()
+var _point87 := preload("res://src/rendering/cast_hand87.gd").new()
+var _rod87 := preload("res://src/rendering/cast_hand87.gd").new()
 var _line := Node3D.new()
 var _upper: Array[Node3D] = []
 var _lower: Array[Node3D] = []
@@ -352,41 +361,14 @@ func _arms() -> void:
 				[.129,.042,.041,.006],[.178,.037,.034,.005],[.224,.032,.027,.003],
 				[.258,.032,.024,.002],[.276,.033,.026,.001],[.302,.027,.021,0]],SKIN,.033,32)
 		_end(lower)
-	# The palm's local -Z follows the index finger towards Kolya's quill.
-	_begin()
-	_form([[-.017,.02,.016,.002],[.0,.03,.023,0],[.019,.032,.021,.001],
-			[.046,.042,.02,.002],[.069,.043,.018,.001],[.082,.04,.016,.002],
-			[.091,.028,.011,.003],[.097,.005,.002,.003]],SKIN,0.,32,Vector3.ZERO,Basis(Vector3.RIGHT,-PI*.5))
-	_oval(Vector3(-.026,-.008,-.042),Vector3(.022,.016,.036),SKIN)
-	_finger([Vector3(-.033,0,-.064),Vector3(-.035,-.001,-.106),
-			Vector3(-.035,-.004,-.145),Vector3(-.035,-.009,-.177)],.012)
-	for i in 3:
-		var x := -.011+i*.021
-		_finger([Vector3(x,.004,-.079),Vector3(x,-.004,-.118+i*.006),
-				Vector3(x,-.038,-.111+i*.006),Vector3(x,-.043,-.078)],.0122-.0009*i)
-	_finger([Vector3(-.027,0,-.038),Vector3(-.052,-.024,-.061),
-			Vector3(-.048,-.039,-.085),Vector3(-.029,-.043,-.098)],.014)
-	_end(_hand)
-
-
-func _finger(path: Array, r: float) -> void:
-	var axis: Vector3 = path[2].direction_to(path[3])
-	var back: Vector3 = path[1].direction_to(path[2]).slide(axis)
-	if back.length_squared()<.07:
-		back = Vector3.UP
-	_first += Costume.Body.digit(_st,_first,path,r,back,SKIN,_fine)
+	_point87.point()
+	_point87.place(_hand,SKIN,_fine)
 
 
 func _fishing() -> void:
+	_rod87.pole()
+	_rod87.place(_pole,SKIN,_fine)
 	_begin()
-	# The shaft threads the closed fingers. The thumb lies over its top.
-	_oval(Vector3(.013,.024,.052),Vector3(.042,.029,.079),SKIN,Vector3(.04,.18,-.4))
-	for i in 4:
-		var z := -.03+.023*i
-		_finger([Vector3(-.013,.027,z),Vector3(-.033,.006,z),
-				Vector3(-.018,-.024,z),Vector3(.006,-.019,z)],.0118-.00048*i)
-	_finger([Vector3(.03,.018,.051),Vector3(.03,.018,.009),
-			Vector3(.022,.009,-.031),Vector3(.003,.021,-.051)],.0134)
 	# An unpainted hazel rod. Thin bindings mark the joints of the taper.
 	var prev := Vector3(.031,-.038,.219)
 	for i in 36:
@@ -451,6 +433,8 @@ func sample(t: float, speech: float, attention: float, gesture: float, smile: fl
 		smile = .32
 	var face_boy := clampf(attention,0.,1.)
 	var point := clampf(gesture,0.,1.)
+	_point87.spread(.91*(1.-smoothstep(.0,.824,point)),.52*(1.-point))
+	_rod87.spread(.16+.11*sin(t*1.72)-.06*point)
 	var breath := Motion.breath(t,1.88,.97)
 	var tend := sin(point*PI)
 	var turn := -.61-.32*face_boy+.039*tend

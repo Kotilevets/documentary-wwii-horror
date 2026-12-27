@@ -1,0 +1,68 @@
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec3 tint;
+varying vec3 rest;
+
+void vertex() { rest=VERTEX*1000.; }
+
+float fleck87(vec3 p) {
+	p=fract(p*vec3(.1031,.1030,.0973));
+	p+=dot(p,p.yzx+33.33);
+	return fract((p.x+p.y)*p.z)-.5;
+}
+float line87(float u, float w, float aa) {
+	return 1.-smoothstep(w,w+aa,abs(u));
+}
+void fragment(){
+	float t=UV2.x;
+	float x=UV.x;
+	float z=UV.y;
+	float pixel=max(.01,length(fwidth(rest)));
+	float aa=clamp(fwidth(t)*.67,.008,.23);
+	float dry=1.-smoothstep(.48,2.9,pixel);
+	float grain=fleck87(floor(rest*1.35))*dry;
+	float flush=.5+.24*sin(dot(rest,vec3(.127,.089,.056)))+.26*cos(rest.y*.127-rest.x*.051);
+	float crease=0.;
+	float spec=.31;
+	vec3 c=tint*(.94+.111*grain);
+	c*=mix(vec3(.949,.969,.992),vec3(1.055,1.023,.979),flush);
+	float nail=0.;
+	if (UV2.y>.0){
+		float fold=min(abs(t),min(abs(t-1.),abs(t-2.)));
+		float side=pow(abs(x),3.)*(1.-smoothstep(.59,2.7,t));
+		c*=1.-.139*side;
+		float red=1.-smoothstep(.012,.28,fold);
+		c*=vec3(1.-red*.014,1.-red*.131,1.-red*.137);
+		c*=mix(vec3(1.),vec3(1.067,.981,.936),smoothstep(2.16,2.83,t));
+		float a=t+.043*x*x+.016*sin(7.*x+1.6*t);
+		float k=a-floor(a+.50);
+		float near_joint=step(-.11,t)*(1.-step(2.37,t))*abs(z);
+		crease=near_joint*(line87(k,.012,aa)+.45*line87(k+.074,.009,aa)+.35*line87(k-.069,.007,aa));
+		float cuticle=2.394+.127*x*x;
+		float arc=3.10-.125*x*x;
+		float edge=max(max(cuticle-t,t-arc),abs(x)-.739+.28*(t-2.78)*(t-2.78));
+		float aa2=clamp(aa+.52*fwidth(x),.008,.24);
+		nail=(1.-smoothstep(-aa2,aa2,edge))*smoothstep(.3,.58,z);
+		crease+=.96*line87(edge-.038,.02,aa2)*smoothstep(.3,.64,z);
+		float halfmoon=(1.-smoothstep(2.5-aa,2.5+aa,t+.16*x*x))*.115;
+		float tip=smoothstep(3.018-aa,3.018+aa,t+.1*x*x);
+		vec3 bed=tint*vec3(1.15,1.08,1.17);
+		bed+=vec3(.079,.069,.061)*tip+halfmoon*vec3(.76,.71,.64);
+		bed*=1.+.018*cos(x*41.)*dry;
+		c=mix(c,bed,nail);
+		spec+=.124*nail;
+	}else{
+		float tendon=.5+.5*cos((x+.23)*PI*3.93);
+		c*=1.-.081*(1.-tendon)*max(z,0.)*smoothstep(.157,.76,t);
+		float vein=line87(x-.25+.161*sin(6.7*t),.048,.09)*smoothstep(.19,.62,t)*(1.-smoothstep(.69,.87,t));
+		c*=1.-vein*vec3(.106,.027,.009)*max(z,0.);
+		crease=max(-z,0.)*(line87(t-.44+.119*x,.008,aa)+.54*line87(t-.72+.075*x*x,.009,aa));
+		crease+=.47*line87(t-.241+.041*x,.009,aa);
+		c*=1.-.123*smoothstep(.868,1.,t);
+	}
+	c*=1.-.195*crease*dry;
+	float edge_light=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
+	ALBEDO=c+edge_light*tint*vec3(.071,.032,.019);
+	ROUGHNESS=.623-.274*nail+.044*grain+.07*crease;
+	SPECULAR=spec;
+}

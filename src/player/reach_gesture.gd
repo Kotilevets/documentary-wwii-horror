@@ -236,7 +236,23 @@ func _pose(t: float) -> void:
 	_right.aim_sleeve(Vector3(0.245, -0.405, -0.058))
 	_right.pose(fingers, thumb, 0.64)
 	if _carried != null:
-		_carried.visible = t < 0.42 if _action in [Action.EAT, Action.OFFER] else t >= 0.32
+		var outgoing := _action in [Action.EAT,Action.OFFER]
+		_carried.visible = t < 0.42 if outgoing else t >= 0.32
+		if _carried.visible:
+			var amount := 1.-smoothstep(.325,.451,t) if outgoing else smoothstep(.23,.481,t)
+			_cup_item(_carried,amount)
+
+
+func _cup_item(item: Node3D, amount: float) -> void:
+	var roll := item.name==&"Held_bandage"
+	var width := item.scale.x
+	var reach := .5*width
+	# Imported bread is a low oval, rolled gauze a cylinder along X.
+	var section := Vector2.ONE*(.375*width) if roll else Vector2(.22222,.33333)*width
+	var bite := width<.064
+	var center := Vector3(-.004,-.0168-section.x,-.075 if not bite else -.082)
+	item.position = center+Vector3(.0,-.013,-.009)*(1.-amount)
+	_right.clasp(center,section,amount,.0 if roll else reach*1.14)
 
 
 ## Follow the actual distance through the wire in either direction. A palm
@@ -297,6 +313,15 @@ func _wrap(t: float, fit: float) -> void:
 	_right.aim_sleeve(Vector3(0.39, -0.32, -0.071))
 	_right.pose(Vector4(0.36 - 0.29 * tuck, 0.38, 0.50, 0.54) + Vector4.ONE * (0.20 * roll),
 			0.64 + 0.21 * tuck, 0.25)
+	if tuck>.0:
+		# Meet the moving gauze, including the left arm's mirror. Contact
+		# is computed in camera space after the fingers finish flexing.
+		var wrap := _mirror.transform*_left.sleeve.transform
+		var point := wrap*Vector3(.0,.038,.033)
+		var finger := _right.wrist.get_bone_global_pose(3)*Vector3(.0,-.0067,-.013)
+		var correction := point-_right.wrist.transform*finger
+		_right.wrist.position += correction*smoothstep(.0,1.,tuck)
+		_right.aim_sleeve(Vector3(.39,-.32,-.071))
 
 
 func _build_left() -> void:

@@ -42,10 +42,7 @@ func build(quality: int) -> void:
 	add_child(grip)
 	hand.mount(grip)
 	hand.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color("b78265")
-	skin.roughness = .73
-	hand.skin.material_override = skin
+	hand.tint_skin(Color("b78265"),.78,.09)
 	var wool := StandardMaterial3D.new()
 	wool.albedo_color = Color("8f4354")
 	wool.roughness = .96

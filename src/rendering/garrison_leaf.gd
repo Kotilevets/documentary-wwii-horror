@@ -183,6 +183,15 @@ func pose(time: float, action: float, elder_speech := 0., younger_speech := 0.) 
 	grip = grip.lerp(_older.hips+_older.spine*Vector3(.027,.32,-.151),stow)
 	_older.hold(1,grip.lerp(upper,done),reach*(1.-done))
 	_older.hold(0,support.lerp(_older.hips+_older.spine*Vector3(-.027,.256,-.182),done),reach*(1.-.31*done))
+	# Keep the fingertips on the two hinged quarters. Release the lower
+	# corner as it folds away, and the upper one on entering the lapel.
+	var upper_sheet := _folds[1].global_transform.translated_local(Vector3(.092,.066,.0212*.928))
+	var lower_sheet := _folds[2].global_transform.translated_local(Vector3(-.093,-.133,.0212*.928))
+	upper_sheet.basis*=Basis(Vector3.BACK,.145)
+	lower_sheet.basis*=Basis(Vector3.BACK,-.127)
+	var support87 := smoothstep(.77,1.63,a)*(1.-smoothstep(2.27,2.5,a))
+	_older.contact(1,upper_sheet,reach*(1.-smoothstep(3.34,3.65,a)),smoothstep(1.21,1.48,a)*(1.-smoothstep(3.37,3.69,a)))
+	_older.contact(0,lower_sheet,support87,smoothstep(1.43,1.72,a)*(1.-smoothstep(2.25,2.61,a)))
 	_older.garment.dress(_older,_older.fabric,time,still)
 	_younger.garment.dress(_younger,_younger.fabric,time,still)
 
@@ -265,21 +274,8 @@ class Seamstress extends "res://src/rendering/road_captives.gd".Tailor:
 			tube(start,start+Vector3(.009,-.035-.008*sin(k*1.3),.009),.0029,knit,.0019,5)
 
 	func _hand(s: float) -> void:
-		if actor!=1 or s>0.:
-			super._hand(s)
-			return
-		# The lookout raises a single index finger to his lips.
-		var skin := Family.SKIN
-		egg(Vector3.ZERO, Vector3(.04,.043,.025), skin, Vector3.ZERO, 10)
-		for j in 4:
-			var p := Vector3(.026-.017*j,.018,.0)
-			var upright := j==0
-			var joint := p+Vector3(.0,.043 if upright else .026,.005)
-			var tip := joint+Vector3(.002,.04 if upright else -.006,-.005 if upright else -.038)
-			tube(p,joint,.011,skin,.01,8)
-			tube(joint,tip,.01,skin,.008,8)
-			egg(tip,Vector3(.008,.008,.008),skin,Vector3.ZERO,8)
-		tube(Vector3(.028,-.01,.0),Vector3(.035,.028,-.026),.016,skin,.012,8)
+		var form := Captives.Palm.Form.PAPER if actor==3 else Captives.Palm.Form.HUSH if s<0. else Captives.Palm.Form.REACH
+		Captives.Palm.build(self,s,Family.SKIN,form,not fine)
 
 	func _details() -> void:
 		super._details()

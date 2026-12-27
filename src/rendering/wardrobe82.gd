@@ -367,6 +367,9 @@ func _limb(j: int) -> void:
 	var side := 2.*j-1.
 	_bind(3+j*2)
 	Shape84.arm(self,side,coat,light,person in ["boy","father","neighbour"],false)
-	Shape84.hand(self,side,LEATHER if guard else HAND,guard or person=="teacher" and j==1 and not head_wrap)
+	var form := Shape84.Palm.Form.STOCK if guard else Shape84.Palm.Form.LOOSE
+	if person=="teacher" and j==1 and not head_wrap:
+		form = Shape84.Palm.Form.COVER
+	Shape84.hand(self,side,LEATHER if guard else HAND,form)
 	var legs := Color(.061,.056,.049) if guard else Color(.071,.058,.051) if kerchief or person=="teacher" else Color(.087,.073,.053)
 	Shape84.leg(self,side,legs,LEATHER,BLACK,.091 if guard else .32 if light else .24,young)

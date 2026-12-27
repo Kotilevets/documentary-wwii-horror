@@ -71,7 +71,14 @@ void fragment(){
 	}else if(COLOR.b>.39){
 		c=vec3(.137,.075,.031)*(.47+freckles);
 	}
-	c=portrait_tone(c,rest,UV*1000.,COLOR.b,seam,speech,blink,look,EMISSION);
+	vec3 anchor87=rest;
+	vec2 sight87=(VIEW * (mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
+	c=portrait_tone(c,rest,UV*1000.,COLOR.b,seam,speech,blink,look,EMISSION,sight87);
+	float finish87=ROUGHNESS;
+	float shine87=.19;
+	surface87(anchor87.xy,smoothstep(47.,87.,-anchor87.z),COLOR.b,VERTEX,VIEW,NORMAL,finish87,shine87);
+	ROUGHNESS=finish87;
+	SPECULAR=shine87;
 	ALBEDO=max(vec3(.005),c);
 }"""
 const Fabric86 := preload("res://src/rendering/stage_fabric86.gd")
