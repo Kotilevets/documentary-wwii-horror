@@ -41,15 +41,7 @@ func _chapter() -> void:
 	soundscape = Life.new()
 	area.add_child(soundscape)
 	soundscape.install(ep.zone,state.leg,state.seed,GameState.graphics_quality())
-	var n := int(state.leg)
-	sun.rotation_degrees = Vector3([-26.,-17.,-25.,-36.][n],[-38.,-63.,36.,57.][n],0)
-	sun.light_color = Color(["ffdea9","e3d4c0","ffedd8","ffe4b9"][n])
-	sun.light_energy = [1.37,.8,1.2,1.43][n]
-	env.ambient_light_color = Color("c4cbd3")
-	env.ambient_light_energy = [.62,.48,.73,.69][n]
-	env.fog_density = [.005,.008,.0066,.004][n]
-	env.fog_light_color = Color(["dcd6c9","87848b","ced2d0","e4e1d4"][n])
-	env.adjustment_saturation = [.68,.36,.6,.82][n]
+	Sunlight.outdoors(env,sun,Sunlight.RETURN,state.leg,GameState.graphics_quality())
 	_spawn_cast()
 	_place_scrap()
 	_pick_step()

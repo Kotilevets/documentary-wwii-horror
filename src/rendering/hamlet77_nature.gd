@@ -1,6 +1,7 @@
 extends RefCounted
 ## Materials local to this landscape. The paths drift within the open lanes.
 ## Ground darkening follows the actual placement and rotation of each prop.
+const Crown := preload("res://src/rendering/canopy82.gd")
 const Treeline := preload("res://src/rendering/treeline.gd")
 const SOIL := """
 shader_type spatial;
@@ -80,6 +81,7 @@ render_mode cull_disabled, specular_disabled;
 uniform float wind;
 uniform float age;
 uniform float leaves;
+""" + Crown.SAMPLE + """
 uniform sampler2D mass : repeat_enable, filter_linear_mipmap;
 varying vec3 local;
 varying vec3 tint;
@@ -96,7 +98,7 @@ void vertex(){
 }
 void fragment(){
 	if (!FRONT_FACING) NORMAL=-NORMAL;
-	vec3 shade=mix(tint,tint*vec3(1.05,.812,.84),age);
+	vec3 shade=mix(tint,tint*vec3(1.05,.812,.84),age)*crown(UV);
 	float m=texture(mass,local.xy*vec2(.97,.57)+local.z*.447).g;
 	float fine=texture(mass,local.xy*vec2(2.03,1.27)+local.z*1.043).r;
 	shade*=clamp(.13+.97*m+.75*fine,.32,1.39);
@@ -156,6 +158,7 @@ func terrain(owner: Node3D, zone: String, wartime: bool, value: int) -> void:
 	water.set_shader_parameter("dusk",1. if war else .0)
 	foliage = _shader(WIND)
 	foliage.set_shader_parameter("leaves",1.)
+	foliage.set_shader_parameter("sprig",Crown.texture())
 	foliage.set_shader_parameter("mass",preload("res://assets/textures/procedural/foliage_albedo.png"))
 	foliage.set_shader_parameter("age",1. if war else .0)
 	foliage.set_shader_parameter("wind",.0 if GameState.flag("reduce_motion") else 1.)
@@ -199,11 +202,18 @@ func _plane(p: Vector3, size: Vector2, mat: Material) -> void:
 	parent.add_child(surface)
 
 
-func _face(a: Vector3,b: Vector3,c: Vector3,d: Vector3,tone: Color) -> void:
+func _face(a: Vector3,b: Vector3,c: Vector3,d: Vector3,tone: Color,leaf := false) -> void:
 	_tool.set_normal((c-a).cross(b-a).normalized())
 	_tool.set_color(tone)
-	for point in [a,b,c,a,c,d]:
-		_tool.add_vertex(point)
+	if leaf:
+		for i in [0,1,2,0,2,3]:
+			_tool.set_uv([Vector2(.016,.01),Vector2(.983,.01),Vector2(.983,.99),Vector2(.016,.99)][i])
+			_tool.add_vertex([a,b,c,d][i])
+		_tool.set_uv(Vector2.ZERO)
+	else:
+		_tool.set_uv(Vector2.ZERO)
+		for point in [a,b,c,a,c,d]:
+			_tool.add_vertex(point)
 
 
 func _bough(p: Vector3, q: Vector3, radius: float, taper: float, tint: Color, sides := 7) -> void:
@@ -248,7 +258,7 @@ func _deciduous(birch: bool) -> ArrayMesh:
 			var a := Vector3.UP*rng.randf_range(.32,.81)+outward*rng.randf_range(-.64,.72)
 			var b := side.rotated(Vector3.UP,3.8*j)*rng.randf_range(.36,.86)
 			var colour := Color(.123,.193,.054)*rng.randf_range(.47,1.22)
-			_face(centre-b,centre+a*.84,centre+b*.883,centre-a*1.14,colour)
+			_face(centre-b,centre+a*.84,centre+b*.883,centre-a*1.14,colour,true)
 	_tool.index()
 	return _tool.commit()
 

@@ -36,9 +36,28 @@ void fragment() {
 		shade*=.25+texture(thatch,uv*vec2(4.5,.51)).g;
 	}
 	ALBEDO=base*shade*tone;
-	ROUGHNESS=.79;
-	SPECULAR=.21;
-	EMISSION=vec3(1.,.79,.49)*smoothstep(.77,.85,base)*(.19+.15*wash)*(1.-worn);
+	ROUGHNESS=.81;
+	SPECULAR=.19;
+	// Grayscale vertices belong to the standard joinery. The hand-painted
+	// faces use the two other channels to distinguish paint from glazing.
+	if(COLOR.b-COLOR.g>.235 && COLOR.b-COLOR.g<.55) {
+		float grout=fract(6.7*p.y);
+		float brick=fract(2.9*side.x+.5*mod(floor(6.7*p.y),2.));
+		float chipped=smoothstep(.35,.52,drip*.47+wash*.38+knots*.22);
+		vec3 clay=mix(vec3(.207,.079,.049),vec3(.133,.118,.098),step(min(grout,brick),.059));
+		ALBEDO=mix(clay,vec3(.604,.54,.432),chipped)*clamp(shade,.61,1.26);
+	} else if(COLOR.g-COLOR.b>.45) {
+		float bare=smoothstep(.56,.94,knots+drip*.37+worn*.15);
+		vec3 paint=mix(vec3(.114,.242,.212),vec3(.39,.55,.49),base);
+		ALBEDO=mix(paint,vec3(.156,.095,.051),bare)*clamp(shade,.52,1.31);
+	} else if(COLOR.b-COLOR.g>.45) {
+		float sky=clamp(.37*VIEW.y+.27*wash+.31+COLOR.r,.13,.98);
+		ALBEDO=mix(vec3(.016,.022,.021),vec3(.153,.216,.239),sky)*(1.-worn*.46);
+		ROUGHNESS=.19;
+		SPECULAR=.53;
+	} else {
+		EMISSION=vec3(1.,.79,.49)*smoothstep(.77,.85,base)*(.19+.15*wash)*(1.-worn);
+	}
 }
 """
 var finish: ShaderMaterial
@@ -71,10 +90,68 @@ func put(parent: Node3D, model: String, p: Vector3, yaw := 0., size := Vector3.O
 	return part
 
 
-func _logs(w: float, d: float, h: float, rows: int, wash: float) -> void:
-	super._logs(w,d,h,rows,wash)
-	# Behind the narrow joints is moss caulking, never a view of the sky.
-	_board(Vector3(0,h*.5,0),Vector3(w*2.-.1,h,d*2.-.1),.027)
+func _panel(mid: Vector3,b: Basis,width: float,height: float,colour: Color) -> void:
+	var x := b.x*width*.5
+	var y := b.y*height*.5
+	_surface.set_color(colour)
+	_surface.set_normal(b.z)
+	for p in [mid-x-y,mid-x+y,mid+x+y,mid-x-y,mid+x+y,mid+x-y]:
+		_surface.add_vertex(p)
+
+
+func _glass(p: Vector3,b: Basis,w: float,h: float,damaged: bool) -> void:
+	_board(p,Vector3(w,h,.031),CHAR,b)
+	for k in 3:
+		for side in [-1,1]:
+			if damaged and side==1 and k==2:
+				continue
+			var at := p+b*Vector3(w*.25*side,(k-1)*h/3.,.017)
+			_panel(at,b,w*.49,h*.324,Color(.044+.123*k+.04*side,.0,.98))
+
+
+func _school_window(p: Vector3,side: int,bay: int) -> void:
+	var sealed := wartime and (bay==0 or (side<0 and bay==2))
+	_glass(p,Basis.IDENTITY,1.1,1.684,wartime and bay==1)
+	if sealed:
+		for j in 7:
+			_board(p+Vector3((j-3)*.153,.0,.033),Vector3(.144,1.66,.018),.076+.037*cos(4.5*j))
+	if wartime and bay<2:
+		_board(p+Vector3(0,-.24,.104),Vector3(1.37,.163,.046),.131,Basis(Vector3.BACK,-.24*side))
+	for k in [-1.,1.]:
+		_panel(p+Vector3(k*.593,.0,.1),Basis.IDENTITY,.091,1.84,Color(.16,.98,.04))
+		_board(p+Vector3(k*.51,-.99,.052),Vector3(.087,.211,.13),.241)
+	_board(p+Vector3(0.,-.977,.061),Vector3(1.47,.051,.243),.31)
+	_board(p+Vector3(0.,1.066,.061),Vector3(1.56,.032,.205),.238)
+	for j in 7:
+		_board(p+Vector3((j-3)*.154,.984,.148),Vector3(.071,.064,.043),.412)
+
+
+func _window(at: Vector3, yaw: float, closed: bool, glass := CHAR) -> void:
+	if not closed or at.y<1.24:
+		super._window(at,yaw,closed,glass)
+		return
+	var b := Basis(Vector3.UP,yaw)
+	_glass(at+b.z*.015,b,.815,1.04,wartime and glass<.031 and at.x<0.)
+	_board(at+b.z*.052,Vector3(.039,1.047,.042),.327,b)
+	# Deeper lintels cast a thin shadow on the window trim below.
+	for side in [-1.,1.]:
+		_board(at+b*Vector3(.0,side*.174,.047),Vector3(.82,.034,.043),.292,b)
+		_board(at+b*Vector3(.0,side*.568,.048),Vector3(1.07,.101,.116),.32,b)
+		_board(at+b*Vector3(.472*side,0,.053),Vector3(.131,1.197,.115),.398,b)
+		_board(at+b*Vector3(0,.655*side,.083),Vector3(1.182,.067,.202),.297,b)
+		_board(at+b*Vector3(.442*side,-.738,.075),Vector3(.084,.145,.116),.207,b)
+		_panel(at+b*Vector3(.469*side,.0,.112),b,.054,1.02,Color(.196,.92,.01))
+		# A split shutter can stay shut while its mate is pinned back.
+		var shut: bool = wartime and at.x<0 and side>0. and glass<.039
+		var centre := at+b*Vector3((.209 if shut else .755)*side,0,.129 if shut else .027)
+		for j in 3:
+			var p := centre+b.x*(j-1)*.142
+			_board(p,Vector3(.138,1.058,.061),.152-.022*(j%2),b)
+			_panel(p+b.z*.031,b,.133,1.045,Color(.076,.94,.13))
+		for y in [-.338,.338]:
+			_board(centre+b*Vector3(.0,y,.041),Vector3(.446,.069,.056),.114,b)
+			_board(centre+b*Vector3(-.129*side,y,.081),Vector3(.178,.032,.017),IRON,b)
+	_panel(at+b*Vector3(0.,.572,.108),b,.91,.061,Color(.32,.91,.03))
 
 
 func _timber(p: Vector3, q: Vector3, width: float, shade: float) -> void:
@@ -109,14 +186,35 @@ func cottage() -> void:
 			var base := Vector3(i*1.8,3.785,4.0)+rot.x*(j-11)*.177
 			_board(base,Vector3(.105,.103,.071),.445,rot*Basis(Vector3.BACK,.78))
 		_board(Vector3(i*3.08,1.47,3.81),Vector3(.13,2.96,.12),.32)
+	# Front gable sheathing under the projecting, scalloped verge.
+	for side in [-1.,1.]:
+		for j in 32:
+			var x := (j-15.5)*.216
+			var height := 1.94-.547*absf(x)
+			_board(Vector3(x,2.823+height*.5,side*3.822),Vector3(.211,height,.077),.146+.027*cos(j*6.92))
+		_board(Vector3(.0,2.793,side*3.858),Vector3(6.88,.159,.143),.261)
+		for x in [-.368,.368]:
+			_board(Vector3(x,3.713,side*3.977),Vector3(.098,.641,.116),.343)
+		for y in [3.446,3.991]:
+			_board(Vector3(.0,y,side*3.983),Vector3(.846,.096,.166),.325)
 	for j in 2:
 		var x := -.33+2.06*j
 		_window(Vector3(x,1.56,3.66),0.,true,.027 if wartime else .82)
-		_board(Vector3(x,2.07,3.72),Vector3(1.2,.085,.224),.46)
+		_board(Vector3(x,2.291,3.72),Vector3(1.316,.072,.237),.418)
 		if wartime and j==0:
-			_board(Vector3(x,1.65,3.77),Vector3(1.47,.177,.066),.111,Basis(Vector3.BACK,-.24))
+			_board(Vector3(x,1.65,3.93),Vector3(1.47,.177,.066),.111,Basis(Vector3.BACK,-.24))
 	_door(Vector3(-2.024,.23,3.69),1.09,2.13)
 	_board(Vector3(-2.024,.107,4.07),Vector3(1.63,.213,.87),.177)
+	# Short hood above the entry, no new obstacle at the threshold.
+	for side in [-1.,1.]:
+		_timber(Vector3(-2.024+side*.564,2.109,3.74),Vector3(-2.024+side*.564,2.478,4.163),.081,.17)
+	for j in 8:
+		_board(Vector3(-2.024+.241*(j-3.5),2.588,3.99),Vector3(.238,.099,.96),.145-.02*(j%3),Basis(Vector3.RIGHT,.29))
+	for s in [-1.,1.]:
+		_board(Vector3(3.293*s,.549,0.),Vector3(.148,.191,6.795),.121)
+		for j in 19:
+			_board(Vector3(3.469*s,2.743,(j-9)*.39),Vector3(.49,.144,.139),.132)
+	_panel(Vector3(0,2.802,3.933),Basis.IDENTITY,6.796,.076,Color(.25,.97,.06))
 	_chimney(Vector3(.9,0,-1.15),5.31)
 
 

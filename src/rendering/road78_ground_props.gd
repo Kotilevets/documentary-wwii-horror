@@ -3,15 +3,38 @@ extends "res://src/rendering/hamlet77_props.gd"
 ## school's porch, lettering and stair spacing recognisable from the prologue.
 
 
+# A few courses remain whitewashed, with the brick showing through.
+# Surface markers are baked into the same mesh as the burned timbers.
+func _lime(p: Vector3,size: Vector3) -> void:
+	for q in 4:
+		var b := Basis(Vector3.UP,q*PI*.5)
+		var d := size.z if q%2==0 else size.x
+		var w := size.x if q%2==0 else size.z
+		_panel(p+b.z*(d*.5+.002),b,w,size.y,Color(.39,.01,.46))
+
+
+func _fracture(p: Vector3,width: float,rows: int) -> void:
+	for j in rows:
+		var y := (j+.5)*.11
+		for i in 3:
+			for k in 3:
+				if (i+j*2+k>4 and k>0) or (i==1 and k==1):
+					continue
+				var r := width/3.
+				_board(p+Vector3((i-1)*r,y,(k-1)*r),Vector3(r-.009,.106,r-.009),
+						.129+.09*sin(i+j+k*2.7),Basis(Vector3.UP,.055*cos(j*.73+i)))
+
+
 func burnt_school() -> void:
 	_ruins(7.1,3.42)
 	for side in [-1,1]:
 		var s := float(side)
 		for j in 3:
 			var p := Vector3((2.61+1.77*j)*s,.0,3.42)
-			var h := 2.85 if j==0 else .7+j*.49
+			var h := 2.85 if j==0 else .7+.113*j+.56*(s+1.)
 			_board(p-Vector3(.61*s,-h*.5,0),Vector3(.16,h,.16),.026)
-			_board(p+Vector3(.0,.97,.08),Vector3(1.34,.12,.19),.151)
+			_board(p+Vector3(.0,.97 if h>1. else .66,.08),Vector3(1.34,.12,.19),.151,
+					Basis(Vector3.BACK,-.24 if h<1. else .0))
 			if j==0:
 				_timber(p-Vector3(.61*s,-2.81,0),p+Vector3(.71*s,.6,.11),.093,CHAR)
 		for z in [3.69,4.76]:
@@ -24,23 +47,58 @@ func burnt_school() -> void:
 		_board(Vector3(0,.09+.165*i,4.54-.15*i),Vector3(3.21-i*.085,.167,2.04-.3*i),.093)
 	_board(Vector3(0,3.15,5.035),Vector3(3.44,.55,.215),.101)
 	_school_name()
+	# One window still has a broken sash. The other lies face down.
+	for j in 3:
+		_board(Vector3(-2.611,.98+.56*j,3.476),Vector3(1.16,.058,.081),.138)
+	_board(Vector3(-2.61,1.679,3.48),Vector3(.073,1.399,.071),.129)
+	_board(Vector3(-3.167,1.579,3.48),Vector3(.081,1.211,.073),.083)
+	for i in [-1,1]:
+		_timber(Vector3(.794*i,.571,4.76),Vector3(1.389*i,1.36,4.47),.071,.11)
 	_chimney(Vector3(-4.17,0,-.5),4.15)
+	_lime(Vector3(-4.17,3.389,-.5),Vector3(.481,1.11,.47))
+	_fracture(Vector3(-4.17,4.151,-.5),.5,2)
+	_fracture(Vector3(4.17,1.42,-.5),.61,3)
 	_board(Vector3(-4.17,1.42,-.5),Vector3(.58,2.84,.59),.15)
 	_board(Vector3(4.17,.71,-.5),Vector3(.64,1.42,.63),.144)
 
 
 func _ruins(w: float, d: float) -> void:
 	_board(Vector3(0,.013,0),Vector3(w*2.,.084,d*2.),.024)
+	# The low rectangular crowns in the Ustar photograph are interrupted
+	# by collapsed wall sections. Keep the taller pieces behind the sill.
 	for s: int in [-1,1]:
 		for i in 3:
-			var p := Vector3(0,.102+i*.196,d*s)
-			_board(p,Vector3(w*2.+.16,.192,.224),.019+.013*i)
-			_board(Vector3(w*s,p.y,0),Vector3(.21,.179,2.*d+.32),.041-.011*i)
-		for j in 8:
-			var h := 2.61-j*.29
-			_board(Vector3(s*w,h*.5+.51,s*(j*.224-d)),Vector3(.184,h,.217),.034,
-					Basis(Vector3.RIGHT,.063*cos(j*2.7)))
-		_timber(Vector3(s*w,2.82,-s*d),Vector3(s*(w-1.42),.11,s*d),.171,CHAR)
+			var p := Vector3(0,.097+i*.179,d*s)
+			_crown(p,Vector3.RIGHT*(w+.118),.092,.028+.013*i)
+			_crown(Vector3(w*s,p.y+.079,0),Vector3.BACK*(d+.153),.093,.055-.011*i)
+		for j in 5:
+			var reach := (w*.62)*(.92-.147*j)
+			_crown(Vector3((w-reach)*s,.617+j*.176,d*s),Vector3.RIGHT*(reach+.114),.096,.04-.004*j)
+		for i in 3:
+			var a := Vector3(s*(w-.24-i*.219),.476+i*.071,d*s)
+			var b := Vector3((w-2.57-i*.437)*s,.074+i*.037,-d*.61*s)
+			_timber(a,b,.137,.063-.019*i)
+		# A cracked, irregular post without any outdoor collision.
+		var foot := Vector3((w-.71)*s,0.,s*(d-.471))
+		var split := foot+Vector3(-.14*s,1.442+.34*s,.084*s)
+		_timber(foot,split,.142,CHAR)
+		_timber(split-Vector3.UP*.163,split+Vector3(.07,.419,-.13),.082,.054)
+		for k in 6:
+			var a := Vector3(s*(w-.48),.243+.115*sin(k*3.94),s*(-d+.42+.398*k))
+			var b := a+Vector3(-s*(1.94+.23*k),.527-.165*k,s*(.42+.178*k))
+			_timber(a,b,.158,.039+.027*sin(k*2.11))
+	# Broken rafters and laths still tied together in the centre.
+	for j in 2:
+		var p := Vector3(-2.46+j*.33,1.453-.61*j,-.89+2.49*j)
+		var q := Vector3(2.31,.378,-1.62+2.21*j)
+		_timber(p,q,.183,.062)
+		if j==0:
+			_timber(p,p+Vector3(-.68,-1.421,.194),.172,.043)
+	for k in 8:
+		var t := .074+.107*k
+		var p := Vector3(-2.46,1.492,-.89).lerp(Vector3(2.31,.471,-1.62),t)
+		var q := Vector3(-2.13,.862,1.6).lerp(Vector3(2.31,.471,.59),t)
+		_timber(p,q.lerp(p,.45 if k in [3,4,7] else .0),.089,.075+.039*sin(k*7.33))
 	for i in 42:
 		var b := Basis(Vector3.UP,i*2.401)*Basis(Vector3.RIGHT,.37*sin(i*.93))
 		var p := Vector3((w-.83)*cos(i*8.15),.13+.045*cos(3.12*i),(d-.81)*sin(i*.79))
@@ -50,7 +108,8 @@ func _ruins(w: float, d: float) -> void:
 func kiln() -> void:
 	# Soot-darkened arch facing +X. Missing courses leave a broken flue.
 	_board(Vector3(0,.76,0),Vector3(2.06,1.52,1.47),.19)
-	_board(Vector3(1.035,.959,0),Vector3(.014,.56,.58),.006)
+	_lime(Vector3(0,.76,0),Vector3(2.062,1.52,1.47))
+	_board(Vector3(1.036,.959,0),Vector3(.014,.56,.58),.006)
 	_oven_arch(Vector3(1.052,1.04,0))
 	_board(Vector3(1.21,.61,0),Vector3(.51,.083,1.43),.31)
 	for j in 13:
@@ -61,13 +120,18 @@ func kiln() -> void:
 				if sin(j*4.91+i+s)<.32:
 					_board(Vector3(x+i*.38,y,.741*s),Vector3(.363,.106,.067),.084+.017*(i%3))
 	_board(Vector3(.0,1.555,.0),Vector3(2.23,.12,1.63),.28)
-	for i in 28:
-		var r := .33 if i>3 and i<25 else .427
+	for i in 25:
+		var r := .33 if i>3 else .427
 		var m := Basis(Vector3.UP,PI*.5*(i%2))
 		for s: int in [-1,1]:
 			var p := Vector3(.0,1.666+i*.113,.0)+m.x*s*r*.5
 			_board(p,Vector3(r-.014,.107,r*2.),.153+.057*cos(i*4.71+s),m)
-	_board(Vector3(0,4.777,0),Vector3(.55,.024,.56),.009)
+	_lime(Vector3(0,2.983,0),Vector3(.661,1.842,.661))
+	_fracture(Vector3(0,4.435,0),.675,3)
+	for j in 17:
+		var p := Vector3(.69*cos(j*2.11),1.656,.55*sin(j*3.72))
+		if absf(p.x)>.439 or absf(p.z)>.471:
+			_board(p,Vector3(.253,.113,.148),.136+.051*sin(8.43*j),Basis(Vector3.UP,.77*j))
 
 
 func coals() -> void:

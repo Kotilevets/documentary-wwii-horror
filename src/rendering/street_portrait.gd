@@ -30,11 +30,14 @@ float portrait(vec4 paint,vec2 uv) {
 	if(paint.g>.64) {
 		vec2 eye=uv-gaze.xy;
 		float r=length(eye);
-		float tint=.018+.109*smoothstep(2.6,3.7,r)*(1.-smoothstep(4.9,6.,r));
+		// Dark limbus, fine radial striations and the upper lid's cast shadow.
+		float striae=.91+.115*sin(atan(eye.y,eye.x+.0001)*29.+.61*r);
+		float tint=.013+.103*striae*smoothstep(2.38,3.34,r)*(1.-smoothstep(5.23,6.,r));
 		float glint=1.-smoothstep(.29,1.72,length(eye-vec2(2.,1.52)));
-		float white=.5-.26*smoothstep(5.,16.,abs(uv.x));
+		float white=.37-.211*smoothstep(5.,16.,abs(uv.x));
 		float ball=mix(tint,white,smoothstep(6.,6.73,r));
-		return mix(ball+.55*glint,.046,smoothstep(.48,.92,gaze.z));
+		ball*=1.-.52*smoothstep(1.67,6.,uv.y);
+		return mix(ball+.48*glint,.046,smoothstep(.48,.92,gaze.z));
 	}
 	if(paint.g>.39) return paint.r;
 	float x=abs(uv.x);
@@ -42,17 +45,21 @@ float portrait(vec4 paint,vec2 uv) {
 	float open=(1.-smoothstep(14.,31.,x))*(1.-smoothstep(.66,1.84,abs(line)));
 	float warm=smoothstep(24.,48.,x)*(1.-smoothstep(9.,26.,abs(uv.y+2.)));
 	float socket=1.-smoothstep(4.,22.,length(vec2((x-42.)*.75,uv.y-24.)));
-	float tint=paint.r*(1.-exposed*(.11*warm+.31*socket));
+	float nares=1.-smoothstep(1.1,4.2,length(vec2((x-11.4)*.79,(uv.y+15.2)*1.57)));
+	float eyelid=abs(uv.y-34.+.019*(x-41.)*(x-41.));
+	float lash=(1.-smoothstep(.42,1.98,eyelid))*(1.-smoothstep(11.,18.,abs(x-41.)));
+	float tint=paint.r*(1.-exposed*(.085*warm+.22*socket+.35*nares+.24*lash));
 	return mix(tint,.021,exposed*open*(.54+.45*smoothstep(0.,.21,speech)));
 }
 """
 
 
-static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl: bool) -> void:
-	if not _heads.has(style):
+static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl: bool, identity := "", detailed := false) -> void:
+	var key := style+(5 if detailed else 0)
+	if not _heads.has(key):
 		var carving := Portrait.Carving.new()
-		_heads[style] = carving.build(Figure.SECTIONS.Head,style,true).surface_get_arrays(0)
-	var data: Array = _heads[style]
+		_heads[key] = carving.build(Figure.SECTIONS.Head,style,not detailed).surface_get_arrays(0)
+	var data: Array = _heads[key]
 	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
 	var tones: PackedColorArray = data[Mesh.ARRAY_COLOR]
@@ -60,6 +67,18 @@ static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl
 	var travel: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
 	var ids: PackedInt32Array = data[Mesh.ARRAY_INDEX]
 	var first: int = batch.count
+	# Width, vertical length, eye separation and projection of the nose.
+	# Always deform skin and eyelids together, before skinning.
+	var form := Vector4(1.,1.,1.,0.)
+	match identity:
+		"girl": form = Vector4(.977,.951,.954,.0016)
+		"boy": form = Vector4(1.041,.962,.92,.0011)
+		"mother": form = Vector4(.982,1.053,.935,-.0009)
+		"teacher": form = Vector4(.946,1.029,.987,-.001)
+		"grandma": form = Vector4(1.015,.973,.909,-.0048)
+		"neighbour": form = Vector4(1.037,1.064,.881,-.002)
+		"father": form = Vector4(1.024,.985,.942,.0007)
+		"guard": form = Vector4(.977,1.029,.91,-.0015)
 	for i in points.size():
 		var p := points[i]
 		var tone := tones[i]
@@ -76,6 +95,13 @@ static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl
 		if child or shawl:
 			shape.z += (.005 if child else .003)*front*(1.-smoothstep(.006,.023,absf(p.x))) \
 					*(1.-smoothstep(.005,.035,absf(p.y+.006)))
+		var eyelid := front*(1.-smoothstep(.012,.036,absf(p.y-.026)))
+		shape.x *= form.x*lerpf(1.,form.z,eyelid)
+		shape.y *= form.y
+		var nose := front*(1.-smoothstep(.003,.026,absf(p.x)))*(1.-smoothstep(.003,.028,absf(p.y+.006)))
+		shape.z += nose*form.w
+		if child:
+			shape.z -= .0031*cheek
 		if tone.b > .39 and tone.b < .65:
 			luminance = .057 if style != 2 else .155 + .048*tone.r
 		var uv := eye[i]*1000. if tone.b>.65 else Vector2(p.x,p.y)*1000.

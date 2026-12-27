@@ -70,6 +70,7 @@ func build() -> void:
 	_rng.seed = 7118
 	_room()
 	_table()
+	preload("res://src/rendering/household82.gd").new().place(self,"FamilyTowel")
 	_baking()
 	_woman()
 	_light()

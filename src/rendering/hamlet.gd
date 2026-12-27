@@ -4,6 +4,7 @@ extends RefCounted
 ## a street and the inside of a house can drop out of view independently.
 
 const Studies := preload("res://src/rendering/study_props.gd")
+const Household := preload("res://src/rendering/household82.gd")
 const TIMBER := 0.095
 const EDGE := 0.17
 const IRON := 0.032
@@ -19,6 +20,7 @@ func attach(root: Node3D, act: int) -> void:
 	match act:
 		0:
 			_place(root, "InsideIzba", Vector3(0, 0, 6), 19.0, _room)
+			Household.new().place(root,"Household",Vector3(0,0,6))
 			_place(root, "Supper", Vector3(-1.7, 0.75, 7.2), 12.0, _supper)
 			var linen := preload("res://src/rendering/linen.gd").new()
 			linen.name = "Linen"
@@ -36,6 +38,7 @@ func attach(root: Node3D, act: int) -> void:
 			_place(root, "BarnTimber", Vector3(12, 0, -4), 68.0, _barn)
 		1:
 			_place(root, "Hearths", Vector3(0, 0, -30), 46.0, _hearths)
+			Household.new().place(root,"BrokenPots")
 			_place(root, "CampDishes", Vector3(-6.66, 0, -97.28), 28.0, _camp_dishes)
 			Studies.place(root, "mug", Vector3(-6.629, 0.656, -96.587), -0.22, 1.32)
 			var luggage := Vector3(5.346, 0.04, -25.605)
@@ -44,6 +47,7 @@ func attach(root: Node3D, act: int) -> void:
 			Studies.rest(root, "shoe", Vector3(5.135, 0.04, -25.142), -0.37)
 		2:
 			_place(root, "Bunks", Vector3(0, 0, 8), 20.0, _shelter)
+			Household.new().place(root,"ForestShelf",Vector3(0,0,8))
 			Studies.place(root, "messkit", Vector3(-1.702, 0.5575, 10.321), 1.82)
 			Studies.place(root, "can", Vector3(-1.913, 0, 6.884), 0.55)
 			var optics := Vector3(0.937, 0.78, 9.222)
@@ -328,9 +332,7 @@ func _room() -> void:
 	# Flue above the stove, dark opening, cast rim and ash drawer.
 	_board(Vector3(1.95, 2.18, 1.07), Vector3(0.62, 1.09, 0.58), 0.26)
 	_board(Vector3(1.9, 1.766, 1.0), Vector3(1.46, 0.082, 1.46), 0.27)
-	_board(Vector3(1.188, 1.04, 1.01), Vector3(0.033, 0.49, 0.8), IRON)
-	_board(Vector3(1.163, 1.04, 1.01), Vector3(0.024, 0.381, 0.69), 0.006)
-	_board(Vector3(1.15, 0.78, 1.01), Vector3(0.16, 0.055, 0.88), 0.16)
+	# The arched mouth and its projecting shelf belong to Household.
 	_board(Vector3(1.184, 0.44, 1.01), Vector3(0.04, 0.21, 0.48), IRON)
 	_board(Vector3(1.15, 0.48, 1.01), Vector3(0.045, 0.04, 0.16), EDGE)
 	_vessel(Vector3(1.507, 1.807, 0.586), 1.25, 0.11)

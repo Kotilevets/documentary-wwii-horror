@@ -195,10 +195,19 @@ func shop() -> void:
 	_roof(5.07,3.66,3.18,1.72)
 	_door(Vector3(-3.281,.12,3.35),1.26,2.33,true)
 	_board(Vector3(-3.281,.069,3.64),Vector3(1.681,.158,.814),.206)
+	for j in 9:
+		_board(Vector3(-3.849+j*.142,1.254,3.457),Vector3(.134,2.254,.049),.126+.019*cos(j*2.49))
+	for side in [-1,1]:
+		_board(Vector3(-3.281,1.265+.765*side,3.519),Vector3(1.294,.099,.098),.157)
+		var x: float = 1.031+3.228*side
+		_timber(Vector3(x,1.979,3.338),Vector3(x,2.428,4.562),.126,.146)
+		_board(Vector3(x,2.304,3.333),Vector3(.154,.871,.119),.204)
+	_board(Vector3(1.03,2.43,4.709),Vector3(7.232,.119,.101),.087)
+	_panel(Vector3(1.03,2.431,4.762),Basis.IDENTITY,7.166,.052,Color(.316,.931,.13))
 	for j in 3:
 		var x := -1.26+j*2.28
 		_window(Vector3(x,1.64,3.35),0.,true,.051)
-		_board(Vector3(x,1.03,3.623),Vector3(1.52,.092,.567),.227)
+		_board(Vector3(x,.91,3.623),Vector3(1.52,.092,.567),.227)
 	for i in 29:
 		var p := Vector3(1.03+(i-14)*.222,2.687,3.974)
 		_board(p,Vector3(.212,.094,1.55),.139+.021*(i%3),Basis(Vector3.RIGHT,.32))
@@ -331,8 +340,17 @@ func annex() -> void:
 		var p := Vector3(-5.09+2.53*j,1.926,3.121)
 		_window(p,.0,true,.052)
 		if j in [0,3,4]:
-			_board(p+Vector3(0,-.31,.136),Vector3(1.83,.153,.089),.126,Basis(Vector3.BACK,.187))
+			_board(p+Vector3(0,-.31,.216),Vector3(1.83,.153,.089),.126,Basis(Vector3.BACK,.187))
 	_board(Vector3(.0,.558,3.092),Vector3(4.7,.22,.26),.13)
+	# Lower frames have been reclaimed for the annex. One of the
+	# five bays is closed with boards of visibly different widths.
+	for j in 5:
+		var x := -5.09+2.53*j
+		_board(Vector3(x,2.742,3.196),Vector3(1.47,.088,.18),.178)
+		for k in [-1.,1.]:
+			_timber(Vector3(x+.49*k,2.581,3.117),Vector3(x+.51*k,2.726,3.326),.062,.121)
+	for i in 6:
+		_board(Vector3(2.519,1.491+i*.174,3.213),Vector3(.816,.154,.063),.182+.071*sin(2.29*i))
 	_chimney(Vector3(-2.74,.0,-.433),5.87)
 
 

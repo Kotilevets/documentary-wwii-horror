@@ -4,6 +4,7 @@ extends Node3D
 ## during a patrol; captions, evidence cards and handwork stop the patrol.
 @export var road := false
 @export var approach := false
+const Sunlight := preload("res://src/rendering/bryansk_light.gd")
 const ForwardGround := preload("res://src/rendering/approach79_ground.gd")
 const ForwardHand := preload("res://src/ui/approach79_hand.gd")
 const ForwardLife := preload("res://src/rendering/approach79_life.gd")
@@ -130,21 +131,12 @@ func _setup() -> void:
 	camera.far = 370.
 	camera.environment = env
 	env.background_mode = Environment.BG_SKY
-	env.sky = Sky.new()
-	var sky := ProceduralSkyMaterial.new()
-	sky.sky_top_color = Color("527791")
-	sky.sky_horizon_color = Color("e0d5be")
-	sky.ground_horizon_color = sky.sky_horizon_color
-	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.fog_enabled = true
 	env.adjustment_enabled = true
 	env.adjustment_brightness = GameState.brightness()
 	add_child(sun)
-	sun.shadow_enabled = GameState.graphics_quality()>0
-	sun.directional_shadow_max_distance = 88.
-	sun.shadow_bias = .046
 	add_child(layer)
 	panel.host = self
 	layer.add_child(panel)
@@ -176,22 +168,11 @@ func _chapter() -> void:
 	add_child(area)
 	ep = book.episodes[state.leg]
 	_attach_ear(GameState.memories)
-	var night: bool = state.leg in ([3,5,7] if road else [4,7,9])
-	if approach:
-		night = state.leg in [2,5,6,8]
-		observation.clear()
 	var war: bool = road or state.leg>=3
-	sun.rotation_degrees = Vector3(-24. if night else -43., -38. + state.leg*19,0.)
-	sun.light_energy = .59 if night else (1.32 if war else 1.55)
-	sun.light_color = Color("bcc9dc") if night else Color("ffe6be")
-	env.ambient_light_color = Color("becce3") if night else Color("dedfdf")
-	env.ambient_light_energy = .45 if night else .62
-	env.background_energy_multiplier = .27 if night else 1.0
-	env.fog_density = .0095 if night else (.0052 if war else .0036)
-	env.fog_light_color = Color("808999") if night else Color("cfd0c6")
-	env.fog_light_energy = .68 if night else .94
-	env.adjustment_saturation = .5 if war else .89
+	var days := Sunlight.WOODS if approach else (Sunlight.ROAD if road else Sunlight.VILLAGE)
+	Sunlight.outdoors(env,sun,days,state.leg,GameState.graphics_quality())
 	if approach:
+		observation.clear()
 		incidents = preload("res://src/scenes/long_way/approach_sound.gd").new()
 		area.add_child(incidents)
 		var place := ForwardGround.new()
@@ -200,12 +181,6 @@ func _chapter() -> void:
 		soundscape = ForwardLife.new()
 		area.add_child(soundscape)
 		soundscape.build(ep.zone,state.leg,state.seed)
-		if state.leg in [0,4]:
-			env.fog_density = .009
-			sun.light_color = Color("ffe7cc")
-		if state.leg in [2,5]:
-			env.ambient_light_energy = .53
-			sun.light_color = Color("ffce9b")
 	elif road:
 		var ground := RoadGround.new()
 		area.add_child(ground)
@@ -213,10 +188,6 @@ func _chapter() -> void:
 		soundscape = RoadLife.new()
 		area.add_child(soundscape)
 		soundscape.build(ep.zone,state.leg,state.seed)
-		if ep.zone=="marsh":
-			env.fog_density = .008
-			sun.light_energy = .74
-			sun.light_color = Color("dee6ed")
 	else:
 		var terrain := Ground.new()
 		area.add_child(terrain)
@@ -293,6 +264,8 @@ func _spawn_actor(role: String, p: Vector3, id: int) -> Node3D:
 	var a: Node3D
 	if book.cast.has(role) or role=="guard":
 		a = Actor.new()
+		var identity := str(ep.speaker) if role=="visitor" and ep.has("speaker") else str(book.cast.get(role,role))
+		a.set_meta("costume",[str(ep.period),identity])
 	else:
 		a = Token.new()
 	area.add_child(a)

@@ -64,7 +64,12 @@ func build() -> void:
 	weather.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	weather.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	weather.fog_light_color = Color(.762,.726,.657)
-	weather.fog_sky_affect = .16
+	weather.fog_sky_affect = .083
+	weather.ssao_enabled = GameState.graphics_quality()>0 and RenderingServer.get_current_rendering_method()=="forward_plus" and DisplayServer.get_name()!="headless"
+	weather.ssao_radius = .38
+	weather.ssao_intensity = 1.61
+	weather.fog_height = .32
+	weather.fog_height_density = .24
 	weather.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	weather.tonemap_white = 3.2
 	add_child(day)
@@ -141,11 +146,20 @@ func pose(stage: int, t: float, pan: Vector2) -> void:
 	yard.visible = not school.visible and not flight.visible
 	day.visible = not school.visible
 	var dusk := smoothstep(.1,2.1,t) if stage==8 else 0.
-	weather.ambient_light_color = Color(.76,.80,.88)
+	weather.ambient_light_color = Color("b9cad7").lerp(Color("879fbf"),dusk)
+	weather.fog_light_color = Color("cec5af").lerp(Color("435575"),dusk)
+	weather.background_energy_multiplier = lerpf(1.,.112,dusk)
+	day.light_color = Color("ffdbab").lerp(Color("adc4e1"),dusk)
+	# Keep the flame in the recess warm as the remaining daylight fails.
+	var wick := shelter.get_node("Lamplight") as OmniLight3D
+	var embers := shelter.get_node("Embers") as OmniLight3D
+	var wavering := (.022*sin(t*4.9)+.013*sin(t*7.7))*_motion*dusk
+	wick.light_energy = lerpf(.65,1.13,dusk)+wavering
+	embers.light_energy = lerpf(.38,.51,dusk)-wavering*.5
 	weather.ambient_light_energy = .49 if school.visible else lerpf(.67,.147,dusk)
-	weather.tonemap_exposure = .94 if school.visible else lerpf(.93,.59,dusk)
+	weather.tonemap_exposure = .94 if school.visible else lerpf(.96,.75,dusk)
 	weather.fog_enabled = yard.visible
-	weather.fog_density = .022 if yard.visible else 0.
+	weather.fog_density = lerpf(.012,.018,dusk) if yard.visible else 0.
 	day.light_energy = lerpf(1.38,.13,dusk)
 	var u := smoothstep(0.,2.8,t)
 	var turn := pan*_motion

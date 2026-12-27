@@ -36,6 +36,10 @@ func _init(kind: Kind, offset := 0.0) -> void:
 	if source == Kind.EXHAUST:
 		batch.custom_aabb = AABB(Vector3(-2, -1, -1), Vector3(4, 4, 14))
 	multimesh = batch
+	# A cinematic or replay camera can see this batch before the player's
+	# listener is near enough to start the distance-gated street updates.
+	# Give every instance its transform and opacity before its first draw.
+	pose(0.)
 	visibility_range_end = 48.0 if source == Kind.HEARTH else 30.0
 	visibility_range_end_margin = 3.0
 

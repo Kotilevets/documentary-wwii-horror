@@ -48,7 +48,20 @@ func brickwork() -> void:
 		for j in 7:
 			if j==3 and s>0:
 				continue
-			_board(Vector3((j-3)*2.,2.8,s*4.519),Vector3(1.47,.188,.161),.91)
+			# Segmented lintels and two projecting courses survive under the eaves.
+			for i in 11:
+				var u := float(i-5)
+				var high := 2.935-u*u*.005
+				_board(Vector3((j-3)*2.+u*.135,high,s*4.532),Vector3(.132,.162,.148),
+						.926-.042*cos(u),Basis(Vector3.BACK,-.071*u))
+		for j in 35:
+			_board(Vector3((j-17)*.421,3.319,4.582*s),Vector3(.173,.21,.205),.87)
+		for j in 19:
+			_board(Vector3(7.561*s,3.303,(j-9)*.434),Vector3(.19,.194,.176),.92)
+		for z in [-2.,.0,2.]:
+			_board(Vector3(7.55*s,2.876,z),Vector3(.16,.12,1.52),.92)
+		_board(Vector3(s*1.014,1.824,4.537),Vector3(.183,2.726,.152),.84)
+		_board(Vector3(s*1.061,2.538,4.581),Vector3(.333,.121,.189),.92)
 	_board(Vector3(4.,5.4,-.7),Vector3(.674,3.5,.638),.62)
 	for j in 2:
 		_board(Vector3(4.,6.93+j*.105,-.7),Vector3(.812,.087,.777),.86)
@@ -63,24 +76,42 @@ func bath_eaves() -> void:
 				continue
 			var p := Vector3((j-3)*2.,2.09,4.536*s)
 			_window(p,0. if s>0 else PI,true,.024 if j%3 else .29)
-			_board(p-Vector3.UP*.43,Vector3(1.21,.074,.29),.294)
+			_board(p-Vector3.UP*.715,Vector3(1.21,.074,.29),.294)
 			if j in [2,6]:
-				_board(p+Vector3(0,.09,.13*s),Vector3(1.12,.154,.047),.129,
+				_board(p+Vector3(0,.09,.19*s),Vector3(1.12,.154,.047),.129,
 						Basis(Vector3.BACK,.39 if j==2 else -.21))
 			elif j==1:
 				for k in [-.76,.76]:
-					_board(p+Vector3(0,0,.082*s),Vector3(.055,.91,.01),.53,Basis(Vector3.BACK,k))
+					_board(p+Vector3(0,0,.082*s),Vector3(.042,1.09,.01),.53,Basis(Vector3.BACK,k))
 		for z in [-2.,.0,2.]:
 			_window(Vector3(7.541*s,2.09,z),s*PI*.5,true,.024)
 		_board(Vector3(s*1.41,1.46,5.67),Vector3(.163,2.92,.17),.162)
 		_timber(Vector3(s*1.41,2.12,5.67), Vector3(s*.86,2.83,5.68),.124,.142)
 		_board(Vector3(0,.14 if s<0 else .312,5.21 if s<0 else 4.93),
 				Vector3(3.21,.25,1.46 if s<0 else .854),.146)
+		# A vented timber panel under the gable. Tin straps
+		# pin the rain pipe to the corner pilaster.
+		for j in 7:
+			_board(Vector3(7.707*s,.794+j*.385,4.023),Vector3(.161,.053,.066),.18)
+		_timber(Vector3(7.712*s,.521,4.023),Vector3(7.712*s,3.596,4.023),.12,.068)
+		_timber(Vector3(7.712*s,.521,4.023),Vector3(7.943*s,.227,4.023),.121,.083)
+		_timber(Vector3(7.712*s,3.588,4.023),Vector3(7.712*s,3.652,4.862),.121,.079)
+		for j in 26:
+			_board(Vector3(7.669*s,3.72+1.005*(1.-absf((j-12.5)/13.)),(j-12.5)*.352),
+					Vector3(.079,.08+2.01*(1.-absf((j-12.5)/13.)),.339),.162+.025*sin(j))
+		_board(Vector3(7.724*s,4.297,0),Vector3(.057,.61,.812),CHAR)
+		for j in 5:
+			_board(Vector3(7.758*s,4.066+.114*j,0),Vector3(.111,.073,.801),.165,Basis(Vector3.BACK,.37*s))
+		_board(Vector3(.0,3.671,4.918*s),Vector3(15.96,.122,.11),.091)
+		_board(Vector3(s*1.417,.563,5.67),Vector3(.243,1.077,.248),.187)
+		_board(Vector3(s*1.417,2.719,5.67),Vector3(.289,.138,.258),.234)
+		_board(Vector3(s*1.418,1.119,5.67),Vector3(.283,.096,.27),.25)
 	_door(Vector3(.0,.4,4.572),1.69,2.2)
 	_board(Vector3(.63,1.48,4.714),Vector3(.19,.061,.092),IRON)
 	for j in 13:
 		_board(Vector3((j-6)*.26,3.021,5.18),Vector3(.253,.133,1.71),.079+.024*cos(j),
 				Basis(Vector3.RIGHT,.24))
+	_board(Vector3(0,2.739,5.996),Vector3(3.501,.137,.107),.129)
 	for j in 2:
 		var p := Vector3(2.33+j*1.17,.0,5.14)
 		_turned(p,[Vector2(.44,0),Vector2(.523,.61),Vector2(.481,.61),Vector2(.426,.061),Vector2(0,.06)],.154)

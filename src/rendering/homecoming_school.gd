@@ -26,6 +26,7 @@ func build() -> void:
 	_desks()
 	_writing_set()
 	_mesh.end(self,"Bathhouse")
+	preload("res://src/rendering/household82.gd").new().place(self,"FirstLesson")
 	_mesh.begin()
 	_birches()
 	_mesh.end(self,"September")

@@ -173,9 +173,9 @@ func _frond(p: Vector3, d: Vector3, length: float) -> void:
 		var fall := reach * _rng.randf_range(0.19, 0.49)
 		var tuft := at + d * reach * 0.41 - up * fall
 		var shade := _rng.randf_range(0.009, 0.03)
-		_tri(at, tuft - shoulder, tuft + up * (fall * 0.36), shade)
-		_tri(at, tuft + up * (fall * 0.36), tuft + shoulder, shade * 0.91)
-		_tri(at - shoulder * 0.48, at + shoulder * 0.4, tuft, shade * 0.72)
+		_tri(at, tuft - shoulder, tuft + up * (fall * 0.36), shade, true)
+		_tri(at, tuft + up * (fall * 0.36), tuft + shoulder, shade * 0.91, true)
+		_tri(at - shoulder * 0.48, at + shoulder * 0.4, tuft, shade * 0.72, true)
 
 
 func _twigs(p: Vector3, d: Vector3, length: float) -> void:
@@ -194,9 +194,12 @@ func _twigs(p: Vector3, d: Vector3, length: float) -> void:
 		_tri(at + d * 0.017, at - d * 0.017, at + reach * 0.49 + drift, 0.018)
 
 
-func _tri(a: Vector3, b: Vector3, c: Vector3, shade: float) -> void:
+func _tri(a: Vector3, b: Vector3, c: Vector3, shade: float, spray := false) -> void:
 	_st.set_normal((c - a).cross(b - a).normalized())
 	_st.set_color(Color(shade, shade, shade))
+	_st.set_uv(Vector2(1.5,.99) if spray else Vector2.ZERO)
 	_st.add_vertex(a)
+	_st.set_uv(Vector2(1.01,.01) if spray else Vector2.ZERO)
 	_st.add_vertex(b)
+	_st.set_uv(Vector2(1.99,.01) if spray else Vector2.ZERO)
 	_st.add_vertex(c)

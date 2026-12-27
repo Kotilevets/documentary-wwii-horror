@@ -38,6 +38,7 @@ func build() -> void:
 	_lamp()
 	_pot()
 	_tool.end(self,"Cellar")
+	preload("res://src/rendering/household82.gd").new().place(self,"TiedBedding")
 	for i in 3:
 		var plank := Node3D.new()
 		plank.name = "Plank%d" % (i+1)

@@ -122,16 +122,38 @@ func _process(_delta: float) -> void:
 class Framing:
 	extends "res://src/rendering/hamlet.gd"
 
-	# Long raised crowns run through the corners of the log buildings.
+	# One continuous trunk per crown. Flattened joints, moss in the
+	# seams and a different length at each corner survive close views.
+	func _crown(p: Vector3, arm: Vector3, radius: float, tone: float) -> void:
+		var u := Vector3.UP*radius
+		var v := arm.normalized().cross(Vector3.UP)*minf(.104,radius)
+		var lower := p-arm
+		var upper := p+arm
+		var a := u*cos(PI/10.)-v*sin(PI/10.)
+		for i in 10:
+			var rad := (i+.5)*TAU/10.
+			var b := u*cos(rad)+v*sin(rad)
+			var dry := .78+.21*absf(sin(i*TAU/10.))
+			_quad(lower+a,upper+a,upper+b,lower+b,tone*dry)
+			_triangle(lower,lower+a,lower+b,tone*1.14)
+			_triangle(upper,upper+b,upper+a,tone*1.14)
+			a = b
+
 	func _logs(w: float, d: float, h: float, rows: int, wash: float) -> void:
 		_board(Vector3(0, .08, 0), Vector3(w * 2. + .17, .27, d * 2. + .17), .068)
+		_board(Vector3(0,h*.5,0),Vector3(w*2.+.064,h,d*2.+.064),.029)
+		var pitch := h/rows
 		for j in rows:
 			var tone := wash * (.88 + .043 * ((j * 17) % 6))
-			var at := h * (j + .5) / rows
-			var cap := .51 if j % 2 == 0 else .13
+			var at := pitch*(j+.5)
+			var cap := .025*sin(j*4.77)
 			for i in [-1, 1]:
-				_board(Vector3(0, at, i * d), Vector3(w * 2. + cap, h / rows - .009, .216), tone)
-				_board(Vector3(i * w, at, 0), Vector3(.214, h / rows - .009, d * 2. + .64 - cap), tone * .93)
+				_crown(Vector3(0,at,i*d),Vector3.RIGHT*(w+.207+cap),pitch*.519,tone)
+				_crown(Vector3(i*w,at-pitch*.5,0),Vector3.BACK*(d+.225-cap),pitch*.519,tone*.93)
+		for s in [-1.,1.]:
+			_crown(Vector3(s*w,h-.05,0),Vector3.BACK*(d+.204),pitch*.49,wash*.76)
+			_board(Vector3(0,.29,s*(d+.11)),Vector3(w*2.-.42,.09,.148),.115)
+			_board(Vector3(0,h-.172,s*(d+.094)),Vector3(w*2.-.38,.182,.098),wash*1.46)
 
 	# Broken section at the left of the stable. Below the exposed ridge
 	# one end of each split rafter still rests on the long plate.
@@ -186,8 +208,18 @@ class Framing:
 				_board(at + Vector3(0, height * (.5 + .31 * i), .074), Vector3(width, .116, .1), TIMBER)
 		_board(at + Vector3.UP * height, Vector3(width + .29, .15, .16), EDGE)
 		if not dark:
+			var count := ceili(width/.18)
+			for j in count:
+				var u := ((j+.5)/count-.5)*width
+				_board(at+Vector3(u,height*.5,.047),Vector3(width/count-.008,height-.03,.031),.09+.021*sin(j*8.15))
+			_board(at+Vector3(width*.37,height*.48,.096),Vector3(.034,.209,.037),IRON)
 			_board(at + Vector3(0, height * .5, .075), Vector3(.1, Vector2(width, height * .6).length(), .09),
 					TIMBER, Basis(Vector3.BACK, atan2(width, height * .6)))
+
+	func _school_window(p: Vector3, side: int, bay: int) -> void:
+		_board(p,Vector3(1.09,1.68,.052),CHAR if bay==0 or (side<0 and bay==2) else .89)
+		if bay==1:
+			_board(p+Vector3(0,-.34,.037),Vector3(1.12,.165,.018),CHAR,Basis(Vector3.BACK,-.29*side))
 
 	func school() -> void:
 		_logs(7.10, 3.42, 3.61, 17, .245)
@@ -196,10 +228,7 @@ class Framing:
 			_chimney(Vector3(4.17 * s, .0, -.5), 6.41)
 			for i in 3:
 				var p := Vector3((2.61 + i * 1.77) * s, 1.93, 3.55)
-				_board(p, Vector3(1.09, 1.68, .052), CHAR if i == 0 or (s < 0 and i == 2) else .89)
-				if i == 1:
-					_board(p + Vector3(0, -.34, .037), Vector3(1.12, .165, .018),
-							CHAR, Basis(Vector3.BACK, -.29 * s))
+				_school_window(p,s,i)
 				_board(p + Vector3.BACK * .042, Vector3(.057, 1.69, .047), TIMBER)
 				for k in [-1, 1]:
 					_board(p + Vector3(.0, k * .277, .047), Vector3(1.09, .055, .052), TIMBER)
@@ -235,6 +264,15 @@ class Framing:
 		for j in 12:
 			var b := Basis(Vector3.BACK, j * TAU / 12.)
 			_board(Vector3(0, 3.88, 5.117) + b.y * .193, Vector3(.114, .044, .051), .38, b)
+		# Sloping braces under the porch and a cut valance between posts.
+		for s in [-1.,1.]:
+			_board(Vector3(1.14*s,2.644,4.76),Vector3(.126,.774,.125),.281,Basis(Vector3.BACK,-.77*s))
+			for j in 5:
+				_board(Vector3(1.382*s,.847,3.83+j*.195),Vector3(.052,.79,.068),.213)
+		for j in 16:
+			var b := Basis(Vector3.BACK,j*TAU/16.)
+			var c := Vector3(0,3.88,5.106)
+			_triangle(c,c+b.y*.176,c+b.y.rotated(Vector3.BACK,TAU/16.)*.176,CHAR)
 		_school_name()
 
 	func _school_name() -> void:

@@ -60,6 +60,7 @@ render_mode cull_disabled, specular_disabled;
 uniform float wind;
 uniform float age;
 uniform float leaves;
+""" + Crown.SAMPLE + """
 uniform sampler2D mass : repeat_enable, filter_linear_mipmap;
 varying vec3 local;
 varying vec3 tint;
@@ -81,7 +82,7 @@ void fragment(){
 	vec2 uv=local.xy*vec2(.72,.49)+local.z*vec2(.51,-.22);
 	float m=texture(mass,uv).g;
 	float fine=texture(mass,uv*2.21).r;
-	vec3 shade=tint*vec3(1.05,.82,.84);
+	vec3 shade=tint*vec3(1.05,.82,.84)*crown(UV);
 	// The separate colour ranges in the crown mesh let the birch and
 	// broadleaf foliage thin out while the pines keep their needles.
 	if (tint.g>2.42*tint.b) {
