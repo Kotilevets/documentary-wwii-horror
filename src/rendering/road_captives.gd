@@ -18,6 +18,7 @@ void fragment() {
 	float folds = sin(UV.y*161.+cos(UV.x*38.)*2.);
 	float m = COLOR.a < .65 ? silver_portrait(COLOR,UV,VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))) : COLOR.r*(.99+.12*nap+.055*folds);
 	if(COLOR.a>.881 && COLOR.a<.932) m=strand_pigment(COLOR.rgb,UV,VERTEX,NORMAL).r;
+	if(abs(COLOR.a-173./255.)<.0017) m=collar_skin96(vec3(COLOR.r),UV.x/.079,676.-UV.y*1000.,complexion87.x).r;
 	float finish91=.96;
 	if(abs(palm91.w)>.5) m=silver_hand91(COLOR,complexion87.x,VERTEX,NORMAL,finish91);
 	float rim = 1.-abs(dot(NORMAL,VIEW));

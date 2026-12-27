@@ -92,6 +92,11 @@ void fragment() {
 		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss,shine);
 		street_head91(UV,COLOR,vec3(-1.),VERTEX,base,NORMAL,gloss,shine);
 	}
+	if(abs(COLOR.a-173./255.)<.0017){
+		base=collar_skin96(COLOR.rgb,UV.x/.079,674.-UV.y*1000.,complexion87.x);
+		gloss=.684;
+		shine=.164;
+	}
 	float rim=1.-abs(dot(NORMAL,VIEW));
 	ALBEDO=base;
 	vec3 transport89=street_transport89(COLOR,UV,complexion87.x,footprint89(VERTEX));

@@ -82,6 +82,7 @@ void fragment(){
 		ROUGHNESS=.56;
 	}
 	ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
+	if(abs(zone-.12)<.004 && p.y>443.) ALBEDO=collar_skin96(ALBEDO,atan(p.x,p.z-14.),605.-p.y,.18);
 	if(UV2.y<-.5 && abs(zone-.12)<.004) {
 		float wet_skin91=.56;
 		forearm91(p,VERTEX,NORMAL,ALBEDO,wet_skin91);
@@ -333,7 +334,7 @@ func _jacket() -> void:
 			[.477,.216,.101,.008],[.516,.092,.081,.006],[.514,.001,.001,0]],WOOL,1.11,59)
 	_form([[.064,.17,.137,.005],[.077,.174,.139,.004],[.103,.178,.143,.003],[.113,.18,.14,.003]],BELT,.39,48)
 	_form([[.453,.09,.078,0],[.496,.07,.07,.003],[.514,.058,.061,.007],
-			[.539,.055,.057,.014],[.579,.061,.063,.023]],SKIN,0.,32)
+			[.539,.051,.055,.014],[.563,.048,.052,.019],[.579,.046,.049,.023]],SKIN,0.,32)
 	for s: float in [-1,1]:
 		# Box pleats and turned-down flaps sewn to the curved chest.
 		var a := Vector3(.048*s,.206,.124)

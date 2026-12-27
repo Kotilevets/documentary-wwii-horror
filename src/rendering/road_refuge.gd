@@ -406,7 +406,7 @@ void vertex(){
 			var p := base+Vector3(.016,.076+.076*j,.182-.011*j)
 			_oval(p,Vector3(.014,.014,.006),BOOT)
 		_form([[.431,.073,.069,.014],[.498,.061,.063,.029],[.554,.05,.058,.043],
-				[.598,.05,.06,.053],[.641,.055,.061,.063]],SKIN,0.,30,base)
+				[.598,.048,.056,.053],[.621,.046,.052,.06],[.641,.044,.05,.063]],SKIN,0.,30,base)
 		_oval(base+Vector3(0,.496,.031),Vector3(.178,.068,.15),SHAWL)
 		# A faded woven point hangs below the knot. Thin concentric folds
 		# keep the cloth close to the underlying quilted panels.

@@ -80,6 +80,8 @@ vec3 nap88(vec3 skin,vec2 p,float seam,float width) {
 	return mix(tint,hair,clamp(amount*close*shaft*(.43+.58*q),0.,.86));
 }
 
+#include "res://src/rendering/shaders/cilia96.gdshaderinc"
+
 vec3 filaments88(vec3 base,vec2 p,float zone,float width){
 	bool brow=zone<.531;
 	float shade=clamp((zone-(brow?.510:.534))/.018,.0,1.);
@@ -87,7 +89,7 @@ vec3 filaments88(vec3 base,vec2 p,float zone,float width){
 	vec3 strand=mix(vec3(.076,.047,.034)*(.84+1.28*shade),vec3(.339,.293,.255),grey);
 	vec3 avg=mix(vec3(.051,.031,.023),vec3(.205,.182,.164),groom88.z);
 	if(brow){
-		strand=mix(strand,vec3(.127,.081,.049),1.-groom88.w);
+		strand=mix(strand*(.68+.21*shade),vec3(.132,.082,.046),1.-groom88.w);
 		avg=mix(avg,vec3(.122,.073,.042),1.-groom88.w);
 	}
 	float variation=.5+.5*sin(p.x*3.13+p.y*1.72+3.46*shade);
@@ -98,7 +100,7 @@ vec3 filaments88(vec3 base,vec2 p,float zone,float width){
 vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float voice, float blink) {
 	if(zone<.177) return oral_colour89(mm,zone,voice);
 	if (front < .001 || zone > .6) return base;
-	if (zone>.56) return mix(vec3(.021,.012,.008),base,.12);
+	if (zone>.56) return lash_tone96(mm,zone);
 	float pixels87=length(fwidth(mm));
 	if(zone>.505) return filaments88(base,mm,zone,pixels87);
 	if (cast_eyes.z<1.) return inner_roll94(mix(base,flush87(base,mm,seam,pixels87,zone,blink),front),mm,zone,voice);
@@ -156,14 +158,7 @@ vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float 
 	tint+=fine87*(.34*near_detail)*(1.-eyelids);
 	tint=pigment95(tint,soft87*vec3(1.045,.978,.862),mm,seam,pixels87,zone);
 	tint=flush87(tint,mm,seam,pixels87,zone,blink);
-	float ridge87=smoothstep(.35,.47,zone)*brow;
-	// A soft bed for the sparse individual brow fibres, including LODs
-	// where the narrowest filaments no longer resolve.
-	float root93=(x-17.)/51.;
-	float flow93=y-46.+21.95*(root93-.45)*(root93-.45);
-	float bed93=roll88(flow93,2.1+1.1*(1.-root93));
-	float fibre93=variation87(vec2(x*.48,flow93*1.72)+complexion87.y);
-	tint*=1.-ridge87*(.046+.136*bed93)*(.68+.32*groom88.w+.22*fibre93);
+	if (brow>.001 && zone<.34) tint=brow_bed96(tint,mm,pixels87);
 	float upper87=smoothstep(26.,31.,y);
 	tint*=1.-eyelids*upper87*.045;
 	tint*=1.-.085*eyelids*(1.-upper87)*smoothstep(9.,17.,abs(x-41.));

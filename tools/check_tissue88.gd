@@ -45,7 +45,7 @@ func _filaments(data: Array, street: bool, moustache: bool, label: String) -> vo
 			valid = valid and p.y>23. and p.y<60.
 		valid = valid and normals[i].is_finite() and normals[i].length()>.96
 	check(valid,label+" valid roots, tips and normals")
-	check(brow==912 or (street and brow==0),label+" eyebrow geometry")
+	check(brow==912 or (street and brow==288),label+" eyebrow geometry")
 	check((upper in [816,2272]) if moustache else upper==0,label+" growth limited to the intended face")
 
 

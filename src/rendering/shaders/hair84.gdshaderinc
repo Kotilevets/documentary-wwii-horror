@@ -32,10 +32,14 @@ vec3 strand_pigment(vec3 pigment,vec2 path,vec3 point93,inout vec3 normal93) {
 	if(path.x<-.6) {
 		// Narrow, irregular root line. Fade the finest notches at a distance.
 		float close93=1.-smoothstep(.7,3.8,span);
-		float edge93=3.4+2.6*broad+close93*(4.4*strand_noise(x*1.14)+
-			3.9*strand_noise(x*2.83)+2.8*strand_noise(x*4.8));
+		// The hairline becomes gradually denser. Each longitudinal
+		// channel peels off at its own length, independent of the frame.
+		float seam96=.5+.5*strand_noise(x*.7)+.52*strand_noise(x*1.57)+.73*strand_noise(x*3.4);
+		float edge93=5.1+2.3*broad+close93*(8.1*clamp(seam96,0.,1.)-4.);
 		if(p.y<edge93) discard;
-		value*=1.+.14*(1.-smoothstep(4.,16.,p.y));
+		float thin96=1.-smoothstep(3.,19.,p.y);
+		value*=1.+thin96*(.36+.44*ribbon);
+		ridge93+=.057*fine*thin96;
 	} else if(path.x>.9) {
 		float slot93=floor(path.x)-1.;
 		vec2 local93=vec2(fract(path.x),path.y*1.25);
@@ -50,6 +54,9 @@ vec3 strand_pigment(vec3 pigment,vec2 path,vec3 point93,inout vec3 normal93) {
 		float cut93=mix(.39,.245,smoothstep(.35,2.9,level93));
 		cut93-=.021*step(15.5,slot93);
 		cut93+=.21*(1.-smoothstep(.0,.09,local93.y));
+		// Let only a few fibres reach the very end. Filter tip breakup
+		// with atlas mip level so braids and close wisps stay stable.
+		cut93+=.12*smoothstep(.71,.95,local93.y)*(1.-smoothstep(1.3,3.8,level93));
 		if(sample93.b<cut93) discard;
 		vec2 fibre93=sample93.rg/max(.001,sample93.b)-.5;
 		value*=1.025+1.39*fibre93.x;

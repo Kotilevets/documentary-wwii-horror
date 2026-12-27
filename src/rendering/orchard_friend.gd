@@ -164,6 +164,10 @@ void fragment(){
 		c*=1.+.069*speckle;
 		ROUGHNESS=.66;
 	}
+	if(abs(fabric-.09)<.005 && p.y>430.){
+		c=collar_skin96(c,atan(p.x,p.z-22.),633.-p.y,.69);
+		SPECULAR=.162;
+	}
 	ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
 }
 """
@@ -310,7 +314,7 @@ func _clothes() -> void:
 		[.512,.086,.084,-.006],[.516,.064,.061,-.006]],SHIRT,.95,70)
 	# Collar stand, neck and the glimpse of undershirt inside the open V.
 	_cut([[.463,.063,.071,.037],[.491,.061,.071,.032],[.536,.055,.062,.026],
-		[.584,.056,.06,.021],[.622,.056,.062,.025]],SKIN,.045,34)
+		[.563,.05,.056,.023],[.584,.047,.052,.021],[.622,.045,.048,.025]],SKIN,.045,34)
 	_cut([[.465,.094,.084,.004],[.496,.091,.076,.008],[.516,.077,.051,.003],
 		[.526,.058,.042,.003]],SEAM,.39,46)
 	# The vest and the throat share the same curved edge inside the collar.

@@ -2,6 +2,9 @@
 // See tools/bake_heads91.py. Work in bind-space millimetres, including on
 // animated actors. U is continuous at the nape even in a derivative quad.
 #include "res://src/rendering/shaders/epidermis95.gdshaderinc"
+#include "res://src/rendering/shaders/roots96.gdshaderinc"
+#include "res://src/rendering/shaders/neck96.gdshaderinc"
+#include "res://src/rendering/shaders/collar96.gdshaderinc"
 uniform sampler2D head_colour91 : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D head_surface91 : filter_linear_mipmap, repeat_enable;
 
@@ -75,8 +78,14 @@ void head_finish91(vec3 p,float zone,float pinna,vec3 grade91,vec3 view_position
 		bump+=relief91(n,dx,dy,du,dv,fine.rg*2.-1.)*(.46*micro);
 		packed91.b+=(fine.b-.61)*(.38*micro);
 	}
+	float throat96=neck_skin96(p,zone,pinna);
+	if(throat96>.001){
+		paint=neck_colour96(paint,p,throat96,span91);
+		packed91.b=mix(packed91.b,.645+.047*complexion87.x,.51*throat96);
+	}
 	if(grade91.x>=0.) paint=grade91*dot(paint,vec3(.27,.61,.12));
 	colour91=mix(colour91,paint,blend91);
+	hair_roots96(colour91,p,zone,pinna,complexion87,span91);
 	float strength=mix(.43,.88,max(hair91,pinna));
 	float visible91=1.-smoothstep(2.8,11.,mix(span91,max(length(tx),length(ty)),cap));
 	vec2 u95=dFdx(p.xy),v95=dFdy(p.xy);

@@ -44,7 +44,7 @@ static func loft(profile: Array, street: bool) -> Array:
 		# The back of the old neck projected behind the occiput. Keep
 		# a gradual taper into the coat after the actor bends the neck.
 		rows[1] = [-.118,.058,.061,.008]
-	rows[2] = [-.096,.050 if narrow else .055,.080,-.003]
+	rows[2] = [-.096,.050 if narrow else .055,.080,-.002]
 	rows[3] = [-.085,.059,.091,-.010]
 	for i in range(4,rows.size()-3):
 		var y := float(rows[i][0])
@@ -53,8 +53,11 @@ static func loft(profile: Array, street: bool) -> Array:
 			var t := inverse_lerp(profile[i-1][0],profile[i+1][0],y)
 			var chord := lerpf(profile[i-1][k],profile[i+1][k],t)
 			rows[i][k] = lerpf(profile[i][k],chord,.56)
-	rows.insert(2,[-.103,.046 if narrow else .054,.064 if narrow else .069,.004])
-	rows.insert(3,[-.099,.048 if narrow else .054,.071 if narrow else .074,.001])
+	# Front depth accelerates under the chin while back depth rises
+	# gradually to the nape. Extra support at the submental turn.
+	rows.insert(2,[-.104,.046 if narrow else .053,.064 if narrow else .069,.005])
+	rows.insert(3,[-.100,.048 if narrow else .053,.072 if narrow else .074,.002])
+	rows.insert(5,[-.090,.054 if narrow else .056,.087,-.008])
 	# The calvarium turns onto the crown under every cap. A progressively
 	# narrower set of rings converges to a *single* pole (see _skull).
 	rows.pop_back()
@@ -102,10 +105,32 @@ static func side_planes(x: float, y: float, z: float, f: float, tired: float) ->
 	var dy := (3.45-5.67*smoothstep(.15,.96,f))*mandible*(1.-smoothstep(-61.,-48.,y))
 	var rear := 1.-smoothstep(-.83,.07,f)
 	var dz := rear*(4.9*exp(-pow(absf((y+22.)/32.),2.))-3.2*mandible)
-	# Paired sternocleidomastoid ridges run diagonally behind the jaw.
-	var neck := 1.-smoothstep(-99.,-48.,y)
-	var cord := exp(-pow(absf((f-.28+.009*(y+94.))/.176),2.))
-	var relief := neck*(2.56*cord-1.8*exp(-pow(absf((y+111.)/19.),2.)))
-	dx += lateral*relief
-	dz -= f*relief
+	if y< -58.:
+		var change := cervical(y,f,tired)
+		dx += change.x
+		dy += change.y
+		dz += change.z
 	return Vector3(x+dx*side,y+dy,z+dz)
+
+
+static func _bell96(q: float) -> float:
+	return exp(-q*q)
+
+
+# The sign of X is applied by side_planes. Work in the skull's bind
+# chart so the oblique muscles meet the jaw on both sides when it turns.
+static func cervical(y: float, f: float, tired: float) -> Vector3:
+	var neck := smoothstep(-149.,-122.,y)*(1.-smoothstep(-94.,-58.,y))
+	var front := smoothstep(-.34,.83,f)
+	var lateral := maxf(0.,1.-f*f)
+	var lower := 1.-smoothstep(-135.,-72.,y)
+	var path := f-lerpf(-.065,.697,lower)
+	var muscle := 2.85*_bell96(path/.225)-.86*_bell96((path-.316)/.149)
+	var turn := _bell96((y+105.)/16.8)
+	var hyoid := _bell96((y+107.)/6.1)*_bell96((1.-f)/.095)
+	var throat := _bell96((y+121.)/9.3)*_bell96((1.-f)/.049)
+	var plane := _bell96((y+93.+10.*f)/9.3)*smoothstep(.15,.82,f)
+	var width := neck*(muscle-1.83*turn+(.58+.62*tired)*plane)
+	var lift := neck*(1.55*turn*front-1.35*plane)*lateral
+	var depth := neck*(.93*hyoid-(1.26+1.23*tired)*throat+.96*plane)
+	return Vector3(lateral*width,lift,depth-f*width)

@@ -4,6 +4,7 @@ float thread_visibility(vec3 cloth_position) {
 	return 1.-smoothstep(.85,3.8,length(fwidth(cloth_position))*.62);
 }
 
+#include "res://src/rendering/shaders/collar96.gdshaderinc"
 vec3 costume_panel(vec3 tint, vec3 p, vec2 panel, vec3 pos, inout vec3 n) {
 	if (panel.y < .5) { return tint; }
 	float edge=abs(panel.x+.65*sin(panel.y*.073));

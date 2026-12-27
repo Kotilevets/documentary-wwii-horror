@@ -85,7 +85,7 @@ func _run() -> void:
 			var c := Portrait.Carving.new()
 			c.build(Shape.SECTIONS.Head,role,street)
 			for side in [-1,1]:
-				var n := 10 if street else (24 if role==4 else 18)
+				var n := Portrait.Carving.eye_steps96(role,street)
 				_orbit(c,side,n,"%s role %d side %d"%["far" if street else "near",role,side])
 			await get_tree().process_frame
 	guard.end("Socket93")

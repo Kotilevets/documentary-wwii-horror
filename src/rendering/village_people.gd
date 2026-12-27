@@ -18,6 +18,7 @@ void fragment() {
 	if(edge < 1. && fract(52.982 * fract(dot(floor(FRAGCOORD.xy),vec2(.06711,.00583)))) > edge) discard;
 	float pixels = length(fwidth(UV*1000.));
 	float tint = COLOR.a < .65 ? silver_portrait(COLOR,UV,VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))) : threads(COLOR.rgb,UV,COLOR.a,.24,pixels,VERTEX,NORMAL).r;
+	if(abs(COLOR.a-173./255.)<.0017) tint=collar_skin96(vec3(COLOR.r),UV.x/.079,676.-UV.y*1000.,complexion87.x).r;
 	float finish91=.91;
 	if(abs(palm91.w)>.5) tint=silver_hand91(COLOR,complexion87.x,VERTEX,NORMAL,finish91);
 	float grazing = 1.-abs(dot(NORMAL,VIEW));
@@ -469,9 +470,9 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			# Short taper under the jaw. The neckline itself follows
 			# the clavicles, so turning the head cannot turn the shirt.
 			var low := smoothstep(103.,142.,-uv.y)
-			at.x *= 1.-.21*low
-			at.z *= 1.-.21*low
-			at.y += .011*low
+			at.x *= 1.-.166*low
+			at.z *= 1.-.151*low
+			at.y += .007*low
 		elif attachment>=3 and attachment<=12:
 			var y := at.y
 			if attachment in [3,5]:
@@ -492,6 +493,8 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			if finger_side!=.0:
 				uv.x = finger_side*(2.+clampf((-y-.31)/.089,0.,1.))
 			at += Body.REST[attachment]
+		if attachment==0 and absf(c.a-173./255.)<.0017:
+			uv.x /= maxf(.01,frame_width)
 		surface.set_uv2(lid_motion87 if attachment==1 and c.a<.65 else tag)
 		super.point(at,normal,uv,c)
 

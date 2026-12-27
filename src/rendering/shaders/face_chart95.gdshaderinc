@@ -1,6 +1,7 @@
 // One linear data texture per identity. Left tile contains calibrated
 // pigment in 8-bit sRGB code values, right tile holds signed slopes and
 // perceptual roughness. Fetch explicit levels on both sides of the seam.
+#define FACE_CHART95
 uniform sampler2D face_chart95 : filter_linear_mipmap, repeat_disable;
 uniform vec2 face_layout95 = vec2(0.);
 

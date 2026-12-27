@@ -35,13 +35,15 @@ static func trunk(p: Vector3, build: float, small: bool) -> Vector3:
 static func neck(batch, skin: Color) -> void:
 	var scale: float = batch.frame_width
 	var rows := [[.46,.079,.063,.0,.0],[.529,.066,.059,-.002,.0],
-		[.548,.062,.059,-.004,.0],[.569,.054,.054,-.008,.0],
-		[.582,.051,.056,-.011,.0],[.603,.051,.059,-.012,.0],
-		[.623,.054,.061,-.013,.0],[.646,.057,.058,-.014,.0]]
+		[.548,.061,.059,-.006,.0],[.569,.054,.054,-.012,.0],
+		[.582,.050,.054,-.015,.0],[.603,.048,.052,-.015,.0],
+		[.623,.046,.048,-.014,.0],[.646,.042,.044,-.014,.0]]
 	for row in rows:
 		row[1] *= scale
 		row[2] *= .27+.73*scale
-	Cloth.shape(batch,rows,skin,22 if batch.fine else 12,-1,Cloth.Cut.BINDING,.0)
+	# Reserve a separate UNORM8 slot from the hand, nail and shirt.
+	skin.a=173./255.
+	Cloth.shape(batch,rows,skin,30 if batch.fine else 16,-1,Cloth.Cut.BINDING,.0)
 
 
 # Continuous top sleeve and forearm. The elbow crease and the back of the

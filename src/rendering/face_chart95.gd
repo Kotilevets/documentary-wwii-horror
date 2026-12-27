@@ -23,3 +23,5 @@ static func bind(mat: ShaderMaterial, base: String, role: String) -> void:
 	var chart := load(path) as Texture2D
 	mat.set_shader_parameter(&"face_chart95",chart)
 	mat.set_shader_parameter(&"face_layout95",Vector2(chart.get_height(),0. if role.is_empty() else 1.))
+	# A stable strand phase for the hairline, also when the head ages.
+	mat.set_shader_parameter(&"hair_seed96",float(key.trim_suffix("_later").hash()%4093))
