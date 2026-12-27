@@ -168,7 +168,7 @@ func sample(clock: float, approach: float, give: float, voice: float, still: boo
 	actor._head.basis = Basis.from_euler(Vector3(pitch+.023*wave+.01*breath+nod,
 			yaw,-.031-.04*out+.013*wave))*Basis(Vector3.UP,PI)
 	actor._head.scale = Vector3(.889,.96,.928)
-	var blink := 1.-smoothstep(.017,.119,absf(fposmod(u,4.19)-2.42))
+	var blink := .0 if still else Runner.Motion.Blink.sample(u,.92,4.19,2.403)
 	actor._skin.set_shader_parameter("jaw",talk)
 	var relief := .25+.65*smoothstep(3.41,4.33,t)-.46*glance
 	Runner.Portrait.Acting.react(self,actor._skin,u,talk,relief,.28,.0,&"jaw")

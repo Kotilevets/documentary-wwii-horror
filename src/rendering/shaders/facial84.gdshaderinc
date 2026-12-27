@@ -5,12 +5,16 @@ uniform vec4 mouth84 = vec4(0.);
 uniform vec4 action84 = vec4(0.);
 // Cheek lag relative to the lip corners, lower eyelid tension.
 uniform vec2 response89 = vec2(0.);
+// Transient concern and warmth, zero for still poses, cuts and holds.
+uniform vec2 transition100 = vec2(0.);
 
 uniform vec3 complexion87 = vec3(.38,0.,.35);
 #include "res://src/rendering/shaders/tissue88.gdshaderinc"
 #include "res://src/rendering/shaders/oral89.gdshaderinc"
 
 #include "res://src/rendering/shaders/smile99.gdshaderinc"
+#include "res://src/rendering/shaders/eyelids100.gdshaderinc"
+#include "res://src/rendering/shaders/orbit100.gdshaderinc"
 
 // Coordinates in the undeformed head. The same field moves the continuous
 // skull, its eyelid loops, brows, cheeks and both lips. Return metres.
@@ -43,6 +47,19 @@ vec3 muscles84(vec2 p84, float open84, float shut84, float alert84) {
 	d84.z-=wing84*(.69*open84+.32*worry84);
 	// The lower lid follows the cheek without reopening a closed blink.
 	d84.y+=orbit84*smoothstep(8.,20.,y84)*(1.-smoothstep(21.,27.,y84))*(up84*.43+response89.y*1.04)*(1.-shut84);
+	// Surprise lifts the outside brow before the frown settles. The lid
+	// initially opens and then tightens. An easing smile leaves some
+	// volume in the cheek even after the corners have started to relax.
+	float alarm100=transition100.x;
+	float smile100=transition100.y;
+	float recoil100=max(0.,-smile100)*(1.-worry84);
+	float opening100=orbit84*smoothstep(23.,31.,y84)*(1.-smoothstep(33.,42.,y84));
+	d84.y+=brow84*(.56+2.35*brow_end84)*alarm100;
+	d84.x+=side84*brow84*inner84*alarm100*1.48;
+	d84.y+=opening100*(1.-shut84)*(.99*alarm100-.52*smile100);
+	d84.y+=cheek84*(.94*recoil100-.73*alarm100);
+	d84.z+=cheek84*(.49*smile100-.93*recoil100+.67*alarm100);
+	d84.x-=side84*masseter84*alarm100*1.28;
 	float gap84=y84+42.+.034*p84.x+.0026*x84*x84;
 	float band84=1.-smoothstep(5.,19.,abs(gap84));
 	float lips84=(1.-smoothstep(17.,36.,x84))*band84;
@@ -81,6 +98,7 @@ vec3 muscles84(vec2 p84, float open84, float shut84, float alert84) {
 		d84.y-=.697*neutral93*seal93;
 	}
 	d84.yz+=lip_motion90(p84,gap84);
+	d84.z+=seat100(p84,complexion87.x,vec2(frame94.z,bias94.y));
 	return (d84+landmarks94(p84))*.001+cushion88(p84,open84,shut84,worry84);
 }
 

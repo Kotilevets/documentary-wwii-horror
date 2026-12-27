@@ -35,14 +35,18 @@ void vertex(){
 	if (COLOR.a < .65) {
 		// Exact travel, including depth, is carried independently of the
 		// eight-bit colour. Both sides of the eyelid seam use the same pose.
-		float closure=UV2.x;
 		bool globe87=COLOR.g>.64;
 		vec2 rest87=globe87?UV+vec2(sign(COLOR.r-.5)*40.65,26.35):UV;
+		float closed=closure100(gaze.z,target88(gaze.xy,gaze.z).y,0.);
+		// In the eye zone CUSTOM0 stores rest Y and the common seam YZ
+		// in millimetres. UV2 contains travel on the fitted face.
+		bool lid100=CUSTOM0.z< -40.;
+		if(lid100) rest87.y=mix(CUSTOM0.x,CUSTOM0.y,closed);
 		float exposed=1.-smoothstep(.15,.6,COLOR.a);
 		float x=abs(rest87.x);
-		float line=UV.y+42.+.035*UV.x+.0025*x*x;
+		float line=rest87.y+42.+.035*rest87.x+.0025*x*x;
 		float lip=(1.-smoothstep(13.,38.,x))*(1.-smoothstep(-2.,1.,line));
-		float jaw=max(lip,1.-smoothstep(-91.,-61.,UV.y));
+		float jaw=max(lip,1.-smoothstep(-91.,-61.,rest87.y));
 		float brow=smoothstep(32.,43.,rest87.y)*(1.-smoothstep(49.,64.,rest87.y));
 		float voice=clamp(speech,0.,1.)*(1.-.39*articulation.y)*(1.-mouth84.x);
 		if(COLOR.g<.16){
@@ -52,19 +56,19 @@ void vertex(){
 			VERTEX+=local90*delta89;
 			NORMAL=normalize(local90*normal90);
 		}else{
-			if(COLOR.g<=.58 && COLOR.b<.75){
+			if(lid100 || (COLOR.g<=.58 && COLOR.b<.75)){
 				mat3 frame92=mat3(head_right,head_up,cross(head_right,head_up));
 				vec3 n92=transpose(frame92)*NORMAL;
 				vec3 delta92=vec3(0.);
-				contour92(delta92,n92,vec3(rest87,(COLOR.b-.37)*(140./.37)),COLOR.g);
+				float depth100=lid100?CUSTOM0.z-UV2.y*1000.*(1.-closed):(COLOR.b-.37)*(140./.37);
+				contour92(delta92,n92,vec3(rest87,depth100),lid100?.25:COLOR.g);
 				VERTEX+=frame92*delta92;
 				NORMAL=normalize(frame92*n92);
 			}
 			float alarm=clamp(gaze.w,0.,1.);
 			float inner=1.-smoothstep(18.,54.,x);
 			float rise=brow*inner*(.0038*alarm+.0018*voice+.00057*gaze.y-.00093*gaze.z);
-			float follow=clamp(-target88(gaze.xy,gaze.z).y*.051,-.071,.22)*(1.-gaze.z);
-			float closed=clamp(gaze.z+follow,0.,1.);
+			vec2 travel100=glide100(UV2,closed);
 			float mouth=(1.-smoothstep(6.,21.,abs(line)))*(1.-smoothstep(20.,39.,x));
 			float roundness=2.2*voice*(1.-voice)+articulation.x*.84;
 			float cheek=smoothstep(19.,48.,x)*(1.-smoothstep(48.,71.,x))*(1.-smoothstep(2.,33.,abs(rest87.y+8.)));
@@ -73,11 +77,11 @@ void vertex(){
 			pull+=.000067*mouth*UV.x*articulation.y;
 			lift+=.0018*mouth*articulation.y*(1.-smoothstep(-2.,.0,line));
 			float push=.0021*jaw*voice-.0029*roundness*mouth-.0013*cheek*voice;
-			VERTEX+=head_up*(closure*closed+exposed*(rise+lift-.0116*voice*jaw+cheek*.0016*voice));
-			VERTEX+=exposed*head_right*pull+cross(head_right,head_up)*(exposed*push+UV2.y*closed);
+			VERTEX+=head_up*(travel100.x+exposed*(rise+lift-.0116*voice*jaw+cheek*.0016*voice));
+			VERTEX+=exposed*head_right*pull+cross(head_right,head_up)*(exposed*push+travel100.y);
 			vec3 delta84=muscles84(rest87,voice,closed,alarm)*exposed;
 			VERTEX+=head_right*delta84.x+head_up*delta84.y+cross(head_right,head_up)*delta84.z;
-			if(globe87) UV.y+=(COLOR.b-.50196)*16.*closed;
+			if(globe87) UV.y+=(CUSTOM0.y-CUSTOM0.x)*closed;
 			else if(UV.y < -72.) throat97(VERTEX,NORMAL,vec3(UV,(COLOR.b-.37)*(140./.37)));
 		}
 	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.y)>8.) {
@@ -154,6 +158,44 @@ float silver_portrait(vec4 paint, vec2 uv, vec3 to_view87) {
 """
 
 
+# Local artistic proportions, independent of shared adult/child topology.
+# The two generic village roles carry their age in the costume profile.
+static func _growth100(style: int, identity: String, tag: String) -> float:
+	match tag:
+		"Сашка": return .21
+		"Митя": return .74
+		"Вера": return .59
+		"Дуня": return .42
+		"Нюра": return .36
+		"Девочка": return .12
+	if identity.is_empty(): return .86 if style==0 else .19
+	return .67 if identity=="boy" else .48
+
+
+static func _child100(p: Vector3, form: Vector4, growth: float) -> Vector3:
+	var x := absf(p.x)
+	var y := p.y
+	var facial := smoothstep(.038,.088,-p.z)
+	var jaw := 1.-smoothstep(-.094,-.022,y)
+	# Fill out the plane below the cheek instead of pushing the high
+	# point farther out. Return to the unmodified shape at the neck.
+	var side := smoothstep(.026,.057,x)
+	var pad := exp(-pow(absf(y+.031)/.026,2.))*side*smoothstep(-.02,.051,-p.z)
+	var arch := exp(-pow(absf(y+.002)/.021,2.))*side*facial
+	var width := .91-(.062-.018*growth)*jaw+(.026-.007*growth)*pad+.001*arch
+	var eye := y-.026
+	var orbit := facial*(1.-smoothstep(.013,.047,absf(eye)))
+	width *= form.x*lerpf(1.,form.z,orbit)
+	# Limit the eyelid magnification and ease the transition to the
+	# brow and upper cheek over the entire orbital rim.
+	var height := y*.875-.012+.153*orbit*eye
+	height += (.46-growth)*.003*smoothstep(-.105,-.077,y)*(1.-smoothstep(-.056,.027,y))
+	var bridge := facial*(1.-smoothstep(.005,.024,x))*(1.-smoothstep(.005,.036,absf(y+.006)))
+	var depth := p.z+.003*jaw+.00025*arch-(.00225-.00044*growth)*pad
+	depth += bridge*(form.w+.0048-.002*growth)
+	return Vector3(p.x*width,height*form.y,depth)
+
+
 static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl: bool, identity := "", detailed := false, tag := "") -> void:
 	var whiskers := identity=="neighbour" and Portrait.identity(identity,tag) in [Portrait.Cast.NEIGHBOUR,Portrait.Cast.MILLER]
 	var key := style+(5 if detailed else 0)+(10 if whiskers else 0)
@@ -180,35 +222,37 @@ static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl
 		"neighbour": form = Vector4(1.037,1.064,.881,-.002)
 		"father": form = Vector4(1.024,.985,.942,.0007)
 		"guard": form = Vector4(.977,1.029,.91,-.0015)
+	var growth := _growth100(style,identity,tag) if child else .0
+	# Reuse the XYZ of the existing RGBA_HALF hand chart on the face.
+	# W stays zero so these vertices can never select a finger.
+	var chart100: bool = batch.has_method("_clear_hand_chart91")
+	var previous_lid := false
 	for i in points.size():
 		var p := points[i]
 		var tone := tones[i]
 		var front := smoothstep(.045,.087,-p.z)
 		var luminance := .401 + (tone.r-tone.g)*(.241 if child or shawl else .29)
 		var shape := p
-		var jaw := 1.-smoothstep(-.094,-.022,p.y)
-		var lid := 1.-smoothstep(.005,.022,absf(p.y-.026))
-		# Use the common closed height for the cheek under the lids.
-		# Otherwise the same meridian receives unequal X/Z offsets.
-		var cheek_y := p.y+travel[i].x
-		# The continuous skull already carries a malar arch. Keep the
-		# extra fullness broad, with no second peak over the cheekbone.
-		var cheek := front*smoothstep(.018,.049,absf(p.x))*exp(-pow(absf(cheek_y+.006)/.031,2.))
-		var taper := .092-.014*smoothstep(-.110,-.080,p.y) if child or shawl else .012
-		shape.x *= .91-taper*jaw+.017*cheek
-		shape.y = p.y*(.875 if child else .949)-.012
-		shape.y += (.35 if child else .134)*lid*(p.y-.026)*front
-		shape.z += .003*jaw-.0012*cheek
-		if child or shawl:
-			shape.z += (.005 if child else .003)*front*(1.-smoothstep(.006,.023,absf(p.x))) \
-					*(1.-smoothstep(.005,.035,absf(p.y+.006)))
-		var eyelid := front*(1.-smoothstep(.012,.036,absf(p.y-.026)))
-		shape.x *= form.x*lerpf(1.,form.z,eyelid)
-		shape.y *= form.y
-		var nose := front*(1.-smoothstep(.003,.026,absf(p.x)))*(1.-smoothstep(.003,.028,absf(p.y+.006)))
-		shape.z += nose*form.w
 		if child:
-			shape.z -= .0007*cheek
+			shape = _child100(p,form,growth)
+		else:
+			var jaw := 1.-smoothstep(-.094,-.022,p.y)
+			var lid := 1.-smoothstep(.005,.022,absf(p.y-.026))
+			var cheek_y := p.y+travel[i].x
+			var cheek := front*smoothstep(.018,.049,absf(p.x))*exp(-pow(absf(cheek_y+.006)/.031,2.))
+			var taper := .092-.014*smoothstep(-.110,-.080,p.y) if shawl else .012
+			shape.x *= .91-taper*jaw+.017*cheek
+			shape.y = p.y*.949-.012
+			shape.y += .134*lid*(p.y-.026)*front
+			shape.z += .003*jaw-.0012*cheek
+			if shawl:
+				shape.z += .003*front*(1.-smoothstep(.006,.023,absf(p.x))) \
+						*(1.-smoothstep(.005,.035,absf(p.y+.006)))
+			var eyelid := front*(1.-smoothstep(.012,.036,absf(p.y-.026)))
+			shape.x *= form.x*lerpf(1.,form.z,eyelid)
+			shape.y *= form.y
+			var nose := front*(1.-smoothstep(.003,.026,absf(p.x)))*(1.-smoothstep(.003,.028,absf(p.y+.006)))
+			shape.z += nose*form.w
 		if tone.b > .39 and tone.b < .65:
 			luminance = .057 if style != 2 else .155 + .048*tone.r
 		var uv := eye[i]*1000. if tone.b>.65 else Vector2(p.x,p.y)*1000.
@@ -217,11 +261,19 @@ static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl
 		# so the lower arch rotates rigidly about the jaw hinge.
 		if tone.b<.16:
 			batch.lid_motion87.y = p.z
+		elif child and (travel[i]!=Vector2.ZERO or tone.b>.65):
+			# The closure target is a point, not just a vertical offset.
+			# UV2 transports Y and Z. All vertices on this meridian need
+			# the same X, including the wet rim duplicated on the cornea.
+			var target := p+Vector3(.0,travel[i].x,travel[i].y)
+			var closed := _child100(target,form,growth)
+			shape.x = closed.x
+			batch.lid_motion87 = Vector2(closed.y-shape.y,closed.z-shape.z)*size
 		elif travel[i]!=Vector2.ZERO:
 			var closed := p.y+travel[i].x
 			var arch := 1.-smoothstep(.005,.022,absf(closed-.026))
-			var seam_y := closed*(.875 if child else .949)-.012
-			seam_y += (.35 if child else .134)*arch*(closed-.026)*front
+			var seam_y := closed*.949-.012
+			seam_y += .134*arch*(closed-.026)*front
 			batch.lid_motion87 = Vector2(seam_y*form.y-shape.y,travel[i].y)*size
 		if tone.b>.65:
 			luminance = .86 if p.x>.0 else .14
@@ -233,7 +285,16 @@ static func mount(batch: RefCounted, style: int, size: float, child: bool, shawl
 		elif tone.b>.64:
 			depth = .50196+travel[i].x/.016
 		var ink := Color(luminance,tone.b,depth,.6-.49*front)
+		if chart100:
+			var eyelid := tone.b>.64 or travel[i]!=Vector2.ZERO
+			if eyelid:
+				batch.surface.set_custom(0,Color(p.y*1000.,(p.y+travel[i].x)*1000.,(p.z+travel[i].y)*1000.,0.))
+			elif previous_lid:
+				batch.surface.set_custom(0,Color(0,0,0,0))
+			previous_lid = eyelid
 		batch.point(shape*size,normals[i],uv,ink)
+	if chart100:
+		batch.surface.set_custom(0,Color(0,0,0,0))
 	batch.lid_motion87 = Vector2.ZERO
 	for index in ids:
 		batch.surface.add_index(first+index)

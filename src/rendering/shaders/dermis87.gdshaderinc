@@ -91,7 +91,10 @@ vec3 living_eye(vec3 base, vec2 uv, vec2 aim, float lid, float side87, vec2 sigh
 	float dd89=clamp(fwidth(h89),.002,.7);
 	float shut89=clamp(lid,0.,1.);
 	float wet89=(1.-smoothstep(.056,.39,dd89))*(1.-smoothstep(.47,.918,shut89));
-	float top89=smoothstep(.395-.17*shut89,.975,h89);
+	// Occlusion runs farther down the nasal wall than at the temple.
+	// Follow the wet rows, not the pupil, as the gaze changes.
+	float shade100=(1.-smoothstep(-11.,7.,uv.x*side87))*(.103+.053*complexion87.x);
+	float top89=smoothstep(.39-shade100-.17*shut89,.978,h89);
 	float lower89=1.-smoothstep(.0,.22,h89);
 	vec3 globe87=mix(sclera87,irisColor87,irisMask87);
 	// Shade the mucosal margin from the actual aperture, independent of
@@ -102,7 +105,7 @@ vec3 living_eye(vec3 base, vec2 uv, vec2 aim, float lid, float side87, vec2 sigh
 	vec3 pink93=mix(vec3(.14,.043,.033),vec3(.292,.104,.082),pad93);
 	globe87=mix(globe87,pink93,inner93*(.78+.17*near87));
 	float rim93=1.-smoothstep(.014,.108+.23*dd89,min(h89,1.-h89));
-	globe87*=(1.-.68*top89)*(1.-.29*lower89)*(1.-.49*corner87);
+	globe87*=(1.-.71*top89)*(1.-.32*lower89)*(1.-.59*corner87);
 	globe87*=1.-rim93*(.22+.16*shut89);
 	// Thin fluid wedge along the LOWER lid. Its brightest reflection
 	// traces the eye rim while passing across the independent iris.

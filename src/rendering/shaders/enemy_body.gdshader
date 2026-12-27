@@ -111,10 +111,13 @@ void vertex() {
 		if (COLOR.b<.16) {
 			VERTEX+=dental_pose89(rest_position*1000.,COLOR.b,joint.x,16.,NORMAL);
 		} else {
-			contour92(VERTEX,NORMAL,rest_position*1000.,COLOR.b);
+			float closed100=effort.w>0.?closure100(eyes.z,eyes.y,.24*effort.x-.22*eyes.w):0.;
+			eyelids100(VERTEX,UV,UV2,closed100);
+			vec3 face100=VERTEX;
+			contour92(VERTEX,NORMAL,face100*1000.,COLOR.b);
 			if(VERTEX.z<-.128) VERTEX.z=-.128-.0019*(1.-exp((VERTEX.z+.128)/.0019));
-			if (effort.w > 0.0) { expression_pose(VERTEX, NORMAL, UV, UV2); }
-			VERTEX+=smoothstep(.049,.091,-rest_position.z)*muscles84(rest_position.xy*1000.,joint.x,eyes.z,effort.x);
+			if (effort.w > 0.0) { expression_pose(VERTEX,NORMAL); }
+			VERTEX+=smoothstep(.049,.091,-face100.z)*muscles84(face100.xy*1000.,joint.x,eyes.z,effort.x);
 		}
 		if (grooming.x > 0.0) { carve_person(VERTEX, NORMAL, rest_position); }
 	} else if (fabric == 3.0) {

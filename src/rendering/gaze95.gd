@@ -2,6 +2,7 @@ extends RefCounted
 ## Pure functions of scene time. The only shared cache is the list of
 ## internal rests in each recording, never a performer's position.
 const REST := &"_phrase_rest95"
+const Blink := preload("res://src/rendering/blink100.gd")
 static var _rests: Dictionary = {}
 
 
@@ -105,17 +106,19 @@ static func micro(clock: float, phase: float, focus: float, still: bool,
 # Head tracking is deliberately outside this function.
 static func street(clock: float, phase: float, aim: Vector2, tension: float,
 		pause: Vector2, still: bool) -> Vector3:
-	var t := clock+phase+.256*sin(.79*clock+phase)+.142*sin(1.11*clock-.41*phase)
 	var period := 3.64+.47*sin(phase)
-	var k := floorf(t/period)
-	var elapsed := t-k*period
-	var length := .194+.028*sin(2.61*k+phase)
-	var blink := smoothstep(.0,.059,elapsed)*(1.-smoothstep(.087,length,elapsed))
+	var first := period*(.43+.23*sin(1.93*phase))
+	var tick := Blink.event(clock,phase,period,first)
+	var k := tick.y
+	var elapsed := tick.x
+	var blink := Blink.closure(elapsed,phase,k)
 	var look := aim+Vector2(.0,-.57*tension)
 	if not still:
 		var free := 1.-smoothstep(.46,2.1,aim.length())
-		var end := .84+.28*sin(2.44*k-.77*phase)
-		var turn := smoothstep(.035,.118,elapsed)*(1.-smoothstep(end-.101,end,elapsed))
+		# The most displaced cue is .18 cycles from its nominal time.
+		# Release the fixation before the next cue takes ownership.
+		var end := minf(.84+.28*sin(2.44*k-.77*phase),period*.31)
+		var turn := smoothstep(-.028,.051,elapsed)*(1.-smoothstep(end-.101,end,elapsed))
 		var next := Vector2(.79*sin(2.18*k+phase),.34*cos(3.07*k-phase))
 		var scan := fixation(clock,phase)
 		var weight := free*(1.-.82*pause.y)

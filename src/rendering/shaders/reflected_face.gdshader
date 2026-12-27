@@ -3,13 +3,18 @@ render_mode unshaded, cull_disabled, fog_disabled;
 #include "res://src/rendering/shaders/skin83.gdshaderinc"
 
 uniform float fear = 0.0;
+uniform float blink100 = 0.;
 instance uniform float wool = 0.0;
 varying vec3 at;
 
 void vertex() {
 	at = VERTEX;
-	if(wool<=0.) contour92(VERTEX,NORMAL,at*1000.,COLOR.b);
-	if (wool <= 0. && COLOR.b>=.16) VERTEX+=smoothstep(.049,.091,-at.z)*muscles84(at.xy*1000.,0.,0.,fear);
+	if(wool<=0. && COLOR.b>=.16){
+		eyelids100(VERTEX,UV,UV2,blink100);
+		vec3 pose100=VERTEX;
+		contour92(VERTEX,NORMAL,pose100*1000.,COLOR.b);
+		VERTEX+=smoothstep(.049,.091,-pose100.z)*muscles84(pose100.xy*1000.,0.,blink100,fear);
+	}
 }
 
 void fragment() {
@@ -30,7 +35,7 @@ void fragment() {
 		shade = wool * (0.50 + 0.64 * key + 0.45 * rim) + 0.06 * rim;
 	} else if (eye >= .5) {
 		vec2 sight87=(VIEW*(mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX))).xy;
-		vec3 ball87=living_eye(vec3(shade),UV*1000.,vec2(0.),0.,sign(at.x),sight87,COLOR.b);
+		vec3 ball87=living_eye(vec3(shade),UV*1000.,vec2(0.),blink100,sign(at.x),sight87,COLOR.b);
 		shade=mix(shade,sqrt(max(dot(ball87,vec3(.27,.61,.12)),0.))*(1.-.94*fear),.82*eye);
 	} else {
 		float front=smoothstep(.048,.09,-at.z);
@@ -38,7 +43,7 @@ void fragment() {
 		float amount89=face_transport89(at.xy*1000.,COLOR.b,front,complexion87.x,close89).x;
 		float diffuse89=max(0.,(dot(n,normalize(vec3(-.77,.42,.34)))+.32)/1.32);
 		shade+=amount89*.76*(diffuse89-key)*(1.-.85*hollow);
-		vec3 skin=living_skin(vec3(.3),at.xy*1000.,front,COLOR.b,at.y*1000.+42.,0.,0.);
+		vec3 skin=living_skin(vec3(.3),at.xy*1000.,front,COLOR.b,at.y*1000.+42.,0.,blink100);
 		float rough91=.6,shine91=.2;
 		head_finish91(at*1000.,COLOR.b,step(.49,UV.x),vec3(1.),VERTEX,skin,n,rough91,shine91);
 		float side91=COLOR.b<.505?1.-front:0.;
@@ -47,5 +52,5 @@ void fragment() {
 	}
 	ALBEDO = vec3(pow(clamp(shade, 0.02, 0.9), 2.2));
 	if(wool<=.0 && eye>=.5) ALBEDO+=(1.-.94*fear)*silver90(corneal90(
-		UV*1000.,vec2(0.),.0,COLOR.b,mat3(MODEL_MATRIX),mat3(INV_VIEW_MATRIX)*VIEW));
+		UV*1000.,vec2(0.),blink100,COLOR.b,mat3(MODEL_MATRIX),mat3(INV_VIEW_MATRIX)*VIEW));
 }

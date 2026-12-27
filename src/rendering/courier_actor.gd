@@ -100,21 +100,22 @@ varying vec3 q;
 varying float lip;
 void vertex(){
 	q=VERTEX*1000.;
-	float front=smoothstep(52.,89.,-q.z);
-	float x=abs(q.x);
-	float u=q.x/32.7;
-	lip=q.y+42.+1.1*u+2.26*u*u;
+	stage_lid100(VERTEX,UV,UV2,blink,glance,.066);
+	vec3 blinkPose100=VERTEX*1000.;
+	float front=smoothstep(52.,89.,-blinkPose100.z);
+	float x=abs(blinkPose100.x);
+	float u=blinkPose100.x/32.7;
+	lip=blinkPose100.y+42.+1.1*u+2.26*u*u;
 	float curve=(1.-smoothstep(19.,44.,x))*front;
-	float j=max((1.-smoothstep(-1.8,.9,lip))*curve,(1.-smoothstep(-99.,-52.,q.y))*front);
+	float j=max((1.-smoothstep(-1.8,.9,lip))*curve,(1.-smoothstep(-99.,-52.,blinkPose100.y))*front);
 	VERTEX.y-=j*jaw*.012;
 	VERTEX.z+=j*jaw*.002;
-	VERTEX.x*=1.-.072*(1.-smoothstep(-85.,-17.,q.y));
-	VERTEX.yz+=UV2*(.066+blink*.934);
-	VERTEX.y+=.004*front*(1.-smoothstep(8.,47.,x))*smoothstep(32.,49.,q.y)*(1.-smoothstep(50.,66.,q.y));
+	VERTEX.x*=1.-.072*(1.-smoothstep(-85.,-17.,blinkPose100.y));
+	VERTEX.y+=.004*front*(1.-smoothstep(8.,47.,x))*smoothstep(32.,49.,blinkPose100.y)*(1.-smoothstep(50.,66.,blinkPose100.y));
 	if(COLOR.b<.16){
-		VERTEX=vec3(VERTEX.x,q.yz*.001)+dental_pose89(q,COLOR.b,jaw,excursion90,NORMAL);
+		VERTEX=vec3(VERTEX.x,blinkPose100.yz*.001)+dental_pose89(blinkPose100,COLOR.b,jaw,excursion90,NORMAL);
 	}else{
-		speaking_pose(VERTEX,NORMAL,UV,UV2,q,jaw,blink,glance);
+		speaking_pose(VERTEX,NORMAL,blinkPose100,jaw,blink,glance);
 	}
 }
 void fragment(){
@@ -597,7 +598,7 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	var talk := clampf(speech,0.,1.)
 	_head.basis = Basis(Vector3.UP,yaw+.014*sin(1.34*t))*Basis(Vector3.RIGHT,pitch-.025*step+.013*breath)*Basis(Vector3.BACK,-.058+.035*sin(.94*t))*Basis(Vector3.UP,PI)
 	_head.scale = Vector3(.889,.96,.928)
-	var blink := 1.-smoothstep(.019,.134,absf(fposmod(t+2.7,4.79)-2.395))
+	var blink := .0 if still else Motion.Blink.sample(t,1.31,4.79,4.466)
 	_skin.set_shader_parameter("jaw",talk)
 	Portrait.Acting.react(self,_skin,t,talk,.0,.36+.17*look,1.31,&"jaw")
 	Hair.move_locks(_head,t,still,.84)

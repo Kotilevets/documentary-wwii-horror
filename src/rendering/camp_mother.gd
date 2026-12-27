@@ -94,29 +94,30 @@ varying vec3 q;
 varying float seam;
 void vertex(){
 	q=VERTEX*1000.;
-	float x=abs(q.x);
-	float front=smoothstep(38.,84.,-q.z);
-	float u=q.x/32.7;
-	seam=q.y+42.+1.1*u+2.69*u*u;
+	stage_lid100(VERTEX,UV,UV2,blink,look,0.);
+	vec3 blinkPose100=VERTEX*1000.;
+	float x=abs(blinkPose100.x);
+	float front=smoothstep(38.,84.,-blinkPose100.z);
+	float u=blinkPose100.x/32.7;
+	seam=blinkPose100.y+42.+1.1*u+2.69*u*u;
 	float mouth=front*(1.-smoothstep(21.,45.,x));
 	float lip=mouth*exp(-pow(.071*abs(seam),2.));
-	float jaw=max(front*(1.-smoothstep(-87.,-56.,q.y)),lip*(1.-smoothstep(-1.,.9,seam)));
-	float cheek=front*exp(-pow(.037*abs(q.y+4.),2.))*smoothstep(21.,47.,x);
-	VERTEX.x*=.931-.183*(1.-smoothstep(-96.,-21.,q.y))+.018*cheek;
+	float jaw=max(front*(1.-smoothstep(-87.,-56.,blinkPose100.y)),lip*(1.-smoothstep(-1.,.9,seam)));
+	float cheek=front*exp(-pow(.037*abs(blinkPose100.y+4.),2.))*smoothstep(21.,47.,x);
+	VERTEX.x*=.931-.183*(1.-smoothstep(-96.,-21.,blinkPose100.y))+.018*cheek;
 	VERTEX.z*=.96;
-	VERTEX.z+=.006*front*exp(-pow(.038*abs(q.y+3.),2.))*(1.-smoothstep(7.,24.,x))-.001*cheek;
-	VERTEX.y*=.92+.081*smoothstep(23.,92.,q.y);
-	VERTEX.y+=.005*front*exp(-pow(.085*abs(q.y-43.),2.));
+	VERTEX.z+=.006*front*exp(-pow(.038*abs(blinkPose100.y+3.),2.))*(1.-smoothstep(7.,24.,x))-.001*cheek;
+	VERTEX.y*=.92+.081*smoothstep(23.,92.,blinkPose100.y);
+	VERTEX.y+=.005*front*exp(-pow(.085*abs(blinkPose100.y-43.),2.));
 	vec3 arch89=VERTEX;
-	VERTEX.yz+=vec2(1.1,1.)*UV2*blink;
 	VERTEX.y-=.011*speech*jaw;
 	VERTEX.x*=1.-lip*.07*speech;
 	VERTEX.z+=.0016*speech*jaw;
-	family_features(VERTEX,NORMAL,q,0.);
+	family_features(VERTEX,NORMAL,blinkPose100,0.);
 	if(COLOR.b<.16){
-		VERTEX=arch89+dental_pose89(q,COLOR.b,speech,excursion90,NORMAL);
+		VERTEX=arch89+dental_pose89(blinkPose100,COLOR.b,speech,excursion90,NORMAL);
 	}else{
-		speaking_pose(VERTEX,NORMAL,UV,UV2,q,speech,blink,look);
+		speaking_pose(VERTEX,NORMAL,blinkPose100,speech,blink,look);
 	}
 }
 void fragment(){
@@ -200,6 +201,7 @@ func build(quality: int) -> void:
 	_spoon.add_child(_food)
 	_face_mesh(_head,_skin,FACE_ADULT,0,"lida_mother")
 	_face_mesh(_little,_eyes,FACE,3,"lida")
+	_eyes.set_shader_parameter(&"growth100",.0)
 	_kerchief()
 	_bonnet()
 	_seat()
@@ -587,7 +589,7 @@ func _taste(phase: float, sharing := false) -> void:
 
 
 func _blink(t: float, cycle: float) -> float:
-	return 1.-smoothstep(.013,.116,absf(fposmod(t,cycle)-cycle*.5))
+	return Motion.Blink.sample(t,cycle*1.73,cycle,cycle*.5-.013)
 
 
 func _drape(t: float, still: bool, departure := .0, roadside := false,
@@ -855,6 +857,7 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 			PI+.45*glance-steady,-.072+.019*sin(2.28*t)+.35*sway)
 	_drape(t,still,rise,false,step_depth*rise,Vector2(sway,step_height))
 	_skin.set_shader_parameter("speech",line_m)
+	_skin.set_shader_parameter("blink",_blink(t+1.04,4.1))
 	Portrait.Acting.react(self,_skin,t,line_m,.13*smile,.44,1.21)
 	Hair.move_locks(_head,t,still,.93)
 	preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,null,Vector3(-.056,1.023,.011),.057,.059,.072)
@@ -866,6 +869,7 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	_little.basis *= Basis(Vector3.BACK,.099+.031*sin(2.28*t))*Basis(Vector3.UP,PI)
 	_little.scale = Vector3(.79,.785,.783)
 	_eyes.set_shader_parameter("speech",line_g)
+	_eyes.set_shader_parameter("blink",_blink(t+2.09,3.47))
 	Portrait.Acting.react(self,_eyes,t,line_g,.37*smile,.27,.12)
 	Hair.move_locks(_little,t,still,.93)
 	preload("res://src/rendering/throat97.gd").bind_pose(_eyes,_little,null,Vector3(.185,.92,.242),.045,.047,.061)

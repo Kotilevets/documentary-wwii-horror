@@ -168,7 +168,7 @@ func sample(t: float, sitting: float, speech: float, attention: float, nod: floa
 	var blink := 0.
 	var beat := fposmod(t,18.3)
 	for cue: float in [1.71,5.92,8.48,8.96,12.86,16.04]:
-		blink += _window(beat,cue-.088,cue-.006,cue+.031,cue+.133)
+		blink = maxf(blink,Motion.Blink.pulse(beat-cue+.006,cue+.39))
 	_face.set_shader_parameter(&"jaw",talk)
 	Portrait.Acting.react(self,_face,t,talk,.06,.24+.25*look,.39,&"jaw")
 	Hair.move_locks(_head,t,still)

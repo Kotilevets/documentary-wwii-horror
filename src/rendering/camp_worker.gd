@@ -162,7 +162,7 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 	Portrait.Acting.react(self,_skin,time,talk,.18*float(offering),.19,float(job),&"jaw")
 	Hair.move_locks(_head,time,still,.56)
 	preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,_body,Vector3(.0,.449,.014),.059,.06,.076)
-	_skin.set_shader_parameter("blink",1.-smoothstep(.017,.125,absf(fposmod(time,3.74)-1.02)))
+	_skin.set_shader_parameter("blink",.0 if still else Motion.Blink.sample(time,.59+job,3.74,1.003))
 	_skin.set_shader_parameter("glance",Vector2(-2.*yaw,-1.8*gesture+1.1*engagement))
 	if job==Job.RADIO:
 		var tilt := gaze*Basis(Vector3.RIGHT,-.407)*Basis(Vector3.BACK,-.19)

@@ -391,8 +391,7 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 		_head.scale = Vector3(.94,.96,.93)
 		var blink := 0.
 		for cue: float in [2.29,5.85,9.79,12.59,17.1,20.45,21.13]:
-			var eyelid := beat-cue
-			blink += _beat(eyelid,-.076,-.014,.009,.136)
+			blink = maxf(blink,Motion.Blink.pulse(beat-cue+.014,cue+who*1.41))
 		var lead := _beat(t,5.69,5.86,6.15,6.43)-_beat(t,8.69,8.82,9.08,9.34)
 		_skin.set_shader_parameter("jaw",jaw)
 		Portrait.Acting.react(self,_skin,t,jaw,.92*laugh,.25*listen_in,who*.7,&"jaw")

@@ -78,8 +78,7 @@ func _pose(pitch: float, yaw: float, breath: float, roll := .0) -> void:
 # keys. The eyes reach the paper just before the cheek clears the glasses.
 func _focus(breath: float) -> void:
 	var face := _parts[0] as MeshInstance3D
-	var t := fposmod(_elapsed+.91,4.67)
-	var blink := smoothstep(.0,.06,t)*(1.-smoothstep(.078,.186,t)) if is_processing() else .0
+	var blink := Motion.Blink.sample(_elapsed,.92,4.67,3.82) if is_processing() else .0
 	var age := _elapsed-_last_keys
 	var look := smoothstep(.0,.093,age)-smoothstep(.56,.73,age)
 	var gaze := Motion.fixation(_elapsed,.92)*(.72-.55*look) if is_processing() else Vector2.ZERO

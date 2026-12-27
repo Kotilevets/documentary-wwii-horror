@@ -10,6 +10,8 @@ const FACE := """
 shader_type spatial;
 render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
+#include "res://src/rendering/shaders/juvenile100.gdshaderinc"
+uniform float growth100 = .72;
 uniform float blink;
 uniform float speech;
 uniform float smile;
@@ -18,34 +20,26 @@ varying vec3 rest;
 varying float seam;
 void vertex(){
 	rest=VERTEX*1000.;
-	float x=abs(rest.x);
-	float y=rest.y;
-	float u=rest.x/32.7;
+	stage_lid100(VERTEX,UV,UV2,blink,look,0.);
+	vec3 blinkPose100=VERTEX*1000.;
+	float x=abs(blinkPose100.x);
+	float y=blinkPose100.y;
+	float u=blinkPose100.x/32.7;
 	seam=y+42.+1.1*u+1.96*u*u;
-	float front=smoothstep(36.,82.,-rest.z);
+	float front=smoothstep(36.,82.,-blinkPose100.z);
 	float lip=front*(1.-smoothstep(23.,48.,x))*exp(-pow(.066*abs(seam),2.));
 	float jaw=max(front*(1.-smoothstep(-81.,-56.,y)),lip*(1.-smoothstep(-1.,.9,seam)));
-	// Short lower face, high cranium, round cheeks and a small bridge.
-	float cheek=front*exp(-pow(.036*abs(y+12.),2.))*smoothstep(19.,49.,x);
-	float bridge=front*exp(-pow(.038*abs(y+4.),2.))*(1.-smoothstep(8.,24.,x));
-	VERTEX.x*=.931-.16*(1.-smoothstep(-91.,-28.,y))+.026*cheek;
-	VERTEX.z*=.923;
-	VERTEX.z+=.010*bridge-.0019*cheek;
-	VERTEX.y*=.774+.33*smoothstep(35.,110.,y);
-	VERTEX.y-=.011*front*smoothstep(-32.,25.,y)*(1.-smoothstep(58.,87.,y));
-	float f=1.-smoothstep(4.,23.,abs(y-26.));
-	VERTEX.y+=.000635*(y-26.)*f*front;
+	VERTEX=juvenile100(blinkPose100,growth100);
 	vec3 arch89=VERTEX;
-	VERTEX.yz+=vec2(1.42,.90)*UV2*blink;
 	VERTEX.y+=.00165*front*smile*exp(-pow(.058*abs(y-44.),2.));
 	VERTEX.y-=.0097*speech*jaw;
 	VERTEX.x*=1.-lip*.06*speech;
 	VERTEX.z+=.0018*speech*jaw;
-	family_features(VERTEX,NORMAL,rest,1.);
+	family_features(VERTEX,NORMAL,blinkPose100,1.);
 	if(COLOR.b<.16){
-		VERTEX=arch89+dental_pose89(rest,COLOR.b,speech,excursion90,NORMAL);
+		VERTEX=arch89+dental_pose89(blinkPose100,COLOR.b,speech,excursion90,NORMAL);
 	}else{
-		speaking_pose(VERTEX,NORMAL,UV,UV2,rest,speech,blink,look);
+		speaking_pose(VERTEX,NORMAL,blinkPose100,speech,blink,look);
 	}
 }
 void fragment(){
@@ -433,9 +427,8 @@ func sample(t: float, speech: float, still: bool) -> void:
 	var yaw := -.051+.087*peek+.018*sin(t*2.1)
 	_head.basis = Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,-.137+.049*reach+rock)*Basis(Vector3.UP,PI)
 	_head.scale = Vector3(.88,.869,.878)
-	var blink := 1.-smoothstep(.013,.113,absf(fposmod(t+2.29,3.85)-1.925))
-	if t>2.:
-		blink = maxf(blink,1.-smoothstep(.014,.112,absf(t-2.67)))
+	var blink := Motion.Blink.sample(t,.79,3.85,3.472)
+	blink = maxf(blink,Motion.Blink.pulse(t-2.656,2.67))
 	_skin.set_shader_parameter("blink",blink)
 	_skin.set_shader_parameter("speech",clampf(speech,0.,1.))
 	Portrait.Acting.react(self,_skin,t,speech,.39*smile,.05,.79)

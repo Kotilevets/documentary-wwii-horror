@@ -13,8 +13,7 @@ void family_features(inout vec3 pos, inout vec3 n, vec3 p, float child) {
 	n.xy += .011*tip*vec2(p.x,p.y+5.);
 }
 
-void speaking_pose(inout vec3 pos, inout vec3 n, inout vec2 uv, vec2 seam,
-		vec3 p, float mouth, float lid, vec2 aim) {
+void speaking_pose(inout vec3 pos, inout vec3 n, vec3 p, float mouth, float lid, vec2 aim) {
 	contour92(pos,n,p,.25);
 	float front = smoothstep(49.,91.,-p.z);
 	float x = abs(p.x);
@@ -22,13 +21,7 @@ void speaking_pose(inout vec3 pos, inout vec3 n, inout vec2 uv, vec2 seam,
 	// relative width of each eye. The eyelid inserts follow the same field.
 	float orbit=front*(1.-smoothstep(14.,42.,abs(p.y-27.)));
 	pos.x-=.0042*sign(p.x)*orbit*smoothstep(4.,28.,x)*(1.-smoothstep(48.,78.,x));
-	pos.z+=.0024*front*smoothstep(23.,42.,x)*(1.-smoothstep(50.,76.,x))*(1.-smoothstep(2.,21.,abs(p.y-46.)));
-	// On a downward look the upper lid trails the pupil. Keep the two
-	// lid margins welded at full closure. Slide the UV across the cornea
-	// so the iris disappears behind a lid, instead of closing with it.
-	float follow = clamp(-target88(aim,lid).y * .056,-.063,.23)*(1.-lid);
-	pos.yz += seam*follow;
-	uv.y += seam.x*(lid+follow);
+	pos.z+=.00145*front*smoothstep(23.,42.,x)*(1.-smoothstep(50.,76.,x))*(1.-smoothstep(2.,21.,abs(p.y-46.)));
 	float inner = 1.-smoothstep(14.,49.,x);
 	float brow = smoothstep(32.,43.,p.y)*(1.-smoothstep(47.,63.,p.y))*front;
 	pos.y += .001*brow*inner*(.47*aim.y+1.6*mouth-.85*lid);

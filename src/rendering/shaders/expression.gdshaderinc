@@ -3,7 +3,7 @@
 instance uniform vec4 eyes = vec4(0.0);
 instance uniform vec4 effort = vec4(0.0);
 
-void expression_pose(inout vec3 pos, inout vec3 normal, inout vec2 uv, vec2 seam) {
+void expression_pose(inout vec3 pos, inout vec3 normal) {
 	vec3 p = pos * 1000.0;
 	float u = abs(p.x);
 	float front = smoothstep(25.0, 76.0, -p.z);
@@ -11,11 +11,6 @@ void expression_pose(inout vec3 pos, inout vec3 normal, inout vec2 uv, vec2 seam
 	float jaw = effort.y;
 	float air = effort.z * (1.0 - 0.62*jaw);
 	float lift = eyes.w;
-	// The upper lid follows the pupil on a downward glance.
-	float shutter = mix(0.24*brow - 0.22*lift - 0.047*eyes.y, 1.0, eyes.z);
-	vec2 move = seam * shutter;
-	pos.yz += move;
-	uv.y += move.x;
 	// Draw the inner ends of the brows down and together. The underlying
 	// brow ridge follows the hair, leaving the lid margins free to meet.
 	float ridge = front * smoothstep(31.5, 41.0, p.y) * (1.0 - smoothstep(50.0, 66.0, p.y));

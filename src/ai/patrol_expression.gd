@@ -58,7 +58,8 @@ func _blink(delta: float, focused: bool) -> float:
 		_next += _duration + _rng.randf_range(2.15, 5.2) + (1.72 if focused else 0.0)
 		_duration = 0.0
 		return 0.0
-	return smoothstep(0.0, 0.31, t) * (1.0 - smoothstep(0.53, 1.0, t))
+	var down := .31+.022*sin(_phase)
+	return Acting.Gaze.Blink.travel(t-down,down,.195,.805-down)
 
 
 func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: float, reset: bool) -> void:
@@ -100,8 +101,12 @@ func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: f
 	const LOAD := [0.0, 0.43, 0.68, 1.0]
 	var strain := maxf(LOAD[guard.state], guard.suspicion)
 	strain = maxf(strain, guard.gait.brace.y * 0.71)
-	var response := _strain.sample(_ocular_clock,Vector4(strain,strain*strain,0.,0.),
-			Vector4(22.,14.,1.,1.),Vector4(9.,6.5,1.,1.))
+	var response := _strain.sample(_ocular_clock,Vector4(strain,strain*strain,strain,0.),
+			Vector4(22.,14.,8.1,1.),Vector4(9.,6.5,6.4,1.))
+	# Keep the release in the face. Attention, aim and pursuit use the
+	# original guard state. First contact retains its own stronger beat.
+	if not GameState.flag("reduce_motion"):
+		lift = clampf(lift+.62*(response.x-response.z)*(1.-lift),-.14,1.)
 	var brow := clampf(response.x,.0,1.)
 	var jaw := clampf(response.y,.0,1.)
 	_apply(Vector4(iris.x, iris.y, blink, lift), Vector4(brow, jaw, inhale, 1.0))

@@ -279,8 +279,39 @@ class Carving:
 		return Vector2(shape,tone)*bound*(1.-smoothstep(51.,64.,y))
 
 
-	# Z displacement and signed relief of the continuous skin. Leave the
-	# actual eyeballs behind a rounded supraorbital ridge, above the cheeks.
+	# Frontal depth, counter-rotation and lateral projection in mm. The
+	# head loft is elliptical. Without this correction the sclera inherits
+	# the steep slope of the temple and points away from the gaze target.
+	const SOCKET100 := [
+		Vector3(.83,4.51,1.22), Vector3(1.43,4.81,1.45),
+		Vector3(1.15,4.68,1.33), Vector3(.69,4.62,1.17),
+		Vector3(1.59,4.84,1.39)
+	]
+
+
+	func _bowl100(u: float, y: float) -> float:
+		if u<=9. or u>=82. or y<=1. or y>=58.:
+			return 0.
+		var shape: Vector3 = SOCKET100[_role]
+		var d := u-42.
+		var turn := d/sqrt(d*d+113.)
+		# The medial wall retreats beside the nasal bridge. The lateral
+		# wall turns forward into the zygoma, sweeping above the temple.
+		# Keep the entire wet margin inside the constant vertical band.
+		var wall := smoothstep(9.,27.,u)*(1.-smoothstep(57.,82.,u))
+		var bowl := smoothstep(1.,21.,y)*(1.-smoothstep(31.,52.,y))
+		var depth := (shape.x-shape.y*turn)*wall*bowl
+		var rim := _g(d-14.,14.6)*_g(y-20.+.27*d,12.7)
+		var arch := 45.4-.013*d*d-.061*d
+		var shelf := _g(d-8.,16.8)*_g(y-arch,8.5)
+		# Carry the rim onto the upper cheek, but soften the brow at
+		# the glabella to avoid a straight ledge over both eyes.
+		var bridge := _g(d+13.5,12.)*_g(y-43.,9.)
+		var blend := smoothstep(1.,9.,y)*(1.-smoothstep(50.,58.,y))
+		return depth+wall*blend*(.94*bridge-shape.z*rim-.72*shelf)
+
+
+	# The moving lids and corneal meridians share this depth with the brows.
 	func _face(x: float, y: float, front: float) -> Vector2:
 		var u := absf(x)
 		if front < 0.17 or y < -98.0:
@@ -294,6 +325,7 @@ class Carving:
 		var hollow := _g(u - 59.0, 23.0) * _g(y + 34.0, 25.0)
 		var jowl := _g(u - 49.0, 21.0) * _g(y + 51.0, 24.0)
 		var z := 2.05 * orbit - 4.6 * brow - 5.2 * cheek + 1.52 * _tired * hollow
+		z += _bowl100(u,y)
 		z += 1.62 * bag * _tired - 2.9 * _g(u - 39.0, 29.0) * _g(y - 18.0, 8.2)
 		# The frontal rim turns around the temple, then joins the malar
 		# eminence. The shallow oblique tear trough starts beside the nose.

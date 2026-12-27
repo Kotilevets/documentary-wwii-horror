@@ -85,8 +85,8 @@ static func direct(mat: ShaderMaterial, clock: float, target: Vector4, still: bo
 	# follows the cheek. Eyelid closure still has priority in the shader.
 	var cheek := target.x*(1.-.26*target.y)
 	var lid := .52*maxf(0.,cheek)+.51*target.y-.16*maxf(0.,target.z)
-	_motion(mat,CHEEK).sample(clock,Vector4(cheek,lid,0.,0.),
-			Vector4(11.8,25.,1.,1.),Vector4(8.7,12.,1.,1.),still)
+	_motion(mat,CHEEK).sample(clock,Vector4(cheek,lid,target.y,target.x),
+			Vector4(11.8,25.,8.1,7.3),Vector4(8.7,12.,6.4,6.1),still)
 	_apply(mat,clock)
 
 
@@ -106,7 +106,10 @@ static func _apply(mat: ShaderMaterial, clock: float) -> void:
 	var main := body.value if body else Vector4.ZERO
 	var soft := _current(mat,CHEEK,clock).value if body else Vector4.ZERO
 	main.y = clampf(main.y,.0,1.)
+	# Compare the fast expression with its slower settling pose, not with
+	# the previous frame. Each difference decays to zero on a held cue.
 	if detail:
+		soft.w = .48*soft.w+.82*detail.value.z
 		# Older close-ups pair a weak global smile with a full local one.
 		# Make them one expression, including the follow-through at the lid.
 		var eye := .52*maxf(0.,soft.x)
@@ -115,6 +118,8 @@ static func _apply(mat: ShaderMaterial, clock: float) -> void:
 		soft.y += .52*maxf(0.,soft.x)-eye
 	main.x = clampf(main.x,-1.,1.)
 	soft.x = clampf(soft.x,-1.,1.)
+	var reaction := Vector2(main.y-soft.z,main.x-clampf(soft.w,-1.,1.))
+	mat.set_shader_parameter(&"transition100",reaction.clamp(Vector2(-.6,-.6),Vector2(.6,.6)))
 	mat.set_shader_parameter(&"action84",main)
 	mat.set_shader_parameter(&"response89",Vector2(soft.x-main.x,soft.y))
 
@@ -122,8 +127,8 @@ static func _apply(mat: ShaderMaterial, clock: float) -> void:
 static func accent(mat: ShaderMaterial, clock: float, target: float, key := &"smile") -> void:
 	var still := GameState.flag("reduce_motion")
 	if key==&"smile":
-		var state := _motion(mat,ACCENT).sample(clock,Vector4(target,target,0.,0.),
-				Vector4(15.,10.4,1.,1.),Vector4(11.,8.,1.,1.),still)
+		var state := _motion(mat,ACCENT).sample(clock,Vector4(target,target,target,0.),
+				Vector4(15.,10.4,7.3,1.),Vector4(11.,8.,6.1,1.),still)
 		mat.set_shader_parameter(key,state.x)
 		_apply(mat,clock)
 	else:

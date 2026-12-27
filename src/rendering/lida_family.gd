@@ -157,6 +157,7 @@ void fragment(){
 shader_type spatial;
 render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/portrait_detail.gdshaderinc"
+#include "res://src/rendering/shaders/juvenile100.gdshaderinc"
 uniform float blink;
 uniform float speech;
 uniform float smile;
@@ -167,9 +168,11 @@ varying float gap;
 float soft(float v){return exp(-v*v);}
 void vertex(){
 	p=VERTEX*1000.;
-	float x=abs(p.x), y=p.y;
-	float front=smoothstep(42.,82.,-p.z);
-	float u=p.x/32.7;
+	stage_lid100(VERTEX,UV,UV2,blink,glance,.071*max(0.,smile));
+	vec3 blinkPose100=VERTEX*1000.;
+	float x=abs(blinkPose100.x), y=blinkPose100.y;
+	float front=smoothstep(42.,82.,-blinkPose100.z);
+	float u=blinkPose100.x/32.7;
 	gap=y+42.+1.1*u+mix(1.95,2.26,adult)*u*u;
 	float lips=front*(1.-smoothstep(22.,44.,x))*soft(gap*.057);
 	float chin=front*(1.-smoothstep(-88.,-57.,y));
@@ -178,24 +181,26 @@ void vertex(){
 	float nose=front*soft(.034*(y+7.))*(1.-smoothstep(9.,23.,x));
 	float eyelid=1.-smoothstep(4.,22.,abs(y-26.));
 	float brow=soft((y-45.)*.087)*front*(1.-smoothstep(33.,71.,x));
-	VERTEX.x*=.934-mix(.158,.129,adult)*(1.-smoothstep(-96.,-24.,y))+mix(.025,.019,adult)*cheek;
-	VERTEX.z*=mix(.923,.966,adult);
-	VERTEX.z+=mix(.010,.004,adult)*nose-.0014*cheek;
-	VERTEX.y*=mix(.773,.936,adult)+mix(.33,.062,adult)*smoothstep(35.,109.,y);
-	VERTEX.y-=.0105*(1.-adult)*front*smoothstep(-32.,25.,y)*(1.-smoothstep(58.,88.,y));
-	VERTEX.y+=mix(.000612,.000192,adult)*(y-26.)*eyelid*front;
+	if(adult>.5){
+		VERTEX.x*=.934-.129*(1.-smoothstep(-96.,-24.,y))+.019*cheek;
+		VERTEX.z*=.966;
+		VERTEX.z+=.004*nose-.0014*cheek;
+		VERTEX.y*=.936+.062*smoothstep(35.,109.,y);
+		VERTEX.y+=.000192*(y-26.)*eyelid*front;
+	}else{
+		VERTEX=juvenile100(blinkPose100,.42);
+	}
 	vec3 arch89=VERTEX;
-	VERTEX.yz+=vec2(mix(1.4,1.126,adult),.94)*UV2*(blink+.071*max(0.,smile)*(1.-blink));
 	VERTEX.y+=.0038*brow*(.41+.36*smile+speech);
 	VERTEX.y-=.0103*speech*jaw;
 	VERTEX.z+=.0019*speech*jaw;
 	VERTEX.y+=.00085*lips*smoothstep(3.,34.,x);
 	VERTEX.x*=1.-lips*.075*speech;
-	family_features(VERTEX,NORMAL,p,1.-adult);
+	family_features(VERTEX,NORMAL,blinkPose100,1.-adult);
 	if(COLOR.b<.16){
-		VERTEX=arch89+dental_pose89(p,COLOR.b,speech,excursion90,NORMAL);
+		VERTEX=arch89+dental_pose89(blinkPose100,COLOR.b,speech,excursion90,NORMAL);
 	}else{
-		speaking_pose(VERTEX,NORMAL,UV,UV2,p,speech,blink,glance);
+		speaking_pose(VERTEX,NORMAL,blinkPose100,speech,blink,glance);
 	}
 }
 float spots(vec2 cell){
@@ -540,8 +545,7 @@ void fragment(){
 		var roll := ((.025 if _adult else -.027)+.022*sin(phase))*(1.+exchange)
 		var size := Vector3(.884,.927,.912) if _adult else Vector3(.848,.847,.855)
 		_head.basis = Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)*Basis(Vector3.UP,PI)*Basis.from_scale(size)
-		var timer := fposmod(phase+.079*shift+.23*sin(.41*phase),4.163)
-		var lid := smoothstep(.904,.973,timer)-smoothstep(1.012,1.142,timer)
+		var lid := Motion.Blink.sample(t,1.24,4.13,.91) if _adult else Motion.Blink.sample(t,.47,3.22,2.38)
 		var focus := atan2(sight.x,sight.z)
 		var down := atan2(-sight.y,Vector2(sight.x,sight.z).length())
 		var glance := Vector2(-8.04*(focus-yaw),-10.87*(down-pitch))

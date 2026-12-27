@@ -150,11 +150,14 @@ func _framing(i: int) -> void:
 
 
 func _check_seams() -> void:
+	const Portrait := preload("res://src/rendering/portrait.gd")
+	var columns := 2 * (Portrait.Carving.eye_steps96(man.kind, false) + 1)
 	var arrays := head.mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var travel: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 	var zones: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var closed := {}
+	var rows := {}
 	var count := 0
 	var gap := 0.0
 	for i in vertices.size():
@@ -164,10 +167,16 @@ func _check_seams() -> void:
 		var seam := Vector2(point.y, point.z) + travel[i]
 		if closed.has(point.x):
 			gap = maxf(gap, seam.distance_to(closed[point.x]))
-		closed[point.x] = seam
+		else:
+			closed[point.x] = seam
+			rows[point.x] = 0
+		rows[point.x] += 1
 		count += 1
 	print("SEAM ", count, " vertices ", closed.size(), " columns gap ", gap)
-	_check(count == 418 and closed.size() == 38 and gap < 0.00001, "both lid margins meet along the entire almond")
+	var complete := closed.size() == columns
+	for n in rows.values():
+		complete = complete and n == Portrait.Carving.WET_ROWS93
+	_check(complete and gap < 0.00001, "both lid margins meet along the entire almond")
 
 
 func _check_clocks() -> void:

@@ -73,29 +73,30 @@ varying vec3 rest;
 varying float gap;
 void vertex(){
 	rest=VERTEX;
-	float throat=1.-smoothstep(-.148,-.089,rest.y);
+	stage_lid100(VERTEX,UV,UV2,blink,glance,.067*max(0.,smile));
+	vec3 blinkPose100=VERTEX;
+	float throat=1.-smoothstep(-.148,-.089,blinkPose100.y);
 	VERTEX.xz*=1.-.235*throat;
 	VERTEX.y+=.018*throat;
-	float x=abs(rest.x), y=rest.y;
-	float front=smoothstep(.05,.087,-rest.z);
-	float u=rest.x/.0327;
+	float x=abs(blinkPose100.x), y=blinkPose100.y;
+	float front=smoothstep(.05,.087,-blinkPose100.z);
+	float u=blinkPose100.x/.0327;
 	gap=y+.042+.0011*u+.00226*u*u;
 	float lip=exp(-pow(abs(gap)*56.,2.))*(1.-smoothstep(.031,.055,x))*front;
 	// Keep the father's resting mouth shape. The shared motion now
 	// draws both corners, the cheek and the lower lid in one pass.
 	VERTEX.y+=lip*.0009*smoothstep(.002,.035,x);
-	VERTEX.x-=lip*rest.x*.09*jaw;
-	VERTEX.yz+=UV2*(blink+.067*max(0.,smile)*(1.-blink));
+	VERTEX.x-=lip*blinkPose100.x*.09*jaw;
 	VERTEX.y+=.0031*front*smoothstep(.033,.041,y)*(1.-smoothstep(.046,.068,y))*(jaw+smile*.36);
 	float below=(1.-smoothstep(-.0016,.00091,gap))*(1.-smoothstep(.017,.04,x));
 	float chin=1.-smoothstep(-.103,-.058,y);
-	float j=max(chin,below)*smoothstep(.014,.085,-rest.z);
+	float j=max(chin,below)*smoothstep(.014,.085,-blinkPose100.z);
 	VERTEX.y-=jaw*j*.0106;
 	VERTEX.z+=jaw*j*.0024;
 	if(COLOR.b<.16){
-		VERTEX=rest+dental_pose89(rest*1000.,COLOR.b,jaw,excursion90,NORMAL);
+		VERTEX=blinkPose100+dental_pose89(blinkPose100*1000.,COLOR.b,jaw,excursion90,NORMAL);
 	}else{
-		speaking_pose(VERTEX,NORMAL,UV,UV2,rest*1000.,jaw,blink,glance);
+		speaking_pose(VERTEX,NORMAL,blinkPose100*1000.,jaw,blink,glance);
 	}
 }
 void fragment(){
@@ -464,9 +465,7 @@ func sample(t: float, speech: float, attention: float, gesture: float, smile: fl
 	yaw += .018*sin(1.51*t)+.111*face_boy
 	_head.basis = Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
 	_head.scale = Vector3(.914,.977,.95)
-	var until := absf(fposmod(t+1.64,4.63)-2.315)
-	var second := absf(fposmod(t+2.41,7.73)-3.865)
-	var blink := 1.-smoothstep(.018,.11,minf(until,second))
+	var blink := Motion.Blink.sample(t,2.4,3.56,.657)
 	_skin.set_shader_parameter(&"jaw",clampf(speech,0.,1.))
 	Portrait.Acting.react(self,_skin,t,speech,.33*smile,.13*attention,2.4,&"jaw")
 	Hair.move_locks(_head,t,still,1.1)

@@ -4,6 +4,7 @@ extends RefCounted
 
 
 const Gaze := preload("res://src/rendering/gaze95.gd")
+const Blink := Gaze.Blink
 
 
 static func breath(time: float, rate: float, offset := .0) -> float:

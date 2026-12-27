@@ -280,6 +280,7 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		_body.add_child(_little)
 		_face_mesh(_head,_skin,FACE_ADULT,0,"refuge_mother")
 		_face_mesh(_little,_eyes,FACE,3,"refuge_daughter")
+		_eyes.set_shader_parameter(&"growth100",.24)
 		_kerchief()
 		_braids()
 		_begin()

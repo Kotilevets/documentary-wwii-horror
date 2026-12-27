@@ -26,7 +26,8 @@ varying vec3 rest;
 varying float gap;
 void vertex(){
 	rest=VERTEX;
-	VERTEX.yz+=UV2*blink;
+	stage_lid100(VERTEX,UV,UV2,blink,glance,0.);
+	vec3 blinkPose100=VERTEX;
 	float brow=smoothstep(0.019,0.040,VERTEX.y)*(1.0-smoothstep(0.045,0.065,VERTEX.y));
 	VERTEX.y+=brow*surprise*0.004*smoothstep(0.050,0.08,-VERTEX.z);
 	float x=VERTEX.x/0.0327;
@@ -36,9 +37,9 @@ void vertex(){
 	VERTEX.y-=jaw*0.010*j;
 	VERTEX.z+=jaw*j*0.002;
 	if(COLOR.b<.16){
-		VERTEX=rest+dental_pose89(rest*1000.,COLOR.b,jaw,excursion90,NORMAL);
+		VERTEX=blinkPose100+dental_pose89(blinkPose100*1000.,COLOR.b,jaw,excursion90,NORMAL);
 	}else{
-		speaking_pose(VERTEX,NORMAL,UV,UV2,rest*1000.,jaw,blink,glance);
+		speaking_pose(VERTEX,NORMAL,blinkPose100*1000.,jaw,blink,glance);
 	}
 }
 void fragment(){
@@ -418,7 +419,7 @@ func pose(t: float, speech: float, still: bool) -> void:
 	_head.scale = Vector3(0.925,0.994,0.967)
 	var blink := 0.0
 	for cue: float in [1.92,3.05,6.72,9.21,12.91,15.64,18.56,22.19,26.76,28.21,31.37]:
-		blink += _window(t,cue-0.089,cue-0.012,cue+0.022,cue+0.121)
+		blink = maxf(blink,Motion.Blink.pulse(t-cue+.012,cue+2.81))
 	_face.set_shader_parameter(&"jaw",clampf(speech,0.0,1.0))
 	Portrait.Acting.react(self,_face,t,speech,-.06,.38+.32*question,2.81,&"jaw")
 	Hair.move_locks(_head,t,still)

@@ -140,8 +140,8 @@ func on_duty(dt: float) -> void:
 # Keep the existing portrait and breath channels in sync. The eyes
 # lead the turn toward the other man and close during the impact.
 func _expression(dt: float, recoil: float, strain: float, aim: float) -> void:
-	_blink = fposmod(_blink+dt, 3.71+0.86*_index)
-	var lid := smoothstep(0.0,0.063,_blink)*(1.0-smoothstep(0.082,0.19,_blink))
+	_blink += dt
+	var lid := preload("res://src/rendering/blink100.gd").sample(_blink,float(_index)+.13,3.71+.86*_index,.063)
 	var eyes := clampf(14.0*(gait.look_angles().x-aim)-2.5*aim,-5.1,5.1)
 	var shift := preload("res://src/rendering/performance84.gd").micro88(_blink,float(_index),strain,GameState.flag("reduce_motion"))
 	var open := 1.-maxf(lid,recoil)

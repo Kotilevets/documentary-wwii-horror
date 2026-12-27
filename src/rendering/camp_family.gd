@@ -95,7 +95,7 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 		var yaw := -.04+.065*sin(t*.94)-.13*lift+.633*turn
 		_head.basis = Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,-.068+rock)*Basis(Vector3.UP,PI)
 		_head.scale = Vector3(.88,.869,.878)
-		var blink := 1.-smoothstep(.013,.113,absf(fposmod(t+.53,3.85)-1.925))
+		var blink := .0 if still else Motion.Blink.sample(t,.51,3.85,1.382)
 		_skin.set_shader_parameter("blink",blink)
 		_skin.set_shader_parameter("speech",maxf(voice,.24*lift))
 		Portrait.Acting.react(self,_skin,t,voice,.46-.31*lift,.08,.51)

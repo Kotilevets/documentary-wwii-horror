@@ -21,23 +21,24 @@ varying float gap;
 float bell(float x){return exp(-x*x);}
 void vertex(){
 	p=VERTEX*1000.;
-	float x=abs(p.x);
-	float front=smoothstep(43.,89.,-p.z);
-	float u=p.x/32.67;
-	gap=p.y+42.+1.1*u+2.694*u*u;
+	stage_lid100(VERTEX,UV,UV2,blink,glance,.082*max(0.,smile));
+	vec3 blinkPose100=VERTEX*1000.;
+	float x=abs(blinkPose100.x);
+	float front=smoothstep(43.,89.,-blinkPose100.z);
+	float u=blinkPose100.x/32.67;
+	gap=blinkPose100.y+42.+1.1*u+2.694*u*u;
 	float corner=bell(gap*.041)*smoothstep(4.,39.,x)*(1.-smoothstep(31.,63.,x))*front;
-	float brow=bell((p.y-45.)*.087)*bell((x-29.)*.039)*front;
+	float brow=bell((blinkPose100.y-45.)*.087)*bell((x-29.)*.039)*front;
 	float lower=(1.-smoothstep(-2.,1.,gap))*(1.-smoothstep(16.,40.,x));
-	float chin=1.-smoothstep(-91.,-60.,p.y);
+	float chin=1.-smoothstep(-91.,-60.,blinkPose100.y);
 	float drop=jaw*front*max(lower,chin);
-	VERTEX.yz+=UV2*(blink+.082*max(0.,smile)*(1.-blink));
 	VERTEX.y+=.0011*corner+.0031*brow*(.55*smile+jaw+.27)-.0101*drop;
-	VERTEX.x-=.0023*jaw*sign(p.x)*corner;
+	VERTEX.x-=.0023*jaw*sign(blinkPose100.x)*corner;
 	VERTEX.z+=.0023*drop;
 	if(COLOR.b<.16){
-		VERTEX=p*.001+dental_pose89(p,COLOR.b,jaw,excursion90,NORMAL);
+		VERTEX=blinkPose100*.001+dental_pose89(blinkPose100,COLOR.b,jaw,excursion90,NORMAL);
 	}else{
-		speaking_pose(VERTEX,NORMAL,UV,UV2,p,jaw,blink,glance);
+		speaking_pose(VERTEX,NORMAL,blinkPose100,jaw,blink,glance);
 	}
 }
 void fragment(){
@@ -451,9 +452,8 @@ func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool, 
 	var roll := -.021-.064*smile+.034*sin(1.01*t)
 	var direction := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,tilt)*Basis(Vector3.BACK,roll)
 	_head.basis = direction*Basis(Vector3.UP,PI)*Basis.from_scale(Vector3(.845,.945,.932))
-	var left := absf(fposmod(t+.008,4.27)-2.135)
-	var right := absf(fposmod(t+1.23,9.58)-4.79)
-	var blink := 1.-smoothstep(.014,.105,minf(left,right))
+	var actor := Motion.Gaze.identity(_face)
+	var blink := Motion.Blink.sample(t,actor,3.92,2.113+.48*sin(actor))
 	var fixation := Motion.fixation(t,.72)*(.96-.72*look)
 	_face.set_shader_parameter(&"glance",fixation+Vector2(-1.01,-3.06)*look)
 	_face.set_shader_parameter(&"blink",blink)

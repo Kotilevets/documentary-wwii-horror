@@ -21,12 +21,11 @@ float contact88(vec2 p,float seam,float voice,float blink,float width) {
 	float occlusion=(.27+.11*pressure)*mouth*roll88(seam,.75+.32*pressure+.34*width);
 	occlusion+=mouth*(.134+.18*max(.0,mouth84.y)+.07*pressure)*roll88(seam+9.4+1.37*aperture,2.4);
 	float orbit=x-41.;
-	float lid=roll88(orbit,16.)*roll88(y-35.3+.012*orbit*orbit,4.35);
 	// Broad socket shadow. The sharp crease follows the lid rows in
 	// lid_colour97 instead of remaining at a fixed height on the face.
 	float under93=roll88(y-16.5-.015*orbit*orbit,2.4+.22*width);
 	float shelf93=under93*roll88(orbit,15.)*(.041+.078*complexion87.x);
-	occlusion+=lid*(.145+.088*stress-.095*blink)+shelf93;
+	occlusion+=shelter100(p,complexion87.x,blink,stress,action84.z)+shelf93;
 	float ridge=roll88(x-12.,5.73)*roll88(y+17.6,2.72);
 	occlusion+=.28*ridge+.15*roll88(x,12.)*roll88(y+20.,4.7);
 	occlusion+=.21*groom88.y*roll88(y+32.1+.009*x*x,5.7)*(1.-smoothstep(29.,37.,x));
