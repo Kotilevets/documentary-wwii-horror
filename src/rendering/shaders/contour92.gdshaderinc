@@ -22,6 +22,12 @@ void contour92(inout vec3 pos92,inout vec3 norm92,vec3 p92,float tag92) {
 	vec3 sx92=side92*(jaw92+.54*cheek92);
 	vec3 sy92=-chin92;
 	vec3 sz92=-nose92-cheek92-.26*chin92;
+	// Rotate the lobule separately from the bridge. The child profiles
+	// turn slightly upwards. Neither pad reaches an eyelid or a lip.
+	vec3 lobule98=pad92(mm92,vec2(0.,-9.),vec2(15.,14.));
+	vec3 ridge98=pad92(mm92,vec2(0.,12.),vec2(10.5,13.));
+	sy92-=.49*sculpt92.y*lobule98;
+	sz92-=(.33*sculpt92.y+.27*bias94.x)*ridge98;
 	// Each pad carries its local derivatives. Use signed centre offsets
 	// without mirroring the nose and chin together with jaw width.
 	vec3 mand94=pad92(mm92,vec2(64.,-52.),vec2(42.,43.));
@@ -32,6 +38,7 @@ void contour92(inout vec3 pos92,inout vec3 norm92,vec3 p92,float tag92) {
 	vec3 ala94=pad92(mm92,vec2(12.,-11.),vec2(12.,17.));
 	sx92+=side92*(frame94.x*mand94+frame94.y*malar94-frame94.z*temple94+relief94.y*ala94);
 	sx92+=bias94.x*axis94+bias94.z*mental94;
+	sx92-=.36*bias94.x*ridge98;
 	sy92+=side92*(bias94.w*mand94+.72*bias94.y*malar94);
 	sz92+=.48*frame94.z*temple94-frame94.w*mental94-.63*frame94.y*malar94;
 	float v92=clamp((-p92.z-18.)/54.,0.,1.);

@@ -2,6 +2,24 @@
 // in [1,33) x [0,.8] while the shell and braids retain their metric UVs.
 uniform sampler2D fibres93 : filter_linear_mipmap,repeat_disable;
 
+// The crown has several times more hair shafts than visible locks.
+// A rolling cross section, lit outer edge and a narrow occluded valley
+// give neighbouring shafts separate highlights. Filter by projected size.
+vec3 cortex98(vec2 chart98, float beam98, float fibre98) {
+	float delta98=chart98.y;
+	float ramp98=1.-smoothstep(.085,.61,beam98);
+	float rim98=1.-smoothstep(.31,1.66,beam98);
+	float curl98=.34*sin(.113*delta98+.14*fibre98)+.39*sin(.042*delta98+.23*fibre98);
+	float arc98=6.283185*(2.61*fibre98+curl98);
+	float wave98=sin(arc98+.39*sin(arc98*.43));
+	float band98=cos(arc98+.39*sin(arc98*.43));
+	float split98=sin(arc98*.49-.078*delta98+curl98);
+	float cut98=smoothstep(.33,.99,-band98);
+	float sparkle98=smoothstep(.38,.99,band98);
+	float diffuse98=.21*rim98*split98+ramp98*(.245*sparkle98-.37*cut98+.028);
+	return vec3(diffuse98,ramp98*wave98*.188+rim98*.048*split98,sparkle98*ramp98);
+}
+
 float strand_noise(float s) {
 	float k=floor(s);
 	float f=fract(s);
@@ -39,6 +57,19 @@ vec3 strand_pigment(vec3 pigment,vec2 path,vec3 point93,inout vec3 normal93) {
 	float salt97=smoothstep(.57,.87,pigment.b/max(.007,pigment.r));
 	float strand97=smoothstep(.27,.53,fine+.46*ribbon+.51*line97);
 	pigment=mix(pigment,vec3(.35,.312,.262),(.037+.39*salt97)*strand97);
+	vec3 strand98=cortex98(p,span,fibre97);
+	value*=1.+strand98.r;
+	ridge93+=strand98.g;
+	// Warmer translucent ends and a denser root. Preserve the achromatic
+	// palette of the column and the silver shine of older characters.
+	float warm98=(1.-salt97)*smoothstep(.1,.8,path.y)*step(.9,path.x);
+	pigment*=vec3(1.+warm98*.107,1.+warm98*.035,1.-warm98*.043);
+	if(path.x>.54 && path.x<.77) {
+		// Isolated hairs use one tapered segment across their width.
+		float u98=clamp((path.y-.389)/.193,0.,1.);
+		value=1.+.21*u98+.115*fine;
+		ridge93=.07*strand98.g;
+	}
 	vec3 dx93=dFdx(point93)*1000.,dy93=dFdy(point93)*1000.;
 	vec2 du93=dFdx(p),dv93=dFdy(p);
 	if(path.x<-.6) {
@@ -77,14 +108,19 @@ vec3 strand_pigment(vec3 pigment,vec2 path,vec3 point93,inout vec3 normal93) {
 		cut93+=notch97+.12*open97+.12*end97;
 		if(sample93.b<clamp(cut93,.12,.87)) discard;
 		vec2 fibre93=sample93.rg/max(.001,sample93.b)-.5;
-		value*=1.025+1.39*fibre93.x;
+		float airy98=1.-smoothstep(.68,3.55,level93);
+		float edge98=abs(local93.x*2.-1.);
+		value*=1.016+1.57*fibre93.x-.13*airy98*edge98*edge98;
+		// Separate the rolls of the large cards. The slope follows the
+		// masks in the current chart, including the lighter streaks.
+		ridge93+=.092*airy98*fibre93.y+strand98.z*.046;
 		ridge93+=fibre93.y*.42*(1.-smoothstep(1.4,3.8,level93));
 	}
 	vec3 tx93=cross(dy93,normal93)*du93.x+cross(normal93,dx93)*dv93.x;
 	float sign93=sign(dot(cross(dx93,dy93),normal93));
 	tx93*=sign93*inversesqrt(max(.000001,dot(tx93,tx93)));
 	normal93=normalize(normal93+tx93*ridge93);
-	return pigment*clamp(value,.35,1.89);
+	return pigment*clamp(value,.305,2.095);
 }
 
 // The anisotropic lobe is evaluated by the renderer for each real lamp.
@@ -108,8 +144,9 @@ vec3 strand_frame97(vec2 path97, vec3 point97, vec3 n97, out vec3 ax97, out vec3
 	float close97=1.-smoothstep(.32,3.8,width97);
 	float texture97=.55*strand_noise(chart97.x*.52)+.45*close97*strand_noise(chart97.x*1.73+.049*chart97.y);
 	float tips97=smoothstep(.64,.8,path97.y)*step(.9,path97.x);
-	float rough97=.505-.033*close97+.114*texture97+.056*tips97;
-	float spec97=.205+.072*texture97-.038*tips97;
+	float grain98=strand_noise(chart97.x*2.85+.24*sin(.17*chart97.y))*(1.-smoothstep(.13,.74,width97));
+	float rough97=.509-.035*close97+.114*texture97+.056*tips97+.09*grain98;
+	float spec97=.202+.063*texture97-.038*tips97-.082*grain98;
 	float anis97=(.44+.32*close97)*smoothstep(.0,.000003,d97);
 	return vec3(rough97,spec97,anis97);
 }

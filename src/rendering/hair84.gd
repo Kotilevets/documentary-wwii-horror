@@ -170,8 +170,11 @@ func _grow(style: Style, tint: Color, fine: bool, walk: bool) -> void:
 		_edge()
 	if _fine:
 		_flyaways93()
+	_threads98()
 	for side: float in [-1,1]:
 		_temple(side)
+		if not _wrap:
+			_behind98(side)
 		if style in [Style.BRAIDS,Style.ROAD]:
 			_plait(side)
 	if style in [Style.BOY,Style.BONNET,Style.ROAD]:
@@ -211,7 +214,20 @@ func _under_scarf97(p: Vector3, weight: float) -> Vector3:
 	return Vector3(p.x*shrink,y*shrink-12.,p.z)
 
 
-func _put(p: Vector3, n: Vector3, chart: Vector2, shade: float, free := .0) -> void:
+func _ear98(p: Vector3) -> Vector3:
+	# Braid plies sweep behind the lobe. The other locks tuck in
+	# between the scalp and the attachment of the upper helix.
+	if not _wrap and absf(p.x)>62. and absf(p.z+7.)<46.:
+		var altitude98 := p.y-_offset
+		var tucked98 := (1.-smoothstep(15.,25. if p.z>-.01 else 42.,absf(p.z+6.)))*(1.-smoothstep(29.,53.,altitude98))
+		tucked98 *= smoothstep(-39.,-11.,altitude98)
+		p.x *= 1.-.161*tucked98
+	return p
+
+
+func _put(p: Vector3, n: Vector3, chart: Vector2, shade: float, free := .0, aligned := false) -> void:
+	if not aligned and chart.y<990.:
+		p = _ear98(p)
 	if _wrap:
 		p = _under_scarf97(p,roundf(free*11.)/11.)
 	_points.append(.001*p)
@@ -252,6 +268,12 @@ func _line(a: float) -> float:
 		line = lerpf(83.-4.*sin(a),line,smoothstep(.52,.98,u))
 	if _wrap:
 		line += 2.4*cos(a*3.1)-5.
+	else:
+		# Arch around the pinna. Keep the temporal point ahead of
+		# the opening, and let the hair descend again behind it.
+		var opening98 := smoothstep(1.216,1.492,u)*(1.-smoothstep(1.576,1.888,u))
+		var limit98 := 35.8+1.6*sin(_phase96+8.*a)
+		line = lerpf(line,maxf(line,limit98),opening98)
 	return line
 
 
@@ -272,7 +294,9 @@ func _root(a: float, t: float) -> Vector3:
 	var side := tanh((a-_split)*7.)
 	var sweep := -.38 if _style in [Style.GREY,Style.SILVER,Style.PINNED] else .03
 	var angle := a+(amount*fore*side+.14*sin(a)+sweep*fore)*sin(PI*t)
-	var wave := sin(31.*a+1.3*sin(7.*t+a))+.69*sin(57.*a-3.*t)
+	var wave := sin(31.*a+1.3*sin(7.*t+a)+.43*_phase96)+.69*sin(57.*a-3.*t)
+	var roll98 := sin(11.*a+_phase96+1.4*sin(4.7*t+.9*a))
+	wave += 1.73*roll98*sin(PI*t)*(1.-top)*(.26 if _short or _wrap else 1.)
 	var fill := 3.7 if _short else (6.2 if _wrap else 8.7+1.6*fore)
 	var lift := lerpf(-3.,fill+.91*wave-4.8*fork,smoothstep(.0,.21,t))
 	# Sink the edge below the exposed scalp and ease it out over the
@@ -333,7 +357,7 @@ func _crown() -> void:
 		for i in columns+1:
 			var a := TAU*i/columns-PI
 			var p := _root(a,t)
-			var flow := .86+.15*sin(38.*a)+.107*sin(a*79.)
+			var flow := .864+.144*sin(38.*a+.4*_phase96)+.133*sin(a*79.-1.4*t)
 			var pigment := flow*(.43+.56*smoothstep(.0,.31,t))
 			pigment *= .89+.12*cos(5.1*a+1.9*t)-.22*(1.-smoothstep(.0,.055,absf(a-_split)))
 			_put(p,_outward(p),Vector2(a*99.-1000.,t*164.),pigment)
@@ -349,8 +373,8 @@ func _crown() -> void:
 		var a := (i+.5+.31*sin(i*8.81))*TAU/locks-PI
 		if _wrap and absf(a)>1.24:
 			continue
-		var distance := .76+.19*sin(11.*i)
-		var width := 6.14+1.6*sin(i*5.2)
+		var distance := .72+.205*sin(11.*i+_phase96)
+		var width := 5.86+1.56*sin(i*5.2+.22*_phase96)
 		if _short or _wrap:
 			width *= .69
 		var points := PackedVector3Array()
@@ -380,7 +404,8 @@ func _ribbon(points: PackedVector3Array, width: float, shade: float, seed_i: int
 	var first := _points.size()
 	# Dense locks, secondary tufts, wisps and separated flyaways.
 	var group := 3 if seed_i>=130 else (0 if width>=4. else 1 if width>=2. else 2)
-	var slot := 8*group+posmod(seed_i*5+int(_style),8)
+	var slot := 8*group+posmod(seed_i*5+int(_style)+int(_phase96*97.),8)
+	var phase98 := .77*_phase96+seed_i*2.399
 	var last := Vector3.ZERO
 	for i in points.size():
 		var p := points[i]
@@ -396,6 +421,11 @@ func _ribbon(points: PackedVector3Array, width: float, shade: float, seed_i: int
 		if n.dot(_outward(p))<0.:
 			n = -n
 		var t := float(i)/(points.size()-1)
+		# The broad face of a bundle rolls around its path. Keep both
+		# ends attached and vary the twist between neighbouring locks.
+		var turn98 := sin(PI*t)*(.285*sin(t*5.3+phase98)+.158*sin(10.6*t+.6*phase98))
+		across = across.rotated(tangent,turn98)
+		n = n.rotated(tangent,turn98)
 		var free := smoothstep(.0,.91,t)
 		if _short or _wrap:
 			# Keep the strand inside the cap, with some freedom near the ear.
@@ -405,17 +435,18 @@ func _ribbon(points: PackedVector3Array, width: float, shade: float, seed_i: int
 			free *= .84
 		else:
 			free *= .64+.23*cos(2.61*seed_i)
-		var radius := width*(.49+.51*smoothstep(.0,.19,t))*(1.-.54*pow(t,2.85))
+		var radius := width*(.42+.58*smoothstep(.0,.22,t))*(1.-.63*pow(t,2.72))
+		radius*=1.+.127*sin(phase98+t*8.6)*sin(t*PI)
 		# Secondary ribbons end in tapered fibres rather than flat strips.
 		if width<3. or _style in [Style.BONNET,Style.BOY,Style.ROAD]:
 			radius*=1.-.79*smoothstep(.54,1.,t)
 		for j in columns:
 			var u := 2.*j/(columns-1)-1.
-			var ridge := .34*radius*(1.-u*u)
-			var norm := n+across*u*.44
+			var ridge := (.28+.047*cos(t*7.+phase98))*radius*(1.-u*u)
+			var norm := n+across*(u*.32+.115*sin(phase98+t*9.))
 			# Leave a gap between the integer slots (also after UV packing).
 			var chart := Vector2(1000.*(1.5+slot+.498*u),800.*t)
-			_put(p+across*radius*u+n*ridge,norm,chart,shade*(.69+.38*sin(t*PI)),free)
+			_put(p+across*radius*u+n*ridge,norm,chart,shade*(.642+.385*sin(t*PI)+.085*cos(phase98+u)),free)
 	_join(first,columns,points.size())
 
 
@@ -454,9 +485,10 @@ func _roots96() -> void:
 			if across.dot(axis)<.0: across=-across
 			last = p
 			var radius := width*(1.-.91*smoothstep(.28,1.,t))
+			p = _ear98(p)
 			for side: float in [-1.,1.]:
 				var chart := Vector2(1000.*(1.5+slot+.498*side),800.*t)
-				_put(p+side*radius*across,n,chart,1.+.27*sin(phase)+.23*t)
+				_put(p+side*radius*across,n,chart,1.+.27*sin(phase)+.23*t,.0,true)
 		_join(first,2,steps+1)
 
 
@@ -500,6 +532,29 @@ func _temple(s: float) -> void:
 			path.append(start.lerp(end,t)+bent*(4.*t*(1.-t))+Vector3(s*wave,.0,wave))
 		var r := .86 if i%3==0 else 1.74+.39*sin(2.38*i)
 		_ribbon(path,r,1.+.33*cos(i*2.19),i,2 if _fine else 3)
+
+
+# Sweep the hair around the posterior edge of the pinna. The shaft
+# leaves the crown behind the upper rim and returns into the nape.
+func _behind98(side: float) -> void:
+	var count := 9 if _fine else 4
+	for i in count:
+		var ratio := (i+.5)/count
+		var seed98 := i*2.399+side*.97+_phase96
+		var angle := 1.65+.257*ratio+.014*sin(seed98)
+		var short98 := 5. if _short else .0
+		var root := _root(side*angle,.32)
+		var end := Vector3((98.8-9.2*ratio)*side*_width,
+				_offset-5.-25.*ratio+4.1*cos(seed98),17.2+28.*ratio)
+		var path := PackedVector3Array()
+		for j in 6:
+			var u := float(j)/5.
+			var arc := sin(u*PI)
+			var p := root.lerp(end,u)
+			p.z = maxf(17.,p.z-arc*(2.9+1.3*sin(6.*u+seed98)))
+			p.x += side*arc*(5.2-short98*.44+1.43*sin(6.*u+seed98))
+			path.append(p)
+		_ribbon(path,2.41+.51*cos(seed98),.875+.154*sin(seed98),67+i,2)
 
 
 func _fringe() -> void:
@@ -581,7 +636,7 @@ func _knot() -> void:
 # Spring-following free fibres return into the locks at one end. Keep
 # the corners of a headscarf inside its hem and the plait roots fixed.
 func _flyaways93() -> void:
-	var count := 14 if _short or _wrap else 43
+	var count := 14 if _short or _wrap else (18 if _style in [Style.ROAD,Style.BRAIDS] else 30)
 	for i in count:
 		var a := (float(i)+.51+.27*sin(i*7.33))/count*TAU-PI
 		var forward := absf(a)<1.17
@@ -599,3 +654,54 @@ func _flyaways93() -> void:
 			p.y-=(6.+5.7*sin(phase))*u*u
 			path.append(p)
 		_ribbon(path,1.42+.46*cos(phase),.98+.29*sin(phase),i+251,2)
+
+
+# Fine, independent hairs crossing a wider lock. The 0.55..0.76 chart
+# is disjoint from the knot, braids and atlas. Positions are in mm.
+func _threads98() -> void:
+	var count := 64 if _fine else 12
+	if _wrap or _short:
+		count = 26 if _fine else 8
+	elif _style in [Style.ROAD,Style.BRAIDS]:
+		count = 30 if _fine else 10
+	var steps := 6 if _fine else 4
+	for i in count:
+		var first := _points.size()
+		var phase := i*2.399963+_phase96
+		var band := float(i>>1)/float(count>>1)
+		var a := lerpf(-1.19,1.19,band+.42*sin(phase)*2./count)
+		var w := .19+.073*sin(phase*1.67)
+		var long_hair := i%2==0 and not _wrap and not _short
+		var direction := tanh((a-_split)*7.)
+		var rise := .32+.118*cos(phase*2.14)
+		var lift := 3.2+1.4*cos(phase*.83)
+		var previous98 := Vector3(cos(a),0.,sin(a))
+		for j in steps+1:
+			var u := float(j)/steps
+			var arc := sin(u*PI)
+			var curl := arc*(.029*sin(phase+u*5.6)+.058*direction)
+			var tilt := a+curl+.034*u*sin(phase)
+			var t := lerpf(rise,.009 if not long_hair else .82,u)
+			var p := _root(tilt,t)
+			var n := _outward(p)
+			var offset := -1.05+arc*(lift+(1.6 if long_hair else .0))
+			if not long_hair:
+				offset += (3.5+1.04*cos(phase))*u*u
+				p.y -= (3.3+2.67*sin(phase))*u*u
+			p += n*offset
+			# Transport the width around the dome without turning the strip
+			# over at the two points where the shaft sinks into the scalp.
+			var across98 := Vector3(cos(tilt),.22*arc*sin(phase),sin(tilt))
+			var lateral98 := across98-n*across98.dot(n)
+			var cross_axis := previous98.lerp(lateral98,.68).normalized()
+			previous98=cross_axis
+			var half := w*(1.-.887*smoothstep(.37,1.,u))
+			var mobile := (.21 if _wrap or _short else .73)*smoothstep(.0,.77,u)
+			if long_hair: mobile *= 1.-smoothstep(.67,1.,u)
+			if _short or _wrap:
+				mobile *= 1.-smoothstep(29.,61.,p.y-_offset)
+			var shade := .99+.28*cos(phase)+.42*arc
+			for side: float in [-1.,1.]:
+				var chart := Vector2(555.+3.*i+side*.52,389.+u*193.)
+				_put(p+side*half*cross_axis,n+.12*side*cross_axis,chart,shade,mobile)
+		_join(first,2,steps+1)

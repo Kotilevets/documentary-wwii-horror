@@ -37,6 +37,12 @@ void hair_roots96(inout vec3 colour,vec3 p,float zone,float pinna,vec3 tone,floa
 	float groove97=sin(9.54*axis97+.33*cos(1.7*axis97)+.021*h96*h96);
 	float tip97=smoothstep(-13.,-4.,h96+3.1*cos(s96*1.53+phase96))*(1.-smoothstep(3.,16.,h96));
 	float shadow97=tip97*(.055+.285*fine97*smoothstep(.44,.974,groove97));
-	float opacity97=clamp((cover96+shadow97)*fade96,.0,.71);
+	// Short regrowth in front of the ear and in the part, including
+	// figures whose helmet or reflection leaves only a little scalp.
+	float fan98=axis97+.023*h96*h96+.19*sin(phase96+axis97*.74);
+	float line98=sin(10.73*fan98+.25*sin(2.6*s96))+.21*sin(s96*18.6);
+	float shoot98=smoothstep(-12.,.0,h96+2.56*group96)*(1.-smoothstep(5.,19.,h96));
+	float layer98=shoot98*(.04+fine97*.24*smoothstep(.42,.93,line98));
+	float opacity97=clamp((cover96+shadow97+layer98)*fade96,.0,.75);
 	colour*=vec3(1.)-vec3(.97,1.,1.02)*opacity97;
 }

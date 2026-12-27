@@ -9,6 +9,8 @@ vec3 soft_pad94(vec2 p, vec2 centre, vec2 span) {
 	return vec3(k*k, -4.*k*v/span);
 }
 
+#include "res://src/rendering/shaders/cheek98.gdshaderinc"
+
 void support_field94(vec2 p, out vec3 sx, out vec3 sy, out vec3 sz) {
 	float side=sign(p.x);
 	vec2 q=vec2(abs(p.x),p.y);
@@ -39,6 +41,7 @@ void support_field94(vec2 p, out vec3 sx, out vec3 sy, out vec3 sz) {
 	sx=side*(.56*jowl*pouch-.195*drop*cheek-.28*relief*bank);
 	sy=-drop*(cheek+.27*bank)-.83*jowl*pouch-.94*bag*under-.38*support94.y*chin;
 	sz=.31*drop*cheek-jowl*pouch-1.25*bag*under+relief*(.75*fold-1.08*bank)-.31*support94.y*chin;
+	speech_pads98(q,side,sx,sy,sz);
 }
 
 vec3 soft_offset94(vec2 p) {

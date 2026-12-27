@@ -232,6 +232,46 @@ class Carving:
 		return lerpf(line*smoothstep(base-10.,base+12.,y),1.,cap)
 
 
+	# All dimensions in the head's bind space. Return forward projection
+	# and signed cavity tint, shared with the eye and lip attachment query.
+	func _nose98(x: float, y: float) -> Vector2:
+		if absf(x)>43. or y< -31. or y>64.:
+			return Vector2.ZERO
+		var side := signf(x)
+		var axis := x+.82*_tired+.36*_g(y+7.,10.)
+		var across := absf(axis)
+		var tip_y := y+7.8+.51*(_tired-.5)
+		# Bone above a slightly concave radix, lower cartilage planes,
+		# then a small break immediately before the paired tip domes.
+		var root := _g(axis,13.6*_bridge)*_g(y-32.,12.)
+		var radix := _g(axis,9.8)*_g(y-28.,8.3)
+		var bridge := _g(axis,(10.35+.057*maxf(0.,y))*_bridge)*_g(y-10.,30.)
+		var wall := _g(across-8.6*_bridge,5.6)*_g(y-7.,14.1)
+		var joint := _g(axis,7.3)*_g(y-1.6,4.76)
+		var shape := 11.84*bridge+2.55*root-3.04*radix+1.29*wall-.79*joint
+		var dome := _g(axis-4.1*_bridge,5.27)*_g(tip_y+.22,6.43)
+		dome += _g(axis+4.1*_bridge,5.49)*_g(tip_y-.22,6.57)
+		var tip := _g(axis,12.77*_bridge)*_g(tip_y,8.35)
+		var column := _g(axis,4.19)*_g(y+16.,5.55)
+		shape += 9.94*tip+2.31*dome+7.49*column
+		# The wing folds back along a curved alar groove. The medial end
+		# of the opening is narrower and higher than its outer end.
+		var wing_x := absf(x)-14.59*_bridge-.146*(y+12.)
+		var wing := _g(wing_x,5.88)*_g(y+11.79+.29*side,6.52)
+		var turn := _g(wing_x-5.22+.062*(y+12.)*(y+12.),2.77)*_g(y+12.5,6.45)
+		var a := (absf(x)-10.49*_bridge)/4.3
+		var h := 2.27+.38*tanh(1.84*a)
+		var b := (y+15.93+1.03*a+.24*side-.29*a*a)/h
+		var oval := sqrt(a*a+b*b)
+		var opening := 1.-smoothstep(.15,1.21,oval)
+		var rim := _g(oval-1.24,.39)
+		shape += 10.77*wing-1.38*turn-6.46*opening+1.08*rim
+		var tone := .118*bridge+.072*tip-.92*opening+.055*rim-.16*turn
+		tone -= .35*_g(x,20.)*_g(y+19.,4.)
+		var bound := (1.-smoothstep(33.,43.,absf(x)))*smoothstep(-31.,-23.,y)
+		return Vector2(shape,tone)*bound*(1.-smoothstep(51.,64.,y))
+
+
 	# Z displacement and signed relief of the continuous skin. Leave the
 	# actual eyeballs behind a rounded supraorbital ridge, above the cheeks.
 	func _face(x: float, y: float, front: float) -> Vector2:
@@ -264,34 +304,16 @@ class Carving:
 		z -= 4.2 * jowl
 		var shade := -0.175 + 0.093 * cheek - 0.51 * orbit - 0.13 * brow
 		shade -= 0.37 * _tired * bag + 0.11 * hollow + 0.077 * jowl
-		# Bridge, lobule and both nostril wings are part of the skull surface.
-		# The paired domes of the lower lateral cartilage are broader than
-		# the dorsum. The rim of each ala turns back into a slanted naris.
-		var nasal_x := x+.82*_tired+.36*_g(y+7.,10.)
-		var root := _g(nasal_x,13.6*_bridge)*_g(y-32.,12.)
-		var bridge := _g(nasal_x,(10.65+.045*maxf(0.,y))*_bridge)*_g(y-10.,30.)
-		var radix := _g(nasal_x,9.8)*_g(y-28.,8.3)
-		var lobes := _g(absf(nasal_x)-3.4,8.35*_bridge)*_g(y+7.4,8.25)
-		var tip := _g(nasal_x,12.6*_bridge)*_g(y+7.9,8.5)
-		var wing := _g(u-14.65*_bridge,6.35)*_g(y+11.85,6.26)
-		var columella := _g(nasal_x,4.87)*_g(y+15.7,5.4)
-		var na := (u-10.54*_bridge)/4.21
-		var nb := (y+15.95+.83*na+.19*signf(x))/2.1
-		var r := sqrt(na*na+nb*nb)
-		var nostril := 1.-smoothstep(.19,1.22,r)
-		var alar_rim := _g(r-1.22,.39)
-		z -= 11.6*bridge+2.23*root-2.95*radix
-		z -= 10.37*tip+1.79*lobes+10.14*wing+4.62*columella
-		z += 6.28*nostril-.78*alar_rim
-		shade += .118*bridge+.083*tip-.92*nostril+.075*alar_rim
-		shade -= .36*_g(u,20.)*_g(y+19.,4.)
+		var nasal := _nose98(x,y)
+		z -= nasal.x
+		shade += nasal.y
 		# The ridges along the upper lip end on either side of the bow.
 		# A soft turn behind each nostril prevents the nose from reading
 		# as a bright, isolated triangle in a single overhead light.
-		var fold := _g(u - 17.0 * _bridge, 3.5) * _g(y + 14.7, 6.0)
+		var fold := _g(u-17.8*_bridge,3.8)*_g(y+16.9,4.58)
 		var ridge := _g(u - 5.1 + .087*(y+27.), 3.3) * _g(y + 30., 9.)
-		z += 1.11 * fold - 1.25 * ridge
-		shade += .054 * ridge - .19 * fold
+		z += .69*fold - 1.25*ridge
+		shade += .054*ridge - .11*fold
 		# Nasolabial crease, upper lip, philtrum, and the plane of the chin.
 		var furrow := _g(u - 13.0 + y * 0.52, 6.8) * _g(y + 34.0, 22.0)
 		var muzzle := _g(u, 36.0) * _g(y + 38.0, 17.0)

@@ -10,12 +10,23 @@ static func _clear(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter(&"lingual90",_idle)
 	mat.set_shader_parameter(&"pressure90",Vector4.ZERO)
 	mat.set_shader_parameter(&"jaw90",.0)
+	mat.set_shader_parameter(&"cheek98",Vector4.ZERO)
 
 
 static func reset(mat: ShaderMaterial) -> void:
 	if mat.has_meta(STATE):
 		mat.remove_meta(STATE)
 		_clear(mat)
+
+
+# Current jaw travel, corner rounding, lip compression and lower-lip bite.
+# Keep this kinematic drive independent of integration history. Soft tissue
+# follows the delayed speech track in the shader, even on an absolute seek.
+static func cheek_drive98(cue: Vector4, voice: float, excursion: float) -> Vector4:
+	var seal := clampf(cue.x,.0,1.)
+	var free := 1.-seal
+	var travel := clampf(voice,.0,1.)*free*clampf(excursion/8.35,.67,1.22)
+	return Vector4(travel,clampf(cue.y,-1.,1.)*free,seal,clampf(cue.z,.0,1.)*free)
 
 
 static func drive(mat: ShaderMaterial, clock: float, cue: Vector4, voice: float,
@@ -48,6 +59,7 @@ static func drive(mat: ShaderMaterial, clock: float, cue: Vector4, voice: float,
 	mat.set_shader_parameter(&"lingual90",solver.lingual)
 	mat.set_shader_parameter(&"pressure90",solver.pressure)
 	mat.set_shader_parameter(&"jaw90",solver.jaw)
+	mat.set_shader_parameter(&"cheek98",cheek_drive98(cue,voice,excursion))
 
 
 class Solver:
