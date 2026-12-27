@@ -79,7 +79,21 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
 varying vec3 p;
-void vertex(){p=VERTEX*1000.;}
+instance uniform vec3 fringe85;
+instance uniform vec3 coat85;
+void vertex(){
+	p=VERTEX*1000.;
+	// The muffler lies forward of the chest. Its stripe and tassels
+	// use the identical field so the sewn edges cannot separate.
+	if(COLOR.a>.285 && COLOR.a<.47 && VERTEX.x<0. && VERTEX.z>.065){
+		float free85=1.-smoothstep(.085,.314,VERTEX.y);
+		vec3 tip85=fringe85;
+		tip85.z=max(.0,tip85.z-.27*tip85.x);
+		tip85.y+=2.4*dot(tip85,tip85);
+		VERTEX+=tip85*free85;
+	}
+	VERTEX+=coat85*(1.-smoothstep(-.166,.021,VERTEX.y));
+}
 void fragment(){
 	float fuzz=fract(52.982*fract(dot(floor(p),vec3(.06711,.00583,.12615))))-.5;
 	float yarn=sin(p.x*1.84+p.z*.55+.62*cos(p.y*1.64))*sin(p.y*1.32);
@@ -106,6 +120,8 @@ var hips: Array[Node3D] = []
 var knees: Array[Node3D] = []
 var _head := Node3D.new()
 var _body := Node3D.new()
+var _coat_spring := preload("res://src/rendering/cloth85.gd").new()
+var _overcoat: MeshInstance3D
 var _upper: Array[Node3D] = []
 var _lower: Array[Node3D] = []
 var _palms: Array[Node3D] = []
@@ -305,6 +321,7 @@ func _coat() -> void:
 		var tip := left.lerp(right,u)+Vector3.BACK*.032*u*(1.-u)
 		_rod(tip,tip+Vector3(.003*sin(i),-.031-.011*cos(i),-.002),.0035,KNITTING,.0015)
 	_end(_body)
+	_overcoat = _body.get_child(-1) as MeshInstance3D
 
 
 func _arm(i: int) -> void:
@@ -351,6 +368,7 @@ func _pose_arm(i: int, reach: float) -> void:
 	var joint := start+axis*along+pole*sqrt(maxf(0.,.211*.211-along*along))
 	_upper[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,start.direction_to(joint))),start)
 	_lower[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,joint.direction_to(wrist))),joint)
+	Costume.Bend.follow(_upper[i],_lower[i],.211,.047)
 	_palms[i].position = wrist
 	_palms[i].rotation = Vector3(.26-.43*reach,-.56*side-.34*reach,side*(.45-.19*reach))
 
@@ -384,8 +402,14 @@ func sample(t: float, speech: float, still: bool) -> void:
 	_skin.set_shader_parameter("blink",blink)
 	_skin.set_shader_parameter("speech",clampf(speech,0.,1.))
 	Portrait.Acting.react(self,_skin,t,speech,.39*smile,.05,.79)
+	Hair.move_locks(_head,t,still,.84)
 	_skin.set_shader_parameter("smile",smile)
 	var look := Vector2(.81-.52*peek,-2.08+1.83*smile-.92*reach-.61*shift)
 	_skin.set_shader_parameter("look",look+Motion.fixation(t,.92)*.66)
 	_pose_arm(0,reach)
 	_pose_arm(1,0.)
+	var xf := _body.global_transform if is_inside_tree() else _body.transform
+	_coat_spring.advance(t,xf.origin,xf*Vector3(-.06,.32,.151),still,.62)
+	var axes := xf.basis.orthonormalized().transposed()
+	_overcoat.set_instance_shader_parameter(&"fringe85",axes*(_coat_spring.knot+_coat_spring.middle*.54))
+	_overcoat.set_instance_shader_parameter(&"coat85",axes*_coat_spring.middle*.58)

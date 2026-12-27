@@ -183,6 +183,8 @@ func pose(time: float, action: float, elder_speech := 0., younger_speech := 0.) 
 	grip = grip.lerp(_older.hips+_older.spine*Vector3(.027,.32,-.151),stow)
 	_older.hold(1,grip.lerp(upper,done),reach*(1.-done))
 	_older.hold(0,support.lerp(_older.hips+_older.spine*Vector3(-.027,.256,-.182),done),reach*(1.-.31*done))
+	_older.garment.dress(_older,_older.fabric,time,still)
+	_younger.garment.dress(_younger,_younger.fabric,time,still)
 
 
 class Brother extends "res://src/rendering/road_captives.gd".Prisoner:

@@ -1,0 +1,259 @@
+extends Skeleton3D
+## Join the two lofted panels that meet at a moving elbow or knee. Both
+## rigid caps disappear. Rings spanning the bend share actual vertices.
+## The two existing pivot nodes still control the wrist, grip and feet.
+const STEPS := 8
+var near := .0
+var far := .0
+var radius := .0
+var joined: MeshInstance3D
+var _tool := SurfaceTool.new()
+var _count := 0
+var _last_width := 0
+
+
+static func follow(upper: Node3D, lower: Node3D, length: float, width: float, bare := false) -> void:
+	var rig := upper.get_node_or_null(^"Flexure85") as Skeleton3D
+	if not rig:
+		rig = new()
+		rig.name = &"Flexure85"
+		upper.add_child(rig)
+		rig.call("_make_panel",upper,lower,length,width,bare)
+	rig.call("_follow",upper,lower,length)
+
+
+# Read only the first connected grid of triangles. Cuffs, trims and
+# buttons that follow in the same draw remain attached to their pivot.
+class Loft85:
+	var points: PackedVector3Array
+	var colors: PackedColorArray
+	var uv: PackedVector2Array
+	var edges: PackedInt32Array
+	var rings: Array[PackedInt32Array] = []
+	var first := 0
+	var last := 0
+	var y: PackedFloat32Array
+
+	func read(mesh: ArrayMesh, piece: int) -> bool:
+		var a := mesh.surface_get_arrays(0)
+		points = a[Mesh.ARRAY_VERTEX]
+		colors = a[Mesh.ARRAY_COLOR]
+		edges = a[Mesh.ARRAY_INDEX]
+		if a[Mesh.ARRAY_TEX_UV2]!=null:
+			uv = a[Mesh.ARRAY_TEX_UV2]
+		else:
+			uv.resize(points.size())
+		for section in piece+1:
+			first = last
+			var width := 0
+			while first+width*6+5<edges.size():
+				width += 1
+				if edges[first+width*6-4]==edges[first]:
+					break
+			if width<6 or width>128:
+				return false
+			var start := edges[first]
+			while last+6*width<=edges.size() and edges[last]==start:
+				if section==piece:
+					var row := PackedInt32Array()
+					for i in width:
+						row.append(edges[last+6*i])
+					_append(row)
+				start = edges[last+1]
+				last += 6*width
+		var final_row := PackedInt32Array()
+		for i in rings[0].size():
+			final_row.append(edges[last-6*(rings[0].size()-i)+1])
+		_append(final_row)
+		return rings.size()>=3
+
+	func _append(row: PackedInt32Array) -> void:
+		var height := .0
+		for i in row:
+			height += points[i].y
+		y.append(height/row.size())
+		rings.append(row)
+
+	func trim(mesh: MeshInstance3D, drop_after: bool) -> void:
+		var arr := mesh.mesh.surface_get_arrays(0)
+		var keep := edges.slice(0,first)
+		if not drop_after:
+			keep.append_array(edges.slice(last))
+		if keep.is_empty():
+			mesh.hide()
+			return
+		arr[Mesh.ARRAY_INDEX] = keep
+		var parts := ArrayMesh.new()
+		parts.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+		mesh.mesh = parts
+
+
+func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare: bool) -> void:
+	var a := upper.get_child(0) as MeshInstance3D
+	var b := lower.get_child(0) as MeshInstance3D
+	if not a or not b or not a.mesh is ArrayMesh or not b.mesh is ArrayMesh:
+		return
+	var arm := Loft85.new()
+	var fore := Loft85.new()
+	if not arm.read(a.mesh,3 if bare else 0) or not fore.read(b.mesh,0):
+		return
+	radius = width
+	var i := arm.rings.size()-1
+	var j := 0
+	while i>0 and arm.y[i]>length-radius*(.9 if bare else 1.54):
+		i -= 1
+	while j<fore.rings.size()-2 and fore.y[j]<radius*1.52:
+		j += 1
+	near = length-arm.y[i]
+	far = fore.y[j]
+	if minf(near,far)<.005:
+		return
+	for k in STEPS+1:
+		add_bone("Bend%d"%k)
+	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in i+1:
+		_ring(arm,k,.0,0)
+	# Keep UV2 continuous under the dye, including across unequal
+	# numbers of flutes on each side of the joint.
+	var shift := arm.uv[arm.rings[i][0]].y+1000.*(near+far)-fore.uv[fore.rings[j][0]].y
+	var n := maxi(arm.rings[i].size(),fore.rings[j].size())
+	for k in range(1,STEPS):
+		var t := float(k)/STEPS
+		_bone(k)
+		for h in n:
+			var u := float(h)/n
+			var r0 := arm.rings[i][roundi(u*arm.rings[i].size())%arm.rings[i].size()]
+			var r1 := fore.rings[j][roundi(u*fore.rings[j].size())%fore.rings[j].size()]
+			var v := arm.points[r0].lerp(fore.points[r1],t)
+			var theta := TAU*u
+			var fold := sin(t*PI)
+			var pleat := .024*sin(3.*theta+9.*t)+.026*cos(5.*theta-3.*t)
+			var rad := lerpf(Vector2(v.x,v.z).length(),radius*(1.+(.0 if bare else pleat)),fold)
+			_tool.set_color(arm.colors[r0].lerp(fore.colors[r1],t))
+			_tool.set_uv2(arm.uv[r0].lerp(fore.uv[r1]+Vector2(0.,shift),t))
+			_tool.add_vertex(Vector3(rad*sin(theta),length+lerpf(-near,far,t),rad*cos(theta)))
+		_stitch(n)
+	for k in range(j,fore.rings.size()):
+		_ring(fore,k,length,STEPS,shift)
+	_tool.generate_normals()
+	joined = MeshInstance3D.new()
+	joined.name = &"Continuous"
+	joined.mesh = _tool.commit()
+	joined.material_override = a.material_override
+	joined.skeleton = ^".."
+	joined.extra_cull_margin = .66
+	add_child(joined)
+	_tool = null
+	arm.trim(a,true)
+	fore.trim(b,false)
+
+
+func _bone(k: int) -> void:
+	_tool.set_bones(PackedInt32Array([k,0,0,0]))
+	_tool.set_weights(PackedFloat32Array([1.,0.,0.,0.]))
+
+
+func _ring(panel: Loft85, k: int, rise: float, id: int, shift := .0) -> void:
+	_bone(id)
+	for index in panel.rings[k]:
+		_tool.set_color(panel.colors[index])
+		_tool.set_uv2(panel.uv[index]+Vector2(0.,shift))
+		_tool.add_vertex(panel.points[index]+Vector3.UP*rise)
+	_stitch(panel.rings[k].size())
+
+
+# Zip two loops with different vertex counts in angular order.
+func _stitch(width: int) -> void:
+	if _last_width>0:
+		var i := 0
+		var j := 0
+		var start := _count-_last_width
+		while i<_last_width or j<width:
+			_tool.add_index(start+i%_last_width)
+			_tool.add_index(_count+j%width)
+			if (i+1)*width<=(j+1)*_last_width:
+				i += 1
+				_tool.add_index(start+i%_last_width)
+			else:
+				j += 1
+				_tool.add_index(_count+j%width)
+	_count += width
+	_last_width = width
+
+
+func _follow(upper: Node3D, lower: Node3D, length: float) -> void:
+	if not joined:
+		return
+	# Parallel transport around the actual hinge, ignoring arbitrary axial
+	# twist introduced by the two independent look-at rotations.
+	var a := upper.basis.y
+	var b := lower.basis.y
+	var start := upper.basis.orthonormalized()
+	var swing := Quaternion(a.normalized(),b.normalized())
+	var angle := swing.get_angle()
+	var squeeze := smoothstep(.62,2.4,angle)
+	# Skin in the actor's local space, with its origin on the hinge.
+	transform = upper.transform.affine_inverse()*Transform3D(Basis.IDENTITY,lower.position)
+	for k in STEPS+1:
+		var t := float(k)/STEPS
+		var w := sin(t*PI)
+		var frame := Basis(Quaternion.IDENTITY.slerp(swing,t))*start
+		var center := b*far*t*t-a*near*(1.-t)*(1.-t)
+		var scale_r := 1.-.076*squeeze*w*w
+		var origin := length+lerpf(-near,far,t)
+		var axes := frame.scaled_local(Vector3(scale_r,lerpf(a.length(),b.length(),t),scale_r))
+		set_bone_pose(k,Transform3D(axes,center-axes.y*origin))
+
+
+## For a limb that stays folded while the whole parent moves, bake
+## the arc directly into the parent's draw. No extra skeleton here.
+static func folded(tool: SurfaceTool, first: int, start: Vector3, pivot: Vector3, end: Vector3,
+		width: float, color: Color, fine: bool, leg := false) -> int:
+	var steps := 32 if fine else 18
+	var a := start.direction_to(pivot)
+	var b := pivot.direction_to(end)
+	var lateral := a.cross(b).normalized()
+	var h := minf(1.7*width,minf(start.distance_to(pivot),pivot.distance_to(end))*.55)
+	var d := start.distance_to(pivot)
+	var e := pivot.distance_to(end)
+	var rows := [[-d-width,.07],[-d-.81*width,.68],[-d-.39*width,1.05],
+			[-d,1.24 if leg else 1.12],[-.81*d,1.27 if leg else 1.06],[-.62*d,1.13 if leg else 1.03]]
+	for i in 11:
+		rows.append([lerpf(-h,h,i*.1),1.+.034*sin(i*1.72)])
+	if leg:
+		rows.append_array([[.43*e,.94],[.54*e,.91],[.69*e,.85],[.754*e,.74],
+				[.806*e,.81],[.844*e,.89],[.91*e,.67]])
+	else:
+		rows.append_array([[.68*e,.91],[.776*e,.94],[.84*e,.99],[.959*e,.91],[e,.84],[e+.001,.17]])
+	var pos := first
+	for row in rows:
+		var y := float(row[0])
+		var t := clampf(.5*(1.+y/h),.0,1.)
+		var tangent := a.lerp(b,t).normalized()
+		var inner := lateral.cross(tangent)
+		var center := pivot+tangent*y
+		if absf(y)<h:
+			center = pivot+h*(b*t*t-a*(1.-t)*(1.-t))
+		for i in steps:
+			var angle := TAU*i/steps
+			var x := sin(angle)
+			var z := cos(angle)
+			var weight := sin(t*PI)
+			var wrinkle := .019*sin(6.*angle+2.7*y/width)+.037*weight*sin(y*76.+2.*x)
+			var r := width*float(row[1])*(1.+wrinkle)
+			var bend := .19*weight*weight*minf(1.,a.angle_to(b))
+			var point := center+r*(lateral*x+inner*(z-bend*z*z))
+			var c := color*(1.+wrinkle*1.62-.11*weight*maxf(0.,z))
+			c.a = color.a
+			tool.set_color(c)
+			tool.set_uv2(Vector2(1000.*r*z,1.+1000.*(y+d+width)))
+			tool.add_vertex(point)
+			if pos>first:
+				var p := pos-steps+i
+				var q := pos-steps+(i+1)%steps
+				for idx: int in [p,p+steps,q,q,p+steps,q+steps]:
+					tool.add_index(idx)
+		pos+=steps
+	tool.set_color(color)
+	tool.set_uv2(Vector2.ZERO)
+	return pos-first

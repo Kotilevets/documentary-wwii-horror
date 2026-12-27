@@ -233,6 +233,7 @@ static func scarf_front(batch, tone: Color, scale: float, distant := false) -> v
 	var trim := tone.darkened(.39)
 	trim.a = 1.
 	cord(batch,brim,widths,trim,6)
+	batch.cloth_tag = 2.
 	for s: float in [-1.,1.]:
 		var knot := Vector3(.0,-.125,-.099)*scale
 		var end := Vector3(.051*s,-.193+.013*s,-.123)*scale
@@ -242,9 +243,11 @@ static func scarf_front(batch, tone: Color, scale: float, distant := false) -> v
 		batch.egg(knot+Vector3(.008*s,.0,.0),Vector3(.017,.018,.018),tone.darkened(.16),Vector3(0,0,.49*s),10)
 		var corner := Vector3(0,-.214,.126)*scale
 		batch.face(Vector3(0,.04,.145)*scale,Vector3(.095*s,-.05,.112)*scale,corner+border,corner,tone)
+	batch.cloth_tag = .0
 
 
 static func shoulder_wrap(batch, wool: Color, distant := false) -> void:
+	batch.cloth_tag = 3.
 	# Two folded halves. The left tail goes under the right. From the
 	# nape the cloth falls in a triangle, staying in the chest bind.
 	var n := 14 if distant or not batch.fine else 23
@@ -319,6 +322,7 @@ static func shoulder_wrap(batch, wool: Color, distant := false) -> void:
 			coords.append(pattern)
 		panel(batch,grid,tones,coords,s>0.)
 	batch.egg(Vector3(.0,.345,-.211),Vector3(.024,.024,.021),wool.darkened(.22),Vector3(.0,.0,.32),12)
+	batch.cloth_tag = .0
 
 
 static func tailored_collar(batch, lining: Color, facing: Color) -> void:

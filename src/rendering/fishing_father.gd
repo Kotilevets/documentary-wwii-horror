@@ -258,16 +258,7 @@ func _sit() -> void:
 		var hip := Vector3(.099*side,.49,.013)
 		var knee := Vector3(.196*side,.422,-.384+.025*side)
 		var foot := Vector3(.229*side,-.025,-.45-.067*side)
-		var d := hip.distance_to(knee)
-		_form([[-.069,.071,.078,0],[0,.106,.091,0],[d*.36,.097,.097,.003],[d*.55,.088,.091,.005],
-			[d*.81,.076,.084,-.006],[d*.91,.073,.075,0],[d,.079,.072,0],[d+.05,.058,.053,0],
-			[d+.067,.035,.031,.003],[d+.076,.001,.001,0]],TROUSERS,.63,28,
-			hip,Basis(Quaternion(Vector3.UP,hip.direction_to(knee))))
-		d = foot.distance_to(knee)
-		_form([[.048,.056,.056,0],[.069,.072,.069,0],[.081,.068,.071,0],[.102,.058,.063,0],
-				[.127,.061,.064,0],[.18,.06,.062,.007],[.238,.067,.071,.014],[.30,.072,.079,.019],[.354,.065,.072,.009],
-				[d-.037,.08,.085,0],[d,.078,.077,0],[d+.066,.026,.029,0]],TROUSERS,.82,25,
-				foot,Basis(Quaternion(Vector3.UP,foot.direction_to(knee))))
+		_first += Costume.Bend.folded(_st,_first,hip,knee,foot,.079,TROUSERS,_fine,true)
 		var axes := Basis(Vector3.UP,-.22*side)
 		_form([[-.098,.048,.127,-.067],[-.09,.057,.142,-.066],[-.067,.06,.149,-.068],
 				[-.039,.058,.145,-.071],[-.029,.053,.127,-.055],[.027,.048,.064,-.007],
@@ -283,7 +274,7 @@ func _portrait() -> void:
 	features.material_override = _skin
 	_head.add_child(features)
 	_begin()
-	Hair.new().stage(_head,Hair.Style.CAP,HAIR,_fine)
+	Hair.new().stage(_head,Hair.Style.STRAW,HAIR,_fine)
 	# Sun hat with a bent brim, ribbon, and plaited edge.
 	var hat := Basis.from_euler(Vector3(.055,-.08,-.049))
 	var straw := Color(.41,.308,.16,.52)
@@ -448,6 +439,7 @@ func _solve(i: int, start: Vector3, wrist: Vector3) -> void:
 		var axes := Basis(Quaternion(Vector3.UP,run.normalized()))
 		axes.y *= run.length()/float(pair[3])
 		part.transform = Transform3D(axes,pair[1])
+	Costume.Bend.follow(_upper[i],_lower[i],.324,.046,true)
 
 
 func sample(t: float, speech: float, attention: float, gesture: float, smile: float, still: bool) -> void:
@@ -478,7 +470,8 @@ func sample(t: float, speech: float, attention: float, gesture: float, smile: fl
 	var second := absf(fposmod(t+2.41,7.73)-3.865)
 	var blink := 1.-smoothstep(.018,.11,minf(until,second))
 	_skin.set_shader_parameter(&"jaw",clampf(speech,0.,1.))
-	Portrait.Acting.react(self,_skin,t,speech,.33*smile,.13*attention,2.4)
+	Portrait.Acting.react(self,_skin,t,speech,.33*smile,.13*attention,2.4,&"jaw")
+	Hair.move_locks(_head,t,still,1.1)
 	_skin.set_shader_parameter(&"smile",clampf(smile,0.,1.))
 	_skin.set_shader_parameter(&"blink",blink)
 	var sight := Vector2(1.4*face_boy,-1.1+.81*face_boy-.63*point)

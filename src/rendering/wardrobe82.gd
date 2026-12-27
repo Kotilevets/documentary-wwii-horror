@@ -47,7 +47,7 @@ var sewing_bow := false
 
 func point(at: Vector3, normal: Vector3, uv: Vector2, c: Color) -> void:
 	if sewing_bow:
-		uv.y += 4.
+		uv.y += 4. if at.x<0. else 5.
 	if sewing_hem:
 		var drop := clampf((.042-at.y)*3.49,.0,1.)
 		var portion := drop*smoothstep(.019,.087,-at.z)

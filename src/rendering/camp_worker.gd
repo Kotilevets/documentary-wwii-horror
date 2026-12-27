@@ -144,7 +144,8 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 	_head.basis = gaze*Basis(Vector3.BACK,.028*sin(time*.74))*Basis(Vector3.UP,PI)
 	_head.scale = Vector3(.891,.938,.923) if job==Job.NURSE else Vector3(.946,.988,.945)
 	_skin.set_shader_parameter("jaw",talk)
-	Portrait.Acting.react(self,_skin,time,talk,.18*float(offering),.19,float(job))
+	Portrait.Acting.react(self,_skin,time,talk,.18*float(offering),.19,float(job),&"jaw")
+	Hair.move_locks(_head,time,still,.56)
 	_skin.set_shader_parameter("blink",1.-smoothstep(.017,.125,absf(fposmod(time,3.74)-1.02)))
 	_skin.set_shader_parameter("glance",Vector2(-2.*yaw,-1.8*gesture+1.1*engagement))
 	if job==Job.RADIO:

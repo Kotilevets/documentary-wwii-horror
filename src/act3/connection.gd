@@ -177,11 +177,11 @@ func advance(delta: float, stage: String) -> void:
 			else:
 				briefing = false
 	if room.visible:
-		preload("res://src/rendering/performance84.gd").mark(room,"post_"+voice.key,voice.age)
+		preload("res://src/rendering/performance84.gd").mark(room,"post_"+voice.key,voice.speech_time())
 		room.pose(elapsed, voice.strength())
 	if leaf.visible:
 		_street(delta, free, pos)
-		preload("res://src/rendering/performance84.gd").mark(leaf,"post_"+voice.key,voice.age)
+		preload("res://src/rendering/performance84.gd").mark(leaf,"post_"+voice.key,voice.speech_time())
 		leaf.pose(elapsed, action, voice.strength() if voice.key=="stove" else .0,
 				voice.strength() if voice.key=="hush" else .0)
 	if stage == "RELEASED" and not _release and free and not boy.is_seated and pos.z < -105. and level.subtitle.text.is_empty():

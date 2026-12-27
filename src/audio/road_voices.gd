@@ -57,13 +57,15 @@ func attach(level: LevelBase, data: Dictionary) -> void:
 
 
 func line_age() -> float:
-	return _length-_remaining if not idle() else -1.
+	if idle():
+		return -1.
+	return preload("res://src/rendering/performance84.gd").playback(_outside if _outside.playing else _inner,_length-_remaining)
 
 
 func level_at(key: String) -> float:
 	if key != line_id or idle():
 		return 0.
-	var i := floori((_length - _remaining) * 20.)
+	var i := floori(line_age() * 20.)
 	var values: Array = _level_map[key]
 	return float(values[i]) * .01 if i >= 0 and i < values.size() else 0.
 

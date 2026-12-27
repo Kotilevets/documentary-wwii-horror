@@ -42,6 +42,7 @@ func sample(t: float, toy: Vector3, give: float, lida: float, boy: float, look: 
 	var level := clampf(smile,.0,1.)
 	_lida.seat(t,share,exchange)
 	_boy.seat(t,share,exchange)
+	_lida.drape(t,still)
 	var gaze := toy+Vector3.UP*.096
 	# Both reference points are computed from this frame's neck poses.
 	# There is no frame of lag when the two people look up together.
@@ -65,6 +66,7 @@ class Relative extends "res://src/rendering/courier_boy.gd":
 	const OCHRE := Color(.641,.265,.051,.48)
 	const MILK := Color(.84,.715,.486,.46)
 	const TROUSER := Color(.044,.073,.093,.48)
+	const SKIRT85 := Color(.044,.073,.093,.445)
 	const BOOT_LEATHER := Color(.058,.034,.02,.47)
 	const CHAIR := Color(.177,.066,.023,.68)
 	const BACK := Color(.274,.116,.04,.68)
@@ -74,7 +76,15 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
 varying vec3 p;
-void vertex(){p=VERTEX*1000.;}
+instance uniform vec4 skirt85;
+void vertex(){
+	p=VERTEX*1000.;
+	if(skirt85.w>.0 && ((COLOR.a>.434 && COLOR.a<.454) || (COLOR.a>.37 && COLOR.a<.39))){
+		float loose85=1.-smoothstep(.20*skirt85.w,.50*skirt85.w,VERTEX.y);
+		VERTEX+=loose85*skirt85.xyz;
+		VERTEX.y+=loose85*.21*sin(58.*VERTEX.x)*length(skirt85.xyz);
+	}
+}
 void fragment(){
 	float zone=COLOR.a;
 	vec3 c=COLOR.rgb;
@@ -233,6 +243,15 @@ void fragment(){
 	var _seat_height := .511
 	var _waist := .631
 	var _at_table := true
+	var _skirt85: MeshInstance3D
+
+	func drape(t: float, still: bool) -> void:
+		if not _adult or not _skirt85:
+			return
+		var axes := global_basis.orthonormalized().transposed()
+		_coat_spring.advance(t,_body.global_position,_head.global_position,still,.22 if _at_table else .87)
+		var drift := axes*_coat_spring.hem*(.37 if _at_table else .78)
+		_skirt85.set_instance_shader_parameter(&"skirt85",Vector4(drift.x,drift.y,drift.z,1. if _at_table else 1.71))
 
 	func prepare(quality: int, adult: bool, seated := true) -> void:
 		_fine = quality>0
@@ -329,7 +348,7 @@ void fragment(){
 					[.425,.159,.111,.332],[.442,.17,.163,.279],[.465,.187,.246,.197],
 					[.495,.188,.264,.17],[.529,.177,.263,.166],[.563,.167,.243,.153],
 					[.582,.164,.219,.136],[.598,.158,.172,.074],[.629,.164,.141,.013]],
-					TROUSER,.84,52)
+					SKIRT85,.84,52)
 		for s: float in [-1,1]:
 			var knee := Vector3(s*k,h+k,z)
 			var heel := Vector3(s*k,.072 if _adult else .226,z-.02)
@@ -349,6 +368,7 @@ void fragment(){
 					[k*.24,k*.56,k*.84,k*.17],[k*.51,k*.59,k*.66,.0]],
 					BOOT_LEATHER,0.,28,heel,Basis(Vector3.UP,s*.122))
 		_end(self)
+		_skirt85 = get_child(-1) as MeshInstance3D
 
 	func _cardigan() -> void:
 		_begin()
@@ -451,6 +471,7 @@ void fragment(){
 		_skin.set_shader_parameter(&"blink",lid)
 		_skin.set_shader_parameter(&"speech",clampf(speech,0.,1.))
 		Portrait.Acting.react(self,_skin,t,speech,.37*level,.12*exchange,1.24 if _adult else .47)
+		Hair.move_locks(_head,t)
 		_skin.set_shader_parameter(&"smile",clampf((.175 if _adult else .105)+.71*level+.134*exchange+.025*shift,.0,1.))
 
 	func _limb(part: Node3D, a: Vector3, b: Vector3, span: float) -> void:
@@ -481,6 +502,7 @@ void fragment(){
 			elbow.y = lerpf(maxf(elbow.y,clearance),elbow.y,.55*lift)
 		_limb(_upper[i],start,elbow,_length)
 		_limb(_lower[i],elbow,wrist,_fore)
+		Costume.Bend.follow(_upper[i],_lower[i],_length,.054 if _adult else .039)
 
 	func offer(toy: Vector3, share: float) -> void:
 		const RELAX := Vector4(.047,.069,.096,.124)

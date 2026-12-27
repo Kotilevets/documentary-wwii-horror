@@ -151,7 +151,7 @@ func _dialogue() -> float:
 			_role.text = item.speaker.to_upper()
 			_caption.text = item.text
 			sound.say(line,item.clip,offset)
-	preload("res://src/rendering/performance84.gd").mark(self,str(words.lines[line].clip) if line>=0 and not still else "",offset)
+	preload("res://src/rendering/performance84.gd").mark(self,str(words.lines[line].clip) if line>=0 and not still else "",offset,sound.voice)
 	return Sound.mouth(line,offset) if not still else 0.
 
 

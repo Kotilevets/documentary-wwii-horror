@@ -124,6 +124,7 @@ var _skirt := Node3D.new()
 var _feet: Array[Node3D] = []
 var _wool := ShaderMaterial.new()
 var _jacket := ShaderMaterial.new()
+var _shawl := ShaderMaterial.new()
 
 
 func build(quality: int) -> void:
@@ -193,6 +194,18 @@ func _kerchief() -> void:
 		_curved(Vector3(.008,-.105,-.093),end,Vector3(.003*side,.007,-.011),.019,SHAWL,.018)
 		_oval(end,Vector3(.025,.053,.009),SHAWL,Vector3(.08,0,.37*side))
 	_end(_head)
+	_shawl.shader = Shader.new()
+	_shawl.shader.code = WEAVE.replace("void vertex(){ p = VERTEX*1000.; }","""
+uniform vec3 flaps85;
+void vertex(){
+	p=VERTEX*1000.;
+	float end85=smoothstep(.145,.245,-VERTEX.y)*smoothstep(.062,.092,-VERTEX.z);
+	vec3 shift85=flaps85;
+	shift85.z=min(.001,shift85.z);
+	shift85.y+=dot(shift85,shift85)*3.2;
+	VERTEX+=shift85*end85;
+}""")
+	(_head.get_child(-1) as MeshInstance3D).material_override = _shawl
 
 
 func _bonnet() -> void:
@@ -237,9 +250,9 @@ func _seat() -> void:
 		_begin()
 		_form([[-.004,.051,.127,.053],[.012,.058,.131,.048],[.038,.063,.123,.047],
 				[.061,.063,.118,.051],[.093,.061,.085,.029],[.122,.059,.069,.009],
-				[.184,.064,.069,.018],[.257,.079,.077,.027],[.34,.071,.066,.029]],
+				[.184,.064,.069,.018],[.228,.071,.073,.023],[.248,.064,.065,.022],
+				[.28,.054,.058,.02],[.299,.041,.045,.02],[.307,.009,.009,.02]],
 				BOOT,.91,26)
-		_rod(Vector3(.001,.297,.015),Vector3(0,.482,.047),.071,SEAM,.087)
 		_end(foot)
 	_travellers.add_child(_skirt)
 	_hem()
@@ -249,7 +262,7 @@ func _hem() -> void:
 	# The second profile is the standing cut. UV holds the final height
 	# and depth of every pleat, including the cloth falling over the knees.
 	var seated := [[.18,.182,.138,.275],[.201,.184,.146,.276],[.237,.18,.135,.283],
-			[.327,.152,.121,.297],[.398,.155,.17,.223],[.465,.182,.247,.125],
+			[.327,.183,.134,.287],[.398,.174,.179,.223],[.465,.182,.247,.125],
 			[.502,.189,.254,.123],[.539,.167,.217,.107],[.588,.155,.162,.088]]
 	var up := [[.202,.163],[.222,.172],[.272,.165],[.404,.166],[.515,.164],
 			[.644,.164],[.786,.168],[.902,.163],[.986,.128]]
@@ -275,6 +288,18 @@ func _hem() -> void:
 uniform float rise;
 uniform vec2 boots;
 uniform vec2 hips;
+uniform vec3 edge85;
+uniform vec3 ankle_a85=vec3(-.157,.004,.275);
+uniform vec3 ankle_b85=vec3(.001,.004,.221);
+float clearance85(vec3 at85, vec3 ankle85, vec2 radial85){
+	// Contact with the two moving boot shafts. A fixed
+	// radial direction keeps a pleat from flipping inside on a long step.
+	vec2 offset85=at85.xz-ankle85.xz-vec2(.0,.022);
+	float span85=1.-smoothstep(.252,.394,at85.y-ankle85.y);
+	float along85=dot(offset85,radial85);
+	float side85=length(offset85-radial85*along85);
+	return clamp(.10-along85,.0,.117)*span85*(1.-smoothstep(.078,.158,side85));
+}
 void vertex(){
 	p=VERTEX*1000.;
 	float waist=smoothstep(.22,.58,VERTEX.y);
@@ -284,6 +309,10 @@ void vertex(){
 	VERTEX.z+=leg*(1.-waist)*.84;
 	VERTEX.x+=side*(.21-.115*waist)*rise+hips.x*waist;
 	VERTEX.y+=hips.y*waist+abs(leg)*.116*(1.-waist);
+	VERTEX+=(1.-waist)*edge85;
+	VERTEX.y+=.21*(1.-waist)*sin(54.*side+edge85.x*23.)*length(edge85);
+	vec2 radial85=normalize(vec2(side,UV.y-.25));
+	VERTEX.xz+=radial85*max(clearance85(VERTEX,ankle_a85,radial85),clearance85(VERTEX,ankle_b85,radial85));
 }""").replace("void fragment(){","""void fragment(){
 	vec3 n=cross(dFdx(VERTEX),dFdy(VERTEX));
 	NORMAL=normalize(mix(NORMAL,normalize(n*sign(dot(n,NORMAL))),rise*.58));""")
@@ -338,8 +367,7 @@ func _winter_coat() -> void:
 		_oval(Vector3(-.061+.093*side,1.019,.023),Vector3(.061,.043,.12),
 				SEAM,Vector3(.32,.21*side,.29*side))
 	var left := Vector3(.34,.772,.07)
-	_sleeve(Vector3(.097,.957,-.028),left,false)
-	_sleeve(left,Vector3(.255,.726,.364),true)
+	_wrap_sleeve(Vector3(.097,.957,-.028),left,Vector3(.255,.726,.364))
 	_oval(Vector3(.208,.737,.398),Vector3(.095,.043,.039),GLOVE,Vector3(0,.43,-.132))
 	_oval(Vector3(.205,.774,.386),Vector3(.056,.02,.024),GLOVE,Vector3(.08,.33,-.51))
 	_end(_body)
@@ -347,9 +375,11 @@ func _winter_coat() -> void:
 	_jacket.shader = Shader.new()
 	_jacket.shader.code = WEAVE.replace("void vertex(){ p = VERTEX*1000.; }","""
 uniform float rise;
+uniform vec3 edge85;
 void vertex(){
 	p=VERTEX*1000.;
 	VERTEX.z-=max(0.,VERTEX.z-.10)*.75*rise*(1.-smoothstep(.525,.66,VERTEX.y));
+	VERTEX+=edge85*(1.-smoothstep(.48,.69,VERTEX.y));
 }""")
 	(_body.get_child(-1) as MeshInstance3D).material_override = _jacket
 	_begin()
@@ -416,6 +446,15 @@ func _sister() -> void:
 func _link(part: Node3D, a: Vector3, b: Vector3, reach: float) -> void:
 	var axes := Basis(Quaternion(Vector3.UP,a.direction_to(b)))
 	part.transform = Transform3D(axes.scaled_local(Vector3(1,a.distance_to(b)/reach,1)),a)
+	if part==_forearm:
+		Costume.Bend.follow(_upper_sleeve,_forearm,.32,.067)
+
+
+func _wrap_sleeve(shoulder: Vector3, elbow: Vector3, wrist: Vector3) -> void:
+	_first += Costume.Bend.folded(_st,_first,shoulder,elbow,wrist,.067,JACKET,_fine)
+	var axis := Basis(Quaternion(Vector3.UP,elbow.direction_to(wrist)))
+	_form([[-.059,.063,.063,0],[-.052,.073,.072,0],[-.044,.074,.073,0],
+			[-.01,.07,.07,0],[.0,.068,.064,0],[.003,.054,.053,0]],SEAM,.42,32,wrist,axis)
 
 
 func _support(t: float, grip: float) -> void:
@@ -470,6 +509,21 @@ func _blink(t: float, cycle: float) -> float:
 	return 1.-smoothstep(.013,.116,absf(fposmod(t,cycle)-cycle*.5))
 
 
+func _drape(t: float, still: bool, departure := .0, roadside := false) -> void:
+	var head := _head.global_transform if is_inside_tree() else _body.transform*_head.transform
+	var torso := _body.global_transform if is_inside_tree() else _body.transform
+	var neck := head*Vector3(.0,-.139,-.116)
+	_coat_spring.advance(t,torso*Vector3(.0,.54,.0),neck,still,.34+.53*departure)
+	_shawl.set_shader_parameter(&"flaps85",head.basis.orthonormalized().transposed()*_coat_spring.knot)
+	if roadside:
+		return
+	var frame := _travellers.global_basis if is_inside_tree() else _travellers.basis
+	var edge := frame.orthonormalized().transposed()*_coat_spring.hem
+	edge.z = clampf(edge.z,-.022,.03)
+	_wool.set_shader_parameter(&"edge85",edge*(.32+.54*departure))
+	_jacket.set_shader_parameter(&"edge85",torso.basis.orthonormalized().transposed()*_coat_spring.middle*.54)
+
+
 func pose(t: float, line: int, voice: float, still: bool, holding := false, phase := 0.) -> void:
 	var mother_talking := line in [1,3,5,6]
 	var reply := voice if mother_talking else 0.
@@ -494,6 +548,7 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	_skin.set_shader_parameter("speech",reply)
 	_skin.set_shader_parameter("smile",.312+.17*watch+.11*toward_boy-.284*fear)
 	Portrait.Acting.react(self,_skin,t,reply,.19*watch,.23+.49*fear,1.21)
+	Hair.move_locks(_head,t,still,.7)
 	var focus := Vector2(.12-1.17*watch-.85*look_spoon+1.97*eyes_to_boy,.57-1.2*watch-1.18*look_spoon-.92*fear)
 	_skin.set_shader_parameter("look",focus+Motion.fixation(t,.51)*.65)
 	var child_breath := Motion.breath(t,2.74,.23)
@@ -506,8 +561,10 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	_eyes.set_shader_parameter("speech",voice if line==7 else 0.)
 	_eyes.set_shader_parameter("smile",.61+.23*watch)
 	Portrait.Acting.react(self,_eyes,t,voice if line==7 else .0,.24,.31*fear,.17)
+	Hair.move_locks(_little,t,still,.7)
 	_eyes.set_shader_parameter("look",Vector2(1.36*watch+1.28*toward_boy,.44-1.31*watch-.86*look_spoon))
 	_taste(0.)
+	_drape(t,still)
 
 
 func serve(holding: float, taste: float, who: String, voice: float, still: bool, sharing: bool) -> void:
@@ -658,6 +715,8 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	_wool.set_shader_parameter("rise",rise)
 	_wool.set_shader_parameter("hips",Vector2(sway,step_height))
 	_wool.set_shader_parameter("boots",step_depth*rise)
+	_wool.set_shader_parameter(&"ankle_a85",_feet[0].position-offset)
+	_wool.set_shader_parameter(&"ankle_b85",_feet[1].position-offset)
 	_jacket.set_shader_parameter("rise",rise)
 	# Lean from the pelvis before pushing up. All limbs and both heads
 	# share this rotation, so the girl's weight stays on the forearms.
@@ -675,18 +734,25 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	var smile := smoothstep(1.69,2.48,depart)*(1.-smoothstep(4.21,5.25,depart))
 	var line_m := voice if who=="mother" else 0.
 	var line_g := voice if who=="girl" else 0.
+	# Re-entering this scene through a saved departure must not rely
+	# on a seated pose having already placed the kerchief anchor.
+	_head.position = Vector3(-.056,1.172+.25*breath,.013)
 	var steady := .046*sin(PI*u-.35)*moving
 	_head.rotation = Vector3(-.064-.15*glance+.092*rise+.18*pitch-.36*step_height,
 			PI+.45*glance-steady,-.072+.019*sin(2.28*t)+.35*sway)
+	_drape(t,still,rise)
 	_skin.set_shader_parameter("speech",line_m)
 	Portrait.Acting.react(self,_skin,t,line_m,.13*smile,.44,1.21)
+	Hair.move_locks(_head,t,still,.93)
 	_skin.set_shader_parameter("smile",.14+.145*smile)
 	_skin.set_shader_parameter("look",Vector2(.12-2.3*glance,.37-2.8*glance))
 	var trailing := sin(PI*u-.79)*moving
+	_little.position = Vector3(.185,1.042+.003*Motion.breath(t,2.74,.23),.254)
 	_little.basis = Basis(Vector3.UP,-.14+.085*smile+.037*trailing)*Basis(Vector3.RIGHT,-.074+.15*rise-.10*pitch-.021*trailing)
 	_little.basis *= Basis(Vector3.BACK,.099+.031*sin(2.28*t))*Basis(Vector3.UP,PI)
 	_little.scale = Vector3(.79,.785,.783)
 	_eyes.set_shader_parameter("speech",line_g)
 	Portrait.Acting.react(self,_eyes,t,line_g,.37*smile,.27,.12)
+	Hair.move_locks(_little,t,still,.93)
 	_eyes.set_shader_parameter("smile",.47+.31*smile)
 	_eyes.set_shader_parameter("look",Vector2(.67-.36*smile,.28+.44*smile))

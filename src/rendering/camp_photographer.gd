@@ -614,7 +614,7 @@ class Pavel extends Friends.Sitter:
 
 	func act(t: float, peek: float, lift: float, button: Vector3, pin: Vector3, mouth: float, still: bool) -> void:
 		var smile := smoothstep(.16,1.,peek)*(.678+.275*lift)
-		sample(t,mouth,smile,Vector3(.178,.97,.266),still)
+		sample(t,mouth,smile,Vector3(.178,.97,.266),still,false)
 		var bend := sin(PI*peek)
 		var breathe := sin(1.69*t)
 		_hips.position = Vector3(.103,.888,.353).lerp(Vector3(-.032,.951,.47),peek)
@@ -628,6 +628,7 @@ class Pavel extends Friends.Sitter:
 		var roll := .017-.087*peek+.037*lift+.015*sin(1.72*t)
 		_head.basis = Basis.from_euler(Vector3(tilt,yaw,roll))*Basis(Vector3.UP,PI)
 		_head.scale = Vector3(.899,.96,.96)
+		Hair.move_locks(_head,t,still,.78)
 		_face.set_shader_parameter(&"glance",Vector2(-.37*peek-1.96*lift+.14*sin(3.2*t),-.21))
 		_grip(button)
 		var raise := smoothstep(.09,.92,peek)

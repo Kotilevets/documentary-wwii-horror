@@ -31,7 +31,8 @@ func _tracks() -> void:
 		var audio := load("res://assets/audio/sfx/"+id+".ogg") as AudioStream
 		var n: int = row[0].length()
 		frames += n
-		if not audio or n!=row[1].length() or not keys.search(row[0]) or not energy.search(row[1]) \
+		if not audio or row.size()!=3 or n!=row[1].length() or n!=row[2].length() or not energy.search(row[2]) \
+				or not keys.search(row[0]) or not energy.search(row[1]) \
 				or absf(n-Acting.FPS*audio.get_length())>1.25 or Acting.lips(id,n/Acting.FPS+.001)!=Vector4.ZERO:
 			bad.append(id)
 	check(bad.is_empty(),"%d frames, valid channels and audio duration %s"%[frames,str(bad.slice(0,5))])
@@ -54,7 +55,7 @@ func _walking() -> void:
 	var target := Vector3(.1,1.35,-1.7)
 	a.pose(1.,.0,.0,.0,target)
 	var calm: Vector4 = mat.get_shader_parameter("action84")
-	var t: float = .025*Acting.tracks()["way_0_7"][0].find("7")
+	var t: float = (Acting.tracks()["way_0_7"][0].find("7")+.5)/Acting.FPS
 	var level := a.pronounce("way_0_7",t,.64)
 	a.pose(1.18,.0,level,.86,target)
 	var fear: Vector4 = mat.get_shader_parameter("action84")
@@ -106,6 +107,7 @@ func _river() -> void:
 	f.elapsed = 7.49
 	f._present()
 	check(mat.get_shader_parameter("mouth84")==Vector4.ZERO,"mouth releases after last word")
+	f.finish()
 	f.free()
 
 
@@ -118,7 +120,8 @@ func _run() -> void:
 	_braids()
 	_river()
 	GameState.settings["reduce_motion"] = quiet
-	for i in 4:
+	for i in 10:
+		OS.delay_msec(8)
 		await get_tree().process_frame
 	guard.end("Performance84")
 	guard.finish(passes,failures)

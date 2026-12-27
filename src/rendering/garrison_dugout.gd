@@ -229,16 +229,16 @@ func _lantern() -> void:
 func _legs() -> void:
 	var wool := Color(.159,.132,.103,.64)
 	var boot := Color(.061,.048,.034,.64)
+	var cloth := SurfaceTool.new()
+	cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
+	cloth.set_material(_bench.finish)
+	var first := 0
 	for side: float in [-1.,1.]:
 		var hip := Vector3(side*.118,.657,.001)
 		var knee := Vector3(side*.18,.528,.404)
 		var heel := Vector3(.203*side,.096,.425+side*.06)
-		_bench.tube(hip,knee,.119,wool,.089,22)
-		_bench.egg(knee,Vector3(.092,.092,.096),wool)
-		_bench.tube(knee,heel,.082,wool,.069,20)
-		for i in 6:
-			var p := knee.lerp(heel,.104+.04*i)
-			_bench.egg(p,Vector3(.084,.039,.08),wool,Vector3(.132*sin(1.6*i),.0,.11*cos(i)))
+		first += preload("res://src/rendering/joints85.gd").folded(
+				cloth,first,hip,knee,knee.lerp(heel,.48),.089,wool,_bench.fine,true)
 		var top := knee.lerp(heel,.339)
 		_bench.tube(top,heel,.076,boot,.053,22)
 		_bench.tube(top,top+Vector3.UP*.022,.079,boot.lightened(.031),.081)
@@ -250,6 +250,10 @@ func _legs() -> void:
 		_bench.egg(toe,Vector3(.068,.057,.147),boot,angle,24)
 		_bench.egg(heel,Vector3(.061,.069,.075),boot)
 		_bench.egg(toe-Vector3.UP*.035,Vector3(.07,.022,.148),OLD,angle,24)
+	cloth.generate_normals()
+	var breeches := MeshInstance3D.new()
+	breeches.mesh = cloth.commit()
+	_actor.add_child(breeches)
 
 
 class Briefing extends "res://src/rendering/dugout_commander.gd":
@@ -277,7 +281,8 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 		var blink := 1.-smoothstep(.007,.103,absf(fposmod(t+.44,4.11)-2.055))
 		blink = maxf(blink,1.-smoothstep(.015,.091,absf(t-8.90)))
 		_face.set_shader_parameter("jaw",speech)
-		Portrait.Acting.react(self,_face,t,speech,-.06,.56-.24*wait,2.81)
+		Portrait.Acting.react(self,_face,t,speech,-.06,.56-.24*wait,2.81,&"jaw")
+		Hair.move_locks(_head,t)
 		_face.set_shader_parameter("blink",blink)
 		_face.set_shader_parameter("surprise",.364*wait+.14*check)
 		var lead := _window(t,3.43,3.66,5.08,5.44)+_window(t,10.36,10.59,12.55,12.81)
@@ -309,3 +314,4 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 			var rotation_basis := Basis(Quaternion(Vector3.UP,delta.normalized()))
 			rotation_basis.y *= delta.length()/float(pair[3])
 			part.transform = Transform3D(rotation_basis,pair[1])
+		Costume.Bend.follow(_upper[i],_lower[i],.31,.071)

@@ -115,6 +115,8 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 		var look := .0 if quiet else smoothstep(.23,.8,sin(t*.68+i))
 		p.wait_in_yard(motion,i,alarm)
 		p.expression(t,alarm,Vector2(.77*look-.58,look*.9-1.31))
+	for prisoner in _people:
+		prisoner.garment.dress(prisoner,prisoner.fabric,t,quiet)
 
 
 class Prisoner extends "res://src/rendering/village_people.gd".Walker:

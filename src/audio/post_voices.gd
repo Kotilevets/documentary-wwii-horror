@@ -71,9 +71,13 @@ func tear(at: Vector3) -> void:
 	_paper.play()
 
 
+func speech_time() -> float:
+	return preload("res://src/rendering/performance84.gd").playback(_there if _there.playing else _local,age)
+
+
 func strength() -> float:
 	var values: Array = _envelopes.get(key, [])
-	var i := floori(age * 20.)
+	var i := floori(speech_time() * 20.)
 	return float(values[i]) * .01 if i < values.size() else 0.
 
 

@@ -138,14 +138,21 @@ static func _tone(value: float) -> Color:
 ## The investigator rests one hand over the other. Turn each cross
 ## section around the bend, keeping the outer elbow rounded.
 static func _fold(p: Vector3, centre_z: float, side: float) -> Vector3:
-	if p.y >= 0.012:
+	if p.y >= .105:
 		return p
 	var elbow := Vector3(0, 0.012, 0.028)
 	var wrist := Vector3(-side * 0.165, -0.103 - side * 0.014, -0.228 + side * 0.031)
 	var t := clampf((elbow.y - p.y) / 0.25, 0.0, 1.0)
 	var centre := elbow.lerp(wrist, t)
-	var turn := Quaternion.IDENTITY.slerp(Quaternion(Vector3.UP, wrist.direction_to(elbow)),
-			smoothstep(0.0, 0.39, t))
+	var turn := Quaternion(Vector3.UP, wrist.direction_to(elbow))
+	# Rotate on both sides of the elbow. Twisting only the distal half
+	# used to fold the inside triangles back across the central loop.
+	if p.y>-.08:
+		var phase := inverse_lerp(.105,-.08,p.y)
+		var high := Vector3(0,.105,.004)
+		var low := elbow.lerp(wrist,.092/.25)
+		centre = high.lerp(elbow,phase).lerp(elbow.lerp(low,phase),phase)
+		turn = Quaternion.IDENTITY.slerp(turn,phase)
 	if p.y < -0.238:
 		var hand := clampf((-p.y - 0.238) / 0.127, 0.0, 1.0)
 		centre += Vector3(-side * 0.087, -0.008, -0.014) * hand

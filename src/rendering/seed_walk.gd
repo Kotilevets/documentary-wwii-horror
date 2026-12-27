@@ -143,6 +143,7 @@ func _support(i: int, point: Vector3) -> void:
 	mitten.position = wrist
 	child._upper[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,shoulder.direction_to(elbow))),shoulder)
 	child._lower[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,elbow.direction_to(wrist))),elbow)
+	preload("res://src/rendering/joints85.gd").follow(child._upper[i],child._lower[i],.211,.047)
 
 
 func back() -> void:

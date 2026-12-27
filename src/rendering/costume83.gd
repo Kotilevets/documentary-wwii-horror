@@ -6,6 +6,7 @@ extends RefCounted
 ## UV2.x crosses the two side seams, UV2.y starts at the hem, in millimetres.
 ## Other surfaces in the very same draw use (0,0).
 const Body := preload("res://src/rendering/stage84.gd")
+const Bend := preload("res://src/rendering/joints85.gd")
 
 static func sew(surface: SurfaceTool, first: int, rows: Array, tint: Color,
 		ease: float, steps: int, frame: Transform3D, fine: bool, quilted := false,

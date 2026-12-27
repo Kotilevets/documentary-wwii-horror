@@ -109,14 +109,13 @@ var _shift := .0
 var _previous := Vector3.ZERO
 var _last_time := -1.
 var _voice := .0
+var _spoken_jaw := -1.
 var _gesture := .0
 var _gaze := Vector2.ZERO
 var _emphasis := .0
 var _last_accent := -2.
 var _ease := 1.
 var _warmth := .0
-var _braid_heading := .0
-var _braid_pitch := .0
 
 
 static func lip_cue(blocks: String, sample: float) -> Vector2:
@@ -136,9 +135,13 @@ func articulate(cue: Vector2) -> void:
 
 func pronounce(id: String, moment: float, level: float) -> float:
 	Portrait.Portrait.Acting.speak(_actor.fabric,id,moment)
-	if id.is_empty() or moment<.0:
-		return level
-	return lerpf(level,Portrait.Portrait.Acting.aperture(id,moment),.58)
+	# The jaw has already been smoothed in the recording's timeline.
+	# Keep the body's slower emphasis separate from the syllable.
+	_spoken_jaw = .0
+	if not id.is_empty() and moment>=.0:
+		_spoken_jaw = Portrait.Portrait.Acting.aperture(id,moment)
+		articulate(Vector2.ZERO)
+	return maxf(level*.72,_spoken_jaw)
 
 
 func build(role: String, variant: int) -> void:
@@ -166,6 +169,7 @@ func build(role: String, variant: int) -> void:
 	add_child(_actor)
 	var fit := People.Role.ESCORT if _role=="guard" else People.Role.KERCHIEF
 	_actor.fit(fit,_weave,quality,_models[key])
+	_actor.tresses.braided = _role=="girl" and tag not in ["Вера","Нюра","Дуня"]
 	Portrait.Portrait.bind_skin(_actor.fabric, Portrait.Portrait.identity(_role, tag))
 	_actor.height = float(STATURE[_role])*(.989+.011*cut)
 	_actor.scale = Vector3.ONE*_actor.height
@@ -254,27 +258,17 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 	var head := Basis.from_euler(Vector3(chin,_gaze.x*.92,.038*idle+.013*weight*_ease-.019*offer))
 	_actor._joint(0,root,back)
 	_actor._joint(1,neck,head)
-	if _role=="girl":
-		# Follow the turn more slowly than the head. No impulse across
-		# teleports or a seek, and no movement while the clock is paused.
-		var heading := facing+.92*_gaze.x
-		var drag := 1.-exp(-8.1*step)
-		_braid_heading = heading if reset else lerp_angle(_braid_heading,heading,drag)
-		_braid_pitch = chin if reset else lerpf(_braid_pitch,chin,drag)
-		var lag := clampf(angle_difference(_braid_heading,heading)*.048,-.015,.015)
-		var lift := clampf((_braid_pitch-chin)*.073,-.009,.009)
-		var offset := Vector3(lag+.008*forward,.003*dip,lift-.005*weight)
-		_actor.fabric.set_shader_parameter("braid_tip84",head*offset.limit_length(.023)*_ease)
 	# Positive yaw faces -X. The irises move in head-space millimetres,
 	# correcting the residual angle before the slower neck catches up.
 	var residual := wanted-Vector2(.92*_gaze.x,chin)
-	_actor.expression(t,tense,(residual*Vector2(-9.2,9.2)).limit_length(2.94))
+	_actor.expression(t,tense,(residual*Vector2(-9.2,9.2)).limit_length(2.94),clock)
 	var ease_in := 1.-smoothstep(.07,.55,tense)
 	var smile := _warmth*ease_in*(.38+.28*focus+.45*offer+.089*idle)
 	var mood := Portrait.Portrait.Acting.expression(t,smile,tense,focus*_ease,_shift)
 	mood.z += emphasis*.55
 	_actor.fabric.set_shader_parameter(&"action84",mood)
-	_actor.fabric.set_shader_parameter("speech",_voice)
+	_actor.fabric.set_shader_parameter("speech",_spoken_jaw if _spoken_jaw>=.0 else _voice)
+	_spoken_jaw = -1.
 	var load_at := Vector3(.0,.288+.006*breath+.047*tense,-.272)
 	if guard:
 		_actor._joint(2,root+back*load_at,back)
@@ -320,6 +314,7 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 		# The skirts share the same rig as the coat. Guide the front of
 		# the hem past the nearest knee while leaving the waistband still.
 		_actor._joint(2,root+back*Vector3(0.,.0,-maxf(.0,hem-.024)),back)
+	_actor.garment.dress(_actor,_actor.fabric,clock,_ease<.5)
 
 
 func _hand(t: float, j: int, s: float, cycle: float, pace: float, alarm: float, load_at: Vector3) -> Vector3:

@@ -354,8 +354,7 @@ func _window(t: float, a: float, b: float, c: float, d: float) -> float:
 
 func _sleeve(index: int, shoulder: Vector3, wrist: Vector3) -> void:
 	shoulder = Costume.Body.socket(_body.transform,_body.transform.affine_inverse()*shoulder,wrist,.59)
-	# Solve the two rigid segments in the elbow plane. Sleeves are longer
-	# than the bones at each end, overlapping the moving joint and cuff.
+	# Solve the two pivots first, then wrap one sleeve over the joint.
 	var side := -1.0 if index==0 else 1.0
 	var axis := (wrist-shoulder).normalized()
 	var length := wrist.distance_to(shoulder)
@@ -379,6 +378,7 @@ func _sleeve(index: int, shoulder: Vector3, wrist: Vector3) -> void:
 		var align := Basis(Quaternion(Vector3.UP,run.normalized()))
 		align.y *= run.length()/float(pair[3])
 		bone.transform = Transform3D(align,pair[1])
+	Costume.Bend.follow(_upper[index],_lower[index],.31,.071)
 
 
 func _write(t: float) -> void:
@@ -445,7 +445,8 @@ func pose(t: float, speech: float, still: bool) -> void:
 	for cue: float in [1.92,3.05,6.72,9.21,12.91,15.64,18.56,22.19,26.76,28.21,31.37]:
 		blink += _window(t,cue-0.089,cue-0.012,cue+0.022,cue+0.121)
 	_face.set_shader_parameter(&"jaw",clampf(speech,0.0,1.0))
-	Portrait.Acting.react(self,_face,t,speech,-.06,.38+.32*question,2.81)
+	Portrait.Acting.react(self,_face,t,speech,-.06,.38+.32*question,2.81,&"jaw")
+	Hair.move_locks(_head,t,still)
 	_face.set_shader_parameter(&"blink",blink)
 	_face.set_shader_parameter(&"surprise",surprised+0.33*question)
 	# Eyes move to the sheet before the chin drops. The pupil follows

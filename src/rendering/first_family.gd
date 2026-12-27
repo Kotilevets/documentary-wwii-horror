@@ -51,6 +51,7 @@ func sample(t: float, put: float, lida: float, boy: float, look: float, smile: f
 	_base.y += .0018*sin(2.186*t+.534)*(1.-move)
 	if not _boy.visible:
 		_lida.stand(t,0.,0.)
+		_lida.drape(t,still)
 		_lida.attend(t,_lens,_lens,0.,level,lida)
 		_lida.rest()
 		return
@@ -58,6 +59,7 @@ func sample(t: float, put: float, lida: float, boy: float, look: float, smile: f
 	# remain square to the bough so his far wrist can still reach the toy.
 	_boy.stand(t,weight,exchange*(1.-weight))
 	_lida.stand(t,weight,exchange)
+	_lida.drape(t,still)
 	var gaze := toy_position()+Vector3.UP*.096
 	_lida.attend(t,gaze,_boy.reference(),exchange,level,lida)
 	_boy.attend(t,gaze,_lida.reference(),exchange,level,boy)
@@ -85,11 +87,12 @@ class Standing extends "res://src/rendering/lida_family.gd".Relative:
 			var foot := Vector3(s*(.096 if adult else .085),0.,s*(.035 if adult else -.036))
 			_shoe(foot,s)
 		_end(self)
+		_skirt85 = get_child(-1) as MeshInstance3D
 
 	func _skirt() -> void:
 		_form([[.346,.222,.154,.012],[.356,.221,.153,.011],[.483,.207,.15,.01],
 				[.69,.195,.141,.008],[.79,.188,.139,.002],[.855,.18,.132,.0],
-				[.919,.162,.113,.0],[.953,.123,.082,.0]],TROUSER,1.17,64)
+				[.919,.162,.113,.0],[.953,.123,.082,.0]],SKIRT85,1.17,64)
 		_form([[.363,.223,.155,.012],[.368,.223,.155,.012]],TRIM,.62,64)
 		for s: float in [-1,1]:
 			var heel := Vector3(s*.096,0,s*.035)

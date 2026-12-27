@@ -357,6 +357,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 			var knee := _joint(hip,ankle,.418,.416,Vector3(s*(.29-.18*sit),.0,1.))
 			_limb(_thigh[i],hip,knee,.418)
 			_limb(_shin[i],knee,ankle,.416)
+			Costume.Bend.follow(_thigh[i],_shin[i],.418,.08)
 
 	func seat(t: float, sit: float, reading: float, hug: float, voice: float, still: bool) -> void:
 		# Use the same eyelids and speech controls as in the standing shot.
@@ -365,7 +366,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 			t = .0
 		var warmth := .46+.19*reading+.52*hug
 		gaze = reading
-		sample(t,voice,warmth,Vector3(.27,.861,.144),still)
+		sample(t,voice,warmth,Vector3(.27,.861,.144),still,false)
 		var breath := Motion.breath(t,1.77,.53+side*1.26)
 		var settle := sin(sit*PI)
 		var waist := Vector3.ZERO
@@ -391,6 +392,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		var shape := Vector3(.845,.945,.932) if side>0. else Vector3(.864,.933,.919)
 		var head_turn := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,tilt)
 		_head.basis = head_turn*Basis(Vector3.UP,PI)*Basis.from_scale(shape)
+		Hair.move_locks(_head,t,still,.89)
 		var look := (smoothstep(.0,.1,hug)-smoothstep(.33,.55,hug)) if not still else 0.
 		var glance := Vector2(side*(reading*1.19+1.61*look),-2.53*read+.18*look)
 		_face.set_shader_parameter(&"glance",glance+Motion.fixation(t,side*1.1)*.63)
@@ -446,6 +448,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		var elbow := _joint(start,wrist.position,.329,.298,Vector3(-.44,-1.,.32))
 		_limb(_arms[0],start,elbow,.329)
 		_limb(_arms[1],elbow,wrist.position,.298)
+		Costume.Bend.follow(_arms[0],_arms[1],.329,.068)
 
 	func embrace(chest: Transform3D, hug: float) -> void:
 		var target := transform.affine_inverse()*chest
@@ -464,3 +467,4 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		var elbow := _joint(start,wrist.origin,.329,.298,pole)
 		_limb(_arms[2],start,elbow,.329)
 		_limb(_arms[3],elbow,wrist.origin,.298)
+		Costume.Bend.follow(_arms[2],_arms[3],.329,.068)

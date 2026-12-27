@@ -1,10 +1,10 @@
 extends RefCounted
-## Pure, seekable tracks. A frame is 25 ms. Silence outside the clip is
+## Pure, seekable tracks. A frame is 10 ms. Silence outside the clip is
 ## deliberate so skipping and scrubbing don't leave a mouth half open.
 const TRACKS := "res://assets/data/performance84.json"
-const FPS := 40.
+const FPS := 100.
 # Upper/lower lip seal, rounding (-spread), tooth/lower lip, tongue lift.
-# Order matches bake_performance84.py. The two closed positions are
+# Order matches align_speech85.py. The two closed positions are
 # distinguished acoustically (voiced m versus p/b) and in cheek tension.
 const KEYS := [
 	Vector4.ZERO, Vector4(1.,.04,0.,0.), Vector4(.91,.18,0.,0.),
@@ -12,7 +12,6 @@ const KEYS := [
 	Vector4(.0,-.16,.0,1.), Vector4(.0,-.17,.0,.0),
 	Vector4(.0,1.,.0,.0), Vector4(.0,-1.,.0,.15), Vector4(.0,.06,.0,.26)
 ]
-const GAPE := [0.,.02,.04,.18,.17,.35,.96,.58,.41,.38]
 static var _tracks: Dictionary = {}
 
 
@@ -35,36 +34,39 @@ static func lips(id: String, seconds: float) -> Vector4:
 	if row.is_empty() or seconds*FPS>=row[0].length():
 		return Vector4.ZERO
 	var keys: String = row[0]
-	var t := seconds*FPS+.42
+	# Centre of a bin is at k+0.5. Let the rounding start before the
+	# vowel. A stop releases quickly and must not smear into the vowel.
+	var t := seconds*FPS-.5
 	var i := floori(t)
-	# Anticipate the next shape with a neighbouring sample on either
-	# side. Hold a plosive seal through the small acoustic gap.
+	var alpha := t-i
 	var a := _key(keys,i)
 	var b := _key(keys,i+1)
-	var shape := a.lerp(b,smoothstep(.0,1.,t-i))
-	shape = .79*shape+.105*(_key(keys,i-1)+_key(keys,i+2))
-	shape.x = smoothstep(.18,.79,shape.x)
+	var shape := a.lerp(b,alpha)
+	var left := _key(keys,i-1).lerp(a,alpha)
+	var right := b.lerp(_key(keys,i+2),alpha)
+	var next := _key(keys,i+3).lerp(_key(keys,i+4),alpha)
+	shape = .5*shape+.22*left+.22*right+.06*next
+	shape.x = smoothstep(.16,.76,shape.x)
+	shape.y = lerpf(shape.y,next.y,.19)
 	return shape
 
 
 static func _height(row: Array, i: int) -> float:
-	if i<0 or i>=row[0].length():
+	if i<0 or i>=row[2].length():
 		return .0
-	var c: int = row[1].unicode_at(i)
-	var energy := float(c-48 if c<=57 else c-55)/15.
-	return float(GAPE[row[0].unicode_at(i)-48])*smoothstep(.0,.68,energy)
+	var c: int = row[2].unicode_at(i)
+	return float(c-48 if c<=57 else c-55)/15.
 
 
 static func aperture(id: String, seconds: float) -> float:
 	if seconds<0. or id.is_empty():
 		return .0
 	var row: Array = tracks().get(id,[])
-	if row.is_empty() or seconds*FPS>=row[0].length():
+	if row.size()<3 or seconds*FPS>=row[0].length():
 		return .0
-	var t := seconds*FPS
+	var t := seconds*FPS-.5
 	var i := floori(t)
-	var a := lerpf(_height(row,i),_height(row,i+1),t-i)
-	return a*.77+.115*(_height(row,i-1)+_height(row,i+2))
+	return lerpf(_height(row,i),_height(row,i+1),t-i)
 
 
 static func speak(mat: ShaderMaterial, id: String, seconds: float) -> void:
@@ -93,24 +95,61 @@ static func stage(mat: ShaderMaterial, t: float, smile: float, worry: float, foc
 const DIALOGUE := &"performance84"
 
 
-static func mark(scene: Node, id: String, moment: float) -> void:
-	var cue := lips(id,moment)
+const JAW := &"aperture85"
+static var _delay := -1.
+
+
+static func playback(player: Node, fallback: float) -> float:
+	# A paused scene, a scripted capture or a seek must be reproducible.
+	# During interactive playback account for audio already mixed but not
+	# yet heard. AudioServer's device query is expensive, cache its result.
+	if not player or fallback<.0 or Player.is_scripted_run() or AudioServer.get_driver_name()=="Dummy":
+		return fallback
+	if not player.playing or player.stream_paused:
+		return fallback
+	if _delay<.0:
+		_delay = clampf(AudioServer.get_output_latency(),.0,.22)
+	var at: float = player.get_playback_position()+AudioServer.get_time_since_last_mix()-_delay
+	return maxf(.0,at) if absf(at-fallback)<.27 else fallback
+
+
+static func mark(scene: Node, id: String, moment: float, player: Node = null) -> void:
+	var present := not id.is_empty() and tracks().has(id)
+	var at := playback(player,moment) if present else -.1
+	var cue := lips(id,at)
+	var jaw := aperture(id,at) if present else -1.
 	if not scene.has_meta(DIALOGUE) or scene.get_meta(DIALOGUE)!=cue:
 		scene.set_meta(DIALOGUE,cue)
+	if not scene.has_meta(JAW) or scene.get_meta(JAW)!=jaw:
+		scene.set_meta(JAW,jaw)
 
 
-static func cue_for(actor: Node) -> Vector4:
+static func _dialogue(actor: Node) -> Node:
 	var parent := actor
 	while parent:
 		if parent.has_meta(DIALOGUE):
-			return parent.get_meta(DIALOGUE)
+			return parent
 		parent = parent.get_parent()
-	return Vector4.ZERO
+	return null
+
+
+static func cue_for(actor: Node) -> Vector4:
+	var parent := _dialogue(actor)
+	return parent.get_meta(DIALOGUE) if parent else Vector4.ZERO
+
+
+static func shape(actor: Node, mat: ShaderMaterial, voice: float, control := &"speech") -> void:
+	# Only the speaker borrows the line. Idle smiles, a sip, a laugh or
+	# a whistle have their own jaw pose and do not belong to this track.
+	var parent := _dialogue(actor) if voice>.001 else null
+	mat.set_shader_parameter(&"mouth84",parent.get_meta(DIALOGUE) if parent else Vector4.ZERO)
+	if parent:
+		var jaw: float = parent.get_meta(JAW,-1.)
+		if jaw>=.0:
+			mat.set_shader_parameter(control,jaw)
 
 
 static func react(actor: Node, mat: ShaderMaterial, clock: float, voice: float, smile: float,
-		worry: float, phase := .0) -> void:
-	var loud := clampf(voice,.0,1.)
-	var cue := cue_for(actor) if loud>.001 else Vector4.ZERO
-	mat.set_shader_parameter(&"mouth84",cue)
-	stage(mat,clock,smile,worry,.42+.45*loud,phase)
+		worry: float, phase := .0, control := &"speech") -> void:
+	shape(actor,mat,voice,control)
+	stage(mat,clock,smile,worry,.42+.45*clampf(voice,.0,1.),phase)

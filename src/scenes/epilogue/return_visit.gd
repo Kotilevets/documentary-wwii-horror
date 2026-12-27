@@ -445,7 +445,7 @@ func _listen_view() -> void:
 
 
 func _present() -> void:
-	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",speech)
+	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",speech,sound.voice)
 	if not _hint:
 		return
 	var ready := _available()

@@ -185,7 +185,7 @@ func _speak() -> void:
 
 
 func _present() -> void:
-	preload("res://src/rendering/performance84.gd").mark(self,"years_%02d"%(line-600) if line>600 and not still else "",speech)
+	preload("res://src/rendering/performance84.gd").mark(self,"years_%02d"%(line-600) if line>600 and not still else "",speech,sound.voice)
 	# The common camp setup calls this once before the new landscape is ready.
 	if not tree.is_inside_tree():
 		return

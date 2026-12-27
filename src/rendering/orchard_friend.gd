@@ -420,9 +420,10 @@ func _reach(side: int, wrist: Vector3) -> void:
 		var axes := Basis(Quaternion(Vector3.DOWN,y))*Basis(Vector3.LEFT,Vector3.DOWN,Vector3.BACK)
 		axes.y *= a.distance_to(b)/(.329 if j==0 else .298)
 		_arms[side*2+j].transform = Transform3D(axes,a)
+	Costume.Bend.follow(_arms[side*2],_arms[side*2+1],.329,.068)
 
 
-func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool) -> void:
+func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool, final_pose := true) -> void:
 	if still:
 		t = .0
 	speech = clampf(speech,.0,1.)
@@ -447,6 +448,8 @@ func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool) 
 	_face.set_shader_parameter(&"smile",smile)
 	_face.set_shader_parameter(&"jaw",speech)
 	Portrait.Acting.react(self,_face,t,speech,.42*smile,.18*(1.-smile),.57)
+	if final_pose:
+		Hair.move_locks(_head,t,still,.98)
 	var rest := Vector3(-.273-.006*sin(1.36*t),.823+.002*breath,.103+.011*sin(1.71*t))
 	_reach(0,rest)
 	_reach(1,wrist)

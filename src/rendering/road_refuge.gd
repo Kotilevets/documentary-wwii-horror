@@ -52,11 +52,10 @@ func pose(seconds: float, alarm := 0., exchange := -1.) -> void:
 
 
 func talk(girl: float, mother: float) -> void:
-	var cue := preload("res://src/rendering/performance84.gd").cue_for(self)
-	_pair._eyes.set_shader_parameter(&"mouth84",cue if girl>.001 else Vector4.ZERO)
-	_pair._skin.set_shader_parameter(&"mouth84",cue if mother>.001 else Vector4.ZERO)
 	_pair._eyes.set_shader_parameter("speech",clampf(girl,.0,1.))
 	_pair._skin.set_shader_parameter("speech",clampf(mother,.0,1.))
+	preload("res://src/rendering/performance84.gd").shape(self,_pair._eyes,girl)
+	preload("res://src/rendering/performance84.gd").shape(self,_pair._skin,mother)
 
 
 func _rand(a: float,b: float) -> float:
@@ -247,7 +246,7 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 
 	var _embrace := Node3D.new()
 	var _clasp := Node3D.new()
-	var _bows := Node3D.new()
+	var _bows: Array[Node3D] = []
 	var _locks: MeshInstance3D
 	const ELBOW := Vector3(-.355,.159,.165)
 	const NEAR_SHOULDER := Vector3(-.047,.434,-.009)
@@ -310,12 +309,14 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 					_rod(v+Vector3(-.032,0,0),v+Vector3(.032,.009,0),.003,WORK)
 
 	func _braids() -> void:
-		_begin()
-		_little.add_child(_bows)
 		_locks = Hair.new().stage(_little,Hair.Style.ROAD,HAIR,_fine)
 		for s: float in [-1.,1.]:
+			var knot := Node3D.new()
+			_little.add_child(knot)
+			_bows.append(knot)
+			_begin()
 			_oval(Vector3(.095*s,-.202,-.113),Vector3(.023,.011,.032),PLAIN)
-		_end(_bows)
+			_end(knot)
 
 	func _jackets() -> void:
 		# Quilted work jacket, unbuttoned at the neck. A split seam exposes
@@ -398,8 +399,7 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		_begin()
 		var left := Vector3(.274,.364,-.037)
 		var grip := Vector3(.347,.254,.178)
-		_sleeve(NEAR_SHOULDER,left,false)
-		_sleeve(left,grip,true)
+		_wrap_sleeve(NEAR_SHOULDER,left,grip)
 		_palm(grip,Vector3(.248,.282,.289),false)
 		_end(_embrace)
 		_begin()
@@ -407,15 +407,7 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 			var start := Vector3(.171+.103*side,.324,.09)
 			var bend := Vector3(.168+.116*side,.094,.142)
 			var end := Vector3(.114+.041*side,.075,.284)
-			var span := start.distance_to(bend)
-			_form([[-.047,.015,.016,0],[-.036,.038,.039,0],[.004,.053,.054,0],
-					[.057,.05,.049,0],[.113,.047,.046,.003],[span-.022,.049,.048,0],
-					[span,.044,.047,0],[span+.031,.033,.031,0],[span+.042,.006,.003,0]],
-					PLAIN,.64,26,start,Basis(Quaternion(Vector3.UP,start.direction_to(bend))))
-			span = bend.distance_to(end)
-			_form([[-.039,.016,.017,0],[.0,.046,.046,0],[.052,.049,.046,.003],
-					[span*.72,.038,.038,0],[span-.017,.043,.039,0],[span,.035,.035,0]],
-					PLAIN,.51,24,bend,Basis(Quaternion(Vector3.UP,bend.direction_to(end))))
+			_first += Costume.Bend.folded(_st,_first,start,bend,end,.046,PLAIN,_fine)
 			_palm(end,Vector3(-.014,.092,.331),true)
 
 	func _turn_about(part: Node3D,pivot: Vector3,angles: Vector3) -> void:
@@ -447,11 +439,11 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		_little.rotation = Vector3(.042+.079*turn-.27*alarm+.17*child-.092*relax,
 				PI-.26+.103*lean-.56*child,.174+.038*lean+.14*alarm+.058*relax)
 		_little.scale = Vector3.ONE*.88
-		# Sample the same turn slightly earlier, so the pose also works
-		# after a skip or a rewind. Both knots stay on their braid ends.
-		var delay := smoothstep(.0,.49,exchange-.14)*(1.-smoothstep(4.67,6.36,exchange-.14))
-		_bows.position = Vector3(.037*(delay-child)-.002*lean,.001*lean,.014*(delay-child))*strength
-		_locks.set_instance_shader_parameter("braid_tip84",_bows.position)
+		Hair.move_locks(_head,t,false,.32)
+		Hair.move_locks(_little,t,false,.32)
+		var spring: Hair.Dynamics = _locks.get_meta(&"dynamics85")
+		for i in 2:
+			_bows[i].position = spring.tip[i]
 		_eyes.set_shader_parameter("blink",maxf(_blink(t+.17,3.98),alarm))
 		_eyes.set_shader_parameter("smile",-.15+.037*answer)
 		_eyes.set_shader_parameter("look",Vector2(1.24*lean+1.89*child,-.53-.87*turn+2.47*child))
@@ -459,3 +451,4 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		# the smaller hands, then rests on them again.
 		_turn_about(_clasp,ELBOW,Vector3(-.087*pat,.032*pat,.026*pat))
 		_turn_about(_embrace,NEAR_SHOULDER,Vector3(.044*answer,-.067*alarm-.033*child,.09*alarm+.041*child))
+		_drape(t,strength==.0,.0,true)

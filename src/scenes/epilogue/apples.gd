@@ -155,7 +155,7 @@ func advance(delta: float, movement: Vector2) -> void:
 
 
 func _present() -> void:
-	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",elapsed-_from)
+	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",elapsed-_from,sound.voice)
 	if not visit.is_inside_tree():
 		return
 	var u := .0 if still else clock

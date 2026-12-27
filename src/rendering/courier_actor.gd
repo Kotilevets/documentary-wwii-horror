@@ -416,6 +416,7 @@ func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
 		joint = centre+radius*(s*up+across*signf(normal.dot(across))*sqrt(1.-s*s))
 	_bone(first,a,joint,n)
 	_bone(last,joint,b,m)
+	Costume.Bend.follow(first,last,n,.07 if first in _sleeves else .076)
 
 
 func _bone(piece: Node3D, base: Vector3, tip: Vector3, size: float) -> void:
@@ -492,7 +493,8 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	_head.scale = Vector3(.889,.96,.928)
 	var blink := 1.-smoothstep(.019,.134,absf(fposmod(t+2.7,4.79)-2.395))
 	_skin.set_shader_parameter("jaw",talk)
-	Portrait.Acting.react(self,_skin,t,talk,.0,.36+.17*look,1.31)
+	Portrait.Acting.react(self,_skin,t,talk,.0,.36+.17*look,1.31,&"jaw")
+	Hair.move_locks(_head,t,still,.84)
 	_skin.set_shader_parameter("blink",blink)
 	var gaze := Vector2(-.8*sight,-.9-1.33*(1.-absf(sight))+.23*breath)
 	_skin.set_shader_parameter("glance",gaze+Motion.fixation(t,.92)*.81)

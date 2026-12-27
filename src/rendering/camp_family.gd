@@ -58,6 +58,7 @@ func serve(holding: float, taste: float, who: String, voice: float, still: bool,
 	var solemn := who in ["quiet","mother_sad","boy_sad"]
 	if who in ["boy","boy_sad"] and not still:
 		boy._skin.set_shader_parameter("speech",voice)
+		preload("res://src/rendering/performance84.gd").shape(boy,boy._skin,voice)
 	if solemn:
 		boy._head.rotate_x(.21)
 		boy._skin.set_shader_parameter("look",Vector2(.19,-1.52))
@@ -97,6 +98,7 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 		_skin.set_shader_parameter("blink",blink)
 		_skin.set_shader_parameter("speech",maxf(voice,.24*lift))
 		Portrait.Acting.react(self,_skin,t,voice,.46-.31*lift,.08,.51)
+		Hair.move_locks(_head,t,false,.77)
 		_skin.set_shader_parameter("smile",.79-.67*lift)
 		var look := Vector2(.26-2.38*glimpse,1.-2.6*lift+.53*glimpse)
 		_skin.set_shader_parameter("look",look+Motion.fixation(t,2.36)*.63)

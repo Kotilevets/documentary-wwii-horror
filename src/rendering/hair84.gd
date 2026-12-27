@@ -3,16 +3,25 @@ extends RefCounted
 ## each smaller ribbon has its own root, lift, tapered tip and fibre chart.
 ## Walkers inherit the head bind and a single permanent skinned surface.
 ## Staged actors reuse a cached mesh on their existing Head transform.
-enum Style { CROPPED, CAP, SCARF, BONNET, BOY, PART, BRAIDS, PINNED, SILVER, ROAD, GREY }
+enum Style { CROPPED, CAP, SCARF, BONNET, BOY, PART, BRAIDS, PINNED, SILVER, ROAD, GREY, STRAW }
+const Dynamics := preload("res://src/rendering/tresses85.gd")
 const FINISH := """
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/hair84.gdshaderinc"
-instance uniform vec3 braid_tip84 = vec3(0.);
+#include "res://src/rendering/shaders/locks85.gdshaderinc"
+instance uniform vec3 lock85 = vec3(0.);
+instance uniform vec3 left_mid85 = vec3(0.);
+instance uniform vec3 left_tip85 = vec3(0.);
+instance uniform vec3 right_mid85 = vec3(0.);
+instance uniform vec3 right_tip85 = vec3(0.);
 void vertex(){
 	if(UV.y>.99){
-		UV.y-=1.;
-		VERTEX+=braid_tip84*smoothstep(.04,.31,UV.y);
+		bool right85=UV.y>1.49;
+		UV.y-=right85?1.5:1.;
+		VERTEX+=plait85(UV.y,right85?right_mid85:left_mid85,right85?right_tip85:left_tip85);
+	}else{
+		VERTEX+=lock85*lock_weight85(COLOR.a);
 	}
 }
 void fragment(){
@@ -55,8 +64,34 @@ func stage(head: Node3D, style: Style, tint: Color, fine := true) -> MeshInstanc
 	item.mesh = _meshes[key]
 	item.material_override = _material
 	item.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	var spring := Dynamics.new()
+	spring.braided = style==Style.ROAD
+	spring.road = spring.braided
+	item.set_meta(&"dynamics85",spring)
 	head.add_child(item)
 	return item
+
+
+static func move_locks(head: Node3D, clock: float, still := false, breeze := .0) -> void:
+	var item := head.get_node_or_null(^"Locks") as MeshInstance3D
+	if not item:
+		return
+	var spring: Dynamics = item.get_meta(&"dynamics85")
+	var frame := head.global_transform if head.is_inside_tree() else head.transform
+	# The girl at the roadside rests against her mother's torso.
+	var shoulder := Vector3.ZERO
+	var axis := Vector3.RIGHT
+	if spring.road:
+		var inverse := head.basis.inverse()
+		shoulder = inverse*Vector3(.0,-.224,.021)
+		axis = (inverse*Vector3.RIGHT).normalized()
+	spring.advance(clock,frame,still or GameState.flag("reduce_motion"),breeze,shoulder,axis)
+	item.set_instance_shader_parameter(&"lock85",spring.locks)
+	if spring.braided:
+		item.set_instance_shader_parameter(&"left_mid85",spring.mid[0])
+		item.set_instance_shader_parameter(&"left_tip85",spring.tip[0])
+		item.set_instance_shader_parameter(&"right_mid85",spring.mid[1])
+		item.set_instance_shader_parameter(&"right_tip85",spring.tip[1])
 
 
 func sew(batch, style: Style, tint: Color, size: float) -> void:
@@ -86,7 +121,7 @@ func _grow(style: Style, tint: Color, fine: bool, walk: bool) -> void:
 	_style = style
 	_shade = tint
 	_fine = fine
-	_short = style in [Style.CAP,Style.CROPPED,Style.BONNET]
+	_short = style in [Style.CAP,Style.CROPPED,Style.BONNET,Style.STRAW]
 	_wrap = style == Style.SCARF
 	_width = .916 if walk else (.932 if style in [Style.SCARF,Style.BONNET,Style.ROAD,Style.BOY,Style.SILVER] else 1.)
 	_depth = .963 if style in [Style.SCARF,Style.BONNET,Style.ROAD,Style.BOY] else 1.
@@ -112,12 +147,13 @@ func _grow(style: Style, tint: Color, fine: bool, walk: bool) -> void:
 		_knot()
 
 
-func _put(p: Vector3, n: Vector3, chart: Vector2, shade: float) -> void:
+func _put(p: Vector3, n: Vector3, chart: Vector2, shade: float, free := .0) -> void:
 	_points.append(.001*p)
 	_normals.append(n.normalized())
 	_uv.append(.001*chart)
 	var c := _shade*clampf(shade,.21,1.98)
-	c.a = .902
+	# Twelve quantized levels in the existing hair mask.
+	c.a = (226.+roundf(free*11.))/255.
 	_paint.append(c)
 
 
@@ -141,6 +177,9 @@ func _line(a: float) -> float:
 	line -= 70.*smoothstep(1.48,2.38,u)
 	if _short:
 		line -= 13.*(1.-smoothstep(.45,1.23,u))
+	if _style==Style.STRAW:
+		# Blend into the temple under the slanted brim.
+		line = lerpf(83.-4.*sin(a),line,smoothstep(.52,.98,u))
 	if _wrap:
 		line += 2.4*cos(a*3.1)-5.
 	return line
@@ -175,6 +214,13 @@ func _root(a: float, t: float) -> Vector3:
 		z-=1.5*fore
 	var apex := Vector3(-2.,(126.+fill)*_height+_offset,10.)
 	var p := Vector3(x,y,z).lerp(apex,smoothstep(.87,1.,t))
+	if _style==Style.ROAD or (_style==Style.BOY and _offset==0.):
+		# The close-up child face has a taller cranium than the street
+		# rig. Add room above the temples as the child bows her head.
+		var cap := smoothstep(74.,118.,p.y)
+		p.y += 9.*cap
+		p.x *= 1.+.045*cap
+		p.z *= 1.+.055*cap
 	if _short:
 		var covered := smoothstep(44.,87.,p.y)
 		p.x *= 1.-.078*covered
@@ -252,6 +298,15 @@ func _ribbon(points: PackedVector3Array, width: float, shade: float, seed_i: int
 		var across := n.cross(tangent).normalized()
 		n = tangent.cross(across)
 		var t := float(i)/(points.size()-1)
+		var free := smoothstep(.0,.91,t)
+		if _short or _wrap:
+			# Keep the strand inside the cap, with some freedom near the ear.
+			var edge := 44. if _short else 61.
+			free *= .49*(1.-smoothstep(edge-21.,edge+4.,p.y-_offset))
+		elif seed_i>=130:
+			free *= .84
+		else:
+			free *= .64+.23*cos(2.61*seed_i)
 		var radius := width*(.36+.64*smoothstep(.0,.23,t))*(1.-.994*pow(t,2.4))
 		along += p.distance_to(prev)
 		for j in columns:
@@ -259,7 +314,7 @@ func _ribbon(points: PackedVector3Array, width: float, shade: float, seed_i: int
 			var ridge := .34*radius*(1.-u*u)
 			var norm := n+across*u*.44
 			var chart := Vector2(seed_i*3.17+width*u,along)
-			_put(p+across*radius*u+n*ridge,norm,chart,shade*(.69+.38*sin(t*PI)))
+			_put(p+across*radius*u+n*ridge,norm,chart,shade*(.69+.38*sin(t*PI)),free)
 	_join(first,columns,points.size())
 
 
@@ -360,7 +415,8 @@ func _plait(s: float) -> void:
 				var normal := left*cos(a)+front*sin(a)
 				var tint := .87+.15*cos(3.7*ply)+.093*sin(phase*5.+a)
 				# Use a separate UV tile for a fixed root and a free tip.
-				_put((p+normal*r*9.)/(1. if road else 1.106),normal,Vector2(9.*a,1000.+320.*t),tint)
+				var tile := 1000. if s<0. else 1500.
+				_put((p+normal*r*9.)/(1. if road else 1.106),normal,Vector2(9.*a,tile+320.*t),tint)
 			last = p
 		_join(first,n+1,steps+1)
 

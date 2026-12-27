@@ -308,7 +308,7 @@ func _animate(before: float) -> void:
 
 
 func _present() -> void:
-	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",speech)
+	preload("res://src/rendering/performance84.gd").mark(self,str(_voice.get("clip","")) if line and not still else "",speech,sound.voice)
 	if not finder.is_inside_tree():
 		return
 	var ready := _available()

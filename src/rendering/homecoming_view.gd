@@ -147,6 +147,7 @@ func _waiting(stage: int, t: float) -> void:
 	neighbor.hold(1,palm,.26+.74*touch,neighbor.spine.slerp(reach,touch))
 	var other := chest*Vector3(-.059+.033*touch,.24+breath-.023*release,-.213)
 	neighbor.hold(0,other,.26+.21*touch,neighbor.spine)
+	neighbor.garment.dress(neighbor,neighbor.fabric,clock,_motion<.5)
 
 
 func pose(stage: int, t: float, pan: Vector2) -> void:

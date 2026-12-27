@@ -10,6 +10,7 @@ static var _heads: Dictionary = {}
 # Blue stores the vertical travel to the shared eyelid seam.
 const MOTION := """
 #include "res://src/rendering/shaders/skin83.gdshaderinc"
+#include "res://src/rendering/shaders/drape85.gdshaderinc"
 uniform vec4 gaze = vec4(0.);
 uniform float speech = 0.;
 uniform vec2 articulation = vec2(0.);
@@ -18,7 +19,13 @@ uniform vec3 head_right = vec3(1.,0.,0.);
 uniform vec3 curl_left = vec3(0.);
 uniform vec3 curl_right = vec3(0.);
 uniform vec3 braid_tip84 = vec3(0.);
+#include "res://src/rendering/shaders/locks85.gdshaderinc"
+uniform vec3 left_mid85 = vec3(0.);
+uniform vec3 right_mid85 = vec3(0.);
+uniform vec3 right_tip85 = vec3(0.);
+uniform vec3 lock85 = vec3(0.);
 void vertex(){
+	drape85(VERTEX,NORMAL,UV2,head_right,head_up);
 	if (COLOR.a < .65) {
 		float closure=(COLOR.b-.50196)*.016;
 		float exposed=1.-smoothstep(.15,.6,COLOR.a);
@@ -51,12 +58,18 @@ void vertex(){
 	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.x)>1.5) {
 		float pad=clamp(abs(UV.x)-2.,0.,1.);
 		VERTEX+=(UV.x<0.?curl_left:curl_right)*pad*pad;
-	} else if(COLOR.a>.881 && COLOR.a<.932 && UV.y>.99){
-		UV.y-=1.;
-		VERTEX+=braid_tip84*smoothstep(.04,.31,UV.y);
-	} else if(COLOR.a>.98 && UV.y>3.9 && UV.y<4.2){
-		UV.y-=4.;
-		VERTEX+=braid_tip84;
+	} else if(COLOR.a>.881 && COLOR.a<.932){
+		if(UV.y>.99){
+			bool right85=UV.y>1.49;
+			UV.y-=right85?1.5:1.;
+			VERTEX+=plait85(UV.y,right85?right_mid85:left_mid85,right85?right_tip85:braid_tip84);
+		}else{
+			VERTEX+=lock85*lock_weight85(COLOR.a);
+		}
+	} else if(COLOR.a>.98 && UV.y>3.9 && UV.y<5.2){
+		bool right85=UV.y>4.5;
+		UV.y-=right85?5.:4.;
+		VERTEX+=right85?right_tip85:braid_tip84;
 	}
 }
 vec3 portrait_skin(vec3 colour,vec4 paint,vec2 uv) {

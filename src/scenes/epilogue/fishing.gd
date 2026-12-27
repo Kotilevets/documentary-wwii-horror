@@ -310,7 +310,7 @@ func _present() -> void:
 		fade = maxf(fade,smoothstep(17.12,18.7,t))
 	_black.modulate.a = fade
 	var speech := _lines()
-	preload("res://src/rendering/performance84.gd").mark(self,str(words.lines[_current].clip) if _current>=0 and not still else "",_speech_time)
+	preload("res://src/rendering/performance84.gd").mark(self,str(words.lines[_current].clip) if _current>=0 and not still else "",_speech_time,sound.voice)
 	_labels(inside)
 	var room := smoothstep(8.4,12.38,t) if end else 0.
 	sound.sample(clock,room,fade,_current>=0)

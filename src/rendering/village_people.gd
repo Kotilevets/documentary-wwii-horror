@@ -108,13 +108,13 @@ func pose_at(seconds: float) -> void:
 	var pace := lerpf(SPEED,SLOW,u)
 	for person in _people:
 		var i := person.role
-		person.expression(seconds)
 		if quality != _tier:
 			person.shadows(quality)
 		if i >= Role.FLEEING:
 			_flight(person, seconds, quiet)
 		else:
 			_column(person, seconds, quiet, distance, pace)
+		person.expression(seconds)
 	_tier = quality
 
 
@@ -136,7 +136,7 @@ func _column(person: Walker, time: float, quiet: bool, distance: float, pace: fl
 	var sidestep := _room_for(centre,Vector3.RIGHT*pace,.36 if pair else .0)
 	person.position = Vector3(x,0.,z) + sidestep
 	person.position.y = .013+.007*smoothstep(3.79,4.,person.position.x)*(1.-smoothstep(8.,8.21,person.position.x))
-	person.gait(distance+sidestep.x, EAST, quiet)
+	person.gait(distance+sidestep.x, EAST, quiet,time)
 
 
 ## The two routes have independent clocks. Offset perpendicular to the
@@ -184,7 +184,7 @@ func _flight(person: Walker, time: float, quiet: bool) -> void:
 	var run := Vector3(dx,.0,-1.)
 	var side := _room_for(person.position,run*RUSH[i],.0)
 	person.position += side
-	person.gait(d+side.dot(run.normalized()),atan2(-dx,1.),quiet)
+	person.gait(d+side.dot(run.normalized()),atan2(-dx,1.),quiet,time)
 
 
 ## One skinned surface per figure, including headdress, bundle and footwear.
@@ -192,6 +192,7 @@ func _flight(person: Walker, time: float, quiet: bool) -> void:
 ## Independent bone targets
 ## allow level feet, and two different figures to share a world-space grip.
 class Walker extends Skeleton3D:
+	var tresses := Hair.Dynamics.new()
 	var role := 0
 	var opacity := -1.
 	var fabric := ShaderMaterial.new()
@@ -200,6 +201,7 @@ class Walker extends Skeleton3D:
 	var escort := false
 	var parcel := false
 	var height := 1.
+	var garment := preload("res://src/rendering/cloth85.gd").new()
 
 	func fit(index: int,cloth: Shader,quality: int,mesh: ArrayMesh) -> void:
 		role = index
@@ -242,7 +244,22 @@ class Walker extends Skeleton3D:
 
 	# Use the scene clock, so pausing, a checkpoint restore or an editor
 	# pose remains reproducible. Brief shifts of focus precede a full blink.
-	func expression(time: float, alarm := 0., focus := Vector2.ZERO) -> void:
+	func expression(time: float, alarm := 0., focus := Vector2.ZERO, wind_clock := INF) -> void:
+		var head := get_bone_pose(1)
+		var shoulder := Vector3.ZERO
+		var axis := Vector3.RIGHT
+		if tresses.braided:
+			var body := head.affine_inverse()*get_bone_pose(0)
+			shoulder = body*Vector3(.0,.454,.0)
+			axis = body.basis.x.normalized()
+		var world := global_transform if is_inside_tree() else transform
+		tresses.advance(time if wind_clock==INF else wind_clock,world*head,GameState.flag("reduce_motion"),1.,shoulder,axis)
+		fabric.set_shader_parameter(&"lock85",head.basis*tresses.locks)
+		if tresses.braided:
+			fabric.set_shader_parameter(&"left_mid85",head.basis*tresses.mid[0])
+			fabric.set_shader_parameter(&"braid_tip84",head.basis*tresses.tip[0])
+			fabric.set_shader_parameter(&"right_mid85",head.basis*tresses.mid[1])
+			fabric.set_shader_parameter(&"right_tip85",head.basis*tresses.tip[1])
 		var phase := role*.731 + get_index()*.407
 		var period := 3.37 + .61*sin(phase)
 		var t := fposmod(time+phase+.197*sin(.841*time+phase)+.083*sin(time*1.35),period)
@@ -273,7 +290,7 @@ class Walker extends Skeleton3D:
 		_segment(id,start,bend,length)
 		_segment(id+1,bend,end,length)
 
-	func gait(distance: float,yaw: float,quiet: bool) -> void:
+	func gait(distance: float,yaw: float,quiet: bool,clock := -1.) -> void:
 		basis = Basis(Vector3.UP,yaw).scaled(Vector3.ONE*height)
 		# Feet are driven by distance, so slowing the column changes cadence
 		# without scaling either step. The child's catch-up steps are shorter.
@@ -373,6 +390,7 @@ class Walker extends Skeleton3D:
 				var knee := back.transposed()*(get_bone_pose_position(i)-root)
 				travel = maxf(travel,-knee.z)
 			_joint(2,root+back*Vector3(0.,.0,-maxf(.0,travel-.022)),back)
+		garment.dress(self,fabric,clock if clock>=.0 else distance/SPEED,quiet)
 
 	func _step(j: int,side: float,cycle: float,stride: float,support: float,hip: Vector3,drive: float) -> void:
 		var foot := Locomotion.shoe(side,cycle,stride,support,1.,float(running),.088,.063,.0,.76+.24*drive)
@@ -391,6 +409,7 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 	var petite := false
 	var attachment := 0
 	var finger_side := .0
+	var cloth_tag := .0
 
 	func trunk(p: Vector3) -> Vector3:
 		return Body.trunk(p,frame_width,petite)
@@ -400,6 +419,11 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 		surface.set_weights(PackedFloat32Array([1.-w,w,0.,0.]))
 
 	func point(at: Vector3, normal: Vector3, uv: Vector2, c: Color) -> void:
+		var tag := Vector2.ZERO
+		if cloth_tag!=.0:
+			tag = Vector2(cloth_tag+at.x,at.y)
+		elif attachment==0 and at.y<.078:
+			tag = Vector2(1.+at.x,at.y)
 		if drape:
 			var front := smoothstep(-.042,.05,-at.z)*clampf((.067-at.y)*4.18,.0,1.)
 			_blend(0,2,front)
@@ -418,16 +442,19 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 					var arc := smoothstep(-.065,.054,y-.59*outside)
 					_blend(attachment,0,arc)
 				else:
-					var elbow := smoothstep(.239,.381,-y-.29*at.z)
+					var elbow := smoothstep(.218,.402,-y-.17*at.z)
+					tag = Vector2(4. if attachment==3 else 5.,elbow)
 					_blend(attachment,attachment+1,elbow)
 			elif attachment in [7,10]:
-				var knee := smoothstep(.328,.496,-y+.29*at.z)
+				var knee := smoothstep(.309,.515,-y+.19*at.z)
+				tag = Vector2(6. if attachment==7 else 7.,knee)
 				_blend(attachment,attachment+1,knee)
 			elif attachment in [8,11]:
 				_blend(attachment,attachment+1,smoothstep(.334,.417,-y))
 			if finger_side!=.0:
 				uv.x = finger_side*(2.+clampf((-y-.31)/.089,0.,1.))
 			at += Body.REST[attachment]
+		surface.set_uv2(tag)
 		super.point(at,normal,uv,c)
 
 	func _tone(tone: float) -> Color:
