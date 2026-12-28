@@ -36,9 +36,9 @@
     "rebound_interact_prompt": "passed",
     "pack_entries": 3234,
     "pack_problems": 0,
-    "headless_pack_menu": "passed_exit_0_stamped_rerun_clean",
+    "headless_pack_menu": "passed_exit_0_all_runs",
     "manual_full_playthrough": "not_run",
-    "first_headless_shutdown": "one ObjectDB warning; not reproduced on stamped rerun"
+    "headless_shutdown_warning": "Intermittent: two 111 rapid-exit runs reported four ObjectDB leaks, three 111 runs did not. Three comparable 110 runs did not report ObjectDB leaks. Verbose comparisons on both report same scale_hand91 orphan StringName. Root cause and whether regression are unconfirmed."
   },
   "pending": [
     "full human route and comfort playtest",

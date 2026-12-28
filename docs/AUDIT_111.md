@@ -13,3 +13,5 @@ Pause returns to the exact field/intro/end screen whether the player chooses Res
 ## QA and restrictions
 
 See release_111.json for verified checks/artifact. Full human playthrough, real gamepad and target hardware metrics, accessibility feedback, historical/source and rights reviews remain pending. Internal noncommercial local testing only. Do not publish or use real player profiles for candidate testing.
+
+Packed headless launch returned exit 0 on all repetitions; two rapid-exit 111 runs emitted an intermittent ObjectDB warning. Comparable 110 runs did not reproduce that warning, while verbose shutdown on both candidates reported the same orphan StringName. Cause/regression unconfirmed; not classified as fixed. Full runtime/shutdown profiling pending.
