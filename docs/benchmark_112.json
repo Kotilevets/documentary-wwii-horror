@@ -1,0 +1,710 @@
+{
+  "headless": {
+    "111": [
+      {
+        "adapter": "",
+        "display": "headless",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 15.133,
+            "menu_frames": {
+              "median_ms": 15.691,
+              "p95_ms": 29.706
+            },
+            "menu_memory_bytes": 288134098,
+            "menu_nodes": 311,
+            "menu_ready_ms": 159.275,
+            "music_open_ms": 3.285,
+            "scene_load_ms": 7159.458
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 6.36,
+            "menu_frames": {
+              "median_ms": 15.675,
+              "p95_ms": 16.486
+            },
+            "menu_memory_bytes": 292225790,
+            "menu_nodes": 311,
+            "menu_ready_ms": 47.793,
+            "music_open_ms": 2.69,
+            "scene_load_ms": 0.026
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 3.956,
+            "menu_frames": {
+              "median_ms": 15.607,
+              "p95_ms": 29.1
+            },
+            "menu_memory_bytes": 292227382,
+            "menu_nodes": 311,
+            "menu_ready_ms": 50.342,
+            "music_open_ms": 2.165,
+            "scene_load_ms": 0.014
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 7.145,
+            "menu_frames": {
+              "median_ms": 15.696,
+              "p95_ms": 30.025
+            },
+            "menu_memory_bytes": 292260638,
+            "menu_nodes": 311,
+            "menu_ready_ms": 47.911,
+            "music_open_ms": 2.895,
+            "scene_load_ms": 0.016
+          }
+        ]
+      },
+      {
+        "adapter": "",
+        "display": "headless",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 6.95,
+            "menu_frames": {
+              "median_ms": 20.169,
+              "p95_ms": 21.431
+            },
+            "menu_memory_bytes": 288134098,
+            "menu_nodes": 311,
+            "menu_ready_ms": 125.32,
+            "music_open_ms": 2.747,
+            "scene_load_ms": 5839.066
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 6.6,
+            "menu_frames": {
+              "median_ms": 20.1,
+              "p95_ms": 21.429
+            },
+            "menu_memory_bytes": 292225790,
+            "menu_nodes": 311,
+            "menu_ready_ms": 47.399,
+            "music_open_ms": 3.375,
+            "scene_load_ms": 0.152
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 6.307,
+            "menu_frames": {
+              "median_ms": 19.87,
+              "p95_ms": 21.386
+            },
+            "menu_memory_bytes": 292227382,
+            "menu_nodes": 311,
+            "menu_ready_ms": 49.244,
+            "music_open_ms": 3.233,
+            "scene_load_ms": 0.019
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 6.068,
+            "menu_frames": {
+              "median_ms": 20.499,
+              "p95_ms": 21.492
+            },
+            "menu_memory_bytes": 292260638,
+            "menu_nodes": 311,
+            "menu_ready_ms": 48.364,
+            "music_open_ms": 3.343,
+            "scene_load_ms": 0.02
+          }
+        ]
+      },
+      {
+        "adapter": "",
+        "display": "headless",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 6.369,
+            "menu_frames": {
+              "median_ms": 16.122,
+              "p95_ms": 31.141
+            },
+            "menu_memory_bytes": 288134098,
+            "menu_nodes": 311,
+            "menu_ready_ms": 126.706,
+            "music_open_ms": 2.916,
+            "scene_load_ms": 5008.126
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 6.455,
+            "menu_frames": {
+              "median_ms": 19.492,
+              "p95_ms": 21.38
+            },
+            "menu_memory_bytes": 292225790,
+            "menu_nodes": 311,
+            "menu_ready_ms": 45.146,
+            "music_open_ms": 3.261,
+            "scene_load_ms": 0.024
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 7.033,
+            "menu_frames": {
+              "median_ms": 19.461,
+              "p95_ms": 21.669
+            },
+            "menu_memory_bytes": 292227382,
+            "menu_nodes": 311,
+            "menu_ready_ms": 51.365,
+            "music_open_ms": 3.145,
+            "scene_load_ms": 0.021
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 6.18,
+            "menu_frames": {
+              "median_ms": 20.611,
+              "p95_ms": 21.697
+            },
+            "menu_memory_bytes": 292260638,
+            "menu_nodes": 311,
+            "menu_ready_ms": 47.334,
+            "music_open_ms": 3.187,
+            "scene_load_ms": 0.02
+          }
+        ]
+      }
+    ],
+    "112": [
+      {
+        "adapter": "",
+        "display": "headless",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 50.542,
+            "menu_frames": {
+              "median_ms": 15.807,
+              "p95_ms": 16.752
+            },
+            "menu_memory_bytes": 284117740,
+            "menu_nodes": 142,
+            "menu_ready_ms": 120.874,
+            "music_open_ms": 9.594,
+            "scene_load_ms": 6554.371
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 22.009,
+            "menu_frames": {
+              "median_ms": 15.794,
+              "p95_ms": 30.426
+            },
+            "menu_memory_bytes": 289906056,
+            "menu_nodes": 142,
+            "menu_ready_ms": 39.832,
+            "music_open_ms": 8.814,
+            "scene_load_ms": 0.016
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 19.414,
+            "menu_frames": {
+              "median_ms": 15.688,
+              "p95_ms": 16.358
+            },
+            "menu_memory_bytes": 289922984,
+            "menu_nodes": 142,
+            "menu_ready_ms": 37.816,
+            "music_open_ms": 7.827,
+            "scene_load_ms": 0.014
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 23.025,
+            "menu_frames": {
+              "median_ms": 15.828,
+              "p95_ms": 16.672
+            },
+            "menu_memory_bytes": 289925008,
+            "menu_nodes": 142,
+            "menu_ready_ms": 38.691,
+            "music_open_ms": 9.157,
+            "scene_load_ms": 0.021
+          }
+        ]
+      },
+      {
+        "adapter": "",
+        "display": "headless",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 49.369,
+            "menu_frames": {
+              "median_ms": 19.89,
+              "p95_ms": 21.507
+            },
+            "menu_memory_bytes": 284117740,
+            "menu_nodes": 142,
+            "menu_ready_ms": 104.747,
+            "music_open_ms": 10.072,
+            "scene_load_ms": 6505.754
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 18.656,
+            "menu_frames": {
+              "median_ms": 19.756,
+              "p95_ms": 20.824
+            },
+            "menu_memory_bytes": 289906056,
+            "menu_nodes": 142,
+            "menu_ready_ms": 44.719,
+            "music_open_ms": 7.351,
+            "scene_load_ms": 0.016
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 17.325,
+            "menu_frames": {
+              "median_ms": 15.862,
+              "p95_ms": 16.507
+            },
+            "menu_memory_bytes": 289922984,
+            "menu_nodes": 142,
+            "menu_ready_ms": 35.042,
+            "music_open_ms": 7.077,
+            "scene_load_ms": 0.019
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 20.971,
+            "menu_frames": {
+              "median_ms": 15.957,
+              "p95_ms": 16.972
+            },
+            "menu_memory_bytes": 289925008,
+            "menu_nodes": 142,
+            "menu_ready_ms": 33.003,
+            "music_open_ms": 8.271,
+            "scene_load_ms": 0.018
+          }
+        ]
+      },
+      {
+        "adapter": "",
+        "display": "headless",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 44.954,
+            "menu_frames": {
+              "median_ms": 19.359,
+              "p95_ms": 21.76
+            },
+            "menu_memory_bytes": 284117740,
+            "menu_nodes": 142,
+            "menu_ready_ms": 117.436,
+            "music_open_ms": 10.625,
+            "scene_load_ms": 6264.738
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 21.809,
+            "menu_frames": {
+              "median_ms": 15.918,
+              "p95_ms": 16.663
+            },
+            "menu_memory_bytes": 289906056,
+            "menu_nodes": 142,
+            "menu_ready_ms": 42.937,
+            "music_open_ms": 8.895,
+            "scene_load_ms": 0.015
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 19.872,
+            "menu_frames": {
+              "median_ms": 16.121,
+              "p95_ms": 17.067
+            },
+            "menu_memory_bytes": 289922984,
+            "menu_nodes": 142,
+            "menu_ready_ms": 40.259,
+            "music_open_ms": 8.573,
+            "scene_load_ms": 0.012
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 18.817,
+            "menu_frames": {
+              "median_ms": 15.964,
+              "p95_ms": 21.466
+            },
+            "menu_memory_bytes": 289925008,
+            "menu_nodes": 142,
+            "menu_ready_ms": 37.9,
+            "music_open_ms": 8.323,
+            "scene_load_ms": 0.017
+          }
+        ]
+      }
+    ]
+  },
+  "graphical": {
+    "111": [
+      {
+        "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+        "display": "Windows",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 12.789,
+            "menu_frames": {
+              "median_ms": 3.638,
+              "p95_ms": 5.202
+            },
+            "menu_memory_bytes": 171348078,
+            "menu_nodes": 311,
+            "menu_ready_ms": 225.547,
+            "music_open_ms": 2.962,
+            "scene_load_ms": 4606.652
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 4.41,
+            "menu_frames": {
+              "median_ms": 2.122,
+              "p95_ms": 3.89
+            },
+            "menu_memory_bytes": 174053605,
+            "menu_nodes": 311,
+            "menu_ready_ms": 120.33,
+            "music_open_ms": 2.64,
+            "scene_load_ms": 0.014
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 4.454,
+            "menu_frames": {
+              "median_ms": 3.749,
+              "p95_ms": 3.882
+            },
+            "menu_memory_bytes": 174055197,
+            "menu_nodes": 311,
+            "menu_ready_ms": 40.63,
+            "music_open_ms": 2.89,
+            "scene_load_ms": 0.015
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 4.418,
+            "menu_frames": {
+              "median_ms": 3.403,
+              "p95_ms": 3.934
+            },
+            "menu_memory_bytes": 174057733,
+            "menu_nodes": 311,
+            "menu_ready_ms": 40.368,
+            "music_open_ms": 2.306,
+            "scene_load_ms": 0.014
+          }
+        ]
+      },
+      {
+        "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+        "display": "Windows",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 5.438,
+            "menu_frames": {
+              "median_ms": 1.367,
+              "p95_ms": 1.606
+            },
+            "menu_memory_bytes": 171410518,
+            "menu_nodes": 311,
+            "menu_ready_ms": 103.399,
+            "music_open_ms": 2.498,
+            "scene_load_ms": 3702.722
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 4.689,
+            "menu_frames": {
+              "median_ms": 1.375,
+              "p95_ms": 1.566
+            },
+            "menu_memory_bytes": 174116045,
+            "menu_nodes": 311,
+            "menu_ready_ms": 42.742,
+            "music_open_ms": 3.223,
+            "scene_load_ms": 0.016
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 4.566,
+            "menu_frames": {
+              "median_ms": 1.194,
+              "p95_ms": 1.515
+            },
+            "menu_memory_bytes": 174117637,
+            "menu_nodes": 311,
+            "menu_ready_ms": 40.374,
+            "music_open_ms": 3.159,
+            "scene_load_ms": 0.014
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 4.35,
+            "menu_frames": {
+              "median_ms": 1.229,
+              "p95_ms": 3.479
+            },
+            "menu_memory_bytes": 174120173,
+            "menu_nodes": 311,
+            "menu_ready_ms": 40.95,
+            "music_open_ms": 2.669,
+            "scene_load_ms": 0.015
+          }
+        ]
+      },
+      {
+        "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+        "display": "Windows",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 7.833,
+            "menu_frames": {
+              "median_ms": 3.656,
+              "p95_ms": 5.348
+            },
+            "menu_memory_bytes": 171664577,
+            "menu_nodes": 311,
+            "menu_ready_ms": 112.503,
+            "music_open_ms": 3.839,
+            "scene_load_ms": 4372.867
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 4.94,
+            "menu_frames": {
+              "median_ms": 2.349,
+              "p95_ms": 3.911
+            },
+            "menu_memory_bytes": 174370104,
+            "menu_nodes": 311,
+            "menu_ready_ms": 71.327,
+            "music_open_ms": 2.48,
+            "scene_load_ms": 0.016
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 4.664,
+            "menu_frames": {
+              "median_ms": 3.705,
+              "p95_ms": 4.237
+            },
+            "menu_memory_bytes": 174371696,
+            "menu_nodes": 311,
+            "menu_ready_ms": 45.435,
+            "music_open_ms": 2.379,
+            "scene_load_ms": 0.015
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 4.796,
+            "menu_frames": {
+              "median_ms": 2.681,
+              "p95_ms": 3.893
+            },
+            "menu_memory_bytes": 174374232,
+            "menu_nodes": 311,
+            "menu_ready_ms": 42.687,
+            "music_open_ms": 2.305,
+            "scene_load_ms": 0.014
+          }
+        ]
+      }
+    ],
+    "112": [
+      {
+        "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+        "display": "Windows",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 87.984,
+            "menu_frames": {
+              "median_ms": 0.601,
+              "p95_ms": 1.585
+            },
+            "menu_memory_bytes": 167324833,
+            "menu_nodes": 142,
+            "menu_ready_ms": 126.038,
+            "music_open_ms": 13.271,
+            "scene_load_ms": 4364.744
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 13.038,
+            "menu_frames": {
+              "median_ms": 0.431,
+              "p95_ms": 1.33
+            },
+            "menu_memory_bytes": 171741452,
+            "menu_nodes": 142,
+            "menu_ready_ms": 75.181,
+            "music_open_ms": 5.738,
+            "scene_load_ms": 0.017
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 13.159,
+            "menu_frames": {
+              "median_ms": 0.575,
+              "p95_ms": 1.026
+            },
+            "menu_memory_bytes": 171742900,
+            "menu_nodes": 142,
+            "menu_ready_ms": 36.005,
+            "music_open_ms": 11.918,
+            "scene_load_ms": 0.016
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 15.046,
+            "menu_frames": {
+              "median_ms": 0.535,
+              "p95_ms": 0.861
+            },
+            "menu_memory_bytes": 171744924,
+            "menu_nodes": 142,
+            "menu_ready_ms": 37.892,
+            "music_open_ms": 7.303,
+            "scene_load_ms": 0.015
+          }
+        ]
+      },
+      {
+        "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+        "display": "Windows",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 48.43,
+            "menu_frames": {
+              "median_ms": 1.369,
+              "p95_ms": 1.697
+            },
+            "menu_memory_bytes": 167319463,
+            "menu_nodes": 142,
+            "menu_ready_ms": 99.969,
+            "music_open_ms": 5.916,
+            "scene_load_ms": 4144.077
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 11.771,
+            "menu_frames": {
+              "median_ms": 1.705,
+              "p95_ms": 2.975
+            },
+            "menu_memory_bytes": 171736082,
+            "menu_nodes": 142,
+            "menu_ready_ms": 85.291,
+            "music_open_ms": 4.869,
+            "scene_load_ms": 0.017
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 11.141,
+            "menu_frames": {
+              "median_ms": 1.445,
+              "p95_ms": 1.666
+            },
+            "menu_memory_bytes": 171737530,
+            "menu_nodes": 142,
+            "menu_ready_ms": 29.861,
+            "music_open_ms": 4.834,
+            "scene_load_ms": 0.014
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 11.018,
+            "menu_frames": {
+              "median_ms": 1.483,
+              "p95_ms": 1.743
+            },
+            "menu_memory_bytes": 171739554,
+            "menu_nodes": 142,
+            "menu_ready_ms": 28.658,
+            "music_open_ms": 5.128,
+            "scene_load_ms": 0.015
+          }
+        ]
+      },
+      {
+        "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+        "display": "Windows",
+        "samples": [
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 34.913,
+            "menu_frames": {
+              "median_ms": 0.51,
+              "p95_ms": 0.881
+            },
+            "menu_memory_bytes": 167460523,
+            "menu_nodes": 142,
+            "menu_ready_ms": 95.795,
+            "music_open_ms": 7.549,
+            "scene_load_ms": 4230.413
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 14.03,
+            "menu_frames": {
+              "median_ms": 0.438,
+              "p95_ms": 1.472
+            },
+            "menu_memory_bytes": 171877142,
+            "menu_nodes": 142,
+            "menu_ready_ms": 44.185,
+            "music_open_ms": 6.058,
+            "scene_load_ms": 0.019
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 14.53,
+            "menu_frames": {
+              "median_ms": 0.428,
+              "p95_ms": 1.378
+            },
+            "menu_memory_bytes": 171878590,
+            "menu_nodes": 142,
+            "menu_ready_ms": 38.085,
+            "music_open_ms": 6.176,
+            "scene_load_ms": 0.019
+          },
+          {
+            "archive_nodes": 137,
+            "archive_open_ms": 14.763,
+            "menu_frames": {
+              "median_ms": 0.469,
+              "p95_ms": 0.918
+            },
+            "menu_memory_bytes": 171880614,
+            "menu_nodes": 142,
+            "menu_ready_ms": 40.401,
+            "music_open_ms": 7.278,
+            "scene_load_ms": 0.021
+          }
+        ]
+      }
+    ]
+  }
+}

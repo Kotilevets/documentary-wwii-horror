@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Folders that must not reach the player.
 FORBIDDEN = ("tests/", "tools/", "docs/", "shots/", "assets/refs/",
-             "src/scenes/test/", "build/", "music/")
+             "src/scenes/test/", "build/", "music/", "assets/data/articulation83.json")
 
 
 def read_pck(path: Path) -> list[str]:
@@ -52,7 +52,9 @@ def expected_files() -> list[str]:
     (text resources may be exported as `<path>.remap`)."""
     out = []
     for p in sorted((ROOT / "assets/data").rglob("*.json")):
-        out.append(p.relative_to(ROOT).as_posix())
+        path = p.relative_to(ROOT).as_posix()
+        if path not in FORBIDDEN:
+            out.append(path)
     for folder, ext in (("assets/audio/placeholder", ".res"),
                         ("assets/materials", ".tres"),
                         ("assets/data/items", ".tres"),

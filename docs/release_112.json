@@ -1,0 +1,59 @@
+{
+  "source_version": "0.2.0-alpha.112",
+  "status": "internal_local_candidate_exported_and_smoke_tested",
+  "candidate_branch": "codex/wwii-audit-112",
+  "baseline_version": 111,
+  "baseline_commit": "317338f70d23b0e1f7a5c4c48ede94c65f45accf",
+  "godot_version": "4.7.2",
+  "save_format": 3,
+  "distribution_status": "noncommercial_prototype_rights_pending",
+  "pack": {
+    "path": "build/WWII-Witness-112-audit-local.pck",
+    "bytes": 339632836,
+    "sha256": "75949a4edff3f215d29b1c7ae909005faa1867644c5e716b5e9819a45f3af68d",
+    "baseline_bytes": 339675564,
+    "reduction_bytes": 42728,
+    "entries": 3233,
+    "baseline_entries": 3234,
+    "added_paths": [],
+    "removed_paths": [
+      "assets/data/articulation83.json"
+    ],
+    "audit_problems": 0
+  },
+  "cleanup": {
+    "source_files_deleted": 0,
+    "orphan_sidecars_found": 0,
+    "excluded_development_asset_source_bytes": 42959,
+    "temporary_profiles_deleted": 4,
+    "temporary_profile_files_deleted": 446,
+    "temporary_profile_bytes_deleted": 43222550
+  },
+  "local_launcher": "tools/launch_audit112.cmd",
+  "local_test_profile": "build/audit112-profile",
+  "local_build_override": "build/override.cfg",
+  "qa": {
+    "clean_import": "passed",
+    "scene_integrity": 234,
+    "file_io_checks": 20,
+    "ui_lifecycle_checks": 8,
+    "world_checks": 179,
+    "continuity_checks": 69,
+    "python_tests": 14,
+    "tape_album_checks": 41,
+    "before71_checks": 41,
+    "photo_album_111": "84_pass_2_fail",
+    "photo_album_112": "84_pass_2_fail_same_assertions",
+    "pack_launch": "stamped_exit_0_no_warning_on_one_run",
+    "objectdb_shutdown_warning": "not_reproduced_on_single_112_launch; unresolved intermittent issue from 111, not fixed",
+    "human_full_playtest": "not_run"
+  },
+  "benchmarks": "docs/benchmark_112.json",
+  "pending": [
+    "full route graphical profiling and target hardware metrics",
+    "existing photo album geometry assertions",
+    "intermittent ObjectDB warning cause",
+    "physical controller and human accessibility/playtest",
+    "historical/rights reviews unchanged"
+  ]
+}

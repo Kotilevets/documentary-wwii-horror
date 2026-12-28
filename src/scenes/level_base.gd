@@ -431,7 +431,8 @@ func _apply_options(options: PackedStringArray) -> void:
 			"open-doc":
 				player.open_document(value)
 			"doc-tab":
-				player.archive_ui._tabs.current_tab = value.to_int()
+				if player.archive_ui.is_open:
+					player.archive_ui._tabs.current_tab = value.to_int()
 			"print-camera":
 				for i in 10:
 					await get_tree().physics_frame

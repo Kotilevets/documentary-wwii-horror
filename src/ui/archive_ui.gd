@@ -80,8 +80,19 @@ var _showing_back := false
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# The journal is frequently never opened during a scene. Build on first use.
+	# Keep the CanvasLayer and signals alive so owners can connect immediately.
+	set_process_input(false)
+	set_process_unhandled_input(false)
+
+
+func _ensure_built() -> void:
+	if is_instance_valid(_root):
+		return
 	_build()
-	_root.visible = false
+	_root.hide()
+	set_process_input(true)
+	set_process_unhandled_input(true)
 
 
 func _input(event: InputEvent) -> void:
@@ -170,6 +181,7 @@ func open_document(document_id: String) -> void:
 	if doc.is_empty():
 		push_error("ArchiveUI: unknown document %s" % document_id)
 		return
+	_ensure_built()
 	_collect()
 	# Only a reader changing tabs should update the bookmark. Hiding a scan
 	# or restoring a leaf can also emit tab_changed.
@@ -365,6 +377,7 @@ func open_journal() -> void:
 
 
 func _show_index() -> void:
+	_ensure_built()
 	var id := current_document if not current_document.is_empty() else _selected_id()
 	_collect()
 	var mark := _bookmark()
@@ -434,6 +447,8 @@ func close() -> void:
 	_leave_photo()
 	is_open = false
 	_root.visible = false
+	set_process_input(false)
+	set_process_unhandled_input(false)
 	Perception.pop_suppression()
 	get_tree().paused = false
 	if recapture_mouse and not Player.is_scripted_run():
@@ -444,6 +459,8 @@ func close() -> void:
 func _show() -> void:
 	if not is_open:
 		is_open = true
+		set_process_input(true)
+		set_process_unhandled_input(true)
 		Perception.push_suppression()
 		get_tree().paused = true
 	_root.visible = true

@@ -79,7 +79,7 @@ func _test_book() -> void:
 	var menu := preload("res://src/ui/main_menu.tscn").instantiate()
 	add_child(menu)
 	var book: ArchiveUI = menu._archive
-	check(not ending.is_empty() and menu.archive_button.disabled and not book._photo_button.is_visible_in_tree(),
+	check(not ending.is_empty() and menu.archive_button.disabled and book._root == null,
 			"no early reveal and an empty journal stays disabled")
 	menu.epilogue_button.pressed.emit()
 	check(menu._replay!=null, "read the saved ending")

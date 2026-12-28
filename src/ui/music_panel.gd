@@ -11,18 +11,23 @@ var _dialog: FileDialog
 var _status: Label
 var _count: Label
 var _rows := {}
-var _body := VBoxContainer.new()
-var _confirm := VBoxContainer.new()
+var _body: VBoxContainer
+var _confirm: VBoxContainer
 var _cancel: Button
 var _playing := ""
-var _player := AudioStreamPlayer.new()
+var _player: AudioStreamPlayer
 var _paused: Array[AudioStreamPlayer] = []
 var _target := ""
 var _slot := ""
 var _changed := false
 
 
-func _ready() -> void:
+func _ensure_built() -> void:
+	if is_instance_valid(_body):
+		return
+	_body = VBoxContainer.new()
+	_confirm = VBoxContainer.new()
+	_player = AudioStreamPlayer.new()
 	add_child(_body)
 	_body.add_theme_constant_override("separation", 13)
 	_body.add_child(MenuStyle.label("Личная музыка", 40, MenuStyle.BRIGHT))
@@ -101,6 +106,7 @@ func _make_dialog() -> void:
 
 
 func enter() -> void:
+	_ensure_built()
 	_status.text = "Отметка «Выбран» показывает, какой дубль прозвучит в игре."
 	_refresh()
 	_pick.grab_focus()

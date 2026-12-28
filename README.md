@@ -2,6 +2,10 @@
 
 [Руководство по разработке](docs/DEVELOPMENT.md) · [Карта сцен](docs/SCENE_MAP.md) · [Состояние проекта](progress.md)
 
+## Candidate 112 / 0.2.0-alpha.112
+
+[Pre-playtest optimization, benchmark and cleanup](docs/AUDIT_112.md) | [Local release manifest](docs/release_112.json) | Isolated launcher: `tools/launch_audit112.cmd`.
+
 ## Candidate 111 / 0.2.0-alpha.111
 
 [Changes and QA](docs/AUDIT_111.md) | [Local release manifest](docs/release_111.json) | Isolated launcher: `tools/launch_audit111.cmd`.

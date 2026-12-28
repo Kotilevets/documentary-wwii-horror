@@ -138,9 +138,9 @@ func _archive() -> void:
 	var menu := preload("res://src/ui/main_menu.tscn").instantiate()
 	add_child(menu)
 	var book: ArchiveUI = menu._archive
-	var tape := book._tape
 	check(not menu.archive_button.disabled, "tape unlocks archive in main menu")
 	menu.archive_button.pressed.emit()
+	var tape := book._tape
 	await get_tree().process_frame
 	check(book.is_open and get_tree().paused and tape.is_visible_in_tree() and tape.playing
 			and tape._play.has_focus() and not book._photo_button.visible and book._journal.item_count == 0,
