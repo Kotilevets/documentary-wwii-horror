@@ -1,0 +1,120 @@
+[
+  {
+    "name": "hamlet prewar initial",
+    "book": "hamlet",
+    "state": {
+      "leg": 0,
+      "step": 0,
+      "seed": 93,
+      "choices": "----------",
+      "scraps": "----------"
+    }
+  },
+  {
+    "name": "hamlet skipped prologue",
+    "book": "hamlet",
+    "state": {
+      "leg": 3,
+      "step": 0,
+      "seed": 93,
+      "choices": "----------",
+      "scraps": "----------"
+    }
+  },
+  {
+    "name": "hamlet selected prior choices",
+    "book": "hamlet",
+    "state": {
+      "leg": 4,
+      "step": 0,
+      "seed": 93,
+      "choices": "---1------",
+      "scraps": "----------"
+    }
+  },
+  {
+    "name": "hamlet cancelled track puzzle replay",
+    "book": "hamlet",
+    "state": {
+      "leg": 5,
+      "step": 2,
+      "seed": 93,
+      "choices": "---101----",
+      "scraps": "----------"
+    }
+  },
+  {
+    "name": "road ordinary initial",
+    "book": "path78",
+    "state": {
+      "leg": 0,
+      "step": 0,
+      "seed": 93,
+      "choices": "--------",
+      "scraps": "--------"
+    }
+  },
+  {
+    "name": "road after choice",
+    "book": "path78",
+    "state": {
+      "leg": 0,
+      "step": 5,
+      "seed": 93,
+      "choices": "1-------",
+      "scraps": "--------"
+    }
+  },
+  {
+    "name": "approach initial",
+    "book": "approach79",
+    "state": {
+      "leg": 0,
+      "step": 0,
+      "seed": 93,
+      "choices": "---------",
+      "scraps": "---------",
+      "seen": "-------",
+      "recall": "---"
+    }
+  },
+  {
+    "name": "approach prior choice",
+    "book": "approach79",
+    "state": {
+      "leg": 1,
+      "step": 0,
+      "seed": 93,
+      "choices": "0--------",
+      "scraps": "---------",
+      "seen": "-------",
+      "recall": "---"
+    }
+  },
+  {
+    "name": "return start before choices",
+    "book": "return80",
+    "state": {
+      "leg": 0,
+      "step": 0,
+      "seed": 93,
+      "choices": "--------",
+      "scraps": "----",
+      "bird": false,
+      "done": false
+    }
+  },
+  {
+    "name": "return second chapter",
+    "book": "return80",
+    "state": {
+      "leg": 1,
+      "step": 0,
+      "seed": 93,
+      "choices": "01------",
+      "scraps": "----",
+      "bird": false,
+      "done": false
+    }
+  }
+]

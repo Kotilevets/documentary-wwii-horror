@@ -1,0 +1,52 @@
+{
+  "product_working_name": "WWII Witness / Брянщина",
+  "source_version": "0.2.0-alpha.110",
+  "status": "internal_local_candidate_exported_and_smoke_tested",
+  "candidate_branch": "codex/wwii-audit-110",
+  "baseline_version": 109,
+  "baseline_commit": "c82b459998a36422d38f103194c001552bc6a0a2",
+  "baseline_outputs_unchanged": true,
+  "godot_version": "4.7.2",
+  "godot_profile_name": "Documentary WWII Horror (working title)",
+  "save_format": 3,
+  "route_contract": "route_contract_v109.json",
+  "distribution_status": "noncommercial_prototype_rights_pending",
+  "candidate_artifacts": [
+    {
+      "path": "build/WWII-Witness-110-audit-local.pck",
+      "kind": "pck",
+      "bytes": 339673100,
+      "sha256": "5c41210a19f68f568881e2249e1226bb7c8dce040563d2e78dec137f52fa9bd7",
+      "private_local_only": true
+    }
+  ],
+  "rights_requirements": [
+    "Silero: commercial permission or original cleared voices",
+    "Dust: verify permission covers every shipped generated model; retain provenance",
+    "Audio, textures, models, archival material and historical excerpts: item-level permissions/attribution",
+    "Final name, author-approved script/dedication, legal and storefront review"
+  ],
+  "release_gates": [
+    "isolated source tests",
+    "candidate Windows package + audit + clean profile launch",
+    "legacy profile copies and old bookmarks resume, no user originals touched",
+    "closed playtest full route/pacing/accessibility and target hardware metrics",
+    "historic source and rights review; no public distribution before approval"
+  ],
+  "local_launcher": "tools/launch_audit110.cmd",
+  "local_test_profile": "build/audit110-profile",
+  "qa": {
+    "clean_import": "passed",
+    "scene_integrity": 234,
+    "route_fixture_count": 10,
+    "file_io_checks": 16,
+    "world_checks": 179,
+    "continuity_checks": 69,
+    "python_tests": 14,
+    "pack_entries": 3234,
+    "pack_problems": 0,
+    "headless_source_menu": "passed",
+    "headless_pack_menu": "passed",
+    "manual_full_playthrough": "not_run"
+  }
+}

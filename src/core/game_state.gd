@@ -27,6 +27,12 @@ const TAPE_VERSION := 1
 ## checks that a bad value cannot change the type of a field (sanitize()).
 ## 3 keeps independent act checkpoints and the reader's bookmark.
 const FORMAT_VERSION := 3
+## Explicit per-route layout identity in new v3 saves. Version 109 never wrote
+## this optional field; its positional contract is frozen in the verifier.
+## Keep legacy v0-v3 saves readable, and never write over an unknown layout.
+const ROUTE_LAYOUT_FIELD := "route_layout"
+const ROUTE_LAYOUTS := {"way": "hamlet-v109", "road": "path78-v109",
+		"approach": "approach79-v109", "return": "return80-v109"}
 ## Where the playtest builder puts its stamp: override.cfg next to the pack
 ## (tools/make_playtest_build.py) - the build date, the commit, the pack's size and SHA-256.
 const BUILD_SETTING := "application/config/playtest_build"
@@ -858,6 +864,8 @@ func _stop_rumble() -> void:
 
 ## Distinguish a resumable in-memory checkpoint from a durable save.
 func save_warning() -> String:
+	if _no_save.begins_with("unknown route layout:"):
+		return "Сохранённый маршрут другой версии. Исходный профиль не изменяется; запись отключена."
 	if _no_save != "":
 		return "Запись отключена. Новые изменения останутся только до закрытия игры."
 	if _write_failed:
@@ -880,7 +888,8 @@ func save() -> void:
 		"version": FORMAT_VERSION, "reached": reached, "last_act": last_act, "finished": finished,
 		"archive": archive, "settings": settings, "run": run, "story": _story_of(run),
 		"other_runs": _other_runs,
-		"epilogue": last_epilogue, "way": way, "road": road, "approach": approach,
+		"epilogue": last_epilogue, "way": route_for_disk(way, "way"),
+		"road": route_for_disk(road, "road"), "approach": route_for_disk(approach, "approach"),
 		"at_entrance": at_entrance, "entrances": _entrances,
 		"album": {"bookmark": archive_bookmark, "by_date": archive_by_date, "tab": archive_tab,
 				"reunion_photo": _reunion_photo, "reunion_meadow": _reunion_meadow},
@@ -1006,6 +1015,10 @@ func load_progress() -> void:
 	finished = bool(clean["finished"])
 	archive.assign(clean["archive"])
 	last_epilogue = clean.epilogue
+	var bad_layout := incompatible_routes(d)
+	if not bad_layout.is_empty() and _no_save == "":
+		_no_save = "unknown route layout: " + ", ".join(bad_layout)
+		log_line(_no_save + ": original profile is not overwritten")
 	way = clean_way(d.get("way"))
 	road = clean_way(d.get("road"),true)
 	approach = clean_way(d.get("approach"),true,true)
@@ -1653,8 +1666,35 @@ func remember_approach() -> void:
 		memories.append("wood_recalled")
 
 
+## An absent identity is the released 109/earlier positional layout. The
+## optional marker lets future builds distinguish a migrated route from a
+## similarly shaped but reordered one. Unknown values are not guessed.
+static func route_layout_matches(value: Variant, key: String) -> bool:
+	return value is Dictionary and ROUTE_LAYOUTS.has(key) and (
+		not value.has(ROUTE_LAYOUT_FIELD) or
+		is_same(value[ROUTE_LAYOUT_FIELD], ROUTE_LAYOUTS[key]))
+
+
+static func route_for_disk(state: Dictionary, key: String) -> Dictionary:
+	if state.is_empty() or not route_layout_matches(state, key):
+		return state.duplicate(true)
+	var stamped := state.duplicate(true)
+	stamped[ROUTE_LAYOUT_FIELD] = ROUTE_LAYOUTS[key]
+	return stamped
+
+
+static func incompatible_routes(profile: Dictionary) -> Array[String]:
+	var invalid: Array[String] = []
+	for key in ["way", "road", "approach"]:
+		var value: Variant = profile.get(key)
+		if value is Dictionary and value.has(ROUTE_LAYOUT_FIELD) and not route_layout_matches(value, key):
+			invalid.append(key)
+	return invalid
+
+
 static func clean_way(value: Variant, forest := false, third := false) -> Dictionary:
-	if not value is Dictionary or not value.has_all(["leg","step","seed","choices","scraps"]):
+	var route_key := "approach" if third else ("road" if forest else "way")
+	if not route_layout_matches(value, route_key) or not value.has_all(["leg","step","seed","choices","scraps"]):
 		return {}
 	for key in ["leg","step","seed"]:
 		if typeof(value[key]) not in [TYPE_FLOAT,TYPE_INT] or value[key]<0 or value[key]>2147483647 or value[key]!=int(value[key]):

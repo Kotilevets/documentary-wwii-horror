@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import hashlib
+from datetime import date
 from pathlib import Path
 import re
 import sys
@@ -114,14 +116,99 @@ def check_book(name, book, levels, assets=ASSETS):
     return count, len(clips), len(states)
 
 
+def route_layout(book):
+    """Stable positional identity, deliberately excluding localized prose."""
+    def line(step):
+        return [step["clip"], step.get("game"), "options" in step, step.get("choice")]
+    return [[episode["zone"], [[line(step), step.get("condition"),
+             line(step["other"]) if "other" in step else None] for step in episode["steps"]]]
+            for episode in book["episodes"]]
+
+
+def check_route_contract(name, book, manifest):
+    layout = route_layout(book)
+    packed = json.dumps(layout, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    expected = manifest["books"][name]
+    require(len(layout) == expected["episodes"] and
+            sum(len(ep[1]) for ep in layout) == expected["steps"] and
+            hashlib.sha256(packed).hexdigest() == expected["sha256"],
+            f"{name}: released route ordering changed; map old saves before changing the contract")
+
+
+def check_archive_records(entries):
+    """Validate metadata and topology; never claims historical authenticity."""
+    docs = {}
+    for entry in entries:
+        require(isinstance(entry, dict), "archive: object expected")
+        key = entry.get("id")
+        require(isinstance(key, str) and re.fullmatch(r"[a-z0-9_]+", key), "archive: malformed id")
+        require(key not in docs, f"archive: duplicate id {key}")
+        docs[key] = entry
+        title = entry.get("title")
+        require(isinstance(title, dict) and isinstance(title.get("ru"), str) and title["ru"].strip(),
+                f"archive {key}: missing Russian title")
+        sources = entry.get("sources")
+        require(isinstance(sources, list) and sources, f"archive {key}: missing sources")
+        for source in sources:
+            require(isinstance(source, dict) and isinstance(source.get("title"), str) and source["title"].strip(),
+                    f"archive {key}: missing source title")
+            url = source.get("url")
+            require(isinstance(url, str) and (not url or url.startswith(("https://", "http://"))),
+                    f"archive {key}: unsupported source URL")
+        status = entry.get("text_status")
+        require(status in (None, "pending", "verified", "fiction"), f"archive {key}: unknown text status")
+        if entry.get("type") != "reference":
+            require(status in ("pending", "verified", "fiction"), f"archive {key}: not labelled as document or fiction")
+        if status == "verified":
+            require(all(isinstance(entry.get(k), str) and entry[k].strip() for k in ("archive_id", "place", "date")),
+                    f"archive {key}: verified record needs provenance")
+            try:
+                require(date.fromisoformat(entry["date"]).isoformat() == entry["date"], f"archive {key}: invalid date")
+            except ValueError as err:
+                raise ValueError(f"archive {key}: invalid date") from err
+            content = entry.get("text")
+            require(isinstance(content, dict) and isinstance(content.get("ru"), str) and content["ru"].strip(),
+                    f"archive {key}: verified record needs text")
+            require({"catalogue", "transcript"} <= {source.get("kind") for source in sources},
+                    f"archive {key}: missing catalogue/transcript distinction")
+    for key, entry in docs.items():
+        related = entry.get("related", [])
+        require(isinstance(related, list) and all(isinstance(ref, str) for ref in related),
+                f"archive {key}: invalid related list")
+        require(len(set(related)) == len(related), f"archive {key}: duplicate related id")
+        for ref in related:
+            require(ref != key and ref in docs and docs[ref].get("type") == "reference",
+                    f"archive {key}: unresolved or non-reference relation {ref}")
+    require(docs, "archive: no records")
+    return len(docs)
+
+
+def archive_entries(assets=ASSETS):
+    entries = []
+    for path in sorted((assets / "data" / "archive").glob("*.json")):
+        data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_pairs)
+        require(isinstance(data, list), f"archive {path.name}: expected array")
+        entries.extend(data)
+    return entries
+
+
 def main():
+    manifest = json.loads((ASSETS.parent / "docs" / "route_contract_v109.json").read_text(encoding="utf-8"))
     for name, (voice, _) in BOOKS.items():
         try:
-            steps, clips, paths = check_book(name, read(name, ASSETS), read(voice, ASSETS))
+            book = read(name, ASSETS)
+            check_route_contract(name, book, manifest)
+            steps, clips, paths = check_book(name, book, read(voice, ASSETS))
         except (OSError, KeyError, TypeError, ValueError, IndexError, AttributeError) as error:
             print(f"FAIL {name}: {error}", file=sys.stderr)
             return 1
-        print(f"{name}: {steps} steps, {clips} clips, {paths} decision histories")
+        print(f"{name}: {steps} steps, {clips} clips, {paths} decision histories; layout matches v109")
+    try:
+        records = check_archive_records(archive_entries())
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        print(f"FAIL archive: {error}", file=sys.stderr)
+        return 1
+    print(f"archive: {records} unique records, metadata and related references validated (not source authentication)")
     return 0
 
 

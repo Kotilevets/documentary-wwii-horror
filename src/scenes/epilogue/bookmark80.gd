@@ -12,7 +12,7 @@ static func fresh(seed_value: int = 0) -> Dictionary:
 
 
 static func clean(raw: Variant) -> Dictionary:
-	if not raw is Dictionary:
+	if not GameState.route_layout_matches(raw, "return"):
 		return {}
 	for key in ["leg","step","seed"]:
 		if typeof(raw.get(key)) not in [TYPE_INT,TYPE_FLOAT] or raw[key]!=int(raw[key]):
@@ -67,11 +67,19 @@ static func write(memories: Array, state: Dictionary) -> bool:
 		return false
 	if not state.is_empty() and clean(state).is_empty():
 		return false
+	# Do not replace a bookmark whose route ordering belongs to another
+	# build, even if the player opened an unrelated replay.
+	if FileAccess.file_exists(path()):
+		var previous := JSON.new()
+		if previous.parse(FileAccess.get_file_as_string(path())) == OK and previous.data is Dictionary:
+			var old: Variant = previous.data.get("state")
+			if old is Dictionary and old.has(GameState.ROUTE_LAYOUT_FIELD) and not GameState.route_layout_matches(old, "return"):
+				return false
 	var tmp := path()+".tmp"
 	var file := FileAccess.open(tmp,FileAccess.WRITE)
 	if not file:
 		return false
-	var content := JSON.stringify({"memories":memories,"state":state})
+	var content := JSON.stringify({"memories":memories,"state":GameState.route_for_disk(state, "return")})
 	file.store_string(content)
 	file.close()
 	if FileAccess.get_file_as_string(tmp)!=content:

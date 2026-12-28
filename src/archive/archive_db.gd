@@ -25,9 +25,22 @@ func _load_all() -> void:
 	if dir == null:
 		push_warning("ArchiveDB: folder not found: %s" % ARCHIVE_DIR)
 		return
-	for file_name in dir.get_files():
+	var names := dir.get_files()
+	names.sort()
+	for file_name in names:
 		if file_name.get_extension() == "json":
 			_load_file(ARCHIVE_DIR.path_join(file_name))
+	for id in _documents:
+		var related: Variant = _documents[id].get("related", [])
+		if not related is Array:
+			push_error("ArchiveDB: invalid related list for %s" % id)
+			continue
+		var seen := {}
+		for reference in related:
+			if not reference is String or not _documents.has(reference) or seen.has(reference) or _documents[reference].get("type") != "reference":
+				push_error("ArchiveDB: invalid related reference for %s: %s" % [id, reference])
+			else:
+				seen[reference] = true
 
 
 func _load_file(path: String) -> void:
@@ -36,9 +49,13 @@ func _load_file(path: String) -> void:
 		push_error("ArchiveDB: %s must contain a JSON array" % path)
 		return
 	for entry in data:
-		if typeof(entry) != TYPE_DICTIONARY or not entry.has("id"):
-			push_error("ArchiveDB: entry without id in %s" % path)
+		if typeof(entry) != TYPE_DICTIONARY or not entry.get("id") is String or entry.id.strip_edges().is_empty():
+			push_error("ArchiveDB: entry without a valid id in %s" % path)
 			continue
-		if entry.get("sources", []).is_empty():
+		if _documents.has(entry.id):
+			push_error("ArchiveDB: duplicate id %s in %s" % [entry.id, path])
+			continue
+		var sources: Variant = entry.get("sources", [])
+		if not sources is Array or sources.is_empty():
 			push_warning("ArchiveDB: %s has no sources [НЕ ПОДТВЕРЖДЕНО]" % entry.id)
 		_documents[entry.id] = entry

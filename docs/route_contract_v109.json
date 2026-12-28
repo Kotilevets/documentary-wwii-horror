@@ -1,0 +1,30 @@
+{
+  "baseline": "c82b459998a36422d38f103194c001552bc6a0a2",
+  "schema": 3,
+  "books": {
+    "hamlet": {
+      "route_layout": "hamlet-v109",
+      "episodes": 10,
+      "steps": 79,
+      "sha256": "a22b6dd992a843b3cd14ff96404af87d1061a2a97c74dbcaa4a9b2dc9c2e9c7d"
+    },
+    "path78": {
+      "route_layout": "path78-v109",
+      "episodes": 8,
+      "steps": 64,
+      "sha256": "a7f3e05882d9a88072f63e513c56daeb91757e5f876374fedef025890bdbb77a"
+    },
+    "approach79": {
+      "route_layout": "approach79-v109",
+      "episodes": 9,
+      "steps": 72,
+      "sha256": "38578703e079c6498b5582b09bf984bd4d9c6a2971662cb6b4ac3b7de86c6447"
+    },
+    "return80": {
+      "route_layout": "return80-v109",
+      "episodes": 4,
+      "steps": 28,
+      "sha256": "2175bfc54f6b251cabe6bf627d8da57137ac601e92ca0a0fee62088d2d224740"
+    }
+  }
+}

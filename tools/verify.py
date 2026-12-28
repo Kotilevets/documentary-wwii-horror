@@ -98,6 +98,7 @@ def verify(args):
         if not args.no_import:
             run("import", ["--import"], 900)
         run("integrity", ["--script", "res://tests/scene_integrity.gd", "--", str(manifest)], 420, paths)
+        run("route_save_io", ["--script", "res://tests/audit110_save_io.gd"], 120)
         for suite in dict.fromkeys(DEFAULT_SUITES + args.suite):
             if not re.fullmatch(r"[a-z0-9_]+", suite) or not (TOOLS / f"check_{suite}.tscn").is_file():
                 raise ValueError(f"unknown suite: {suite!r}")

@@ -1,6 +1,7 @@
 """Failure-mode checks for the verification scripts. Uses in-memory copies only."""
 import sys
 import unittest
+import json
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -64,6 +65,45 @@ class Branches(unittest.TestCase):
     def test_empty_voice(self):
         self.voice[self.legs[0]["steps"][0]["clip"]] = []
         self.reject("levels for")
+
+
+class ReleasedLayouts(unittest.TestCase):
+    def test_all_released_layouts(self):
+        manifest = json.loads((story.ASSETS.parent / "docs" / "route_contract_v109.json").read_text(encoding="utf-8"))
+        for name in story.BOOKS:
+            book = story.read(name, story.ASSETS)
+            story.check_route_contract(name, book, manifest)
+            book["episodes"][0]["steps"][0:2] = reversed(book["episodes"][0]["steps"][0:2])
+            with self.assertRaisesRegex(ValueError, "released route ordering changed"):
+                story.check_route_contract(name, book, manifest)
+
+
+class ArchiveMetadata(unittest.TestCase):
+    def setUp(self):
+        self.entries = story.archive_entries()
+
+    def test_current(self):
+        self.assertGreater(story.check_archive_records(self.entries), 0)
+
+    def test_duplicate(self):
+        self.entries.append(self.entries[0].copy())
+        with self.assertRaisesRegex(ValueError, "duplicate id"):
+            story.check_archive_records(self.entries)
+
+    def test_broken_relation(self):
+        self.entries[0]["related"] = ["no-such-reference"]
+        with self.assertRaisesRegex(ValueError, "unresolved"):
+            story.check_archive_records(self.entries)
+
+    def test_incomplete_verified(self):
+        next(x for x in self.entries if x.get("text_status") == "verified").pop("archive_id")
+        with self.assertRaisesRegex(ValueError, "needs provenance"):
+            story.check_archive_records(self.entries)
+
+    def test_invalid_source(self):
+        self.entries[0]["sources"][0]["url"] = "file:///private.txt"
+        with self.assertRaisesRegex(ValueError, "unsupported source URL"):
+            story.check_archive_records(self.entries)
 
 
 if __name__ == "__main__":

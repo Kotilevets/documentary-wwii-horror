@@ -765,6 +765,12 @@ func _look(delta: Vector2) -> void:
 	camera.rotation.x = pitch
 
 
+## Reduce Motion also applies to the automatic conversation lens.
+## Use the configured field of view, not a close-up target, in this mode.
+static func conversation_fov(configured: float, distance: float, closeup: float, reduced: bool) -> float:
+	return configured if reduced else clampf(closeup / maxf(1., distance), 27., configured)
+
+
 func _pose(delta: float) -> void:
 	var speaking := mode=="talk"
 	var strength := .0
@@ -778,9 +784,10 @@ func _pose(delta: float) -> void:
 			var item := int(sample)
 			if item+1<clip.size():
 				strength = lerpf(clip[item],clip[item+1],sample-item)*.01
-		camera.fov = move_toward(camera.fov,clampf((91. if book.cast.has(current.role) else 112.)/maxf(1.,dist()),27.,GameState.fov()),delta*58.)
+		var target_fov := conversation_fov(GameState.fov(), dist(), 91. if book.cast.has(current.role) else 112., GameState.flag("reduce_motion"))
+		camera.fov = target_fov if GameState.flag("reduce_motion") else move_toward(camera.fov, target_fov, delta*58.)
 	else:
-		camera.fov = move_toward(camera.fov,GameState.fov(),delta*85.)
+		camera.fov = GameState.fov() if GameState.flag("reduce_motion") else move_toward(camera.fov,GameState.fov(),delta*85.)
 	for k in actors:
 		var obj: Node3D = actors[k]
 		var d := body.position.distance_to(obj.position)
