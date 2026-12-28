@@ -616,9 +616,8 @@ class Pavel extends Friends.Sitter:
 
 	func act(t: float, peek: float, lift: float, button: Vector3, pin: Vector3, mouth: float, still: bool) -> void:
 		var smile := smoothstep(.16,1.,peek)*(.678+.275*lift)
-		sample(t,mouth,smile,Vector3(.178,.97,.266),still,false)
 		var bend := sin(PI*peek)
-		var breathe := sin(1.69*t)
+		var breathe := _sample103(t,mouth,smile,Vector3(.178,.97,.266),still,false,3.54,.18+.18*bend)
 		_hips.position = Vector3(.103,.888,.353).lerp(Vector3(-.032,.951,.47),peek)
 		_knees(.0)
 		_chest.position = _hips.position+Vector3(.0,.0028*breathe,-.036*bend)

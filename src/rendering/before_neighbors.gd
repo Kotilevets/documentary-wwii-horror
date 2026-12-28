@@ -356,7 +356,6 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 		# He tells the story to the man opposite him, then turns to the
 		# nearer listener. Their reactions lag his by different amounts.
 		var speaker := who==0
-		var breath := Motion.breath(t,1.72+.18*who,who*4.)
 		var pause := _beat(t,12.53,13.23,14.03,14.84) if speaker else 0.
 		var sweep := _beat(t,4.82,5.77,7.95,8.94)
 		var explain := .43*_beat(t,1.82,2.48,2.91,3.66)+.71*sweep
@@ -372,6 +371,7 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 		var jaw := (.37+.184*sin(t*16.1)+.155*sin(t*29.)) if speaker else 0.
 		jaw *= 1.-maxf(look_down,pause)
 		jaw += (.25+.37*chuckle)*laugh
+		var breath := Costume.Body.Air.breathe(_body,t,.39+who*4.,.12+.27*laugh,jaw,false,false)
 		# The listeners shift on the bench before leaning in. The speaker
 		# starts each sweep at the shoulder before the wrist unrolls.
 		var lead_arm := .0

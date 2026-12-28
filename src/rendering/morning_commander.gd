@@ -151,7 +151,7 @@ func sample(t: float, sitting: float, speech: float, attention: float, nod: floa
 	var sit := smoothstep(.43,.934,u)
 	var bend := _window(u,.31,.674,.721,1.)
 	var step := sin(walk*PI*2.)*sin(walk*PI)
-	var rise := Motion.breath(t,1.59,.67)
+	var rise := Costume.Body.Air.breathe(_body,t,.67,.12+.46*(1.-sit),talk,false,still,Costume.Body.Air.COMMAND)
 	var dip := .027*step-.017*_window(u,.821,.927,.94,1.)
 	_body.position = Vector3(lerpf(.765,.016,walk)+.005*rise,lerpf(.326,.012,sit)+dip+.004*rise,
 			lerpf(-1.102,-.766,smoothstep(.304,.68,u))-.048*bend)

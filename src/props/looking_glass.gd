@@ -50,6 +50,8 @@ func _still() -> void:
 	imprint = 0.0
 	if _jumper:
 		_jumper.transform = Transform3D.IDENTITY
+		_neck103()
+		_face.set_shader_parameter(&"mirror_air103",Vector2.ZERO)
 	_glass.set_shader_parameter(&"print_amount", 0.0)
 	if _face:
 		_face.set_shader_parameter(&"living88", Vector4.ZERO)
@@ -109,9 +111,12 @@ func _process(delta: float) -> void:
 	_glass.set_shader_parameter(&"print_amount", imprint)
 	_face.set_shader_parameter(&"fear", turn)
 	_watch += delta
-	var inhale := .0 if GameState.flag("reduce_motion") else sin(_watch*1.92)
+	var air := preload("res://src/rendering/respiration103.gd").cycle(_watch,1.58,turn,.0,true,GameState.flag("reduce_motion"))
+	_face.set_shader_parameter(&"mirror_air103",air)
+	var inhale := air.x
 	_jumper.position = Vector3(0.,.0026*inhale+.004*turn,.0012*inhale)
 	_jumper.rotation.z = -.025*turn
+	_neck103()
 	var lid := Portrait.Acting.Gaze.Blink.sample(_watch,1.58,3.83,1.22)
 	_face.set_shader_parameter(&"blink100",.0 if GameState.flag("reduce_motion") else lid)
 	Hair.move_locks(_head,_watch,GameState.flag("reduce_motion"))
@@ -203,9 +208,10 @@ func _mount() -> void:
 	_head = _piece(_shoulders, Portrait.make(Shape.SECTIONS.Head, 0), _face, Vector3.ZERO)
 	_head.scale = Vector3(0.905, 0.83, 0.92)
 	_hair()
-	_oval(Vector3(0, -0.137, 0), Vector3(0.053, 0.079, 0.054), 0.24)
+	_head.rotation.y = PI
 	_jumper = Node3D.new()
 	_shoulders.add_child(_jumper)
+	_neck103()
 	# A continuous cloth silhouette from the base of the neck over
 	# the outer shoulder. The collar and sleeves share its breath.
 	var rows := [[-.493,.126,.074,-.038],[-.399,.167,.102,-.035],
@@ -215,13 +221,23 @@ func _mount() -> void:
 			[-.177,.127,.081,-.01],[-.16,.087,.071,-.005],[-.139,.055,.054,0.]]
 	var yoke := _piece(_jumper,Shape._surface("Jumper",rows,32,.0,0,.0),_face,Vector3.ZERO)
 	yoke.set_instance_shader_parameter(&"wool",.185)
+	yoke.set_instance_shader_parameter(&"panel103",Vector4(0.,0.,0.,1.))
 	_oval(Vector3(0, -0.544, -0.043), Vector3(0.161, 0.28, 0.105), 0.159)
 	for side in [-1, 1]:
 		_oval(Vector3(0.048 * side, -0.151, 0.018), Vector3(0.066, 0.036, 0.080), 0.245,_jumper).rotation.z = 0.46 * side
 		_oval(Vector3(0.171 * side, -0.411, -0.038), Vector3(0.054, 0.208, 0.068), 0.167,_jumper).rotation.z = 0.121 * side
 		_oval(Vector3(0.046 * side, -0.21, 0.051), Vector3(0.021, 0.073, 0.022), 0.20,_jumper).rotation.z = -side * 0.55
 	for i in 3:
-		_oval(Vector3(0, -0.25 - i * 0.052, 0.084), Vector3(0.006, 0.006, 0.004), 0.36,_jumper)
+		var at := Vector3(0, -0.25 - i * 0.052, 0.084)
+		var button := _oval(at, Vector3(0.006, 0.006, 0.004), 0.36,_jumper)
+		button.set_instance_shader_parameter(&"panel103",Vector4(at.x,at.y,at.z,2.))
+
+
+func _neck103() -> void:
+	# The former wool-coloured ellipsoid obscured the moving throat.
+	# Sink the actual head loop into the inner edge of the jumper.
+	preload("res://src/rendering/throat97.gd").bind_pose(_face,_head,_jumper,
+			Vector3(.0,-.15,-.002),.050,.051,.083)
 
 
 func _hair() -> void:

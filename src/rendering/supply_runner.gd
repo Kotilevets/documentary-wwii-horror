@@ -146,7 +146,7 @@ func _expression(dt: float, recoil: float, strain: float, aim: float) -> void:
 	var shift := preload("res://src/rendering/performance84.gd").micro88(_blink,float(_index),strain,GameState.flag("reduce_motion"))
 	var open := 1.-maxf(lid,recoil)
 	_head.set_instance_shader_parameter(&"eyes",Vector4(eyes+open*shift.x,open*shift.y,1.-open,0))
-	_head.set_instance_shader_parameter(&"effort",Vector4(0.62*strain,0.39*strain,sin(gait._patrol._breath),1.0))
+	_head.set_instance_shader_parameter(&"effort",Vector4(0.62*strain,0.39*strain,gait._patrol.rise103,1.0))
 
 
 # Keep the boot sounds local to these two men. Do not query floorboards

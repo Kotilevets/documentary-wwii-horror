@@ -2,6 +2,7 @@ extends RefCounted
 ## The two sides of the chest have separate moving shoulder sockets.
 ## Forearms still terminate at the authored contact on the held object.
 
+const Air := preload("res://src/rendering/stage103.gd")
 const Shoulder := preload("res://src/rendering/shoulders102.gd")
 
 enum Region84 { OTHER, TRUNK, UPPER, FOREARM, THIGH, LEG, TROUSER }
@@ -54,7 +55,12 @@ static func fit(kind: Region84, p: Vector3, h: float, x: float, z: float, face: 
 		var collar := .869+.038*lateral-.016*sin(PI*lateral)
 		var ridge := _pad(h,collar,.054)-.53*_pad(h,collar+.052,.044)
 		var weight := smoothstep(.14,.44,side)*size
-		p.y += size*slope*(.009*blades-.013*side*side)
+		# The upper rib cage tapers towards the axilla. Finish the
+		# costal arch above the belt, with less projection at centre.
+		var arch := _pad(h,.672-.068*side,.114)
+		p.x *= 1.+.017*arch*side+.012*armhole*blades
+		p.z += face*weight*(.0038*arch*chest-.0024*ribs*rear*blades)
+		p.y += size*slope*(.011*blades-.013*side*side)
 		p.z += face*weight*(.006*ridge*chest-.004*rear*_pad(h,.897,.079)*blades)
 		p.z += face*(.0055*chest*ribs*blades-.009*blades*armhole*rear+.0042*rear*waist)
 		p.z += face*.0033*rear*_pad(x,0.,.147)*ribs
@@ -70,8 +76,9 @@ static func fit(kind: Region84, p: Vector3, h: float, x: float, z: float, face: 
 			# the insertion on the humerus, clear of the bent joint.
 			var cap := _pad(h,.219,.196)
 			var insertion := _pad(h,.455,.155)
-			width = .042*cap-.059*insertion-.081*_pad(h,.661,.17)
-			deep = .034*cap-.043*insertion+.032*_pad(h,.52,.16)-.066*_pad(h,.77,.13)
+			var top := _pad(h,.143,.124)
+			width = .058*cap-.036*top-.066*insertion-.081*_pad(h,.661,.17)
+			deep = .049*cap-.024*top-.051*insertion+.032*_pad(h,.52,.16)-.066*_pad(h,.77,.13)
 		elif kind==Region84.FOREARM:
 			width = .011*_pad(h,.35,.15)-.099*_pad(h,.669,.18)
 			deep = .041*_pad(h,.39,.188)-.073*_pad(h,.69,.19)
@@ -115,8 +122,11 @@ static func socket(chest: Transform3D, rest: Vector3, wrist: Vector3,
 	var shift := axis*Shoulder.reach(side,axis*local,scale)
 	shift += Vector3(-side*.005,-.003,front*.003)*scale
 	shift += local.normalized()*(.021*extension*scale)
+	if rig and rig.has_meta(&"_air103"):
+		var air: Vector2 = rig.get_meta(&"_air103")
+		shift += Vector3(.0026*side,.0032,.0014*front)*air.x*scale
 	shift = shift.limit_length(.049*scale)
-	if rig and rig.has_meta(&"_stage_jacket102"):
+	if rig and rig.has_meta(&"_stage_jacket102") and not rig.has_meta(&"_canvas103"):
 		var jacket := rig.get_meta(&"_stage_jacket102") as MeshInstance3D
 		var key := &"left102" if side<0. else &"right102"
 		jacket.set_instance_shader_parameter(key,Vector4(shift.x,shift.y,shift.z,rest.y))

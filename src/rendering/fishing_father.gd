@@ -25,10 +25,14 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
 #include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
+#include "res://src/rendering/shaders/stage_contact103.gdshaderinc"
+varying float weave_cover103;
 #include "res://src/rendering/shaders/forearm91.gdshaderinc"
 varying vec3 rest;
 void vertex() { rest = VERTEX;
-	clavicle102(VERTEX,NORMAL); }
+	clavicle102(VERTEX,NORMAL);
+	weave_cover103=stage_contact103(VERTEX,NORMAL);
+}
 float fleck(vec3 p){
 	return fract(sin(dot(floor(p),vec3(31.8,21.5,51.34)))*14451.178)-.5;
 }
@@ -61,6 +65,8 @@ void fragment(){
 	if(abs(zone-.12)<.004 && p.y>482.) ALBEDO=collar_skin96(ALBEDO,atan(p.x,-21.-p.z),687.-p.y,.51);
 	if(UV2.y<-.5 && abs(zone-.12)<.004) forearm91(p,VERTEX,NORMAL,ALBEDO,rough);
 	ROUGHNESS=rough;
+	AO=visibility103(weave_cover103,VERTEX);
+	AO_LIGHT_AFFECT=.63;
 }
 """
 const FACE := """
@@ -73,6 +79,8 @@ uniform float smile;
 uniform vec2 glance;
 varying vec3 rest;
 varying float gap;
+#include "res://src/rendering/shaders/contact103.gdshaderinc"
+varying float cover103;
 void vertex(){
 	rest=VERTEX;
 	stage_lid100(VERTEX,UV,UV2,blink,glance,.067*max(0.,smile));
@@ -102,6 +110,7 @@ void vertex(){
 	}else{
 		speaking_pose(VERTEX,NORMAL,blinkPose100*1000.,jaw,blink,glance);
 	}
+	cover103=COLOR.b>.20 && COLOR.b<.32 ? neck_contact103(VERTEX,collar_frame97,open_collar97) : 0.;
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -144,8 +153,8 @@ void fragment(){
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
 		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
-	AO=incoming102.x;
-	AO_LIGHT_AFFECT=.32;
+	AO=incoming102.x*visibility103(cover103,VERTEX);
+	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
@@ -447,7 +456,7 @@ func _solve(i: int, start: Vector3, wrist: Vector3) -> void:
 		var axes := Basis(Quaternion(Vector3.UP,run.normalized()))
 		axes.y *= run.length()/float(pair[3])
 		part.transform = Transform3D(axes,pair[1])
-	Costume.Bend.follow(_upper[i],_lower[i],.324,.046,true)
+	Costume.Bend.follow(_upper[i],_lower[i],.324,.046,true,_chest)
 
 
 func sample(t: float, speech: float, attention: float, gesture: float, smile: float, still: bool) -> void:
@@ -461,7 +470,7 @@ func sample(t: float, speech: float, attention: float, gesture: float, smile: fl
 	var point := clampf(gesture,0.,1.)
 	_point87.spread(.91*(1.-smoothstep(.0,.824,point)),.52*(1.-point))
 	_rod87.spread(.16+.11*sin(t*1.72)-.06*point)
-	var breath := Motion.breath(t,1.88,.97)
+	var breath := Costume.Body.Air.breathe(_chest,t,.97,.15+.17*point,speech,false,still,Costume.Body.Air.FISHER)
 	var tend := sin(point*PI)
 	var turn := -.61-.32*face_boy+.039*tend
 	var lean := -.132-.052*point-.009*breath-.019*tend

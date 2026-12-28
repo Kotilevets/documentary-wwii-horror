@@ -53,8 +53,8 @@ void fragment() {
 		ANISOTROPY_FLOW=vec2(1.,0.);
 		EMISSION=vec3(0.);
 	}
-	AO=incoming102.x;
-	AO_LIGHT_AFFECT=.32;
+	AO=incoming102.x*visibility103(cover103,VERTEX);
+	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.044)*incoming102.y;
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
@@ -143,7 +143,7 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 	mother.fabric.set_shader_parameter("speech",speech)
 	Family.Head.Portrait.Acting.react(self,mother.fabric,t,speech,-.09,.45+.37*alarm,.22)
 	var motion := .0 if quiet else t
-	mother.reach(t,age,mother.to_local(bread),mother.to_local(young.position),alarm,quiet)
+	mother.reach(t,age,mother.to_local(bread),mother.to_local(young.position),alarm,quiet,speech)
 	young.receive(motion,age,young.to_local(bread),alarm)
 	var holding := smoothstep(.83,1.66,age)*(1.-smoothstep(3.63,4.16,age))
 	var grasp := smoothstep(1.47,1.71,age)*(1.-smoothstep(3.59,3.83,age))
@@ -219,7 +219,7 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 
 	func _arm(j: int, palm: Vector3, raising := .0, open := .0) -> void:
 		var s := j*2.-1.
-		var shoulder := hips+spine*Vector3(.174*s,.485,.0)
+		var shoulder := hips+spine*Vector3(.174*s,.485+.003*breath103.x,.0)
 		var target := spine.transposed()*(palm-shoulder)
 		shoulder += spine*preload("res://src/rendering/shoulders102.gd").reach(s,target,.637/.62)
 		var pole := Vector3(.62*s,-.91,.54).lerp(Vector3(.58*s,-.53,.1),raising)
@@ -239,7 +239,7 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 			var s := j*2.-1.
 			_foot(j,Vector3(s*.188+turn,.083,-.59+s*.055),Vector3(.33*s,1.,-.27),.35)
 
-	func reach(t: float,age: float,bread: Vector3,side: Vector3,alarm: float,quiet: bool) -> void:
+	func reach(t: float,age: float,bread: Vector3,side: Vector3,alarm: float,quiet: bool,speech := .0) -> void:
 		var down := smoothstep(.08,1.68,age)
 		var rise := smoothstep(LIFT,2.76,age)
 		var give := smoothstep(2.56,3.54,age)
@@ -248,12 +248,11 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		var signal_up := smoothstep(.1,.98,wave_time)*(1.-smoothstep(3.14,4.15,wave_time))
 		signal_up *= (1.-smoothstep(0.,.89,age))*(1.-alarm)
 		var sign := .0 if quiet else sin(wave_time*4.3)*signal_up
-		var breath := .0 if quiet else .009*Family.Locomotion.breath(t,2.09,.73)
 		# Hold her breath as she commits to the descent, then let the
 		# shoulders relax only after the nearer hand has taken the bread.
 		var brace_down := smoothstep(.1,.45,age)-smoothstep(.72,1.31,age)
 		var exhale := smoothstep(3.55,3.98,age)-smoothstep(4.21,4.91,age)
-		breath *= 1.-.86*brace_down
+		var breath := .006*breathe103(t,.73,.47+.4*alarm,speech,false,quiet,1.-.86*brace_down)
 		var shift := smoothstep(.06,.43,age)*(1.-smoothstep(.49,1.27,age))
 		var glance := smoothstep(2.02,2.78,age)
 		var stoop := smoothstep(.0,.42,age)*(1.-smoothstep(.45,1.55,age))
@@ -308,7 +307,7 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		var move := smoothstep(2.65,3.46,age)
 		var lean := smoothstep(2.27,3.25,age)*(1.-smoothstep(3.64,4.77,age))
 		var flinch := smoothstep(.1,.54,age)*(1.-smoothstep(.67,1.58,age))
-		var breath := Family.Locomotion.breath(t,2.35,1.91)
+		var breath := breathe103(t,1.91,.37+.39*alarm,.0,true,GameState.flag("reduce_motion"))
 		var start := smoothstep(2.16,2.41,age)-smoothstep(2.56,3.17,age)
 		var gather := smoothstep(3.43,3.84,age)-smoothstep(4.18,4.83,age)
 		_body(Vector3(-.027*look-.021*lean,.192,-.044*lean+.011*start),-.251+.129*look-.206*close+.012*breath-.105*lean+.048*start,
@@ -327,7 +326,8 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 	func wait_in_yard(t: float,i: int,alarm: float) -> void:
 		var phase := i*1.23
 		var slow := sin(t*(.66+.017*i)+phase)
-		var sway := sin(t*(1.73+.032*i)-phase)
+		var sway := breathe103(t,phase,.23+.39*alarm,.0,role in [Family.Role.CHILD,Family.Role.YOUTH],
+				GameState.flag("reduce_motion"))
 		var paired := i==2 or i==7
 		var leans := i==3 or i==8
 		var pail := i==4

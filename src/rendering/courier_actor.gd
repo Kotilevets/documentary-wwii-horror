@@ -30,6 +30,8 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
 #include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
+#include "res://src/rendering/shaders/stage_contact103.gdshaderinc"
+varying float weave_cover103;
 #include "res://src/rendering/shaders/forearm91.gdshaderinc"
 #include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 local;
@@ -55,6 +57,7 @@ void vertex(){
 		float v86=clamp((.458-VERTEX.y)/.112,.0,1.);
 		VERTEX+=scarf86(vec2(.5+(VERTEX.x-.06-.042*v86)/.053,v86),false);
 	}
+	weave_cover103=stage_contact103(VERTEX,NORMAL);
 }
 void fragment(){
 	NORMAL=cloth_normal86(VERTEX,NORMAL,.41*step(.5,coat86));
@@ -90,6 +93,8 @@ void fragment(){
 		forearm91(p,VERTEX,NORMAL,ALBEDO,wet_skin91);
 		ROUGHNESS=wet_skin91;
 	}
+	AO=visibility103(weave_cover103,VERTEX);
+	AO_LIGHT_AFFECT=.63;
 }"""
 const FACE := """
 shader_type spatial;
@@ -100,6 +105,8 @@ uniform float blink;
 uniform vec2 glance;
 varying vec3 q;
 varying float lip;
+#include "res://src/rendering/shaders/contact103.gdshaderinc"
+varying float cover103;
 void vertex(){
 	q=VERTEX*1000.;
 	stage_lid100(VERTEX,UV,UV2,blink,glance,.066);
@@ -119,6 +126,7 @@ void vertex(){
 	}else{
 		speaking_pose(VERTEX,NORMAL,blinkPose100,jaw,blink,glance);
 	}
+	cover103=COLOR.b>.20 && COLOR.b<.32 ? neck_contact103(VERTEX,collar_frame97,open_collar97) : 0.;
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -160,8 +168,8 @@ void fragment(){
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
 		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
-	AO=incoming102.x;
-	AO_LIGHT_AFFECT=.32;
+	AO=incoming102.x*visibility103(cover103,VERTEX);
+	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
@@ -577,7 +585,7 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	var u := clampf(arrive,0.,1.)
 	var h := clampf(give,0.,1.)
 	var step := sin(TAU*u*2.)*sin(PI*u)
-	var breath := Motion.breath(t,2.31,1.08)
+	var breath := Costume.Body.Air.breathe(_body,t,1.08,.62-.37*h,speech,false,still)
 	var pull := smoothstep(.72,.993,h)
 	var set_down := smoothstep(.013,.72,h)
 	var bend := smoothstep(.093,.707,h)*(1.-smoothstep(.765,1.,h))

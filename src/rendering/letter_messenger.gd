@@ -136,7 +136,7 @@ func sample(clock: float, approach: float, give: float, voice: float, still: boo
 	var phase := PI*(t-.41)/.46
 	var stepping := smoothstep(.0,.3,t)*(1.-smoothstep(3.68,4.29,t))
 	var wave := cos(phase)*stepping
-	var breath := Runner.Motion.breath(u,2.26,1.08)
+	var breath := Runner.Costume.Body.Air.breathe(actor._body,u,1.08,.28+.44*stepping,talk,false,still)
 	var out := smoothstep(.027,.467,give)
 	var lean := out*(1.-smoothstep(.618,.99,give))
 	var height := .912+.004*breath-.019*stepping-.026*wave*wave-.018*lean

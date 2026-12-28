@@ -9,6 +9,8 @@ const Shoulders := preload("res://src/rendering/shoulders102.gd")
 var _coat: MeshInstance3D
 var _band: Node3D
 var _breath := 0.0
+var _phase103 := 0.0
+var rise103 := 0.0
 ## Lean (degrees), shoulder swing, respiratory rate and idle eye movement.
 var manner := Vector4(0, 1, 1, 1)
 var _shoulders: Array[Node3D] = []
@@ -57,6 +59,7 @@ func bind(visual: Node3D) -> void:
 	for sleeve in _arms:
 		sleeve.extra_cull_margin = maxf(sleeve.extra_cull_margin, 0.55)
 	_breath = fposmod(visual.global_position.x * 2.3 + visual.global_position.z, TAU)
+	_phase103 = _breath
 	for key in ["Coat", "Gorget"]:
 		var piece := visual.get_node_or_null(NodePath(key)) as Node3D
 		if piece != null:
@@ -83,6 +86,8 @@ func face(angles: Vector2, tilt := 0.0) -> void:
 			_head[i].rotate_object_local(Vector3.RIGHT, 0.080 * tilt)
 			_head[i].rotate_object_local(Vector3.BACK, 0.044 * tilt)
 			_head[i].translate_object_local(Vector3(0, 0.004, 0.006) * tilt)
+	if not _head.is_empty() and _head[0].name == &"Head":
+		preload("res://src/rendering/throat97.gd").uniform103(_head[0],_coat)
 	if _shield > 0.0 and _hand.w == 0.0:
 		_cover(frame * (_pivot + Vector3(-0.006, 0.064, -0.212)))
 
@@ -179,12 +184,18 @@ static func _frame(upper: Vector3, lower: Vector3) -> Basis:
 
 
 ## Quiet sentries breathe independently. Use rest positions to avoid drift.
-func breathe(delta: float, standing: bool, run: float) -> void:
-	# Continue the same respiratory phase in the face during a stride.
-	_breath = fposmod(_breath + delta * lerpf(1.54 * manner.z, 3.42, run), TAU)
+func breathe(delta: float, standing: bool, run: float, talking := .0) -> void:
+	# Integrate the change of pace, never multiply elapsed time by the
+	# current speed. Keep phase continuous across the ends of strides.
+	_breath += delta * lerpf(1.54 * manner.z, 3.42, run)
+	var quiet := GameState.flag("reduce_motion")
+	var air := preload("res://src/rendering/respiration103.gd").cycle(
+			(_breath-_phase103)/1.57,_phase103,run,talking,false,quiet)
+	_coat.set_instance_shader_parameter(&"grasp",Vector4(air.x,air.y,0.,0.))
+	rise103 = .0 if quiet else clampf(2.98*air.x-1.,-1.,1.)
 	if not standing:
 		return
-	var rise := 0.0 if GameState.flag("reduce_motion") else 0.003 * sin(_breath)
+	var rise := .0 if quiet else clampf(.0068*air.x-.0024,-.003,.003)
 	for i in _chest.size():
 		_chest[i].position.y = _centres[i].origin.y + rise
 	_carry = Transform3D(Basis.IDENTITY, Vector3.UP * (0.6 * rise))

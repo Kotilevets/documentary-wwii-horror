@@ -48,18 +48,18 @@ func sample(t: float, put: float, lida: float, boy: float, look: float, smile: f
 	# Lift before reaching the bark, then lower the base squarely.
 	_base = CARRIED.lerp(PERCH,move)
 	_base.y += .077*4.*move*(1.-move)
-	_base.y += .0018*sin(2.186*t+.534)*(1.-move)
 	if not _boy.visible:
-		_lida.stand(t,0.,0.)
+		_lida.stand(t,0.,0.,lida,still)
 		_lida.drape(t,still)
 		_lida.attend(t,_lens,_lens,0.,level,lida)
 		_lida.rest()
 		return
 	# While the boy is reaching, he can look round but his shoulders must
 	# remain square to the bough so his far wrist can still reach the toy.
-	_boy.stand(t,weight,exchange*(1.-weight))
+	_boy.stand(t,weight,exchange*(1.-weight),boy,still)
+	_base.y += .9*(_boy._body.position.y-_boy._waist)*(1.-move)
 	_boy.drape(t,still)
-	_lida.stand(t,weight,exchange)
+	_lida.stand(t,weight,exchange,lida,still)
 	_lida.drape(t,still)
 	var gaze := toy_position()+Vector3.UP*.096
 	_lida.attend(t,gaze,_boy.reference(),exchange,level,lida)
@@ -129,8 +129,9 @@ class Standing extends "res://src/rendering/lida_family.gd".Relative:
 			var end := start+Vector3(.052,0,.012)
 			_curved(at+axes*start,at+axes*end,Vector3.UP*.008,.0024,LINEN,.0024,4)
 
-	func stand(t: float, weight: float, exchange: float) -> void:
-		var breath := Motion.breath(t,1.72) if _adult else Motion.breath(t,2.186,.534)
+	func stand(t: float, weight: float, exchange: float, speech := .0, still := false) -> void:
+		var breath := Costume.Body.Air.breathe(_body,t,1.22 if _adult else .534,.26+.21*weight,
+				speech,not _adult,still,Costume.Body.Air.ADULT if _adult else Costume.Body.Air.CHILD)
 		var turn := .31+.16*exchange
 		var lean := .085+.085*exchange
 		var roll := -.033-.034*exchange

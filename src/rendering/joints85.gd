@@ -26,6 +26,9 @@ static func follow(upper: Node3D, lower: Node3D, length: float, width: float, ba
 	if body and body!=upper.get_parent():
 		chest = body.transform
 	rig.call("_follow",upper,lower,length,chest,desk,parcel)
+	if body:
+		preload("res://src/rendering/contacts103.gd").sleeve(body,upper,lower,width,
+				rig.get_node_or_null(^"Continuous") as MeshInstance3D)
 
 
 # Read only the first connected grid of triangles. Cuffs, trims and

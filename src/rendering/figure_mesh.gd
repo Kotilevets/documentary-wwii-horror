@@ -129,6 +129,7 @@ static func fit(visual: Node3D, role := 0, equipped := false) -> void:
 			Portrait.bind_skin(skin,cast[clampi(role,0,4)],"investigator" if shell!=null else "")
 			Portrait.Cornea.track(mi,skin)
 			mi.material_override = skin
+			preload("res://src/rendering/throat97.gd").uniform103(mi,visual.get_node_or_null("Coat") as Node3D)
 		if key == "Leg" or key == "Coat":
 			mi.extra_cull_margin = 0.58
 	var gorget := visual.get_node_or_null("Gorget") as MeshInstance3D

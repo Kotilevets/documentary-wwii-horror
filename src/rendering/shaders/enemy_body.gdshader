@@ -4,6 +4,8 @@ shader_type spatial;
 #include "res://src/rendering/shaders/enemy_distort.gdshaderinc"
 #include "res://src/rendering/shaders/skin83.gdshaderinc"
 #include "res://src/rendering/shaders/stage_hands91.gdshaderinc"
+#include "res://src/rendering/shaders/body103.gdshaderinc"
+#include "res://src/rendering/shaders/scapula103.gdshaderinc"
 
 uniform vec3 albedo : source_color = vec3(0.16, 0.16, 0.15);
 uniform float roughness_value : hint_range(0.0, 1.0) = 0.85;
@@ -52,6 +54,8 @@ void flex_cloth(inout vec3 p, inout vec3 n, vec2 hinge, float radius, float h, f
 }
 
 varying float leather_contact88;
+#include "res://src/rendering/shaders/contact103.gdshaderinc"
+varying float cover103;
 void vertex() {
 	leather_contact88=0.0;
 	rest_position = VERTEX;
@@ -120,6 +124,9 @@ void vertex() {
 			VERTEX+=smoothstep(.049,.091,-face100.z)*muscles84(face100.xy*1000.,joint.x,eyes.z,effort.x);
 		}
 		if (grooming.x > 0.0) { carve_person(VERTEX, NORMAL, rest_position); }
+		if (rest_position.y<-.072 && COLOR.b>=.16)
+			throat103(VERTEX,NORMAL,rest_position*1000.,mat3(1.),
+					vec3(joint.x*(1.-mouth84.x),max(effort.x,action84.y),complexion87.x));
 	} else if (fabric == 3.0) {
 		// 125 mm ankle, 500 mm knee. Foot and thigh follow different
 		// rotations, but each hinge has exactly one transformed centre.
@@ -197,6 +204,10 @@ void vertex() {
 			NORMAL = normalize(mix(NORMAL, normal, close_hand));
 		}
 	} else if (fabric == 2.0) {
+		// Coat and sleeves are separate draws. Reuse the glove channels
+		// on the coat only; the shared shader already has 16 instance slots.
+		chest103(VERTEX,NORMAL,grasp.xy);
+		blade103(VERTEX,NORMAL,vec3(.0,.452,.0),.209,-1.,.32+.14*grasp.x,.2*grasp.x);
 		// In the visual's vertical plane, drape the front over the nearer
 		// knee. The rear clears the trailing calf even as its heel rises.
 		float level = VERTEX.y + 0.975;
@@ -242,6 +253,18 @@ void vertex() {
 			VERTEX.z += sign(rest_position.z) * pull * 0.060 * abs(tension);
 			VERTEX.y += 0.028 * pull * tension;
 		}
+	}
+	cover103=.0;
+	if(fabric==1.0 && rest_position.y<-.072 && COLOR.b>.20 && COLOR.b<.32){
+		cover103=neck_contact103(VERTEX,collar_frame97,false);
+	}else if(fabric==2.0){
+		cover103=facing103(VERTEX,NORMAL,vec3(.0,.514,.006),.065,-1.);
+		float side103=sign(VERTEX.x);
+		cover103=max(cover103,capsule103(VERTEX,NORMAL,
+			vec3(side103*.213,.433,.0),vec3(side103*.24,.238,.0),.078));
+	}else if(fabric==4.0 && rest_position.y<-.172){
+		// Exposed heel of the hand next to the rolled cuff.
+		cover103=.27*(1.-smoothstep(.004,.033,abs(rest_position.y+.235)));
 	}
 	VERTEX = dix_distort(VERTEX, MODEL_MATRIX, distortion_strength(), TIME);
 }
@@ -501,8 +524,8 @@ void fragment() {
 		SPECULAR=.21;
 		transport89=hand_transport89(smoothstep(1.89,2.77,UV2.x),nail91,.13,close89);
 	}
-	AO=incoming102.x;
-	AO_LIGHT_AFFECT=.32;
+	AO=incoming102.x*visibility103(cover103,VERTEX);
+	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.044)*incoming102.y;
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(.38,.38,.38,transport89.y);

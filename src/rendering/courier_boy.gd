@@ -18,6 +18,8 @@ uniform float smile;
 uniform vec2 look;
 varying vec3 rest;
 varying float seam;
+#include "res://src/rendering/shaders/contact103.gdshaderinc"
+varying float cover103;
 void vertex(){
 	rest=VERTEX*1000.;
 	stage_lid100(VERTEX,UV,UV2,blink,look,0.);
@@ -41,6 +43,7 @@ void vertex(){
 	}else{
 		speaking_pose(VERTEX,NORMAL,blinkPose100,speech,blink,look);
 	}
+	cover103=COLOR.b>.20 && COLOR.b<.32 ? neck_contact103(VERTEX,collar_frame97,open_collar97) : 0.;
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -82,8 +85,8 @@ void fragment(){
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
 		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
-	AO=incoming102.x;
-	AO_LIGHT_AFFECT=.32;
+	AO=incoming102.x*visibility103(cover103,VERTEX);
+	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
@@ -98,6 +101,8 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
 #include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
+#include "res://src/rendering/shaders/stage_contact103.gdshaderinc"
+varying float weave_cover103;
 #include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 p;
 instance uniform float jacket86;
@@ -124,6 +129,7 @@ void vertex(){
 		VERTEX+=contact86(VERTEX,thighs86[0],thighs86[1],.079);
 		VERTEX+=contact86(VERTEX,thighs86[2],thighs86[3],.079);
 	}
+	weave_cover103=stage_contact103(VERTEX,NORMAL);
 }
 void fragment(){
 	NORMAL=cloth_normal86(VERTEX,NORMAL,.55*jacket86);
@@ -139,6 +145,8 @@ void fragment(){
 		ROUGHNESS=.92;
 	}
 	ALBEDO=costume_panel(COLOR.rgb*fabric,p,UV2,VERTEX,NORMAL);
+	AO=visibility103(weave_cover103,VERTEX);
+	AO_LIGHT_AFFECT=.63;
 }"""
 const CAP := Color(.293,.197,.137,.32)
 const KNITTING := Color(.554,.427,.287,.31)
@@ -425,7 +433,7 @@ func sample(t: float, speech: float, still: bool) -> void:
 	var peek := 1. if still else smoothstep(.0,.71,t)
 	var smile := 1. if still else smoothstep(.33,.84,t)
 	var reach := float(receiving) if still else smoothstep(1.51,2.63,t)
-	var inhale := Motion.breath(t,2.89,1.63)
+	var inhale := Costume.Body.Air.breathe(_body,t,1.63,.32,speech,true,still,Costume.Body.Air.CHILD)
 	var rock := 0. if still else .011*inhale
 	var shift := smoothstep(1.37,1.74,t)-smoothstep(2.04,2.59,t)
 	_body.position = Vector3(.012*shift,.607+.004*inhale,-.011*shift)

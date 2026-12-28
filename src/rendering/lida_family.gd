@@ -40,8 +40,8 @@ func sample(t: float, toy: Vector3, give: float, lida: float, boy: float, look: 
 	var share := clampf(give,.0,1.)
 	var exchange := clampf(look,.0,1.)
 	var level := clampf(smile,.0,1.)
-	_lida.seat(t,share,exchange)
-	_boy.seat(t,share,exchange)
+	_lida.seat(t,share,exchange,lida,still)
+	_boy.seat(t,share,exchange,boy,still)
 	_boy.drape(t,still)
 	_lida.drape(t,still)
 	var gaze := toy+Vector3.UP*.096
@@ -77,6 +77,8 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
 #include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
+#include "res://src/rendering/shaders/stage_contact103.gdshaderinc"
+varying float weave_cover103;
 #include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 p;
 instance uniform vec4 skirt85;
@@ -99,6 +101,7 @@ void vertex(){
 		vec3 shift86=skirt86(atan(VERTEX.x,VERTEX.z),v86);
 		VERTEX+=vec3(.0,.113,.076)*smoothstep(-.068,.099,VERTEX.z)*v86*v86*waist86.z+shift86;
 	}
+	weave_cover103=stage_contact103(VERTEX,NORMAL);
 }
 void fragment(){
 	NORMAL=cloth_normal86(VERTEX,NORMAL,.41*step(.01,skirt85.w+waist86.y));
@@ -153,6 +156,8 @@ void fragment(){
 		SPECULAR=.165;
 	}
 	ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
+	AO=visibility103(weave_cover103,VERTEX);
+	AO_LIGHT_AFFECT=.63;
 }
 """
 	const FAMILY_FACE := """
@@ -168,6 +173,8 @@ uniform vec2 glance;
 varying vec3 p;
 varying float gap;
 float soft(float v){return exp(-v*v);}
+#include "res://src/rendering/shaders/contact103.gdshaderinc"
+varying float cover103;
 void vertex(){
 	p=VERTEX*1000.;
 	stage_lid100(VERTEX,UV,UV2,blink,glance,.071*max(0.,smile));
@@ -204,6 +211,7 @@ void vertex(){
 	}else{
 		speaking_pose(VERTEX,NORMAL,blinkPose100,speech,blink,glance);
 	}
+	cover103=COLOR.b>.20 && COLOR.b<.32 ? neck_contact103(VERTEX,collar_frame97,open_collar97) : 0.;
 }
 float spots(vec2 cell){
 	vec2 id=floor(cell);
@@ -273,8 +281,8 @@ void fragment(){
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
 		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
-	AO=incoming102.x;
-	AO_LIGHT_AFFECT=.32;
+	AO=incoming102.x*visibility103(cover103,VERTEX);
+	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
@@ -520,12 +528,13 @@ void fragment(){
 		_end(lower)
 
 
-	func seat(t: float, share: float, exchange: float) -> void:
+	func seat(t: float, share: float, exchange: float, speech := .0, still := false) -> void:
 		var passing := smoothstep(.0,.215,share)*(1.-smoothstep(.735,1.,share))
 		var taking := smoothstep(.404,.685,share)*(1.-smoothstep(.79,1.,share))
 		var impulse := passing if _adult else taking
 		var side := 1. if _adult else -1.
-		var breath := Motion.breath(t,1.72) if _adult else Motion.breath(t,2.186,.534)
+		var breath := Costume.Body.Air.breathe(_body,t,1.22 if _adult else .534,.19+.27*impulse,
+				speech,not _adult,still,Costume.Body.Air.ADULT if _adult else Costume.Body.Air.CHILD)
 		var lean := (.136 if _adult else .148)+.055*impulse+.009*breath-.063*exchange
 		var turn := .061+.159*exchange+.037*impulse
 		_body.position = Vector3(side*.016*impulse,_waist+.002*breath,.019 if _adult else .012)

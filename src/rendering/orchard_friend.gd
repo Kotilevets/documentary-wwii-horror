@@ -19,6 +19,8 @@ varying vec3 p;
 varying float gap;
 
 float bell(float x){return exp(-x*x);}
+#include "res://src/rendering/shaders/contact103.gdshaderinc"
+varying float cover103;
 void vertex(){
 	p=VERTEX*1000.;
 	stage_lid100(VERTEX,UV,UV2,blink,glance,.082*max(0.,smile));
@@ -40,6 +42,7 @@ void vertex(){
 	}else{
 		speaking_pose(VERTEX,NORMAL,blinkPose100,jaw,blink,glance);
 	}
+	cover103=COLOR.b>.20 && COLOR.b<.32 ? neck_contact103(VERTEX,collar_frame97,open_collar97) : 0.;
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -112,8 +115,8 @@ void fragment(){
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
 		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
-	AO=incoming102.x;
-	AO_LIGHT_AFFECT=.32;
+	AO=incoming102.x*visibility103(cover103,VERTEX);
+	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
@@ -125,9 +128,13 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
 #include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
+#include "res://src/rendering/shaders/stage_contact103.gdshaderinc"
+varying float weave_cover103;
 varying vec3 p;
 void vertex(){p=VERTEX*1000.;
-	clavicle102(VERTEX,NORMAL);}
+	clavicle102(VERTEX,NORMAL);
+	weave_cover103=stage_contact103(VERTEX,NORMAL);
+}
 float stripe(float v,float width){
 	float dx=max(.35,fwidth(v));
 	float d=abs(fract(v/43.+.5)-.5)*43.;
@@ -170,6 +177,8 @@ void fragment(){
 		SPECULAR=.162;
 	}
 	ALBEDO=costume_panel(c,p,UV2,VERTEX,NORMAL);
+	AO=visibility103(weave_cover103,VERTEX);
+	AO_LIGHT_AFFECT=.63;
 }
 """
 const SHIRT := Color(.115,.211,.214,.23)
@@ -446,12 +455,17 @@ func _reach(side: int, wrist: Vector3) -> void:
 
 
 func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool, final_pose := true) -> void:
+	_sample103(t,speech,smile,wrist,still,final_pose,.53,.19)
+
+
+func _sample103(t: float, speech: float, smile: float, wrist: Vector3, still: bool,
+		final_pose: bool, phase: float, effort: float) -> float:
 	if still:
 		t = .0
 	speech = clampf(speech,.0,1.)
 	smile = clampf(smile,.0,1.)
 	var look := clampf(gaze,.0,1.)
-	var breath := Motion.breath(t,1.78,.53)
+	var breath := Costume.Body.Air.breathe(_chest,t,phase,effort,speech,false,still)
 	var reach := smoothstep(.16,.54,wrist.z)
 	_chest.position = WAIST+Vector3(.003*sin(t*.71),.0032*breath,.0021*breath)
 	_chest.rotation = Vector3(.039+.04*reach+.006*breath,-.019-.082*reach,-.023+.008*sin(.89*t))
@@ -478,3 +492,4 @@ func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool, 
 	# Outside of the relaxed right hand faces -X. The thumb is forward.
 	var palm := Basis(Vector3.FORWARD,Vector3.LEFT,Vector3.UP)
 	_right.wrist.transform = Transform3D(Basis(Vector3.RIGHT,-.21)*palm*Basis.from_scale(Vector3.ONE*1.16),rest)
+	return breath

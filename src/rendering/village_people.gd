@@ -49,8 +49,8 @@ void fragment() {
 		ANISOTROPY_FLOW=vec2(1.,0.);
 		EMISSION=vec3(0.);
 	}
-	AO=incoming102.x;
-	AO_LIGHT_AFFECT=.32;
+	AO=incoming102.x*visibility103(cover103,VERTEX);
+	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.044)*incoming102.y;
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
@@ -226,6 +226,13 @@ func _flight(person: Walker, time: float, quiet: bool) -> void:
 class Walker extends Skeleton3D:
 	var tresses := Hair.Dynamics.new()
 	var collar_width97 := 1.
+	var breath103 := Vector2.ZERO
+
+	func breathe103(t: float, phase: float, effort: float, speech: float, child: bool, still: bool, amplitude := 1.) -> float:
+		breath103 = preload("res://src/rendering/respiration103.gd").cycle(t,phase,effort,speech,child,still)*amplitude
+		fabric.set_shader_parameter(&"ribs103",Vector3(breath103.x,breath103.y,collar_width97))
+		return .0 if still else 1.76*breath103.x-.61*amplitude
+
 	var role := 0
 	var opacity := -1.
 	var fabric := ShaderMaterial.new()
@@ -360,7 +367,8 @@ class Walker extends Skeleton3D:
 		var weight := -sin(TAU*(phase+.25-.5*support))*drive
 		var dip := cos(2.*TAU*(phase-.037))*drive
 		var swing := cos(TAU*phase)
-		var breath := Locomotion.breath(distance,1.16+.14*sin(role*1.7),role*1.85)*drive
+		var breath := breathe103(clock if clock>=.0 else distance,role*1.85,1. if running else .38,.0,
+				role in [Role.CHILD,Role.YOUTH],quiet)
 		var root := Vector3(weight*(.017 if running else .036),
 				(.778 if running else .817)-(.046 if running else .018)*dip,.0)
 		var pitch := -.29 if running else (-.23 if role==Role.GRANDFATHER else -.121)
@@ -500,6 +508,8 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			at.z *= 1.-.151*low
 			at.y += .007*low
 		elif attachment==0:
+			if tag==Vector2.ZERO and at.y>.078 and c.a>.68:
+				tag.y = 2.+at.y
 			# Only the cloth beside the armhole follows the rising
 			# shoulder. Restore the root weight on the very next point.
 			var w := .19*smoothstep(.109,.176,absf(at.x))
@@ -513,9 +523,12 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			var y := at.y
 			if attachment in [3,5]:
 				if y>-.119:
+					tag.y = -3.+y
 					var outside := at.x*(-1. if attachment==3 else 1.)
-					var arc := smoothstep(-.065,.054,y-.59*outside)
-					arc *= 1.-.21*smoothstep(-.041,.033,outside)
+					# Let the sleeve cap roll over the humeral head. Holding
+					# the lateral crown to the yoke buckles it on a raised arm.
+					var arc := smoothstep(-.086,.096,y-.35*outside)
+					arc *= .52-.39*smoothstep(-.057,.029,outside)
 					_blend(attachment,0,arc)
 				else:
 					var elbow := smoothstep(.218,.402,-y-.17*at.z)

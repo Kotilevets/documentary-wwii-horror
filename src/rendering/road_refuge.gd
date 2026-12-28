@@ -288,10 +288,9 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 		_legs(Vector3(-.176,0,.0),false)
 		_end(self)
 		var hems := Shader.new()
-		hems.code = WEAVE.replace("void vertex(){ p = VERTEX*1000.; }","""
+		hems.code = WEAVE.replace("/* panel uniforms */","""
 uniform bool small86;
-void vertex(){
-	p=VERTEX*1000.;
+""").replace("/* panel deformation */","""
 	if(abs(COLOR.a-(small86?.62:.27))<.005){
 		vec2 at86=small86?vec2(.183,.30):vec2(-.176,.345);
 		float z86=mix(at86.y,small86?.066:.03,smoothstep(.391,.54,VERTEX.y));
@@ -306,7 +305,7 @@ void vertex(){
 			VERTEX+=contact86(VERTEX,leather86,leather86,.095);
 		}
 	}
-}""")
+""")
 		_wool.shader = hems
 		(get_child(-1) as MeshInstance3D).material_override = _wool
 		_begin()
@@ -490,9 +489,8 @@ void vertex(){
 		_sleeve(shoulder,elbow,false)
 		_end(_body)
 		_jacket.shader = Shader.new()
-		_jacket.shader.code = WEAVE.replace("void vertex(){ p = VERTEX*1000.; }","""
-void vertex(){
-	p=VERTEX*1000.;
+		_jacket.shader.code = WEAVE.replace("/* panel deformation */","""
+	breath103(VERTEX,NORMAL);
 	if(VERTEX.y<.146 && VERTEX.x<.028 && abs(COLOR.a-.26)<.006){
 		VERTEX+=skirt86(atan(VERTEX.x+.174,VERTEX.z-.016),(.146-VERTEX.y)/.21);
 	}else if(abs(COLOR.a-.56)<.006 && VERTEX.z>.085 && VERTEX.x<-.15 && VERTEX.y<.49){
@@ -501,7 +499,7 @@ void vertex(){
 		VERTEX+=scarf86(u86,false);
 		VERTEX+=contact86(VERTEX,vec3(-.174,.171,.002),vec3(-.174,.412,.004),.159);
 	}
-}""")
+""")
 		(_body.get_child(-1) as MeshInstance3D).material_override = _jacket
 		_body.add_child(_clasp)
 		_body.add_child(_embrace)
@@ -551,8 +549,9 @@ void vertex(){
 		alarm = Portrait.Acting.Mood.alarm(_skin,t,alarm)
 		var strength := 0. if GameState.flag("reduce_motion") else 1.
 		var lean := strength*sin(t*1.83)*(1.-alarm)
-		var breath := strength*Motion.breath(t,2.39,.71)
+		var breath := Costume.Body.Air.breathe(_body,t,.71,.24+.61*alarm,.0,false,strength==.0,Costume.Body.Air.REFUGE)
 		# Her mother turns away from the road, listens, then gives a small nod.
+		var girl_air := Costume.Body.Air.breathe(_body,t,3.37,.23+.49*alarm,.0,true,strength==.0,Costume.Body.Air.DAUGHTER)
 		var child := smoothstep(.0,.49,exchange)*(1.-smoothstep(4.67,6.36,exchange))
 		var answer := smoothstep(.73,1.93,exchange)*(1.-smoothstep(5.38,6.78,exchange))
 		var nod := smoothstep(3.03,3.47,exchange)*(1.-smoothstep(3.48,4.05,exchange))
@@ -567,7 +566,7 @@ void vertex(){
 		var hear := (smoothstep(.49,.65,exchange)-smoothstep(.83,1.92,exchange))*strength
 		var glance := Vector2(1.13-2.67*turn-.94*hear,.45-2.66*turn-.61*hear)
 		_skin.set_shader_parameter("look",glance+Motion.fixation(t,.64)*.58*strength)
-		_little.position = Vector3(.141-.027*alarm-.012*child,.511-.023*alarm,.112)
+		_little.position = Vector3(.141-.027*alarm-.012*child,.511+.002*girl_air-.023*alarm,.112)
 		# A short delayed response to the touch, after the mother nods.
 		var relax := (smoothstep(3.88,4.49,exchange)-smoothstep(4.78,5.91,exchange))*strength
 		_little.rotation = Vector3(.042+.079*turn-.27*alarm+.17*child-.092*relax,

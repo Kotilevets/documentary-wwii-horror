@@ -111,8 +111,8 @@ void fragment() {
 	float near_face=1.-smoothstep(2.4,6.1,-VERTEX.z);
 	float bounce=max(0.,dot(NORMAL,normalize(vec3(-.69,.55,.44))));
 	EMISSION=COLOR.a<.65 ? vec3(0.) : base*(.027+.101*rim*rim*rim+near_face*(.031+.138*bounce));
-	AO=incoming102.x;
-	AO_LIGHT_AFFECT=.32;
+	AO=incoming102.x*visibility103(cover103,VERTEX);
+	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW);
@@ -268,7 +268,8 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 	_voice = level if reset else lerpf(_voice,level,1.-exp(-35.*step))
 	_gesture = move_toward(_gesture,clampf(level*5.,.0,1.),step*(2.81 if level>.08 else .89))
 	var t := clock+_shift
-	var breath := Motion.breath(t,1.98+.14*sin(_shift))*_ease
+	var breath := _actor.breathe103(clock,_shift,.32*pace+.56*rush+.24*alarm,_gesture,
+			_role in ["boy","girl"],GameState.flag("reduce_motion"))
 	var phase := _balance.phase
 	var weight := -sin(TAU*(phase-.022+.112*rush))*pace
 	var dip := cos(2.*TAU*(phase-.037))*pace
@@ -335,9 +336,10 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 		var pole := Vector3(.211*s,-.87*fold,1.-.63*fold)
 		var book := _role=="teacher" and j==1 and _has_book
 		if book:
-			# Bring the sleeve around the outside edge of the volume.
-			shoulder = root+back*Vector3(.19,.461+.004*breath+.012*tense,.0)
-			pole = Vector3(1.04,-.88,-1.16)
+			# Seat the upper arm under the shoulder seam and let the elbow
+			# hang around the spine of the book, keeping the wrist target.
+			shoulder = root+back*Vector3(.171,.472+.004*breath+.012*tense,.0)
+			pole = Vector3(1.04,-1.68,-1.16)
 		if guard:
 			_actor._carry(3+2*j,shoulder,s,back*Vector3(.32*s,-.91,.37),People.Body.Palm.Form.STOCK)
 		else:

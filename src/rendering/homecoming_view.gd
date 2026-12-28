@@ -126,7 +126,7 @@ func _waiting(stage: int, t: float) -> void:
 	var clock := (t if gate else 1.48+t) if stage<4 else 6.92+t
 	var hesitate := (smoothstep(.72,1.22,t)-smoothstep(1.41,2.1,t))*_motion if walking else .0
 	var release := (smoothstep(3.47,3.98,t)-smoothstep(4.14,5.25,t))*_motion if walking else .0
-	var breath := .005*Motion.breath(clock,1.73)*(1.-.86*hesitate)*_motion
+	var breath := .005*neighbor.breathe103(clock,1.31,.25,.0,false,GameState.flag("reduce_motion"),1.-.86*hesitate)*_motion
 	var weight := Vector3(-.007*shift,.876+breath-.009*release,.013-.038*shift+.019*hesitate)
 	var turn := 1.55+.78*listen-.32*approach-.39*attend
 	var eyes := (smoothstep(.53,.69,t)-listen) if gate else 0.

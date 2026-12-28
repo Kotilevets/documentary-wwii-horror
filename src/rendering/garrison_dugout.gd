@@ -264,7 +264,7 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 		_materials[.61].albedo_color = Color(.486,.376,.291)
 
 	func brief(t: float, speech: float) -> void:
-		var breath := Motion.breath(t,1.71,.67)
+		var breath := Costume.Body.Air.breathe(_body,t,.67,.34,speech,false,false,Costume.Body.Air.COMMAND)
 		var point := _window(t,3.62,4.49,5.23,6.4)+_window(t,10.51,11.58,12.71,13.91)
 		var wait := _window(t,6.85,7.49,8.64,9.58)+_window(t,16.83,17.73,18.41,19.18)
 		var nod := _window(t,1.68,1.95,2.06,2.37)+_window(t,14.08,14.41,14.55,14.84)

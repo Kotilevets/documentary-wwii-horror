@@ -44,7 +44,8 @@ void speaking_pose(inout vec3 pos, inout vec3 n, vec3 p, float mouth, float lid,
 	n.y -= upper*lip*roundness*.159;
 	n.x += corner*voice*.122*sign(p.x);
 	n = normalize(n);
-	throat97(pos,n,p,mat3(1.));
+	throat103(pos,n,p,mat3(1.),vec3(voice*(1.-mouth84.x),
+			max(action84.y,transition100.x),complexion87.x));
 }
 
 vec3 portrait_tone(vec3 colour, vec3 p, vec2 uv, float zone, float line,

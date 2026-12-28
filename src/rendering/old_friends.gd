@@ -357,8 +357,8 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 			t = .0
 		var warmth := .46+.19*reading+.52*hug
 		gaze = reading
-		sample(t,voice,warmth,Vector3(.27,.861,.144),still,false)
-		var breath := Motion.breath(t,1.77,.53+side*1.26)
+		var breath := _sample103(t,voice,warmth,Vector3(.27,.861,.144),still,false,
+				.53+side*1.26,.19+.25*hug)
 		var settle := sin(sit*PI)
 		var waist := Vector3.ZERO
 		waist.y = 1.019-.366*pow(sit,1.36)

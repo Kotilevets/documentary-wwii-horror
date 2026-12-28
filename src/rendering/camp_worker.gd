@@ -144,7 +144,7 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 	if offering and not still:
 		talk = invitation_voice
 	var time := t+job*2.3
-	var breath := sin(2.03*time+.3*cos(time*.72))
+	var breath := Costume.Body.Air.breathe(_body,t,2.76+job*2.03,.44,talk,false,still)
 	var gesture := sin(1.32*time)*.5+.5
 	var engagement := .5-.5*cos(TAU*clampf(elapsed*.34,0.,1.)) if active else 0.
 	var lean := .065+.013*breath+.031*gesture-.041*engagement

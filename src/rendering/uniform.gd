@@ -607,9 +607,9 @@ class Pattern:
 			var t := absf(x)
 			v[17 * 36 + i] = Vector3(x * 0.24, 0.445 - t * 0.014, z * 0.135 + 0.001)
 			v[18 * 36 + i] = Vector3(x * 0.224, 0.472 - t * 0.014, z * 0.122 + 0.008)
-		for i in range(14*36,22*36):
+		for i in range(13*36,22*36):
 			v[i] = Shoulders.torso(v[i],1.,false)
-		_renormalize(36, 23, 13, 22)
+		_renormalize(36, 23, 12, 22)
 		for s: float in [-1.0, 1.0]:
 			# Plain fabric shoulder tab, with turned edges. The plaster
 			# shoulder pieces cover the shorter tabs in the interview.

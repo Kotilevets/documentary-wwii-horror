@@ -24,6 +24,8 @@ uniform float surprise;
 uniform vec2 glance;
 varying vec3 rest;
 varying float gap;
+#include "res://src/rendering/shaders/contact103.gdshaderinc"
+varying float cover103;
 void vertex(){
 	rest=VERTEX;
 	stage_lid100(VERTEX,UV,UV2,blink,glance,0.);
@@ -41,6 +43,7 @@ void vertex(){
 	}else{
 		speaking_pose(VERTEX,NORMAL,blinkPose100*1000.,jaw,blink,glance);
 	}
+	cover103=COLOR.b>.20 && COLOR.b<.32 ? neck_contact103(VERTEX,collar_frame97,open_collar97) : 0.;
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -86,8 +89,8 @@ void fragment(){
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
 		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
-	AO=incoming102.x;
-	AO_LIGHT_AFFECT=.32;
+	AO=incoming102.x*visibility103(cover103,VERTEX);
+	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
@@ -260,6 +263,7 @@ func _skin_coat102(panel: MeshInstance3D) -> void:
 	_body.add_child(_coat_rig102)
 	var data := panel.mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var tones: PackedColorArray = data[Mesh.ARRAY_COLOR]
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	bones.resize(points.size()*4)
@@ -273,20 +277,27 @@ func _skin_coat102(panel: MeshInstance3D) -> void:
 		var strap_x := -.128-.71*(p.y-.298)
 		var strap := 1.-smoothstep(.019,.061,absf(p.x-strap_x))
 		w *= 1.-.94*strap*smoothstep(.018,.092,p.z)
+		# Local contact under the sewn strap and raised collar. These
+		# weights travel with the cloth through both respiratory shapes.
+		var collar := 1.-smoothstep(.095,.153,Vector2(p.x,p.z-.011).length())
+		var contact := .24*collar*smoothstep(.31,.38,p.y)
+		contact += .17*strap*smoothstep(.036,.103,p.z)*smoothstep(.201,.262,p.y)
+		tones[i] = tones[i].darkened(contact)
 		bones[4*i+1] = 1 if p.x<0. else 2
 		weights[4*i] = 1.-w
 		weights[4*i+1] = w
+	data[Mesh.ARRAY_COLOR] = tones
 	data[Mesh.ARRAY_BONES] = bones
 	data[Mesh.ARRAY_WEIGHTS] = weights
-	var bound := ArrayMesh.new()
-	bound.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
-	panel.mesh = bound
+	Costume.Body.Air.cut_command(panel,data)
+	_body.set_meta(&"_canvas103",true)
+	Costume.Body.bind_jacket(_body,panel)
 	panel.skeleton = panel.get_path_to(_coat_rig102)
 	panel.extra_cull_margin = .045
 
 
 func _shoulder102(rest: Vector3, wrist: Vector3, reach: float) -> Vector3:
-	var start := Costume.Body.socket(_body.transform,rest,wrist,reach)
+	var start := Costume.Body.socket(_body.transform,rest,wrist,reach,1.,_body)
 	var delta := _body.transform.affine_inverse()*start-rest
 	_coat_rig102.set_bone_pose_position(1 if rest.x<0. else 2,delta)
 	return start
@@ -452,7 +463,7 @@ func pose(t: float, speech: float, still: bool) -> void:
 	var surprised := _window(t,13.54,13.96,15.26,16.0)
 	var nod := _window(t,27.72,28.07,28.12,28.52)+0.44*_window(t,28.52,28.82,28.87,29.28)
 	var listen := _window(t,18.31,18.83,21.25,21.84)
-	var inhale := Motion.breath(t,1.67,.67)*(1.-.78*surprised)
+	var inhale := Costume.Body.Air.breathe(_body,t,.67,.22,speech,false,still,Costume.Body.Air.COMMAND,.78*surprised)
 	# After looking up from the paper he rebalances before asking again.
 	var recoil := _window(t,13.43,13.92,14.01,14.57)
 	var lean := 0.055+0.17*study+0.096*boat+0.044*question+.058*listen

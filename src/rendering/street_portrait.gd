@@ -11,6 +11,9 @@ static var _heads: Dictionary = {}
 const MOTION := """
 #include "res://src/rendering/shaders/skin83.gdshaderinc"
 #include "res://src/rendering/shaders/drape85.gdshaderinc"
+#include "res://src/rendering/shaders/body103.gdshaderinc"
+#include "res://src/rendering/shaders/scapula103.gdshaderinc"
+uniform vec3 ribs103=vec3(0.,0.,1.);
 #include "res://src/rendering/shaders/street_hands91.gdshaderinc"
 uniform vec4 gaze = vec4(0.);
 uniform float speech = 0.;
@@ -30,9 +33,23 @@ uniform vec3 left_mid85 = vec3(0.);
 uniform vec3 right_mid85 = vec3(0.);
 uniform vec3 right_tip85 = vec3(0.);
 uniform vec3 lock85 = vec3(0.);
+#include "res://src/rendering/shaders/contact103.gdshaderinc"
+varying float cover103;
 void vertex(){
 	palm91=CUSTOM0;
 	drape85(VERTEX,NORMAL,UV2,head_right,head_up);
+	if(COLOR.a>.68 && dot(grain85[0],grain85[0])>.5 &&
+			((UV2.x==0. && UV2.y>2.) || floor(UV2.x+.5)==3.)){
+		vec3 chest_p103=transpose(grain85)*(VERTEX-waist85);
+		vec3 chest_n103=transpose(grain85)*NORMAL;
+		chest103(chest_p103,chest_n103,ribs103.xy);
+		vec3 armS=chest_p103.x<.0?left_elbow85-shoulder_l86:right_elbow85-shoulder_r86;
+		armS=transpose(grain85)*armS;
+		blade103(chest_p103,chest_n103,vec3(.0,.454,.0),.186*ribs103.z,
+			-1.,-armS.z/.26,(armS.y+.29)/.28);
+		VERTEX=waist85+grain85*chest_p103;
+		NORMAL=grain85*chest_n103;
+	}
 	if (COLOR.a < .65) {
 		// Exact travel, including depth, is carried independently of the
 		// eight-bit colour. Both sides of the eyelid seam use the same pose.
@@ -83,8 +100,8 @@ void vertex(){
 			vec3 delta84=muscles84(rest87,voice,closed,alarm)*exposed;
 			VERTEX+=head_right*delta84.x+head_up*delta84.y+cross(head_right,head_up)*delta84.z;
 			if(globe87) UV.y+=(CUSTOM0.y-CUSTOM0.x)*closed;
-			else if(UV.y < -72.) throat97(VERTEX,NORMAL,vec3(UV,(COLOR.b-.37)*(140./.37)),
-				mat3(head_right,head_up,cross(head_right,head_up)));
+			else if(UV.y < -72.) throat103(VERTEX,NORMAL,vec3(UV,(COLOR.b-.37)*(140./.37)),
+				mat3(head_right,head_up,cross(head_right,head_up)),vec3(voice,max(alarm,action84.y),complexion87.x));
 		}
 	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.y)>8.) {
 		// Palm-local opening. A firm contact returns to the solved shape.
@@ -114,6 +131,34 @@ void vertex(){
 		bool right85=UV.y>4.5;
 		UV.y-=right85?5.:4.;
 		VERTEX+=right85?right_tip85:braid_tip84;
+	}
+	cover103=.0;
+	if(COLOR.a<.65 && UV.y< -72. && COLOR.g>.20 && COLOR.g<.32){
+		cover103=neck_contact103(VERTEX,collar_frame97,false);
+		// The separate high neckband on the walkers rises 6–7 cm
+		// above the buried binding. Follow its top in the chest frame.
+		vec3 qS=transpose(grain85)*(VERTEX-waist85)-vec3(.0,.552,-.009);
+		qS.x/=max(.72,ribs103.z);
+		float bandS=length(vec2(length(qS.xz)-.061,qS.y));
+		cover103=max(cover103,.41*(1.-smoothstep(.004,.046,bandS)));
+	}else if(COLOR.a>.68 && UV2.x>=4. && UV2.x<=5. && UV2.y>.98){
+		float cuffS=length(VERTEX-(UV2.x<4.5?left_elbow85:right_elbow85));
+		cover103=.23*(1.-smoothstep(.006,.032,abs(cuffS-.224)));
+	}else if(COLOR.a>.68 && dot(grain85[0],grain85[0])>.5 && UV2.x==0. && abs(UV2.y)>2.){
+		vec3 pos103=transpose(grain85)*(VERTEX-waist85);
+		vec3 norm103=transpose(grain85)*NORMAL;
+		float width103=clamp(ribs103.z,.72,1.22);
+		float side103=sign(pos103.x);
+		if(UV2.y>2.){
+			float edge103=facing103(pos103,norm103,vec3(0.,.492,-.006),.062*width103,-1.);
+			vec3 top103=side103<.0?shoulder_l86:shoulder_r86;
+			vec3 end103=side103<.0?left_elbow85:right_elbow85;
+			float arm103=capsule103(VERTEX,NORMAL,top103,end103,.077*width103);
+			cover103=max(edge103,arm103);
+		}else{
+			vec3 root103=vec3(.059*side103*width103,.391,.0);
+			cover103=.76*capsule103(pos103,norm103,root103,root103-vec3(0.,.211,.0),.108*width103);
+		}
 	}
 }
 vec3 portrait_skin(vec3 colour,vec4 paint,vec2 uv) {

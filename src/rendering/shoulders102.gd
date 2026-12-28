@@ -24,12 +24,21 @@ static func reach(side: float, local_target: Vector3, scale := 1.) -> Vector3:
 # Sculpt the cloth before its normals are built. The placket, neck lining,
 # belt and armhole below the axilla keep their original positions.
 static func torso(p: Vector3, build: float, child: bool) -> Vector3:
-	if p.y<.327 or p.y>.55:
+	if p.y<.185 or p.y>.55:
 		return p
 	var width := clampf(build,.76,1.18)
 	var x := absf(p.x)/width
+	# Curved rib margin and paired chest planes under the jacket.
+	# Keep the button strip, belt, collar and lower ribs clear.
+	var cage := 1.-smoothstep(.018,.138,absf(p.y-.336-.036*smoothstep(.04,.18,x)))
+	var plane := smoothstep(.032,.095,x)*(1.-smoothstep(.125,.196,x))
+	var maturity := .49 if child else 1.
+	p.z -= .0085*cage*plane*maturity*smoothstep(.046,.13,-p.z)
+	p.x *= 1.+.025*cage*maturity*smoothstep(.112,.185,x)
+	if p.y<.327:
+		return p
 	var weight := smoothstep(.037,.077,x)*(1.-smoothstep(.175,.218,x))
-	weight *= (1.-smoothstep(.511,.55,p.y))*(.72 if child else 1.)
+	weight *= smoothstep(.327,.363,p.y)*(1.-smoothstep(.511,.55,p.y))*(.72 if child else 1.)
 	var upper := smoothstep(.393,.498,p.y)
 	var front := smoothstep(.007,.082,-p.z)
 	var back := smoothstep(.005,.091,p.z)
@@ -52,7 +61,11 @@ static func deltoid(p: Vector3, side: float, build: float) -> Vector3:
 	var outer := smoothstep(-.013,.057,side*p.x/width)
 	var cap := smoothstep(-.155,-.052,p.y)*(1.-smoothstep(.009,.066,p.y))
 	var front := smoothstep(.004,.071,-p.z)
-	p.x += side*width*cap*(.008*outer+.003*front)
-	p.y += cap*(.004-.009*outer)
-	p.z += cap*(.002*p.z/.082-.004*front)
+	# Round the lateral head, with a shallower groove where the front
+	# of the deltoid meets the pectoral fold. Do not extend the seam.
+	var groove := front*(1.-smoothstep(.0,.037,absf(side*p.x+.019)))
+	var roll := 1.-smoothstep(.005,.078,absf(p.y+.051))
+	p.x += side*width*cap*(.009*outer+.003*front+.002*roll*outer)
+	p.y += cap*(.006-.012*outer)
+	p.z += cap*(.002*p.z/.082-.0055*front+.004*groove)
 	return p

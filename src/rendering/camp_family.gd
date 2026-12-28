@@ -85,7 +85,7 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 	func pose(t: float, voice: float, breath: float, turn := 0., glimpse := 0., still := false) -> void:
 		var lift := smoothstep(0.,.45,breath)*(1.-smoothstep(1.65,2.3,breath))
 		var inhale := sin(PI*lift)
-		var chest := Motion.breath(t,2.71,.56)
+		var chest := Costume.Body.Air.breathe(_body,t,.56,.27+.44*inhale,voice,true,still,Costume.Body.Air.CHILD)
 		var draw := smoothstep(.0,.32,breath)-smoothstep(.48,1.48,breath)
 		var rock := .01*chest
 		_body.position = Vector3(-.007*inhale,.607+.004*chest+.009*draw,-.009*draw)

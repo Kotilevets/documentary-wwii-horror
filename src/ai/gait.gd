@@ -267,7 +267,7 @@ func _turn_head(delta: float, reset := false) -> void:
 	_patrol.face(angles, idle.tilt)
 	if expression:
 		var goal := _with_gesture(_look_goal)
-		expression.advance(delta, _host as Enemy, goal, angles, sin(_patrol._breath), quiet)
+		expression.advance(delta, _host as Enemy, goal, angles, _patrol.rise103, quiet)
 	if rifle:
 		_hold(delta, reset)
 	elif idle.reach > 0.0:
@@ -328,7 +328,7 @@ func _physics_process(delta: float) -> void:
 			idle.advance(_host as Enemy, delta)
 	_pose(p, run_k)
 	if _patrol != null:
-		_patrol.breathe(delta, _rested and not _braced, run_k)
+		_patrol.breathe(delta, _rested and not _braced, run_k, float(idle.action==&"talk"))
 		_turn_head(delta)
 
 

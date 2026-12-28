@@ -1,6 +1,6 @@
 # Карта сцен Godot 4
 
-Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **205**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **184**.
+Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **209**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **188**.
 
 Обновление — `python tools/scene_map.py`. Сверка без записи — `python tools/scene_map.py --check`. Список строится по файлам проекта, пропуская скрытые пути, `addons` и каталоги с `.gdignore`. Числа, входная сцена, именованные слои и таблицы сцен читаются с диска. Описание сборки в коде и значений после запуска требует ручной сверки в [генераторе](../tools/scene_map.py).
 
@@ -130,7 +130,7 @@
 | [tests/playthrough_runner.tscn](../tests/playthrough_runner.tscn) · [код](../tests/playthrough_runner.gd) | `PlaythroughRunner (Node)` | 2 | `RunGuard` |
 | [tests/test_runner.tscn](../tests/test_runner.tscn) · [код](../tests/test_runner.gd) | `TestRunner (Node)` | 2 | `RunGuard` |
 
-### Проверки и инструменты в tools (170)
+### Проверки и инструменты в tools (174)
 
 | Файл | Корень | Узлов |
 | --- | --- | ---: |
@@ -143,6 +143,7 @@
 | [tools/check_behind.tscn](../tools/check_behind.tscn) · [код](../tools/check_behind.gd) | `Behind (Node)` | 1 |
 | [tools/check_belongings.tscn](../tools/check_belongings.tscn) · [код](../tools/check_belongings.gd) | `BelongingsViews (Node)` | 1 |
 | [tools/check_blink100.tscn](../tools/check_blink100.tscn) · [код](../tools/check_blink100.gd) | `Blink100 (Node3D)` | 2 |
+| [tools/check_body103.tscn](../tools/check_body103.tscn) · [код](../tools/check_body103.gd) | `Body103 (Node3D)` | 2 |
 | [tools/check_bryansk.tscn](../tools/check_bryansk.tscn) · [код](../tools/check_bryansk.gd) | `BryanskChecks (Node)` | 2 |
 | [tools/check_camp.tscn](../tools/check_camp.tscn) · [код](../tools/check_camp.gd) | `Camp (Node)` | 1 |
 | [tools/check_cast.tscn](../tools/check_cast.tscn) · [код](../tools/check_cast.gd) | `Wardrobe (Node)` | 1 |
@@ -151,6 +152,7 @@
 | [tools/check_child100.tscn](../tools/check_child100.tscn) · [код](../tools/check_child100.gd) | `Child100 (Node3D)` | 2 |
 | [tools/check_cilia96.tscn](../tools/check_cilia96.tscn) · [код](../tools/check_cilia96.gd) | `Cilia96 (Node3D)` | 2 |
 | [tools/check_cloth85.tscn](../tools/check_cloth85.tscn) · [код](../tools/check_cloth85.gd) | `Cloth85 (Node3D)` | 2 |
+| [tools/check_contact103.tscn](../tools/check_contact103.tscn) · [код](../tools/check_contact103.gd) | `Contact103 (Node3D)` | 2 |
 | [tools/check_contact90.tscn](../tools/check_contact90.tscn) · [код](../tools/check_contact90.gd) | `Contact90 (Node3D)` | 2 |
 | [tools/check_continuity81.tscn](../tools/check_continuity81.tscn) · [код](../tools/check_continuity81.gd) | `ContinuityChecks (Node)` | 2 |
 | [tools/check_coordination.tscn](../tools/check_coordination.tscn) · [код](../tools/check_coordination.gd) | `Coordination (Node)` | 1 |
@@ -219,6 +221,7 @@
 | [tools/check_motion83.tscn](../tools/check_motion83.tscn) · [код](../tools/check_motion83.gd) | `Motion83 (Node3D)` | 2 |
 | [tools/check_mouth89.tscn](../tools/check_mouth89.tscn) · [код](../tools/check_mouth89.gd) | `Mouth89 (Node3D)` | 2 |
 | [tools/check_neck101.tscn](../tools/check_neck101.tscn) · [код](../tools/check_neck101.gd) | `Neck101 (Node3D)` | 2 |
+| [tools/check_neck103.tscn](../tools/check_neck103.tscn) · [код](../tools/check_neck103.gd) | `Neck103 (Node3D)` | 2 |
 | [tools/check_neck96.tscn](../tools/check_neck96.tscn) · [код](../tools/check_neck96.gd) | `Neck96 (Node3D)` | 2 |
 | [tools/check_night.tscn](../tools/check_night.tscn) · [код](../tools/check_night.gd) | `NightView (Node)` | 1 |
 | [tools/check_north_gate.tscn](../tools/check_north_gate.tscn) · [код](../tools/check_north_gate.gd) | `NorthGate (Node)` | 1 |
@@ -277,6 +280,7 @@
 | [tools/check_soft94.tscn](../tools/check_soft94.tscn) · [код](../tools/check_soft94.gd) | `Soft94 (Node3D)` | 2 |
 | [tools/check_speech85.tscn](../tools/check_speech85.tscn) · [код](../tools/check_speech85.gd) | `Speech85 (Node3D)` | 2 |
 | [tools/check_stage102.tscn](../tools/check_stage102.tscn) · [код](../tools/check_stage102.gd) | `StageChecks (Node)` | 2 |
+| [tools/check_stage103.tscn](../tools/check_stage103.tscn) · [код](../tools/check_stage103.gd) | `StageChecks (Node)` | 2 |
 | [tools/check_stage84.tscn](../tools/check_stage84.tscn) · [код](../tools/check_stage84.gd) | `StageChecks (Node)` | 2 |
 | [tools/check_stage86.tscn](../tools/check_stage86.tscn) · [код](../tools/check_stage86.gd) | `Stage86 (Node3D)` | 2 |
 | [tools/check_steps.tscn](../tools/check_steps.tscn) · [код](../tools/check_steps.gd) | `Steps (Node)` | 1 |

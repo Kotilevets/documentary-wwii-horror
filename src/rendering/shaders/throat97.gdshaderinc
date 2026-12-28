@@ -14,7 +14,9 @@ vec3 twist101(vec3 head101, vec3 chest101, float weight101, float radius101){
 	return chord101*(recover101/max(.41,span101));
 }
 
-void throat97(inout vec3 position97, inout vec3 normal97, vec3 rest97, mat3 head101){
+#include "res://src/rendering/shaders/neck103.gdshaderinc"
+
+void throat103(inout vec3 position97, inout vec3 normal97, vec3 rest97, mat3 head101, vec3 drive103){
 	if(rest97.y>=-72.) return;
 	float width97=length(collar_frame97[0].xyz);
 	if(width97<.01 || width97>.22) return;
@@ -33,8 +35,6 @@ void throat97(inout vec3 position97, inout vec3 normal97, vec3 rest97, mat3 head
 	float chin101=smoothstep(.45,.94,-radial97.y);
 	float low97=1.-smoothstep(-153.,-72.-5.*chin101,rest97.y);
 	float slope97=1.-.101*smoothstep(.0,.80,v97);
-	float tendon97=radial97.y+.49-.65*v97;
-	slope97+=.038*exp(-20.*tendon97*tendon97)*sin(3.14159*clamp(v97,.0,1.));
 	vec3 tube97=vec3(radial97.x*slope97,v97,radial97.y*slope97);
 	// In the open checked shirt continue the SAME skin to the inset
 	// vest. Roll the tangent into the clavicle before the shirt edge.
@@ -60,4 +60,10 @@ void throat97(inout vec3 position97, inout vec3 normal97, vec3 rest97, mat3 head
 	float radius101=min(.064,length(root101))*.90;
 	position97+=twist101(crown101,normalize(root101),low97,radius101);
 	normal97=normalize(mix(normal97,normalize(wall97),low97));
+	neck_bend103(position97,normal97,radial97,rest97.y,head101,f97,low97,drive103);
+}
+
+// Compatibility for the isolated collar geometry probe.
+void throat97(inout vec3 position97, inout vec3 normal97, vec3 rest97, mat3 head101){
+	throat103(position97,normal97,rest97,head101,vec3(0.,0.,.38));
 }

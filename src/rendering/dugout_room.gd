@@ -66,6 +66,14 @@ func build(screen: SubViewportContainer) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 0.68
 	env.tonemap_white = 3.8
+	if GameState.graphics_quality()>0 and RenderingServer.get_current_rendering_method()=="forward_plus":
+		# The quilted coat uses canvas. Resolve its moving sleeve and
+		# the hand on the sheet within a hand's breadth of each surface.
+		env.ssao_enabled = true
+		env.ssao_radius = .105
+		env.ssao_intensity = 1.65
+		env.ssao_detail = .76
+		env.ssao_light_affect = .39
 	world.environment = env
 	add_child(world)
 	_shelter()

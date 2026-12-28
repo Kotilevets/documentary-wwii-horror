@@ -173,7 +173,7 @@ func pose(time: float, action: float, elder_speech := 0., younger_speech := 0.) 
 	# onto the rear foot as the pinned edge gives at the sound of the tear.
 	var tug := smoothstep(1.62,1.87,a)*(1.-smoothstep(1.87,2.04,a))
 	var yield_back := smoothstep(1.87,2.08,a)*(1.-smoothstep(2.09,2.66,a))
-	var puff := .0 if still else .007*Family.Locomotion.breath(time,2.17,1.71)*(1.-.91*tug)
+	var puff := .005*_older.breathe103(time,1.71,.22+.56*tug,elder_speech,true,still,1.-.91*tug)
 	var brace := smoothstep(1.43,1.67,a)-smoothstep(1.83,2.02,a)
 	var recover := smoothstep(1.91,2.19,a)-smoothstep(2.24,2.57,a)
 	var turn := .91+.36*reach+.41*glance+1.22*back-.41*done
@@ -184,7 +184,7 @@ func pose(time: float, action: float, elder_speech := 0., younger_speech := 0.) 
 	var root := Vector3(-.048*reach+.063*back,.843+puff+.019*reach-.016*back,.057*back)
 	root += Vector3(.046*yield_back-.021*brace,-.029*shift+.006*tug,-.052*shift+.041*yield_back)
 	_older.stand(root,-.057-.121*reach+.089*stow-.044*tug+.082*yield_back,turn,chin,direction,a)
-	_younger.watch(time,a,still)
+	_younger.watch(time,a,still,younger_speech)
 	var look_to_fold := smoothstep(1.86,2.03,a)
 	_older.expression(time,tug,Vector2(1.82*glance-1.18*stow,1.06*reach-2.61*look_to_fold+1.33*stow),INF,false)
 	var check_road := smoothstep(1.31,1.46,a)*(1.-smoothstep(2.57,2.74,a))
@@ -243,7 +243,7 @@ class Brother extends "res://src/rendering/road_captives.gd".Prisoner:
 	# Primary axis is shoulder-relative when the boys turn toward the street.
 	func hold(j: int, hand: Vector3, lift: float, toward := Basis.IDENTITY) -> void:
 		var side := 2.*j-1.
-		var shoulder := hips+spine*Vector3(.177*side,.484,0.)
+		var shoulder := hips+spine*Vector3(.177*side,.484+.003*breath103.x,0.)
 		var elbow := _elbow(j,shoulder,hand,spine*Vector3(.51*side,-1.,.19))
 		var grip := Basis(Quaternion(Vector3.UP,elbow.direction_to(hand)))
 		grip = grip.slerp(toward*Basis(Vector3.FORWARD,-side*.25),lift)
@@ -272,8 +272,8 @@ class Brother extends "res://src/rendering/road_captives.gd".Prisoner:
 			_bend(7+3*j,hip,foot,belt*Vector3(.16*s,.0,-1.),.412)
 			_joint(9+3*j,foot,Basis(Vector3.UP,angle))
 
-	func watch(time: float,a: float,still: bool) -> void:
-		var wave := .0 if still else sin(time*1.47+.22*sin(time*.53))
+	func watch(time: float,a: float,still: bool,speech := .0) -> void:
+		var wave := breathe103(time,3.43,.34,speech,true,still)
 		var hush := smoothstep(.21,1.18,a)*(1.-smoothstep(1.7,2.68,a))
 		var glance := smoothstep(1.46,2.33,a)*(1.-smoothstep(2.7,3.21,a))
 		var step := smoothstep(3.11,3.79,a)
