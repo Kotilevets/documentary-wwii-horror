@@ -597,7 +597,7 @@ void fragment(){
 		axes.y *= a.distance_to(b)/span
 		part.transform = Transform3D(axes,a)
 
-	func _reach(i: int, wrist: Vector3, tilt: Basis, bend: Vector4, thumb: float, fan: float) -> void:
+	func _reach(i: int, wrist: Vector3, tilt: Basis, bend: Vector4, thumb: float, fan: float, toy105 := Vector3.INF, load105 := .0) -> void:
 		var s := -1. if i==0 else 1.
 		var hand := _hands[i]
 		var mirror := Vector3(-s,1.,1.)*_hand_size
@@ -630,7 +630,11 @@ void fragment(){
 			# The runner is 0.761 m high. Let an overhanging sleeve
 			# clear the rounded edge as the arm reaches forward.
 			contact = lerpf(.641,.762,smoothstep(-.236,-.173,elbow.z+position.z))
-		Costume.Bend.follow(_upper[i],_lower[i],_length,.054 if _adult else .039,false,_body,contact)
+		var grip105 := Costume.Bend.Fore.Grip.new(_fore,hand.wrist.basis.x,-hand.wrist.basis.z,.13*bend.x+load105)
+		if toy105.is_finite():
+			var center105 := toy105+Vector3.UP*.034
+			grip105.rod(center105,center105,.044)
+		Costume.Bend.follow(_upper[i],_lower[i],_length,.054 if _adult else .039,false,_body,contact,null,grip105)
 
 	func offer(toy: Vector3, share: float) -> void:
 		const RELAX := Vector4(.047,.069,.096,.124)
@@ -654,14 +658,15 @@ void fragment(){
 		var raised := raising*(1.-retreat)
 		var turn := Basis(Vector3.RIGHT,.261*(1.-raised))*angle.slerp(open,raised)
 		var curl := RELAX.lerp(Vector4(.026,.041,.046,.09),raised)
-		_reach(1,wrist,turn,curl,.227+.102*under*(1.-release),.171)
+		_reach(1,wrist,turn,curl,.227+.102*under*(1.-release),.171,toy,.46*under*(1.-release))
 		if under>0. and release<1.:
 			_support(1,toy,under*(1.-release))
 
 	func _support(i: int, toy: Vector3, amount: float) -> void:
 		var hand := _hands[i]
 		var center := hand.wrist.transform.affine_inverse()*(toy+Vector3.UP*.034)
-		hand.touch_oval(center,Vector3(.042,.038,.045)/_hand_size,amount)
+		preload("res://src/rendering/grip105.gd").cradle(hand,center,
+				Vector3(.042,.038,.045)/_hand_size,amount)
 
 	func receive(toy: Vector3, share: float) -> void:
 		for i in 2:
@@ -678,6 +683,6 @@ void fragment(){
 			var turn := (Basis(Vector3.UP,PI-s*.159)*Basis(Vector3.RIGHT,.117)).slerp(cradle,taking)
 			turn = Basis(Vector3.RIGHT,.256*(1.-taking))*turn
 			var curl := Vector4(.059,.073,.102,.136).lerp(Vector4(.291,.304,.322,.363),close)
-			_reach(i,wrist,turn,curl,.174+.147*close,.128)
+			_reach(i,wrist,turn,curl,.174+.147*close,.128,toy,.39*close)
 			if close>0.:
 				_support(i,toy,close)

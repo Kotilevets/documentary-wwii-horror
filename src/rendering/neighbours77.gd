@@ -83,6 +83,11 @@ void fragment() {
 		}else if(COLOR.a>.881 && COLOR.a<.932){
 			gloss=.55;
 			shine=.215;
+		}else if(abs(COLOR.a-243./255.)<.0019){
+			// Worn leather has a broader highlight than the adjoining
+			// metal fittings. The two materials are one UNORM code apart.
+			gloss=.756;
+			shine=.113;
 		}else if(COLOR.a>=.932 && COLOR.a<.98){
 			gloss=.49;
 			shine=.29;
@@ -356,13 +361,12 @@ func pose(clock: float, walking: float, talking: float, alarm: float, target: Ve
 			var wrist := back*Basis(Quaternion(Vector3.DOWN,axis))*Basis(Vector3.DOWN,-1.64)
 			_actor.set_bone_pose_rotation(6,wrist.get_rotation_quaternion())
 			_actor.set_bone_pose_rotation(5,_actor.get_bone_pose_rotation(5)*Quaternion(Vector3.DOWN,-.82))
-		# Forearm-space flexion. Only unoccupied metacarpals and digits
-		# carry the mark. The book, the rifle and their grips remain rigid.
+		# The cover and stock remain in their prop frames under tension.
 		var squeeze := .65*tense+.27*rush+.08*breath
 		if j==0:
 			squeeze += .18*emphasis-.53*offer
-		var fingers := _actor.get_bone_pose_rotation(4+2*j)*Vector3(-.015*s,.012,.0)
-		_actor.fabric.set_shader_parameter("curl_left" if j==0 else "curl_right",fingers*squeeze)
+		var form := People.Body.Palm.Form.COVER if book else People.Body.Palm.Form.LOOSE
+		_actor.gesture105(j,clock,squeeze,_ease<.5,People.Body.Palm.Form.STOCK if guard else form)
 	if not guard:
 		# The skirts share the same rig as the coat. Guide the front of
 		# the hem past the nearest knee while leaving the waistband still.

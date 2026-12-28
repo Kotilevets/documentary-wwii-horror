@@ -175,4 +175,4 @@ class Standing extends "res://src/rendering/lida_family.gd".Relative:
 			var cradle := Basis(Vector3.RIGHT,.164)*Basis(Vector3.BACK,s*1.467)*UPWARD
 			var hand := cradle.slerp(_at_side(s),retreat)
 			var curl := GRIP.lerp(Vector4(.046,.065,.094,.129),release).lerp(REST,retreat)
-			_reach(i,wrist,hand,curl,.321-.16*release+.056*retreat,.131)
+			_reach(i,wrist,hand,curl,.321-.16*release+.056*retreat,.131,toy,.41*(1.-release))

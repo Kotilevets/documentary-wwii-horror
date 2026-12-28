@@ -14,6 +14,8 @@ var _pose := Transform3D.IDENTITY
 var _solved := false
 var points := PackedVector3Array()
 var contacts := 0
+var strain := Vector3.ZERO
+var shortening := .0
 
 
 # Swing from the hanging arm. A shortest arc from +Y flips the seam
@@ -90,13 +92,15 @@ func bind(mesh: ArrayMesh, columns: int, total: int) -> void:
 		_radius = maxf(_radius,Vector2(q.x,q.z).length())
 
 
-func fit(upper: Transform3D, chest: Transform3D) -> void:
+func fit(upper: Transform3D, chest: Transform3D, force := Vector3.ZERO) -> void:
 	if not _mesh:
 		return
 	var frame := chest.affine_inverse()*upper
-	if _solved and frame==_pose:
+	if _solved and frame==_pose and force==strain:
 		return
 	_pose = frame
+	strain = force
+	shortening = clampf(force.length(),.0,1.)
 	_solved = true
 	var back := frame.basis.inverse()
 	var pivot := frame.origin
@@ -112,6 +116,15 @@ func fit(upper: Transform3D, chest: Transform3D) -> void:
 	for i in _bind.size()-_columns:
 		var q := _bind[i]
 		var p := frame.basis*q
+		# The belly of the biceps draws toward the shoulder as the
+		# elbow closes. Leave both insertions and the elbow rim fixed.
+		if shortening>.001:
+			var u := q.y/_length
+			var wave := maxf(.0,1.-pow((u-.674+.096*shortening)/.329,2.))
+			var radial := p-axis*p.dot(axis)
+			var front := maxf(.0,radial.normalized().dot(force))
+			var swell := wave*wave*(.032*shortening+.085*front)
+			p += radial*swell-axis*(.026*_length*wave*wave*shortening)
 		var cap := 1.-smoothstep(-.38*_radius,.93*_radius,q.y)
 		var outside := smoothstep(-.51,.76,side*p.x/_radius)
 		# Sink the medial top seam under the jacket. The lateral fibres

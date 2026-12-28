@@ -145,14 +145,29 @@ static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
 	var count := Finger.FINE_SIDES if fine else Finger.LOW_SIDES
 	var curve := Finger.new(PackedVector3Array(path),radius,dorsal,fine)
 	var sections := Finger.sections(fine,digit_id==5,false,false)
+	# Opposing pads broaden inside a folded hand. Estimate the fold at
+	# each hinge from the actual pose, including the small roadside hands.
+	var bends := Vector2.ZERO
+	for h in 2:
+		var incoming: Vector3 = path[h].direction_to(path[h+1])
+		var outgoing: Vector3 = path[h+1].direction_to(path[h+2])
+		bends[h] = smoothstep(.026,.68,1.-incoming.dot(outgoing))
 	for j in curve.phase.size():
 		var t := curve.phase[j]
+		var flex105 := bends.x*_pad(t,1.,.51)+bends.y*_pad(t,2.,.41)
 		for i in count:
 			var a := TAU*i/count
 			var x := sin(a)
 			var z := cos(a)
-			var shape := sections[j*count+i]
+			var shape: Vector4 = sections[j*count+i]
 			var nail := shape.z>.5
+			if not nail and flex105>.0:
+				# Compress the inner surface and roll a little tissue out
+				# to the sides. Keep the centreline and nail plate intact.
+				var fold105 := flex105*maxf(.0,-z)
+				shape.x *= 1.+.098*fold105
+				shape.y *= 1.-.094*fold105+.027*flex105*maxf(.0,z)
+				shape.w += .028*fold105
 			var gain := .96+.057*z-shape.w
 			if nail:
 				gain = 1.21 if t>=2.96 else 1.115

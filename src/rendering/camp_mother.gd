@@ -551,7 +551,7 @@ func _link(part: Node3D, a: Vector3, b: Vector3, reach: float) -> void:
 	var axes := Basis(Quaternion(Vector3.UP,a.direction_to(b)))
 	part.transform = Transform3D(axes.scaled_local(Vector3(1,a.distance_to(b)/reach,1)),a)
 	if part==_forearm:
-		Costume.Bend.follow(_upper_sleeve,_forearm,.32,.067,false,_body)
+		Costume.Bend.follow(_upper_sleeve,_forearm,.32,.067,false,_body,-INF,null,Costume.Bend.Fore.Grip.new(.29,_hand.basis.x,_hand.basis.z,.58))
 
 
 func _wrap_sleeve(shoulder: Vector3, elbow: Vector3, wrist: Vector3) -> void:
@@ -577,8 +577,8 @@ func _support(t: float, grip: float) -> void:
 	joint = joint.lerp(bend,smoothstep(0.,.42,grip))
 	joint = Costume.Bend.Tailor.clear_ribs(shoulder,joint,wrist,Transform3D.IDENTITY,.067)
 	_link(_upper_sleeve,shoulder,joint,.32)
-	_link(_forearm,joint,wrist,.29)
 	_hand.transform = Transform3D(Basis.IDENTITY.slerp(turn,grip),wrist)
+	_link(_forearm,joint,wrist,.29)
 
 
 func _taste(phase: float, sharing := false) -> void:
@@ -802,8 +802,8 @@ func _carry() -> void:
 	var joint := shoulder+axis*along+pole*sqrt(maxf(0.,.32*.32-along*along))
 	joint = Costume.Bend.Tailor.clear_ribs(shoulder,joint,wrist,Transform3D.IDENTITY,.067)
 	_link(_upper_sleeve,shoulder,joint,.32)
-	_link(_forearm,joint,wrist,.29)
 	_hand.transform = Transform3D(Basis(Vector3.UP,.97)*Basis(Vector3.RIGHT,.15),wrist)
+	_link(_forearm,joint,wrist,.29)
 
 
 func _goodbye(t: float, depart: float, still: bool) -> void:

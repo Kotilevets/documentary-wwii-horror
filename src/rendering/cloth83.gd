@@ -182,7 +182,7 @@ static func shape(batch, rows: Array, tone: Color, n: int, seam: int, part: Cut,
 # A swept roll for side partings, finger joints and small piping.
 # A moving frame keeps tapered ends from turning inside out on a curve.
 static func cord(batch, path: PackedVector3Array, widths: Array, tone: Color, n: int, flat := 1.,
-		wrist_side := .0) -> void:
+		wrist_side := .0, grip_side := .0) -> void:
 	var axis := Vector3.BACK
 	var dist := .0
 	for j in path.size():
@@ -204,7 +204,8 @@ static func cord(batch, path: PackedVector3Array, widths: Array, tone: Color, n:
 			if wrist_side!=.0:
 				# The short bare wrist between the cuff and the separate hand.
 				batch.surface.set_custom(0,Color(-radial.z,wrist_side*radial.x,dist*3.4,-1.))
-			batch.point(p+radial*w,normal,Vector2(a*widths[1],dist),color)
+			var row := grip_side*(6.+dist) if grip_side!=.0 else dist
+			batch.point(p+radial*w,normal,Vector2(a*widths[1],row),color)
 			if i and j:
 				for idx: int in [v-n-2,v-1,v,v-n-2,v,v-n-1]:
 					batch.surface.add_index(idx)

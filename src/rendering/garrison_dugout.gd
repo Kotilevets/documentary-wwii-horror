@@ -316,4 +316,4 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 			var rotation_basis := Basis(Quaternion(Vector3.UP,delta.normalized()))
 			rotation_basis.y *= delta.length()/float(pair[3])
 			part.transform = Transform3D(rotation_basis,pair[1])
-		Costume.Bend.follow(_upper[i],_lower[i],.31,.071,false,_body)
+		Costume.Bend.follow(_upper[i],_lower[i],.31,.071,false,_body,-INF,null,_wrist105(i,true))

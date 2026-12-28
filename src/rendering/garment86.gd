@@ -263,6 +263,7 @@ func dress(rig: Skeleton3D,mat: ShaderMaterial,clock: float,quiet: bool) -> void
 	mat.set_shader_parameter(&"scale86",root.basis.get_scale())
 	mat.set_shader_parameter(&"shoulder_l86",rig.get_bone_pose_position(3))
 	mat.set_shader_parameter(&"shoulder_r86",rig.get_bone_pose_position(5))
+	preload("res://src/rendering/arms105.gd").dress(rig,mat)
 	mat.set_shader_parameter(&"hip_l86",rig.get_bone_pose_position(7))
 	mat.set_shader_parameter(&"hip_r86",rig.get_bone_pose_position(10))
 	mat.set_shader_parameter(&"ankle_l86",rig.get_bone_pose_position(9))

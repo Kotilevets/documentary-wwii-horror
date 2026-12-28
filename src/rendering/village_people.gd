@@ -227,6 +227,28 @@ class Walker extends Skeleton3D:
 	var tresses := Hair.Dynamics.new()
 	var collar_width97 := 1.
 	var breath103 := Vector2.ZERO
+	const Digits := preload("res://src/rendering/digits105.gd")
+	var fingers105 := [Digits.new(),Digits.new()]
+	var load105 := Vector2.ZERO
+	var palm105: Array[Basis] = [Digits.EMPTY,Digits.EMPTY]
+
+	func gesture105(j: int, t: float, target: float, quiet: bool, form: int) -> void:
+		var frame := Body.Palm.frame(form,2.*j-1.)
+		var held := form in [Body.Palm.Form.STOCK,Body.Palm.Form.BUNDLE,Body.Palm.Form.COVER]
+		if held:
+			frame=get_bone_pose(0 if form==Body.Palm.Form.COVER else 2)*frame
+		elif get_bone_count()>=15:
+			frame=get_bone_pose(13+j)
+		else:
+			frame=get_bone_pose(4+2*j)*frame
+		var axes := frame.basis.orthonormalized()
+		var drive: Vector3 = fingers105[j].solve(t,target,axes,quiet)
+		fabric.set_shader_parameter(&"curl_left" if j==0 else &"curl_right",drive)
+		palm105[j]=axes if held else Digits.EMPTY
+		fabric.set_shader_parameter(&"ray_l105" if j==0 else &"ray_r105",frame)
+		load105[j]=clampf(.065+drive.x*22.+drive.y*19.+absf(drive.z)*5.,.0,1.)
+		if held or form==Body.Palm.Form.CLASP:
+			load105[j]=clampf(.46+.32*load105[j]+(.16 if form==Body.Palm.Form.STOCK else .0),.0,1.)
 
 	func breathe103(t: float, phase: float, effort: float, speech: float, child: bool, still: bool, amplitude := 1.) -> float:
 		breath103 = preload("res://src/rendering/respiration103.gd").solve(self,t,phase,effort,speech,child,still)*amplitude
@@ -250,6 +272,7 @@ class Walker extends Skeleton3D:
 		parcel = role == Role.BUNDLE or role == Role.FLEEING
 		height = HEIGHT[role]
 		fabric.shader = cloth
+		Digits.bind(fabric)
 		fabric.set_shader_parameter(&"fibres93",Hair.FIBRES)
 		var cast := [8,1,0,3,7,2,6,0,5,1]
 		if not escort:
@@ -450,6 +473,13 @@ class Walker extends Skeleton3D:
 				_carry(3+j*2,shoulder,side,back*pole,Body.Palm.Form.STOCK if escort else Body.Palm.Form.BUNDLE)
 			else:
 				_bend(3+j*2,shoulder,hand,back*pole,.31)
+			var form := Body.Palm.Form.LOOSE
+			if escort or parcel:
+				form=Body.Palm.Form.STOCK if escort else Body.Palm.Form.BUNDLE
+			elif role==Role.CHILD and j==0 or role==Role.MOTHER and j==1:
+				form=Body.Palm.Form.CLASP
+			var strain := (.56 if running else .16)+.112*effort+.048*breath
+			gesture105(j,clock if clock>=.0 else distance/SPEED,strain,quiet,form)
 		if not escort and not parcel:
 			# When the load pivot is free, the advancing knee carries
 			# the front of the coat while its shoulders stay fixed.

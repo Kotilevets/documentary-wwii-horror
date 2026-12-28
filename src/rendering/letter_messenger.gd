@@ -5,8 +5,8 @@ const Runner := preload("res://src/rendering/courier_actor.gd")
 const Hand := preload("res://src/player/hand_rig.gd")
 const STEPS := [.41,.87,1.33,1.79,2.25,2.71,3.17,3.63,4.13]
 const FOOTFALL := [-3.75,-3.16,-2.57,-1.98,-1.39,-.80,-.21,.35,.526]
-const PALM := Vector3(-.135,-.018,-.079)
-const PINCH := Vector3(.144,-.017,-.025)
+const PALM := Vector3(-.141,-.018,-.079)
+const PINCH := Vector3(.130,-.017,-.025)
 var actor := Runner.new()
 var receiving := Node3D.new()
 var hand := Hand.new()
@@ -95,7 +95,7 @@ func _arms(wave: float, give: float, offer: Transform3D) -> void:
 			basis = offer.basis.slerp(basis,rest)
 		actor._hands[i].transform = Transform3D(basis,wrist)
 		actor._solve(shoulder,wrist,Vector3(.69*side,-1.,-.58),.324,.304,
-				actor._sleeves[i],actor._arms[i],true)
+				actor._sleeves[i],actor._arms[i],true,null,offer if i==0 else null)
 
 
 func _receive(give: float) -> void:
@@ -110,8 +110,8 @@ func _receive(give: float) -> void:
 	hand.pose(Vector4(.06,.04,.07,.13)*close,.0,.19)
 	wrist.basis = _page.basis*Basis(Vector3.DOWN,Vector3.FORWARD,Vector3.RIGHT)
 	wrist.position = _page*(PINCH+Vector3(.225,-.168,.222)*(1.-reach))
-	var point := PINCH+Vector3(-.026,.019,0.)
-	var aim := [Vector3(.098,.014,-.001), Vector3(.08,.014,.015), Vector3(.060,.017,.010)]
+	var point: Vector3 = PINCH+Basis(Vector3.DOWN,Vector3.FORWARD,Vector3.RIGHT)*(Hand.BASE[4]*.001)
+	var aim := [Vector3(.095,.014,-.001), Vector3(.072,.014,.017), Vector3(.044,.017,.010)]
 	var parent := Basis(Vector3.DOWN,Vector3.FORWARD,Vector3.RIGHT)
 	for j in 3:
 		var target: Vector3 = aim[j]+Vector3(.011,.012,.012)*(1.-close)
@@ -121,7 +121,7 @@ func _receive(give: float) -> void:
 		parent = b
 	hand.aim_sleeve(wrist.position+Vector3(.191,-.114,.409))
 	var paper := wrist.transform.affine_inverse()*_page
-	hand.touch_surface(paper.origin,paper.basis.z,close,true)
+	preload("res://src/rendering/grip105.gd").sheet(hand,paper,close)
 
 
 func sample(clock: float, approach: float, give: float, voice: float, still: bool) -> void:
@@ -157,6 +157,7 @@ func sample(clock: float, approach: float, give: float, voice: float, still: boo
 	_arms(wave,give,offer)
 	_page = offer
 	_page.origin += Vector3(.046,-.053,.177)*smoothstep(.602,.713,give)
+	actor._fingers87[0].paper105(actor._hands[0].transform.affine_inverse()*_page)
 	_receive(give)
 	var glance := smoothstep(.024,.15,give)*(1.-smoothstep(.211,.39,give))
 	glance += .47*smoothstep(.525,.623,give)*(1.-smoothstep(.68,.91,give))

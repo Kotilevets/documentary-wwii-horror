@@ -4,6 +4,7 @@ render_mode cull_disabled, sss_mode_skin;
 #include "res://src/rendering/shaders/hand_maps91.gdshaderinc"
 uniform float hand_age91 : hint_range(0.,1.) = .4;
 uniform vec3 tint;
+#include "res://src/rendering/shaders/grip105.gdshaderinc"
 uniform vec4 pressure88 = vec4(1.,1.,0.,0.);
 uniform vec4 timing93=vec4(0.);
 uniform vec4 loads93=vec4(1.);
@@ -24,11 +25,21 @@ void vertex() {
 		opening=timing93[id93];
 		pressure=loads93[id93];
 	}
+	// The middle hinge leads the distal pad through the release.
+	// Keep both authored poses exact, including the opposed thumb.
+	if(UV2.y>.5){
+		float arc105=smoothstep(.03,1.,UV2.x)*(.046-.095*smoothstep(1.23,2.88,UV2.x));
+		float lag105=4.*opening*(1.-opening)*arc105;
+		VERTEX+=CUSTOM1.xyz*(.001*lag105);
+		NORMAL=normalize(NORMAL+CUSTOM2.xyz*lag105);
+	}
 	// The relative shape already contains (1 - opening) of the
 	// compressed pad. Recover its natural shape as contact breaks.
 	VERTEX+=CUSTOM0.xyz*.001*(pressure-(1.-opening));
+	float contact105=limit105(VERTEX,NORMAL,UV,UV2,opening);
 	rest=VERTEX*1000.;
 	pad88=COLOR.rgb*vec3(pressure,sqrt(pressure),pressure);
+	pad88.rg=max(pad88.rg,vec2(.72,.93)*contact105);
 	shade88=CUSTOM0.w*(1.-.38*opening);
 }
 

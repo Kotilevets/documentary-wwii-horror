@@ -60,6 +60,14 @@ func digit(a: Vector3, b: Vector3, c: Vector3, d: Vector3, radius: float, nail: 
 	free_tips.append((d+relax)*.001)
 
 
+# Index-to-little-finger axis in the moving grip frame.
+func width105() -> Vector3:
+	if fingers.size()<4 or (is_instance_valid(mesh) and (not mesh.visible or (mesh.is_inside_tree() and not mesh.is_visible_in_tree()))):
+		return Vector3.ZERO
+	var index: Vector3 = fingers[0][0]
+	return index.direction_to(fingers[3][0])
+
+
 func place(parent: Node3D, skin: Color, fine := true) -> void:
 	_fine = fine
 	for i in fingers.size():
@@ -108,6 +116,7 @@ func place(parent: Node3D, skin: Color, fine := true) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = SKIN
 	Maps91.bind(mat)
+	_support105(mat)
 	mat.set_shader_parameter(&"hand_seed91",float(_cast91))
 	mat.set_shader_parameter(&"hand_age91", Portrait91.AGE87[_cast91])
 	mat.set_shader_parameter("tint",Vector3(skin.r,skin.g,skin.b))
@@ -118,6 +127,35 @@ func place(parent: Node3D, skin: Color, fine := true) -> void:
 	parent.add_child(mesh)
 	_mount_shadows()
 	spread(.0)
+
+
+# Override the sheet pose at handover. The receiving wrist moves the page
+# while the messenger releases the thumb and then the other four digits.
+func paper105(page: Transform3D) -> void:
+	var mat := mesh.material_override as ShaderMaterial
+	mat.set_shader_parameter(&"sheet105",page.affine_inverse())
+
+
+func _support105(mat: ShaderMaterial) -> void:
+	match _support:
+		Support.ROD:
+			# The two sections straddling zero match the actual rod mesh.
+			var u := 1./35.
+			mat.set_shader_parameter(&"contact_kind105",1)
+			mat.set_shader_parameter(&"start105",Vector4(.031,-.038,.219,.01225))
+			mat.set_shader_parameter(&"join105",Vector4(0.,0.,0.,.012))
+			mat.set_shader_parameter(&"end105",Vector4(-.974*u,.91*u-.534*u*u,-3.66*u,lerpf(.012,.0031,u)))
+		Support.PENCIL:
+			var a := Vector3(-.365,.839,-.404)
+			mat.set_shader_parameter(&"contact_kind105",2)
+			mat.set_shader_parameter(&"start105",Vector4(a.x*.004,a.y*.004,a.z*.004,.00145))
+			mat.set_shader_parameter(&"join105",Vector4(a.x*.018,a.y*.018,a.z*.018,.0048))
+			mat.set_shader_parameter(&"end105",Vector4(a.x*.176,a.y*.176,a.z*.176,.0048))
+		Support.PAPER:
+			mat.set_shader_parameter(&"contact_kind105",3)
+			mat.set_shader_parameter(&"sheet105",Transform3D(Basis.IDENTITY,Vector3(-.141,-.018,-.079)))
+		Support.MAP:
+			mat.set_shader_parameter(&"contact_kind105",4)
 
 
 func _contact(i: int) -> Pad:
@@ -660,7 +698,7 @@ func page() -> void:
 		digit(Vector3(56,y*.91,51),Vector3(82,y*.99,61),
 				Vector3(tip-23.,y+3,66),Vector3(tip,y+2,70.+.44*i),
 				10.6-.61*i,Vector3.FORWARD,Vector3(-2,-2,-18.-1.4*i))
-	digit(Vector3(32,21,54),Vector3(45,34,79),Vector3(71,37,96),
+	digit(Vector3(32,21,54),Vector3(43,34,83),Vector3(71,37,96),
 			Vector3(99,34,90),13.2,Vector3.BACK,Vector3(-20,1,24))
 
 

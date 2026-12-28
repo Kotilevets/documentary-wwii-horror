@@ -457,7 +457,12 @@ func _solve(i: int, start: Vector3, wrist: Vector3) -> void:
 		var axes := Basis(Quaternion(Vector3.UP,run.normalized()))
 		axes.y *= run.length()/float(pair[3])
 		part.transform = Transform3D(axes,pair[1])
-	Costume.Bend.follow(_upper[i],_lower[i],.324,.046,true,_chest)
+	var palm105 := _pole if i==0 else _hand
+	var hand105 := _rod87 if i==0 else _point87
+	var grip105 := Costume.Bend.Fore.Grip.new(.28,palm105.basis*hand105.width105(),palm105.basis.y,.56 if i==0 else .09)
+	if i==0:
+		grip105.rod(_pole.transform*Vector3(.031,-.038,.219),_pole.transform*Vector3(-.2,.19,-.75),.013)
+	Costume.Bend.follow(_upper[i],_lower[i],.324,.046,true,_chest,-INF,null,grip105)
 
 
 func sample(t: float, speech: float, attention: float, gesture: float, smile: float, still: bool) -> void:

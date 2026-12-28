@@ -6,6 +6,8 @@ shader_type spatial;
 #include "res://src/rendering/shaders/stage_hands91.gdshaderinc"
 #include "res://src/rendering/shaders/body103.gdshaderinc"
 #include "res://src/rendering/shaders/sleeve104.gdshaderinc"
+#include "res://src/rendering/shaders/arms105.gdshaderinc"
+#include "res://src/rendering/shaders/glove105.gdshaderinc"
 #include "res://src/rendering/shaders/scapula103.gdshaderinc"
 
 uniform vec3 albedo : source_color = vec3(0.16, 0.16, 0.15);
@@ -141,13 +143,32 @@ void vertex() {
 		VERTEX.yz = ankle + mix(lower, upper, thigh);
 		NORMAL.yz = pitch(NORMAL.yz, mix(mix(joint.x, joint.y, boot), joint.z, thigh));
 	} else if (fabric == 4.0) {
-		float loaded104=sin(.5*joint.x);
-		muscle104(VERTEX,NORMAL,vec3(0.,.260,.0),vec3(0.,-1.,0.),loaded104*loaded104);
+		float flex105=clamp(.5-.5*cos(joint.x+.53),0.,1.);
+		float effort105=abs(grasp.w);
+		vec3 elbowS=vec3(0.,.012,.023);
+		vec3 upperS=normalize(vec3(0.,-.247,.023));
+		vec3 lowerS=normalize(vec3(0.,pitch(vec2(-.258,-.120),joint.x)));
+		if(rest_position.y>.012)
+			section105(VERTEX,NORMAL,vec3(.0,.259,.0),upperS,lowerS,.248,
+					.76*flex105+.36*effort105,.0,false);
 		vec2 pivot = vec2(0.012, 0.023);
 		flex_cloth(VERTEX, NORMAL, pivot, 0.070, 0.102, joint.x);
 		float hinge = joint.x * (1.0 - smoothstep(-0.054, 0.071, VERTEX.y));
 		VERTEX.yz = pivot + pitch(VERTEX.yz - pivot, hinge);
 		NORMAL.yz = pitch(NORMAL.yz, hinge);
+		if(abs(rest_position.y-.012)<.132)
+			elbow105(VERTEX,NORMAL,elbowS,upperS,lowerS,flex105);
+		float shaft105=.0;
+		if(rest_position.y<.012 && rest_position.y>-.246){
+			vec3 dorsal105=rotate104(vec3(1.,0.,0.),glove_basis);
+			float roll105=dot(cross(vec3(1.,0.,0.),dorsal105),lowerS);
+			float turn105=.65*asin(clamp(roll105,-.97,.97))*grasp.y;
+			shaft105=turn105*smoothstep(.072,.734,dot(VERTEX-elbowS,lowerS)/.286);
+			section105(VERTEX,NORMAL,elbowS,lowerS,-upperS,.286,
+					.38*flex105+.69*effort105,turn105,true);
+			cuff105(VERTEX,NORMAL,elbowS,lowerS,.286,
+					rotate104(vec3(0.,-1.,0.),glove_basis)*grasp.y,effort105);
+		}
 		// Seat the existing palm and the five separate digits in the prop
 		// frame. Blend only the very end of the sleeve across the wrist.
 		float close_hand = grasp.y * (1.0 - smoothstep(-0.270, -0.191, rest_position.y));
@@ -182,13 +203,15 @@ void vertex() {
 			float load88=close_hand*(1.0-grasp.z)*smoothstep(0.224,0.271,-p.y)*(1.-cuff104);
 			float radius88=length(curled.xy);
 			float squeeze88=load88*(1.0-smoothstep(0.024,0.031,radius88));
-			curled.xy+=curled.xy/max(0.001,radius88)*clamp(0.026-radius88,0.0,0.003)*squeeze88;
+			if(grasp.w<=.0)curled.xy+=curled.xy/max(0.001,radius88)*clamp(0.026-radius88,0.0,0.003)*squeeze88;
 			curled.z+=0.00094*rest_normal.z*squeeze88;
 			leather_contact88=load88*(1.0-smoothstep(0.025,0.041,radius88));
 			// The idle pose seats a relaxed glove by its palm, fingers out.
 			vec3 open_hand = p + vec3(0.,0.300,0.120);
 			open_hand.x += side * (0.017 - outer87 * 0.007) * smoothstep(0.044, 0.086, finger);
 			curled = mix(curled, open_hand, grasp.z);
+			if(grasp.w>.0 && p.y<=-.246)
+				leather_contact88=press105(curled,side,grasp.w*close_hand);
 			bend *= 1.0 - grasp.z;
 			vec4 q = glove_basis;
 			vec3 goal = curled + 2.0 * cross(q.xyz, cross(q.xyz, curled) + q.w * curled);
@@ -200,8 +223,16 @@ void vertex() {
 				float rz = mix(-0.093, -0.075, clamp((p.y+0.238)/0.047,0.0,1.0));
 				vec3 ray = vec3(p.x,0.,p.z-rz);
 				vec3 turned = ray + 2.0*cross(q.xyz,cross(q.xyz,ray)+q.w*ray);
-				vec3 current = mix(vec3(ray.x,pitch(ray.yz,hinge)), turned, close_hand);
-				vec4 frame104=wrist104(hinge,q,close_hand);
+				// Blend the two actual orientations. The proximal frame
+				// already includes pronation around the solved forearm.
+				vec3 twist105=lowerS*sin(.5*shaft105);
+				float cos105=cos(.5*shaft105);
+				vec3 hinge105=vec3(sin(.5*hinge),.0,.0);
+				float h105=cos(.5*hinge);
+				vec4 start105=vec4(twist105*h105+hinge105*cos105+cross(twist105,hinge105),
+						cos105*h105-dot(twist105,hinge105));
+				vec3 current=mix(rotate104(ray,start105),turned,close_hand);
+				vec4 frame104=normalize(mix(start105,dot(start105,q)<.0?-q:q,close_hand));
 				VERTEX += (rotate104(ray,frame104)-current)*cuff104;
 				NORMAL=normalize(mix(mix(NORMAL,normal,close_hand),rotate104(rest_normal,frame104),cuff104));
 			}else NORMAL=normalize(mix(NORMAL,normal,close_hand));

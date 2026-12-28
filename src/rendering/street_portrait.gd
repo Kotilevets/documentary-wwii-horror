@@ -12,6 +12,11 @@ const MOTION := """
 #include "res://src/rendering/shaders/skin83.gdshaderinc"
 #include "res://src/rendering/shaders/drape85.gdshaderinc"
 #include "res://src/rendering/shaders/sleeve104.gdshaderinc"
+#include "res://src/rendering/shaders/arms105.gdshaderinc"
+uniform vec4 lower_l105=vec4(0.);
+uniform vec4 lower_r105=vec4(0.);
+uniform vec4 palm_l105=vec4(0.);
+uniform vec4 palm_r105=vec4(0.);
 uniform vec4 cap_l104=vec4(0.);
 uniform vec4 cap_r104=vec4(0.);
 #include "res://src/rendering/shaders/body103.gdshaderinc"
@@ -23,6 +28,7 @@ uniform float speech = 0.;
 uniform vec2 articulation = vec2(0.);
 uniform vec3 head_up = vec3(0.,1.,0.);
 uniform vec3 head_right = vec3(1.,0.,0.);
+#include "res://src/rendering/shaders/digits105.gdshaderinc"
 uniform vec3 curl_left = vec3(0.);
 uniform vec3 curl_right = vec3(0.);
 uniform vec3 spread_l87 = vec3(0.);
@@ -52,8 +58,26 @@ void vertex(){
 				cap104(VERTEX,NORMAL,topS,baseS,leftS?cap_l104:cap_r104,fract(-UV2.y));
 				armhole104(VERTEX,NORMAL,topS,normalize(axisS),ribs103.z);
 			}
-			if(capS || UV2.y<.5)
-				muscle104(VERTEX,NORMAL,topS,normalize(axisS),leftS?left_arm85.w:right_arm85.w);
+			vec4 foreS=leftS?lower_l105:lower_r105;
+			vec4 handS=leftS?palm_l105:palm_r105;
+			float spanS=length(foreS.xyz);
+			if(spanS>.05){
+				vec3 upS=normalize(axisS);
+				vec3 lowS=foreS.xyz/spanS;
+				vec3 elbowS=topS+axisS;
+				float bendS=clamp(.5-.5*dot(upS,lowS),0.,1.);
+				float loadS=foreS.w;
+				if(capS || UV2.y<.5){
+					section105(VERTEX,NORMAL,topS,upS,lowS,length(axisS),
+							.78*bendS+.35*loadS,.0,false);
+				}else{
+					section105(VERTEX,NORMAL,elbowS,lowS,-upS,spanS,
+							.34*bendS+.77*loadS,handS.w,true);
+					cuff105(VERTEX,NORMAL,elbowS,lowS,spanS,handS.xyz,loadS);
+				}
+				if(!capS && UV2.y>.001 && UV2.y<.999)
+					elbow105(VERTEX,NORMAL,elbowS,upS,lowS,bendS);
+			}
 		}
 	}
 	if(COLOR.a>.68 && dot(grain85[0],grain85[0])>.5 &&
@@ -125,11 +149,40 @@ void vertex(){
 			else if(UV.y < -72.) throat103(VERTEX,NORMAL,vec3(UV,(COLOR.b-.37)*(140./.37)),
 				mat3(head_right,head_up,cross(head_right,head_up)),vec3(voice,max(alarm,action84.y),complexion87.x));
 		}
+	} else if(COLOR.a>.65 && abs(UV.y)>=6. && abs(UV.y)<6.09 && UV2==vec2(0.)){
+		// Seat the buried end of the wrist inside the grasp, even when
+		// the forearm approaches the book obliquely from the outside.
+		bool left105=UV.y<.0;
+		float dist105=abs(UV.y)-6.;
+		mat4 grip105=left105?ray_l105:ray_r105;
+		vec3 arm105=left105?lower_l105.xyz:lower_r105.xyz;
+		vec3 elbow105=left105?left_elbow85:right_elbow85;
+		if(dot(arm105,arm105)>.01){
+			vec3 centre=elbow105+arm105*((.227+dist105)/.31);
+			vec3 inside=grip105[3].xyz-grip105[1].xyz*.019;
+			float k=smoothstep(.011,.072,dist105);
+			VERTEX+=k*(inside-centre);
+			vec3 back=normalize(grip105[2].xyz);
+			vec3 mid=mix(centre,inside,k);
+			vec3 r=VERTEX-mid;
+			float z=dot(r,back);
+			VERTEX-=back*sign(z)*max(.0,abs(z)-.012)*smoothstep(.007,.041,dist105);
+			vec3 local105=VERTEX-grip105[3].xyz;
+			float bury=smoothstep(-.059,-.036,dot(local105,grip105[1].xyz));
+			VERTEX-=back*max(.0,dot(local105,back)-.008)*bury;
+			vec3 dir=normalize(mix(normalize(arm105),grip105[1].xyz,.44*k));
+			NORMAL=normalize(NORMAL-.6*k*dir*dot(dir,NORMAL));
+		}
+		UV.y=dist105;
 	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.y)>8.) {
 		// Palm-local opening. A firm contact returns to the solved shape.
 		float pad87=abs(UV.y)-9.;
 		vec3 release88=UV.y<0.?open_l87:open_r87;
-		VERTEX+=release88*pad87+(UV.y<0.?spread_l87:spread_r87)*UV.x;
+		// The index releases first, the thumb retains opposition. The
+		// difference vanishes at both ends of a handoff.
+		float phase105=clamp(length(release88)/.02433,0.,1.);
+		float delay105=(2.6-CUSTOM0.w)*.22*(1.-phase105);
+		VERTEX+=(release88*pad87+(UV.y<0.?spread_l87:spread_r87)*UV.x)*(1.+delay105);
 		// Silver street scenes use G for occlusion and B for recovery
 		// along the skinned pad normal. Never drive this with frame time.
 		float open88=length(release88);
@@ -138,9 +191,9 @@ void vertex(){
 		COLOR.r*=1.-COLOR.g*(1.-smoothstep(.001,.013,open88));
 		COLOR.gb=COLOR.rr;
 		UV.y=pad87*.066;
-	} else if(COLOR.a>.65 && COLOR.a<.68 && abs(UV.x)>1.5) {
-		float pad=clamp(abs(UV.x)-2.,0.,1.);
-		VERTEX+=(UV.x<0.?curl_left:curl_right)*pad*pad;
+	} else if(COLOR.a>.65 && COLOR.a<.68 && (abs(UV.x)>1.5 || abs(UV.y)>3.5)) {
+		float tag105=abs(UV.y)>3.5?UV.y:UV.x;
+		fingers105(VERTEX,NORMAL,CUSTOM0,tag105,tag105<0.?curl_left:curl_right);
 	} else if(COLOR.a>.881 && COLOR.a<.932){
 		if(UV.y>.99){
 			bool right85=UV.y>1.49;

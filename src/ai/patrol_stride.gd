@@ -155,7 +155,10 @@ func grasp(frame: Transform3D, free: float, idle: Gait.PatrolIdle = null) -> voi
 		var rot := local.basis.get_rotation_quaternion()
 		sleeve.set_instance_shader_parameter(&"joint", Vector4(flex, local.origin.x, local.origin.y, local.origin.z))
 		sleeve.set_instance_shader_parameter(&"glove_basis", Vector4(rot.x, rot.y, rot.z, rot.w))
-		sleeve.set_instance_shader_parameter(&"grasp", Vector4(side, smoothstep(0.72, 1.0, weight), spread, 0))
+		# Positive pressure is reserved for the long wooden stock.
+		# Other prop handlers use negative pressure for a different grip.
+		var pressure := weight*(1.-spread) if equipped else .0
+		sleeve.set_instance_shader_parameter(&"grasp", Vector4(side, smoothstep(0.72, 1.0, weight), spread,pressure))
 
 
 # The sleeves are independent draw calls. Pass the solved upper-arm axes

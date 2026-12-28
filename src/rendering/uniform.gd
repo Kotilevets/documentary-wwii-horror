@@ -276,17 +276,34 @@ class Pattern:
 			v[19 * 20 + i] = crown
 			v[21 * 20 + i] = crown
 			n[21 * 20 + i] = Vector3(0.114 * side, 1, 0).normalized()
-			if folded:
-				# Static folded sleeves use the portrait material, so bake
-				# in the contraction normally driven by the elbow shader.
-				for j in range(10,15):
-					var p := v[j*20+i]
-					var t := clampf((p.y-.118)/.109,-1.,1.)
-					v[j*20+i] += Vector3(.006*x,0.,.007*front)*pow(1.-t*t,2.)
+		if folded:
+			_folded105(side)
 		var pivot := Vector3(-.014 * side,.259,0.)
 		for i in range(13*20,19*20):
 			v[i] = pivot + Shoulders.deltoid(v[i]-pivot,side,1.)
-		_renormalize(20, 20, 9 if folded else 12, 19)
+		_renormalize(20, 20, 3 if folded else 12, 19)
+
+
+	func _folded105(side: float) -> void:
+		var centres := PackedVector3Array()
+		for j in 17:
+			var centre := Vector3.ZERO
+			for i in 20:
+				centre += v[j*20+i]
+			centres.append(centre/20.)
+		# Ordered attachment coordinates of the two sleeves before the
+		# seated pose. No change to ring 3 or any exposed hand vertex.
+		const LEVELS := [-.238,-.191,-.181,-.08,-.038,.012,.042,.072,.105,.158,.212,.248]
+		for j in range(4,16):
+			var lower := j<9
+			var span := .25 if lower else .247
+			var t := ((.012 if lower else .259)-float(LEVELS[j-4]))/span
+			var roll := side*.235*smoothstep(.1,.77,t) if lower else .0
+			var fit := preload("res://src/rendering/arms105.gd").contract(t,.49 if lower else .63,lower)
+			var axis := centres[j+1].direction_to(centres[j-1])
+			for i in 20:
+				var ray := v[j*20+i]-centres[j]
+				v[j*20+i] = centres[j]+ray.rotated(axis,roll)*fit.y+axis*((fit.x-t)*span)
 
 
 	# A series of short tapered sections follows each curled finger.

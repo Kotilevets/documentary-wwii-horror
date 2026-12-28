@@ -394,6 +394,18 @@ func _window(t: float, a: float, b: float, c: float, d: float) -> float:
 	return smoothstep(a,b,t)*(1.0-smoothstep(c,d,t))
 
 
+func _wrist105(index: int, pencil: bool):
+	var holder := _writing if index==0 else _folding
+	var hand105 := _writer87 if index==0 else _reader87
+	var axis := hand105.width105()
+	if axis.is_zero_approx():
+		axis = Vector3.RIGHT
+	var grip105 := Costume.Bend.Fore.Grip.new(.28,holder.basis*axis,holder.basis.z,.33 if index==0 else .24)
+	if pencil and index==0:
+		grip105.rod(_writing.position,_writing.transform*(AXIS*.176),.006)
+	return grip105
+
+
 func _sleeve(index: int, shoulder: Vector3, wrist: Vector3) -> void:
 	shoulder = _shoulder102(_body.transform.affine_inverse()*shoulder,wrist,.59)
 	# Solve the two pivots first, then wrap one sleeve over the joint.
@@ -421,7 +433,7 @@ func _sleeve(index: int, shoulder: Vector3, wrist: Vector3) -> void:
 		var align := Basis(Quaternion(Vector3.UP,run.normalized()))
 		align.y *= run.length()/float(pair[3])
 		bone.transform = Transform3D(align,pair[1])
-	Costume.Bend.follow(_upper[index],_lower[index],.31,.071,false,_body,.003)
+	Costume.Bend.follow(_upper[index],_lower[index],.31,.071,false,_body,.003,null,_wrist105(index,true))
 
 
 func _write(t: float) -> void:

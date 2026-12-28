@@ -407,13 +407,13 @@ func _pose_arm(i: int, reach: float) -> void:
 	var aim := Vector3(-.065,.891,.412)
 	var wrist := rest.lerp(aim,reach)
 	wrist.y += .095*sin(PI*reach)
-	fit_sleeve104(i,wrist,Vector3(side*.07,-1,-.72))
 	_palms[i].rotation = Vector3(.26-.43*reach,-.56*side-.34*reach,side*(.45-.19*reach))
+	fit_sleeve104(i,wrist,Vector3(side*.07,-1,-.72))
 
 
 # The whistle, seed walk and gift have different hand targets. Solve
 # their sleeves on the same shoulder, including when a pose is revisited.
-func fit_sleeve104(i: int, wrist: Vector3, pole: Vector3) -> void:
+func fit_sleeve104(i: int, wrist: Vector3, pole: Vector3, item105 := Vector3.INF, effort105 := .18) -> void:
 	var side := -1. if i==0 else 1.
 	var start := Costume.Body.socket(_body.transform,Vector3(.117*side,.308,.007),wrist,.401,1.,_body)
 	var axis := start.direction_to(wrist)
@@ -427,7 +427,10 @@ func fit_sleeve104(i: int, wrist: Vector3, pole: Vector3) -> void:
 		var frame := Basis(Quaternion(Vector3.UP,run.normalized()))
 		frame.y = run/float(pair[3])
 		part.transform = Transform3D(frame,pair[1])
-	Costume.Bend.follow(_upper[i],_lower[i],.211,.047,false,_body)
+	var grip105 := Costume.Bend.Fore.Grip.new(.19,_palms[i].basis.x,_palms[i].basis.z,effort105)
+	if item105.is_finite():
+		grip105.rod(item105,item105,.028)
+	Costume.Bend.follow(_upper[i],_lower[i],.211,.047,false,_body,-INF,null,grip105)
 	_palms[i].position = wrist
 
 

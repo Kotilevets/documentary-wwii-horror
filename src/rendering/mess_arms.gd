@@ -69,7 +69,7 @@ static func reach(man: Runner, right: bool, grip: Vector3, along: Vector3, weigh
 	var q := (back * hand).get_rotation_quaternion()
 	arm.set_instance_shader_parameter(&"joint", Vector4(flex, at.x, at.y, at.z))
 	arm.set_instance_shader_parameter(&"glove_basis", Vector4(q.x, q.y, q.z, q.w))
-	arm.set_instance_shader_parameter(&"grasp", Vector4(side, smoothstep(0.18, 1.0, weight), 0, 0))
+	arm.set_instance_shader_parameter(&"grasp", Vector4(side, smoothstep(0.18, 1.0, weight), 0, -clampf(weight,0.,1.)))
 
 
 ## Call after gait.rest() when resetting the scene between ticks.

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 #include "res://src/rendering/shaders/skin83.gdshaderinc"
 #include "res://src/rendering/shaders/body103.gdshaderinc"
+#include "res://src/rendering/shaders/arms105.gdshaderinc"
 uniform vec2 mirror_air103=vec2(0.);
 instance uniform vec4 panel103=vec4(0.);
 
@@ -15,6 +16,14 @@ varying float cover103;
 void vertex() {
 	at = VERTEX;
 	if(panel103.w>.5){
+		if(panel103.w<1.5 && abs(panel103.x)>.10){
+			// Only the sleeve is in frame. Keep the elbow tied to the
+			// jumper and let the forearm turn inward as tension rises.
+			bool low105=at.y<-.419;
+			vec3 root105=low105?vec3(0.,-.419,-.032):vec3(0.,-.212,-.023);
+			section105(VERTEX,NORMAL,root105,vec3(0.,-1.,0.),vec3(0.,0.,1.),
+					low105?.216:.207,.08+.57*fear,low105?sign(panel103.x)*.215*fear:.0,low105);
+		}
 		// In the mirror the boy faces +Z. Move the buttons with the
 		// front panel while retaining each button's size and local axes.
 		vec3 flip103=vec3(1.,1.,-1.);

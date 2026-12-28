@@ -120,4 +120,4 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 		palm.rotation = Vector3(.055-.47*lift,-.91*side,.59*side)
 		var grip := toy.position+Vector3(.028*side,-.039,.002*side)
 		var wrist := grip-palm.basis*Vector3(0,0,.05)
-		fit_sleeve104(i,wrist,Vector3(side*.36,-1.,-.15))
+		fit_sleeve104(i,wrist,Vector3(side*.36,-1.,-.15),toy.position,.33)

@@ -3,7 +3,9 @@ extends Skeleton3D
 ## rigid caps disappear. Rings spanning the bend share actual vertices.
 ## The two existing pivot nodes still control the wrist, grip and feet.
 const Tailor := preload("res://src/rendering/sleeve104.gd")
+const Fore := preload("res://src/rendering/forearm105.gd")
 const STEPS := 8
+var fore105: Fore
 var cap104: Tailor
 var near := .0
 var far := .0
@@ -17,7 +19,7 @@ var _last_width := 0
 
 
 static func follow(upper: Node3D, lower: Node3D, length: float, width: float, bare := false,
-		body: Node3D = null, desk := -INF, parcel: Variant = null) -> void:
+		body: Node3D = null, desk := -INF, parcel: Variant = null, grip: Fore.Grip = null) -> void:
 	var rig := upper.get_node_or_null(^"Flexure85") as Skeleton3D
 	if not rig:
 		rig = new()
@@ -29,7 +31,7 @@ static func follow(upper: Node3D, lower: Node3D, length: float, width: float, ba
 		chest = body.transform
 	if body:
 		Tailor.align(upper,lower,chest)
-	rig.call("_follow",upper,lower,length,chest,desk,parcel)
+	rig.call("_follow",upper,lower,length,chest,desk,parcel,grip)
 	if body:
 		preload("res://src/rendering/contacts103.gd").sleeve(body,upper,lower,width,
 				rig.get_node_or_null(^"Continuous") as MeshInstance3D)
@@ -48,9 +50,18 @@ class Loft85:
 	var y: PackedFloat32Array
 
 	func read(mesh: ArrayMesh, piece: int) -> bool:
+		if mesh.get_surface_count()==0 or mesh.surface_get_primitive_type(0)!=Mesh.PRIMITIVE_TRIANGLES:
+			return false
 		var a := mesh.surface_get_arrays(0)
+		if not a[Mesh.ARRAY_VERTEX] is PackedVector3Array or not a[Mesh.ARRAY_INDEX] is PackedInt32Array:
+			return false
 		points = a[Mesh.ARRAY_VERTEX]
-		colors = a[Mesh.ARRAY_COLOR]
+		# Plain canvas cuffs are shaded by their material alone.
+		if a[Mesh.ARRAY_COLOR] is PackedColorArray:
+			colors = a[Mesh.ARRAY_COLOR]
+		else:
+			colors.resize(points.size())
+			colors.fill(Color.WHITE)
 		edges = a[Mesh.ARRAY_INDEX]
 		if a[Mesh.ARRAY_TEX_UV2]!=null:
 			uv = a[Mesh.ARRAY_TEX_UV2]
@@ -74,6 +85,8 @@ class Loft85:
 					_append(row)
 				start = edges[last+1]
 				last += 6*width
+		if rings.is_empty():
+			return false
 		var final_row := PackedInt32Array()
 		for i in rings[0].size():
 			final_row.append(edges[last-6*(rings[0].size()-i)+1])
@@ -97,7 +110,7 @@ class Loft85:
 			return
 		arr[Mesh.ARRAY_INDEX] = keep
 		var parts := ArrayMesh.new()
-		parts.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr,[],{},Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if drop_after else 0)
+		parts.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr,[],{},Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
 		mesh.mesh = parts
 
 
@@ -163,6 +176,28 @@ func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare
 	fore.trim(b,false)
 	if shirt:
 		cap104 = Tailor.new()
+		fore105 = Fore.new()
+		var base := first+(STEPS-1)*n
+		fore105.fore.bind(joined.mesh,base,fore.rings[j].size(),_count-base)
+		# A sewn cuff either follows the main loft on the same draw,
+		# or is a separate ring on the canvas commander.
+		if not bare:
+			for item in lower.get_children():
+				var trim := item as MeshInstance3D
+				if not trim or not trim.visible or not trim.mesh is ArrayMesh:
+					continue
+				var hem := Loft85.new()
+				if not hem.read(trim.mesh,0) or hem.y[0]<.09:
+					continue
+				var columns := hem.rings[0].size()
+				if trim!=b:
+					var cloth := ArrayMesh.new()
+					cloth.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,trim.mesh.surface_get_arrays(0),
+							[],{},Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+					trim.mesh = cloth
+				fore105.cuff.bind(trim.mesh,hem.rings[0][0],columns,columns*hem.rings.size())
+				if fore105.cuff.mesh:
+					break
 		if bare:
 			# The rolled shirt and its cuff remain on the upper pivot.
 			var roll := Loft85.new()
@@ -207,7 +242,7 @@ func _stitch(width: int) -> void:
 
 
 func _follow(upper: Node3D, lower: Node3D, length: float,
-		body: Transform3D, desk: float, parcel: Variant) -> void:
+		body: Transform3D, desk: float, parcel: Variant, grip: Fore.Grip) -> void:
 	if not joined:
 		return
 	# Parallel transport around the actual hinge, ignoring arbitrary axial
@@ -231,8 +266,16 @@ func _follow(upper: Node3D, lower: Node3D, length: float,
 		_frames[k] = Transform3D(axes,center-axes.y*origin)
 		set_bone_pose(k,_frames[k])
 	if cap104:
-		cap104.fit(upper.transform,body)
+		var force := fore105.load_arm(upper.transform,lower.transform,grip) if grip else Vector3.ZERO
+		cap104.fit(upper.transform,body,body.basis.orthonormalized().transposed()*force)
 	sleeve.solve(_frames,upper.transform,lower.transform,body,desk,parcel)
+	if grip and fore105 and fore105.fore.mesh:
+		# The elbow contact solver uses the unrolled endpoint. The first
+		# forearm ring receives the inverse twist, so its posed position
+		# agrees with that endpoint even under a rotating wrist.
+		fore105.finish(lower,length,grip,desk,sleeve._bare)
+		_frames[STEPS].basis = _frames[STEPS].basis*fore105._roll
+		set_bone_pose(STEPS,_frames[STEPS])
 
 
 ## For a limb that stays folded while the whole parent moves, bake

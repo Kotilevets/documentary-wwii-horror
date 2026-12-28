@@ -236,6 +236,8 @@ func pose(time: float, action: float, elder_speech := 0., younger_speech := 0.) 
 	_edge_shades[0].set_shader_parameter(&"fingers88",Vector4(92.,66.,.145,upper_reach*top_load))
 	_edge_shades[1].set_shader_parameter(&"fingers88",Vector4(-93.,-133.,-.127,support87*low_load))
 	_older.garment.dress(_older,_older.fabric,time,still)
+	_younger.load105.x=.17
+	_younger.gesture105(1,time,.21+.17*reach,still,Captives.Palm.Form.REACH)
 	_younger.garment.dress(_younger,_younger.fabric,time,still)
 
 

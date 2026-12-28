@@ -408,7 +408,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		apple_hand.grasp(_radius,.93)
 		apple.position = at
 		apple.rotation = Vector3(.08,-.425*side,.169*side)
-		_reach(0 if side<0. else 1,wrist)
+		_reach(0 if side<0. else 1,wrist,pose.x,-pose.z,at)
 
 	# Inside hand. The right thumb passes over the paper, the four fingers
 	# stay on the back of the print. Solve the thumb in print coordinates.
@@ -441,7 +441,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		elbow = Costume.Bend.Tailor.clear_ribs(start,elbow,wrist.position,_chest.transform,.068)
 		_limb(_arms[0],start,elbow,.329)
 		_limb(_arms[1],elbow,wrist.position,.298)
-		Costume.Bend.follow(_arms[0],_arms[1],.329,.068,false,_chest)
+		Costume.Bend.follow(_arms[0],_arms[1],.329,.068,false,_chest,-INF,null,Costume.Bend.Fore.Grip.new(.298,wrist.basis.x,-wrist.basis.z,.27*grip))
 
 	func embrace(chest: Transform3D, hug: float) -> void:
 		var target := transform.affine_inverse()*chest
@@ -461,4 +461,4 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		elbow = Costume.Bend.Tailor.clear_ribs(start,elbow,wrist.origin,_chest.transform,.068)
 		_limb(_arms[2],start,elbow,.329)
 		_limb(_arms[3],elbow,wrist.origin,.298)
-		Costume.Bend.follow(_arms[2],_arms[3],.329,.068,false,_chest)
+		Costume.Bend.follow(_arms[2],_arms[3],.329,.068,false,_chest,-INF,null,Costume.Bend.Fore.Grip.new(.298,wrist.basis.x,-wrist.basis.z,.37*hug))

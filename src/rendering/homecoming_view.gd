@@ -153,6 +153,10 @@ func _waiting(stage: int, t: float) -> void:
 	neighbor.hold(1,palm,.26+.74*touch,neighbor.spine.slerp(reach,touch))
 	var other := chest*Vector3(-.059+.033*touch,.24+breath-.023*release,-.213)
 	neighbor.hold(0,other,.26+.21*touch,neighbor.spine)
+	neighbor.gesture105(0,clock,.23+.19*hesitate-.16*release,_motion<.5,preload("res://src/rendering/palm87.gd").Form.REACH)
+	neighbor.gesture105(1,clock,.25*(1.-touch),_motion<.5,preload("res://src/rendering/palm87.gd").Form.REACH)
+	# Lock the middle fingertip to the kerchief at full extension.
+	neighbor.fabric.set_shader_parameter(&"curl_right",neighbor.fabric.get_shader_parameter(&"curl_right")*(1.-touch))
 	neighbor.garment.dress(neighbor,neighbor.fabric,clock,_motion<.5)
 
 

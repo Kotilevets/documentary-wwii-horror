@@ -1,6 +1,6 @@
 # Карта сцен Godot 4
 
-Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **213**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **192**.
+Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **217**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **196**.
 
 Обновление — `python tools/scene_map.py`. Сверка без записи — `python tools/scene_map.py --check`. Список строится по файлам проекта, пропуская скрытые пути, `addons` и каталоги с `.gdignore`. Числа, входная сцена, именованные слои и таблицы сцен читаются с диска. Описание сборки в коде и значений после запуска требует ручной сверки в [генераторе](../tools/scene_map.py).
 
@@ -130,7 +130,7 @@
 | [tests/playthrough_runner.tscn](../tests/playthrough_runner.tscn) · [код](../tests/playthrough_runner.gd) | `PlaythroughRunner (Node)` | 2 | `RunGuard` |
 | [tests/test_runner.tscn](../tests/test_runner.tscn) · [код](../tests/test_runner.gd) | `TestRunner (Node)` | 2 | `RunGuard` |
 
-### Проверки и инструменты в tools (178)
+### Проверки и инструменты в tools (182)
 
 | Файл | Корень | Узлов |
 | --- | --- | ---: |
@@ -139,6 +139,7 @@
 | [tools/check_anatomy84.tscn](../tools/check_anatomy84.tscn) · [код](../tools/check_anatomy84.gd) | `Anatomy84 (Node3D)` | 2 |
 | [tools/check_apples.tscn](../tools/check_apples.tscn) · [код](../tools/check_apples.gd) | `Apples (Node)` | 1 |
 | [tools/check_approach79.tscn](../tools/check_approach79.tscn) · [код](../tools/check_approach79.gd) | `ApproachChecks (Node)` | 2 |
+| [tools/check_arms105.tscn](../tools/check_arms105.tscn) · [код](../tools/check_arms105.gd) | `Arms105 (Node3D)` | 2 |
 | [tools/check_before71.tscn](../tools/check_before71.tscn) · [код](../tools/check_before71.gd) | `BeforeChecks (Node)` | 2 |
 | [tools/check_behind.tscn](../tools/check_behind.tscn) · [код](../tools/check_behind.gd) | `Behind (Node)` | 1 |
 | [tools/check_belongings.tscn](../tools/check_belongings.tscn) · [код](../tools/check_belongings.gd) | `BelongingsViews (Node)` | 1 |
@@ -180,6 +181,7 @@
 | [tools/check_ferry.tscn](../tools/check_ferry.tscn) · [код](../tools/check_ferry.gd) | `Ferry (Node)` | 1 |
 | [tools/check_fibres93.tscn](../tools/check_fibres93.tscn) · [код](../tools/check_fibres93.gd) | `Fibres93 (Node3D)` | 2 |
 | [tools/check_field_gear.tscn](../tools/check_field_gear.tscn) · [код](../tools/check_field_gear.gd) | `FieldGear (Node)` | 1 |
+| [tools/check_fingers105.tscn](../tools/check_fingers105.tscn) · [код](../tools/check_fingers105.gd) | `Fingers105 (Node3D)` | 2 |
 | [tools/check_first.tscn](../tools/check_first.tscn) · [код](../tools/check_first.gd) | `FirstPrint (Node)` | 1 |
 | [tools/check_fishing.tscn](../tools/check_fishing.tscn) · [код](../tools/check_fishing.gd) | `Fishing (Node)` | 1 |
 | [tools/check_fold99.tscn](../tools/check_fold99.tscn) · [код](../tools/check_fold99.gd) | `Fold99 (Node3D)` | 2 |
@@ -189,6 +191,7 @@
 | [tools/check_gate_contact.tscn](../tools/check_gate_contact.tscn) · [код](../tools/check_gate_contact.gd) | `GateContact (Node)` | 1 |
 | [tools/check_gaze95.tscn](../tools/check_gaze95.tscn) · [код](../tools/check_gaze95.gd) | `Gaze95 (Node3D)` | 2 |
 | [tools/check_gestures93.tscn](../tools/check_gestures93.tscn) · [код](../tools/check_gestures93.gd) | `Gestures93 (Node3D)` | 2 |
+| [tools/check_grasp105.tscn](../tools/check_grasp105.tscn) · [код](../tools/check_grasp105.gd) | `Grasp105 (Node3D)` | 2 |
 | [tools/check_grip87.tscn](../tools/check_grip87.tscn) · [код](../tools/check_grip87.gd) | `GripChecks (Node3D)` | 2 |
 | [tools/check_grips93.tscn](../tools/check_grips93.tscn) · [код](../tools/check_grips93.gd) | `GripChecks93 (Node3D)` | 2 |
 | [tools/check_hair101.tscn](../tools/check_hair101.tscn) · [код](../tools/check_hair101.gd) | `Hair101 (Node3D)` | 2 |
@@ -277,6 +280,7 @@
 | [tools/check_signal.tscn](../tools/check_signal.tscn) · [код](../tools/check_signal.gd) | `SignalPost (Node)` | 1 |
 | [tools/check_skin101.tscn](../tools/check_skin101.tscn) · [код](../tools/check_skin101.gd) | `Skin101 (Node3D)` | 2 |
 | [tools/check_skin95.tscn](../tools/check_skin95.tscn) · [код](../tools/check_skin95.gd) | `Skin95 (Node3D)` | 2 |
+| [tools/check_sleeve105.tscn](../tools/check_sleeve105.tscn) · [код](../tools/check_sleeve105.gd) | `StageChecks (Node)` | 2 |
 | [tools/check_sleeves86.tscn](../tools/check_sleeves86.tscn) · [код](../tools/check_sleeves86.gd) | `Sleeves86 (Node)` | 2 |
 | [tools/check_smile99.tscn](../tools/check_smile99.tscn) · [код](../tools/check_smile99.gd) | `Smile99 (Node3D)` | 2 |
 | [tools/check_socket93.tscn](../tools/check_socket93.tscn) · [код](../tools/check_socket93.gd) | `Socket93 (Node3D)` | 2 |

@@ -12,6 +12,7 @@ uniform float damp : hint_range(0.,1.) = .0;
 uniform mat4 frame88;
 uniform vec4 contact88;
 uniform vec4 hinges92[10];
+uniform vec4 tension105;
 varying vec3 response88;
 const float mcp[5] = float[5](34.,37.,35.,28.,32.);
 const float dip[5] = float[5](56.,61.,57.,45.,56.);
@@ -42,6 +43,19 @@ void vertex(){
 	// Godot supplies the skinned position in the skeleton's local space.
 	vec3 p=VERTEX*1000.;
 	int own=int(round(UV2.y))-1;
+	if(own<0){
+		// Locate the four tendons in the undeformed palm chart. Keep
+		// the arch out of the heel and away from the contact pads.
+		float along=smoothstep(1.,36.,UV.y)*(1.-smoothstep(54.,72.,UV.y));
+		float dorsal=along*smoothstep(.15,.83,UV2.x);
+		float spacing=11.2+4.8*smoothstep(4.,66.,UV.y);
+		vec4 d=(vec4(UV.x)+spacing*vec4(1.5,.5,-.5,-1.5))/3.25;
+		vec4 ridges=exp(-d*d)*tension105;
+		float bulge=dot(ridges,vec4(.86))*dorsal;
+		p.y+=bulge;
+		VERTEX.y+=bulge*.001;
+		NORMAL=normalize(NORMAL+vec3(.39*dorsal*dot(d,ridges),.0,.0));
+	}
 	// Restore the dorsal ridge on bent joints in posed space. The
 	// centre of each knuckle follows the measured bone bisector, even
 	// if a prop drove the skeleton directly. Fade before the nail root.

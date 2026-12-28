@@ -14,10 +14,14 @@ const BREAD_SIZE := Vector3(.058,.034,.087)
 # the underside on opposite sides, keeping the thumbs outside the crust.
 static func loaf(child: bool, side: float) -> Transform3D:
 	if not child:
-		return Transform3D(Basis(Vector3.UP,Vector3.RIGHT,Vector3.FORWARD),Vector3(-.017,.023,-.079))
+		# Approach the upper corner diagonally. This leaves the lower
+		# side clear for the child's index when all three hands meet.
+		var adult := Basis(Vector3.RIGHT,.38)*Basis(Vector3.UP,Vector3.RIGHT,Vector3.FORWARD)
+		return Transform3D(adult,Vector3(-.017,.045,-.068))
 	var back := Vector3(.0,-.8,side*.6)
 	var axis := Vector3.RIGHT
-	return Transform3D(Basis(axis.cross(back),axis,back),Vector3(-.035,-.036,side*.05))
+	var at := Vector3(-.038,-.043,-.043) if side<.0 else Vector3(-.035,-.036,.05)
+	return Transform3D(Basis(axis.cross(back),axis,back),at)
 
 
 static func _crust(p: Vector3, side: float, child: bool, clearance: float) -> Vector3:
@@ -313,7 +317,11 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 				var vein := exp(-pow((x*side+.008+.004*sin(y*76.))*410.,2.))*back*(1.-reach)
 				colour.r*=1.-.18*vein
 			tint.append(imprint(colour,form,d,bulge,false))
-			chart.append(Vector2(.0,side*9.) if active else Vector2(a*.029,y))
+			var uv := Vector2(a*.029,y)
+			if active: uv=Vector2(.0,side*9.)
+			elif form==Form.LOOSE: uv.x=side*2.
+			elif form==Form.REACH: uv.y=side*4.
+			chart.append(uv)
 		grid.append(line)
 		tones.append(tint)
 		coords.append(chart)
@@ -385,6 +393,8 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 			if form==Form.LOOSE:
 				var w := .0 if t<.0 else minf(1.,t/3.)*(.81+.061*i if not thumb else .26)
 				uv.x=side*(2.+w)
+			elif form==Form.REACH:
+				uv.y=side*4.
 			elif form in [Form.PAPER,Form.BREAD]:
 				var w := smoothstep(-.07,2.86,t)
 				uv=Vector2((-.24*side if thumb else (i-1.5)*.121*side)*w,side*(9.+w*(.57 if thumb else 1.)))

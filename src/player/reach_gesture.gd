@@ -202,9 +202,15 @@ func _pose(t: float) -> void:
 	var reach := smoothstep(0.0, 0.38, t) * (1.0 - smoothstep(0.48, 1.0, t))
 	var grip := smoothstep(0.31, 0.56, t) * (1.0 - smoothstep(0.73, 1.0, t))
 	var arc := sin(PI * reach)
-	var flex := 0.26 * (1.0 - reach) + grip * 0.61
-	var fingers := Vector4(flex * 0.85, flex, flex * 1.05, flex * 1.08)
-	var thumb := 0.18 + grip * 0.61
+	# Sample the gesture clock directly, including seeks and paused
+	# frames. The index leads extension, the little finger leads flexion.
+	var fingers := Vector4.ZERO
+	for d in 4:
+		var delay := .016*d
+		var extend := smoothstep(.02+delay,.37+delay,t)*(1.-smoothstep(.53,1.,t))
+		var close := smoothstep(.35-delay,.59-delay,t)*(1.-smoothstep(.72+delay,.985,t))
+		fingers[d]=(.22+.026*d)*(1.-extend)+(.51+.055*d)*close
+	var thumb := .18+.61*smoothstep(.36,.58,t)*(1.-smoothstep(.738,.992,t))
 	var end := Vector3(0.072, -0.075 * fit, -0.33)
 	var turn := 0.0
 	if _action == Action.OPEN_LATCH or _action == Action.CLOSE_LATCH:
@@ -219,7 +225,9 @@ func _pose(t: float) -> void:
 		# Release at the top of the underarm sweep.
 		reach = smoothstep(.03, .44, t) * (1. - smoothstep(.51, .99, t))
 		end = Vector3(.105, -.054 * fit, -.353)
-		fingers = Vector4(.79, .84, .88, .91) * (1. - smoothstep(.29, .45, t))
+		fingers=Vector4(.79,.84,.88,.91)
+		for d in 4:
+			fingers[d]*=1.-smoothstep(.268+.014*d,.434+.015*d,t)
 		thumb = .84 - .76 * smoothstep(.29, .49, t)
 		turn = -2.37
 	elif _action == Action.EAT:
@@ -233,7 +241,10 @@ func _pose(t: float) -> void:
 			13.0 + 10.0 * reach, 24.0 - 20.0 * reach + 9.0 * grip + 33.0 * turn)
 	if _action == Action.EAT:
 		wrist.rotation_degrees += Vector3(37.0, 0.0, -31.0) * reach
-	_right.aim_sleeve(Vector3(0.245, -0.405, -0.058))
+	var settle := sin(TAU*reach)*arc
+	wrist.rotate_object_local(Vector3.RIGHT,.045*settle)
+	wrist.rotate_object_local(Vector3.FORWARD,-.061*arc+.054*settle)
+	_right.aim_sleeve(Vector3(0.245+.017*arc, -0.405+.021*grip, -0.058))
 	_right.pose(fingers, thumb, 0.64)
 	if _action in [Action.OPEN_LATCH,Action.CLOSE_LATCH]:
 		var hook := wrist.get_bone_global_pose(3)*Vector3(.0,-.013,-.009)

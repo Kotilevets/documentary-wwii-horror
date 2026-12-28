@@ -465,7 +465,7 @@ func _grip87(i: int) -> Grasp87:
 # Two bone solution constrained by the tabletop. Raise any low elbow
 # along its feasible circle instead of stretching the upper arm.
 func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
-		first: Node3D, last: Node3D, arm: bool, load_pose: Variant = null) -> void:
+		first: Node3D, last: Node3D, arm: bool, load_pose: Variant = null, page105: Variant = null) -> void:
 	# The neighbours reuse the rig away from a table. Only run this
 	# correction on arms, including their unconstrained seated gestures.
 	if first in _sleeves:
@@ -500,7 +500,18 @@ func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
 	_bone(first,a,joint,n)
 	_bone(last,joint,b,m)
 	if first in _sleeves:
-		Costume.Bend.follow(first,last,n,.07,false,_body,.003 if load_pose!=null else -INF,load_pose)
+		var k105 := 0 if first==_sleeves[0] else 1
+		var palm105 := _hands[k105]
+		var width105 := _fingers87[k105].width105() if _fingers87[k105] else Vector3.RIGHT
+		var grip105 := Costume.Bend.Fore.Grip.new(m,palm105.basis*width105,palm105.basis.z,.22)
+		if load_pose!=null:
+			var parcel105: Transform3D = load_pose*Transform3D(Basis.IDENTITY,Vector3(.0,.062,.0))
+			grip105.box(parcel105,Vector3(.098,.066,.070))
+			grip105.effort = .8*(1.-smoothstep(.16,.33,b.distance_to(parcel105.origin)))
+		elif page105!=null:
+			grip105.box(page105,Vector3(.142,.003,.088))
+			grip105.effort = .14
+		Costume.Bend.follow(first,last,n,.07,false,_body,.003 if load_pose!=null else -INF,load_pose,grip105)
 	else:
 		Costume.Bend.follow(first,last,n,.076)
 

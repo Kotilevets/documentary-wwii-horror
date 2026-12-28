@@ -136,7 +136,7 @@ func _support(i: int, point: Vector3) -> void:
 	var mitten := child._palms[i]
 	mitten.rotation = Vector3(-.03,-.74*side,.27*side)
 	var wrist := point-mitten.basis*Vector3(0,0,.043)
-	child.fit_sleeve104(i,wrist,Vector3(.093*side,-1.,-.51))
+	child.fit_sleeve104(i,wrist,Vector3(.093*side,-1.,-.51),point,.36)
 
 
 func back() -> void:

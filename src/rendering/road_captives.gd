@@ -148,6 +148,7 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 	var holding := smoothstep(.83,1.66,age)*(1.-smoothstep(3.63,4.16,age))
 	var grasp := smoothstep(1.47,1.71,age)*(1.-smoothstep(3.59,3.83,age))
 	var loaf := _piece.global_transform
+	mother.gesture105(1,t,.28*alarm+.14*(1.-holding),quiet,Palm.Form.REACH)
 	mother.contact(0,loaf*Palm.loaf(false,-1.),holding,grasp)
 	var loads := Vector3(holding*grasp,.0,.0)
 	for j in 2:
@@ -166,6 +167,11 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 		var p := _people[i]
 		var look := .0 if quiet else smoothstep(.23,.8,sin(t*.68+i))
 		p.wait_in_yard(motion,i,alarm)
+		for j in 2:
+			if i==4:
+				p.load105[j]=.53+.12*alarm
+			else:
+				p.gesture105(j,t,.12+.17*alarm+.06*sin(motion*1.72+i+j),quiet,Palm.Form.REACH)
 		p.expression(t,alarm,Vector2(.77*look-.58,look*.9-1.31))
 	for prisoner in _people:
 		prisoner.garment.dress(prisoner,prisoner.fabric,t,quiet)
@@ -193,7 +199,8 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 			var pole := elbow-shoulder.lerp(current.origin,.5)
 			_elbow(j,shoulder,hand.origin,pole)
 			_joint(13+j,hand.origin,hand.basis)
-		var open := 1.-pressure*reach
+		load105[j]=pressure*reach
+		var open := 1.-load105[j]
 		fabric.set_shader_parameter(&"spread_l87" if j==0 else &"spread_r87",hand.basis.x*(.033*open))
 		fabric.set_shader_parameter(&"open_l87" if j==0 else &"open_r87",hand.basis*Vector3(.0,.004,.024)*open)
 

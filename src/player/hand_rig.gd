@@ -20,6 +20,8 @@ const SIDES := 40
 static var _shared_skin: ArrayMesh
 static var _shared_wool: ArrayMesh
 
+const Cuff := preload("res://src/player/cuff105.gd")
+var effort105 := .0
 var wrist: Skeleton3D
 var sleeve: MeshInstance3D
 var skin: MeshInstance3D
@@ -150,6 +152,15 @@ func _sample_pads() -> void:
 		_pads[d*3] = Vector4(a.x,a.y,a.z,r*.94)
 		_pads[d*3+1] = Vector4(mid.x,mid.y,mid.z,r*.80)
 		_pads[d*3+2] = Vector4(end.x,end.y,end.z,r*.73)
+	# Also read directly posed grasps (pencil, spoon, latch). Keep the
+	# tension from each chain separate at the extensor ridges.
+	var tendons := Vector4.ZERO
+	for d in 4:
+		var middle := Basis(wrist.get_bone_pose_rotation(2+3*d))
+		tendons[d]=smoothstep(.06,1.58,acos(clampf(middle.z.z,-1.,1.)))
+	effort105=tendons.dot(Vector4(.28,.29,.24,.19))
+	skin.material_override.set_shader_parameter(&"tension105",tendons)
+	_fit105()
 	skin.material_override.set_shader_parameter(&"pads88",_pads)
 	skin.material_override.set_shader_parameter(&"hinges92",_hinges92)
 	for receiver in _receivers:
@@ -177,7 +188,13 @@ func _project(receiver: MeshInstance3D) -> void:
 	mat.set_shader_parameter(&"pads88",_pads)
 
 
+func _fit105() -> void:
+	if sleeve:
+		Cuff.fit(sleeve,wrist,maxf(effort105,.74*_shape.w),_shape,_space)
+
+
 func _send_contact() -> void:
+	_fit105()
 	skin.material_override.set_shader_parameter(&"contact88",_shape)
 	if _shape.w>0.:
 		skin.material_override.set_shader_parameter(&"frame88",_space)
@@ -232,7 +249,27 @@ func set_wetness(amount: float) -> void:
 
 func aim_sleeve(elbow: Vector3) -> void:
 	sleeve.position = wrist.position
-	sleeve.basis = Basis.looking_at(wrist.position - elbow, Vector3.UP)
+	var back := elbow-wrist.position
+	if back.length_squared()<.000001:
+		back=wrist.basis.z
+	back=back.normalized()
+	# Limit an extreme wrist fold at the bottom of the view. Keep the
+	# forearm clear of the fingers when the item passes the camera.
+	var axis := wrist.basis.z.normalized()
+	var angle := axis.angle_to(back)
+	if angle>1.17:
+		var pole := axis.cross(back)
+		if pole.length_squared()<.000001:
+			pole=wrist.basis.x
+		back=axis.rotated(pole.normalized(),1.17)
+	# Transport the wrist frame along the arm without a world-up pole
+	# flip. A partial return to vertical keeps the seam from following
+	# every small axial rotation of the hand.
+	var carry := Basis(Quaternion(axis,back))*wrist.basis.orthonormalized()
+	var upright := Vector3.UP.slide(back)
+	var roll := carry.y.signed_angle_to(upright.normalized(),back)
+	sleeve.basis=Basis(back,.42*sin(roll)*upright.length())*carry
+	_fit105()
 
 
 func bandage() -> MeshInstance3D:
@@ -270,6 +307,11 @@ func pose(curl: Vector4, thumb: float, spread: float) -> void:
 		# The distal joint follows the middle joint rather than moving
 		# through the same range at the same time as the knuckle.
 		var fan := (1.5-digit)*(5.6*spread*(1.-f)-.86*f)
+		# Let the outer pair follow the shared flexor without moving
+		# an explicitly extended index or changing the closed grip.
+		if digit>=2:
+			var adjacent := curl[5-digit]
+			f+=.14*(clampf(adjacent,.0,1.)-f)*4.*f*(1.-f)
 		var hinge := smoothstep(.015,.976,f)
 		var flex := (53.5+2.35*digit)*f
 		var middle := 4.+(75.5+2.45*digit)*hinge
@@ -329,7 +371,10 @@ func clasp(center: Vector3, cross_section: Vector2, amount: float, half_length :
 			var basis := Basis.looking_at(target.normalized(),up)
 			var joint := 1+digit*3+i
 			var local := (parent.inverse()*basis).get_rotation_quaternion()
-			var follow := smoothstep(.032*digit+.049*i,1.,reach)
+			# Ulnar fingers wrap first. Thumb opposition follows the
+			# index. All five are locked at the same final contact.
+			var delay := .132 if thumb else .028*(3-digit)
+			var follow := smoothstep(delay+.044*i,.94+.015*i+.025*float(thumb),reach)
 			wrist.set_bone_pose_rotation(joint,wrist.get_bone_pose_rotation(joint).slerp(local,follow))
 			parent = basis
 			previous = a
@@ -631,4 +676,4 @@ func _sleeve_mesh() -> ArrayMesh:
 			_vertex(surface, Vector3(cos(angle) * r.x, r.y, 30.0 + sin(angle) * r.x), shade)
 	_strip(surface, rings.size() * 64, button.size(), 24)
 	surface.generate_normals()
-	return surface.commit()
+	return Cuff.build(surface)

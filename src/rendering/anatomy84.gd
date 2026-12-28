@@ -75,11 +75,13 @@ static func arm(batch, side: float, cloth: Color, light: bool, patch: bool, dist
 		row[1] *= fit
 		row[2] *= fit
 	Cloth.shape(batch,rows,cloth,n,12,Cloth.Cut.SLEEVE,1.63*side,patch)
-	batch._bind(4 if side<.0 else 6)
 	if batch.fine:
-		batch.egg(Vector3(.037*side,-.237,-.028),Vector3(.004,.006,.006),Color(.051,.039,.028,.95),Vector3.ZERO,8)
+		# Share the sleeve's twist chart with the stud and inner linen.
+		# The skin underneath retains its independent hand bind.
+		batch.egg(Vector3(.037*side,-.547,-.028),Vector3(.004,.006,.006),Color(.051,.039,.028,.95),Vector3.ZERO,8)
 		if light:
-			batch.tube(Vector3.DOWN*.256,Vector3.DOWN*.265,.037,Color(.31,.245,.173),.036,12)
+			batch.tube(Vector3.DOWN*.566,Vector3.DOWN*.575,.037,Color(.31,.245,.173),.036,12)
+	batch._bind(4 if side<.0 else 6)
 	if wrist:
 		Cloth.cord(batch,[Vector3.DOWN*.249,Vector3.DOWN*.266,Vector3.DOWN*.298,
 				Vector3.DOWN*.316,Vector3.DOWN*.329,Vector3.DOWN*.335],
@@ -93,10 +95,14 @@ const Palm := preload("res://src/rendering/palm87.gd")
 # last short length of wrist follows the bones under the fixed palm.
 static func hand(batch, side: float, skin: Color, form: int, distant := false) -> void:
 	if form in [Palm.Form.STOCK,Palm.Form.BUNDLE,Palm.Form.COVER]:
-		if form!=Palm.Form.COVER:
-			Cloth.cord(batch,[Vector3.DOWN*.25,Vector3.DOWN*.264,Vector3.DOWN*.275,
-					Vector3.DOWN*.284,Vector3.DOWN*.29],[.028,.026,.021,.013,.001],skin,12,1.,
-					side if form==Palm.Form.BUNDLE else .0)
+		# Extend the wrist inside the cuff return and bury its other end
+		# in the heel of the held hand. The moving rim cannot uncover a gap.
+		var glove := form==Palm.Form.STOCK
+		var tissue := skin.darkened(.11 if glove else .025)
+		if not glove: tissue.a=169./255.
+		Cloth.cord(batch,[Vector3.DOWN*.227,Vector3.DOWN*.244,Vector3.DOWN*.255,
+				Vector3.DOWN*.267,Vector3.DOWN*.278,Vector3.DOWN*.291,Vector3.DOWN*.303],
+				[.03,.027,.023,.019,.015,.009,.001],tissue,18,.91,.0 if glove else side,side)
 		batch._bind(0 if form==Palm.Form.COVER else 2)
 	Palm.build(batch,side,skin,form,distant)
 
