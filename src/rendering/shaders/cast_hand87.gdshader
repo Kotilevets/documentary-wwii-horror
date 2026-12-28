@@ -5,6 +5,10 @@ render_mode cull_disabled, sss_mode_skin;
 uniform float hand_age91 : hint_range(0.,1.) = .4;
 uniform vec3 tint;
 #include "res://src/rendering/shaders/grip105.gdshaderinc"
+#include "res://src/rendering/shaders/palm106.gdshaderinc"
+#include "res://src/rendering/shaders/wrist106.gdshaderinc"
+uniform vec3 grip106;
+varying float free106;
 uniform vec4 pressure88 = vec4(1.,1.,0.,0.);
 uniform vec4 timing93=vec4(0.);
 uniform vec4 loads93=vec4(1.);
@@ -36,7 +40,25 @@ void vertex() {
 	// The relative shape already contains (1 - opening) of the
 	// compressed pad. Recover its natural shape as contact breaks.
 	VERTEX+=CUSTOM0.xyz*.001*(pressure-(1.-opening));
+	free106=1.;
+	if(UV2.y<-.5){
+		// Respect the fitted relief in the authored morph and leave
+		// clearance for the actual shaft or moving sheet.
+		float clearance=.005;
+		if(contact_kind105==1 || contact_kind105==2){
+			clearance=min(shaft105(VERTEX,start105,join105,-NORMAL).w,
+				shaft105(VERTEX,join105,end105,-NORMAL).w);
+		}else if(contact_kind105==3){
+			clearance=abs((sheet105*vec4(VERTEX,1.)).z)-.005;
+		}else if(contact_kind105==4){
+			clearance=VERTEX.y;
+		}
+		free106=.63*smoothstep(.0001,.004,clearance);
+		VERTEX+=NORMAL*(.001*palm_mm106(vec2(UV.x*36.,UV2.x*104.),UV.y,grip106,
+			hand_seed91,hand_age91,free106));
+	}
 	float contact105=limit105(VERTEX,NORMAL,UV,UV2,opening);
+	bridge106=UV2.y<-.5?wrist106(VERTEX,mat3(MODELVIEW_MATRIX)):vec4(.0);
 	rest=VERTEX*1000.;
 	pad88=COLOR.rgb*vec3(pressure,sqrt(pressure),pressure);
 	pad88.rg=max(pad88.rg,vec2(.72,.93)*contact105);
@@ -106,7 +128,12 @@ void fragment(){
 	float edge_light=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
 	ALBEDO=c+edge_light*tint*vec3(.039,.017,.010);
 	ROUGHNESS=.623-.274*nail+.044*grain+.07*crease-.058*pad88.r;
+	NORMAL=wrist_normal106(NORMAL,bridge106);
 	hand_maps91(UV,UV2,hand_age91,nail,VERTEX,NORMAL,ALBEDO,ROUGHNESS);
+	if(UV2.y<-.5){
+		palm_surface106(vec2(UV.x*36.,UV2.x*104.),UV.y,grip106,hand_seed91,hand_age91,
+			free106,VERTEX,NORMAL,ALBEDO,ROUGHNESS);
+	}
 	SPECULAR=spec;
 	vec3 transport89=hand_transport89(smoothstep(1.89,2.77,t),nail,max(pad88.r,trapped),footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;

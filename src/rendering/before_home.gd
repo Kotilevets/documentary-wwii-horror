@@ -93,6 +93,10 @@ func pose(seconds: float) -> void:
 	var t := clampf(seconds,0.,22.)
 	# A short push, a hitch, then the last few centimetres. The two
 	# hands settle on the crust separately and leave it separately.
+	# Friction rises during each push. Move the effort to the hand
+	# which stays on the crust for the last part of the slide.
+	var first := smoothstep(4.81,5.24,t)*(1.-smoothstep(6.52,6.94,t))
+	var last := smoothstep(7.,7.3,t)*(1.-smoothstep(8.47,8.94,t))
 	var slide := .72*smoothstep(5.04,6.86,t)+.28*smoothstep(7.13,8.78,t)
 	var lean := smoothstep(4.5,12.,t)
 	var offer := smoothstep(2.03,6.98,t)-smoothstep(9.13,13.85,t)
@@ -127,7 +131,9 @@ func pose(seconds: float) -> void:
 		curl += Vector4(-.052,-.009,.043,.06)*release+Vector4(.039,.07,.109,.118)*stroke
 		curl += Vector4(-.061,-.048,.04,.09)*urge
 		hand.pose(curl,.085+.15*free+.089*urge,.23-.17*rest+.052*stroke)
-		_settle(hand,1.-smoothstep(.0,.128,free)-.63*release)
+		var contact_amount := clampf(1.-smoothstep(.0,.128,free)-.63*release,0.,1.)
+		var press := .48+first*(.43-.075*side)+last*(.38+.12*side)
+		_settle(hand,contact_amount,press)
 		hand.aim_sleeve(Vector3(-.29,.215+.055*slide+.004*breath,-.525+.059*offer))
 		hand.sleeve.scale = Vector3(1.16,1.16,1.07)
 	_camera.position = Vector3(.039-.025*lean,.212-.015*lean+.0017*sin(2.15*t),.567-.02*lean)
@@ -137,14 +143,14 @@ func pose(seconds: float) -> void:
 
 # Keep the pads of the working fingers on the moving slice. The
 # smaller fingers rest beside it. The table remains a lower limit.
-func _settle(hand: Hand, amount: float) -> void:
+func _settle(hand: Hand, amount: float, pressure: float) -> void:
 	if amount<=.0:
 		return
 	var w := hand.wrist
 	var frame := w.get_parent_node_3d().transform*w.transform
 	var local := _slice.transform.affine_inverse()*frame
 	var crust := local.affine_inverse()
-	hand.touch_surface(crust*Vector3.UP*.023,crust.basis.y,amount)
+	hand.touch_surface(crust*Vector3.UP*.023,crust.basis.y,amount*pressure)
 	for i in 4:
 		var j := 1+3*i
 		var mcp := w.get_bone_global_pose(j)

@@ -1,6 +1,7 @@
 extends Node3D
 ## The prisoners and their gestures are fictional. No one here is a target.
 ## Both hands track one piece of bread from the fence to the seated child.
+const Transfer := preload("res://src/rendering/transfer106.gd")
 const Family := preload("res://src/rendering/village_people.gd")
 const LANDING := Vector3(-6.19,.08,-112.1)
 const LIFT := 1.70
@@ -77,6 +78,7 @@ const COATS := [.117,.26,.168,.104,.206,.081,.185,.135,.32,.201]
 const CAPS := [.742,.076,.137,.203,.423,.172,.165,.457,.12,.068]
 static var _cache: Dictionary = {}
 var _people: Array[Prisoner] = []
+var support106 := Vector3.ZERO
 var _piece := MeshInstance3D.new()
 var _tier := -1
 
@@ -136,8 +138,12 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 		# it into her hands. All the wrists follow this very same arc.
 		bread.y += .051*sin(PI*offer)+.026*sin(PI*take)+take*.004*sin(t*2.35)
 		bread.x += .053*sin(PI*offer)-.031*sin(PI*take)
+	# The left hand arrives first. Move the crumb and the three grip
+	# frames together, before solving the elbows and fingertip contacts.
+	var weight := Transfer.sample(age,3.42,.34,.31,quiet)
+	bread.y-=weight.z
 	_piece.position = bread
-	_piece.rotation = Vector3(.135*up,-.33*offer+.6*take,-.47*up+.9*offer-.42*take)
+	_piece.rotation = Vector3(.135*up+weight.w,-.33*offer+.6*take,-.47*up+.9*offer-.42*take)
 	var mother := _people[0]
 	var young := _people[1]
 	mother.fabric.set_shader_parameter("speech",speech)
@@ -145,7 +151,7 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 	var motion := .0 if quiet else t
 	mother.reach(t,age,mother.to_local(bread),mother.to_local(young.position),alarm,quiet,speech)
 	young.receive(motion,age,young.to_local(bread),alarm)
-	var holding := smoothstep(.83,1.66,age)*(1.-smoothstep(3.63,4.16,age))
+	var holding := smoothstep(.83,1.66,age)*(1.-smoothstep(3.75,4.16,age))
 	var grasp := smoothstep(1.47,1.71,age)*(1.-smoothstep(3.59,3.83,age))
 	var loaf := _piece.global_transform
 	mother.gesture105(1,t,.28*alarm+.14*(1.-holding),quiet,Palm.Form.REACH)
@@ -157,6 +163,14 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 		var pressure := smoothstep(3.24+.17*j,3.58+.18*j,age)
 		young.contact(j,loaf*Palm.loaf(true,j*2.-1.),lift,pressure)
 		loads[j+1]=lift*pressure
+	# Pressure prints and the fraction of weight carried are different.
+	# Normalise only over closed contacts. No phantom load on approach.
+	var right := loads.z*smoothstep(3.55,3.62,age)
+	var split := right/maxf(.0001,loads.y+right)
+	var left := weight.y*(1.-split)
+	support106 = Vector3(weight.x,left,weight.y-left)*minf(1.,loads.x+loads.y+loads.z)
+	mother.load105.x=.31*loads.x+.69*support106.x
+	young.load105=Vector2(loads.y,loads.z)*.31+Vector2(support106.y,support106.z)*.69
 	_piece.material_override.set_shader_parameter(&"crust88",loads)
 	var glance := smoothstep(1.98,2.46,age)
 	var watch := smoothstep(.18,.76,age)

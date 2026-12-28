@@ -18,7 +18,8 @@ static func _hand(side: float, along: Vector3, to_elbow: Vector3) -> Basis:
 	return Basis(x, z.cross(x), z) * Basis(Vector3.BACK, side * 0.575)
 
 
-static func reach(man: Runner, right: bool, grip: Vector3, along: Vector3, weight: float) -> void:
+static func reach(man: Runner, right: bool, grip: Vector3, along: Vector3, weight: float,
+		pressure := 1., load_share := 1.) -> void:
 	var gait := man.gait
 	var stride := gait._patrol
 	var arm := stride._arms[1 if right else 0]
@@ -69,7 +70,11 @@ static func reach(man: Runner, right: bool, grip: Vector3, along: Vector3, weigh
 	var q := (back * hand).get_rotation_quaternion()
 	arm.set_instance_shader_parameter(&"joint", Vector4(flex, at.x, at.y, at.z))
 	arm.set_instance_shader_parameter(&"glove_basis", Vector4(q.x, q.y, q.z, q.w))
-	arm.set_instance_shader_parameter(&"grasp", Vector4(side, smoothstep(0.18, 1.0, weight), 0, -clampf(weight,0.,1.)))
+	# Binding, finger closure and muscle tension are independent. The
+	# palm can stay on the handle while the fingers release the weight.
+	var open := 1.-clampf(pressure,.0,1.)
+	var effort := weight*(.16+.21*(1.-open)+.63*clampf(load_share,.0,1.))
+	arm.set_instance_shader_parameter(&"grasp",Vector4(side,smoothstep(.18,1.,weight),open,-effort))
 
 
 ## Call after gait.rest() when resetting the scene between ticks.

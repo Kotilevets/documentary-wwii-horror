@@ -60,6 +60,7 @@ var _arms := Node3D.new()
 var _vapour := MultiMeshInstance3D.new()
 var _mist := ShaderMaterial.new()
 var _previous := -1.
+var _last_load := -1.
 
 
 func _ready() -> void:
@@ -240,7 +241,7 @@ func _steam() -> void:
 
 # Follow the flare of the bowl with the fingers, thumb above the lip.
 # Aim each link toward its contact point while retaining its bone length.
-func _pose(hand: Hand, grip: float) -> void:
+func _pose(hand: Hand, grip: float, share: float) -> void:
 	var wrist := hand.wrist
 	var release := 1.-grip
 	var spread := Vector3(.093,-.117,.335)*release
@@ -271,15 +272,16 @@ func _pose(hand: Hand, grip: float) -> void:
 			last += direction*Hand.LENGTH[digit][j]*.001
 	hand.aim_sleeve(wrist.position+Vector3(.13,-.063,.355))
 	var bowl := wrist.transform.affine_inverse()
-	hand.touch_oval(bowl*Vector3.UP*.081,Vector3(.106,.082,.106),1.-release,bowl.basis)
+	hand.touch_oval(bowl*Vector3.UP*.081,Vector3(.106,.082,.106),grip*(.32+.68*share),bowl.basis)
 
 
-func sample(at: Transform3D, grip: float, warmth: float, clock: float, still: bool) -> void:
+func sample(at: Transform3D, grip: float, warmth: float, clock: float, still: bool, share := 1.) -> void:
 	global_transform = at
 	_arms.visible = grip>0.
-	if _arms.visible and grip!=_previous:
-		_pose(_left,grip)
-		_pose(_right,grip)
+	if _arms.visible and (grip!=_previous or share!=_last_load):
+		_pose(_left,grip,share)
+		_pose(_right,grip,share)
+	_last_load = share
 	_previous = grip
 	_vapour.visible = not still and warmth>0.
 	if _vapour.visible:

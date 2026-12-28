@@ -2,6 +2,7 @@ extends RefCounted
 ## Quasi-static cloth around one moving elbow or knee. Solve in the actor's
 ## frame, relative to the hinge. The two hems are pinned to the existing loft.
 ## Recompute equilibrium from the current pose, including on scrubs and cuts.
+const Elbow := preload("res://src/rendering/elbow106.gd")
 const ROWS := 9
 const SECTORS := 12
 const LAST := (ROWS-1)*SECTORS
@@ -41,6 +42,7 @@ var _last_a := Transform3D.IDENTITY
 var _last_b := Transform3D.IDENTITY
 var _last_chest := Transform3D.IDENTITY
 var _last_prop := Transform3D.IDENTITY
+var _arm := Vector2.ZERO
 var _solved := false
 var contacts := 0
 var largest_fold := .0
@@ -162,10 +164,11 @@ func _fit(k: int, p: Vector3) -> Vector3:
 
 
 func solve(frames: Array[Transform3D], upper: Transform3D, lower: Transform3D,
-		body: Transform3D, desk: float, parcel: Variant) -> void:
+		body: Transform3D, desk: float, parcel: Variant, arm := Vector2.ZERO) -> void:
 	var load_pose: Transform3D = Transform3D.IDENTITY if parcel==null else parcel
-	if _solved and _last_a==upper and _last_b==lower and _last_chest==body and _last_prop==load_pose and _parcel==(parcel!=null) and _desk==desk-lower.origin.y:
+	if _solved and _arm==arm and _last_a==upper and _last_b==lower and _last_chest==body and _last_prop==load_pose and _parcel==(parcel!=null) and _desk==desk-lower.origin.y:
 		return
+	_arm = arm
 	_last_a = upper
 	_last_b = lower
 	_last_chest = body
@@ -178,6 +181,7 @@ func solve(frames: Array[Transform3D], upper: Transform3D, lower: Transform3D,
 	var axis := upper.basis.y.normalized().cross(lower.basis.y.normalized())
 	var flat := axis.length()
 	var turn := upper.basis.y.angle_to(lower.basis.y)
+	var flex := .5-.5*cos(turn)
 	axis = axis.normalized()
 	for j in ROWS:
 		var centre := frames[j]*_centres[j]
@@ -210,6 +214,9 @@ func solve(frames: Array[Transform3D], upper: Transform3D, lower: Transform3D,
 			var bridge := smoothstep(1.02,2.07,turn)*smoothstep(.38,.97,side)
 			var arc := _posed[i].lerp(_posed[LAST+i],u)
 			_posed[k] = _posed[k].lerp(arc,bridge)
+			if arm.x!=.0:
+				var profile := Elbow.relief(u,_norm[k].dot(axis),side,flex,arm.y,arm.x,_bare)
+				_posed[k] += _norm[k]*(_radius*profile)
 			_goal[k] = _posed[k]+_norm[k]*fold+drape
 			points[k] = _fit(k,_goal[k])
 			largest_fold = maxf(largest_fold,absf(fold))

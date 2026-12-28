@@ -4,6 +4,7 @@ extends Skeleton3D
 ## The two existing pivot nodes still control the wrist, grip and feet.
 const Tailor := preload("res://src/rendering/sleeve104.gd")
 const Fore := preload("res://src/rendering/forearm105.gd")
+const Elbow := preload("res://src/rendering/elbow106.gd")
 const STEPS := 8
 var fore105: Fore
 var cap104: Tailor
@@ -16,6 +17,7 @@ var _frames: Array[Transform3D] = []
 var _tool := SurfaceTool.new()
 var _count := 0
 var _last_width := 0
+var _skin_origin := .0
 
 
 static func follow(upper: Node3D, lower: Node3D, length: float, width: float, bare := false,
@@ -134,6 +136,7 @@ func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare
 	far = fore.y[j]
 	if minf(near,far)<.005:
 		return
+	_skin_origin = length if bare else .0
 	for k in STEPS+1:
 		add_bone("Bend%d"%k)
 		_frames.append(Transform3D.IDENTITY)
@@ -157,15 +160,14 @@ func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare
 			var fold := sin(t*PI)
 			var rad := lerpf(Vector2(v.x,v.z).length(),radius,fold)
 			_tool.set_color(arm.colors[r0].lerp(fore.colors[r1],t))
-			_tool.set_uv2(arm.uv[r0].lerp(fore.uv[r1]+Vector2(0.,shift),t))
-			_tool.add_vertex(Vector3(rad*sin(theta),length+lerpf(-near,far,t),rad*cos(theta)))
+			_vertex(Vector3(rad*sin(theta),length+lerpf(-near,far,t),rad*cos(theta)),
+					arm.uv[r0].lerp(fore.uv[r1]+Vector2(0.,shift),t))
 		_stitch(n)
 	for k in range(j,fore.rings.size()):
 		_ring(fore,k,length,STEPS,shift)
-	_tool.generate_normals()
 	joined = MeshInstance3D.new()
 	joined.name = &"Continuous"
-	joined.mesh = _tool.commit(null,Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+	joined.mesh = _panel_mesh()
 	sleeve.configure(joined.mesh,first,arm.rings[i].size(),n,fore.rings[j].size(),width,bare)
 	joined.material_override = a.material_override
 	joined.skeleton = ^".."
@@ -208,17 +210,55 @@ func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare
 			cap104.bind(joined.mesh,arm.rings[0].size(),first)
 
 
+# SurfaceTool.generate_normals() reindexes the mesh in triangle order.
+# That interleaves the first two rings and breaks the fixed offsets used
+# by both the shoulder and elbow solvers. Accumulate the area-weighted
+# normal of each clockwise triangle at its original three vertices.
+func _panel_mesh() -> ArrayMesh:
+	var data := _tool.commit_to_arrays()
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	for i in range(0,index.size(),3):
+		var a := index[i]
+		var b := index[i+1]
+		var c := index[i+2]
+		var face := (points[c]-points[a]).cross(points[b]-points[a])
+		normals[a] += face
+		normals[b] += face
+		normals[c] += face
+	for i in normals.size():
+		if normals[i].length_squared()<1.0e-18:
+			normals[i] = Vector3(points[i].x,.0,points[i].z)
+		normals[i] = normals[i].normalized()
+	data[Mesh.ARRAY_NORMAL] = normals
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],{},Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+	return mesh
+
+
 func _bone(k: int) -> void:
 	_tool.set_bones(PackedInt32Array([k,0,0,0]))
 	_tool.set_weights(PackedFloat32Array([1.,0.,0.,0.]))
+
+
+func _vertex(p: Vector3, uv: Vector2) -> void:
+	# A negative second component marks skin. Offsetting this flag by
+	# the cloth seam distance would paint linen over the entire forearm.
+	if _skin_origin>.0:
+		_tool.set_uv(Vector2(p.x,p.z)*1000.)
+		_tool.set_uv2(Vector2((p.y-_skin_origin)*1000.,-1.))
+	else:
+		_tool.set_uv2(uv)
+	_tool.add_vertex(p)
 
 
 func _ring(panel: Loft85, k: int, rise: float, id: int, shift := .0) -> void:
 	_bone(id)
 	for index in panel.rings[k]:
 		_tool.set_color(panel.colors[index])
-		_tool.set_uv2(panel.uv[index]+Vector2(0.,shift))
-		_tool.add_vertex(panel.points[index]+Vector3.UP*rise)
+		_vertex(panel.points[index]+Vector3.UP*rise,panel.uv[index]+Vector2(0.,shift))
 	_stitch(panel.rings[k].size())
 
 
@@ -265,10 +305,15 @@ func _follow(upper: Node3D, lower: Node3D, length: float,
 		var axes := frame.scaled_local(Vector3(scale_r,lerpf(a.length(),b.length(),t),scale_r))
 		_frames[k] = Transform3D(axes,center-axes.y*origin)
 		set_bone_pose(k,_frames[k])
+	var arm := Vector2.ZERO
 	if cap104:
 		var force := fore105.load_arm(upper.transform,lower.transform,grip) if grip else Vector3.ZERO
 		cap104.fit(upper.transform,body,body.basis.orthonormalized().transposed()*force)
-	sleeve.solve(_frames,upper.transform,lower.transform,body,desk,parcel)
+		var shoulder := body.affine_inverse()*upper.position
+		arm = Vector2(-1. if shoulder.x<.0 else 1.,fore105.contraction if grip else .0)
+		if sleeve._bare:
+			joined.set_instance_shader_parameter(&"tissue106",Vector3(.5-.5*cos(angle),arm.y,arm.x))
+	sleeve.solve(_frames,upper.transform,lower.transform,body,desk,parcel,arm)
 	if grip and fore105 and fore105.fore.mesh:
 		# The elbow contact solver uses the unrolled endpoint. The first
 		# forearm ring receives the inverse twist, so its posed position
@@ -294,6 +339,7 @@ static func folded(tool: SurfaceTool, first: int, start: Vector3, pivot: Vector3
 	# of the bend used to double back over the first leather row.
 	var h := minf(1.7*width,minf(.55*d,e*(.395 if leg else .55)))
 	var angle_bent := a.angle_to(b)
+	var flex := .5-.5*cos(angle_bent)
 	var strain := width*angle_bent/(2.*h)
 	var rows := [[-d-width,.07],[-d-.81*width,.68],[-d-.39*width,1.05],
 			[-d,1.24 if leg else 1.12],[-.81*d,1.27 if leg else 1.06],[-.62*d,1.13 if leg else 1.03]]
@@ -322,6 +368,8 @@ static func folded(tool: SurfaceTool, first: int, start: Vector3, pivot: Vector3
 			var slack := sqrt(excess*(2.-excess))*h*.076/width
 			var wrinkle := .019*sin(6.*angle+2.7*y/width)+slack*weight*sin(t*21.+1.16*x)
 			var r := width*float(row[1])*(1.+wrinkle)
+			if not leg and absf(y)<h:
+				r += width*Elbow.relief(t,x,z,flex,.0,-1. if start.x<.0 else 1.,false)
 			if not leg and y < -h:
 				# Keep the elbow arc fixed. The sleeve over the deltoid
 				# is fuller away from the inside of the folded arm.

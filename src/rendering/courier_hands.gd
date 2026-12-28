@@ -1,6 +1,7 @@
 extends Node3D
 ## Table space matches the room. A forefinger pulls on the wet cord. Cut
 ## from the opened cloth to the toy on a small upturned palm.
+const Transfer := preload("res://src/rendering/transfer106.gd")
 const Hand := preload("res://src/player/hand_rig.gd")
 const HOME := Vector3(-.287,.001,-.102)
 var _hand := Hand.new()
@@ -29,20 +30,25 @@ func sample(t: float, opened: float, holding: bool, whistle: float, still: bool,
 	var drift := Vector3(.003*sin(u*1.74),.005*sin(u*2.26),.002*cos(u*2.81))
 	var p := Vector3(-.066,.253,.326).lerp(Vector3(-.018,.334,.667),lift)+drift
 	var part := 0.
+	var support := Transfer.whistle(give,still)
+	var pressure := Transfer.pressures((give-Transfer.WHISTLE_LAND)/Transfer.WHISTLE_SHARE).x
+	if give>=0. and still:
+		pressure = 0.
 	if give>=0.:
-		var reach := 1. if still else smoothstep(.0,.72,give)
+		var reach := 1. if still else smoothstep(.0,Transfer.WHISTLE_LAND,give)
 		p = target+Vector3(.124,.034,.106)*(1.-reach)
-		part = 1. if still else smoothstep(.62,1.31,give)
+		part = 1. if still else smoothstep(Transfer.WHISTLE_LAND+.70*Transfer.WHISTLE_SHARE,1.31,give)
 		visible = part<1.
-	_hand.pose(Vector4(.39,.43,.47,.51),.43,.32)
-	wrist.basis = Basis(Vector3.UP,1.16-.96*lift)*Basis(Vector3.RIGHT,.076)*Basis(Vector3.BACK,PI-.10)
+	var relax := Vector4(.24,.22,.21,.18)*(1.-pressure)
+	_hand.pose(Vector4(.39,.43,.47,.51)-relax,.17+.26*pressure,.32+.1*(1.-pressure))
+	wrist.basis = Basis(Vector3.UP,1.16-.96*lift)*Basis(Vector3.RIGHT,.076)*Basis(Vector3.BACK,PI-.10+support.w)
 	wrist.position = p-wrist.basis*Vector3(.003,-.039,-.064)
 	if give>=0.:
 		wrist.position += Vector3(.032,.0,-.026)+part*Vector3(.204,-.11,.061)
 	_hand.aim_sleeve(wrist.position+Vector3(.238,-.17,.297))
-	_hand.touch_oval(wrist.transform.affine_inverse()*p,Vector3(.028,.024,.044),1.-part)
+	_hand.touch_oval(wrist.transform.affine_inverse()*p,Vector3(.028,.024,.044),pressure*(.42+.58*support.x))
 	var turn := .71 if give>=0. else -.17-1.24*lift+.065*sin(.87*u)
-	_bird.global_transform = Transform3D(Basis(Vector3.UP,turn)*Basis(Vector3.RIGHT,-.11)*Basis(Vector3.BACK,.09*lift),p)
+	_bird.global_transform = Transform3D(Basis(Vector3.UP,turn)*Basis(Vector3.RIGHT,-.11)*Basis(Vector3.BACK,.09*lift+support.w),p)
 
 
 func _tug(u: float) -> void:

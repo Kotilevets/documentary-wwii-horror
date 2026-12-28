@@ -1,4 +1,5 @@
 extends Node3D
+const Transfer := preload("res://src/rendering/transfer106.gd")
 const Hair := preload("res://src/rendering/hair84.gd")
 ## Child at the threshold. The body turns about the hips while both
 ## boots stay planted. Local +Z looks into the room.
@@ -401,14 +402,15 @@ func _arm(i: int) -> void:
 	_end(_palms[i])
 
 
-func _pose_arm(i: int, reach: float) -> void:
+func _pose_arm(i: int, reach: float, support := Vector4.ZERO) -> void:
 	var side := -1. if i==0 else 1.
 	var rest := _body.transform*Vector3(.087*side,.046,.165)
 	var aim := Vector3(-.065,.891,.412)
 	var wrist := rest.lerp(aim,reach)
-	wrist.y += .095*sin(PI*reach)
-	_palms[i].rotation = Vector3(.26-.43*reach,-.56*side-.34*reach,side*(.45-.19*reach))
-	fit_sleeve104(i,wrist,Vector3(side*.07,-1,-.72))
+	wrist.y += .095*sin(PI*reach)-support.z
+	_palms[i].rotation = Vector3(.26-.43*reach,-.56*side-.34*reach,side*(.45-.19*reach)+support.w)
+	var toy := wrist+_palms[i].basis*Vector3(.0,.047,.043) if support.y>.0 else Vector3.INF
+	fit_sleeve104(i,wrist,Vector3(side*.07,-1,-.72),toy,.18+.26*support.y)
 
 
 # The whistle, seed walk and gift have different hand targets. Solve
@@ -438,7 +440,7 @@ func gift() -> Vector3:
 	return _palms[0].to_global(Vector3(.0,.047,.043))
 
 
-func sample(t: float, speech: float, still: bool) -> void:
+func sample(t: float, speech: float, still: bool, give := -1.) -> void:
 	var receiving := t>=2.21
 	if still:
 		t = 0.
@@ -467,7 +469,7 @@ func sample(t: float, speech: float, still: bool) -> void:
 	Portrait.Acting.Mood.accent(_skin,t,smile)
 	var look := Vector2(.81-.52*peek,-2.08+1.83*smile-.92*reach-.61*shift)
 	_skin.set_shader_parameter("look",look+Motion.fixation(t,.92)*.66)
-	_pose_arm(0,reach)
+	_pose_arm(0,reach,Transfer.whistle(give,still))
 	_pose_arm(1,0.)
 	dress86(t,still)
 

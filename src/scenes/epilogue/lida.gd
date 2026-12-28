@@ -300,7 +300,8 @@ func _animate(dt: float) -> void:
 	var open := smoothstep(.44,2.88,elapsed) if part==Beat.OPEN else float(part>Beat.OPEN)
 	lift = smoothstep(.67,3.64,elapsed) if part==Beat.LIFT else float(part>Beat.LIFT)
 	gift = smoothstep(.56,6.41,elapsed) if part==Beat.GIVE else float(part>Beat.GIVE)
-	var mount := Shop.handover(gift) if part>=Beat.GIVE else Shop.unpack(lift)
+	var support := Shop.support106(gift,still)
+	var mount := Shop.handover(gift,support.z) if part>=Beat.GIVE else Shop.unpack(lift)
 	raised = move_toward(raised,float(adjusted)/4.,dt/1.14)
 	angle = move_toward(angle,float(ticks)/8.,dt/3.68)
 	var driven := int(angle*8.+.0001)
@@ -309,6 +310,7 @@ func _animate(dt: float) -> void:
 		sound.cue("wind")
 	var pin := smoothstep(2.42,3.06,elapsed) if part==Beat.PRESS else float(part>Beat.PRESS)
 	shop.pose(open,mount,raised,pin,angle,_wings())
+	shop.tit.basis = Basis(Vector3.BACK,-support.w)
 	match part:
 		Beat.OPEN:
 			shop.unhook(open)

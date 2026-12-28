@@ -282,7 +282,7 @@ func _write(t: float) -> void:
 func _handover(t: float) -> void:
 	var wait := part==Part.WAIT
 	var give := 1. if wait else .712-.211*smoothstep(.38,2.54,t)-.501*smoothstep(3.88,6.48,t)
-	runner.sample(f.clock,1.,give,f._voice() if f.line in [502,508] else .0,f.still)
+	runner.sample(f.clock,1.,give,f._voice() if f.line in [502,508] else .0,f.still,true)
 	if wait:
 		runner.receiving.hide()
 	if (wait and t<2.88) or (not wait and t>=7.53):

@@ -124,6 +124,7 @@ var bulge := .0
 var contacts := 0
 var _roll := Basis.IDENTITY
 var _turned := Basis.IDENTITY
+var _flexor := Vector3.ZERO
 
 
 func load_arm(upper: Transform3D, lower: Transform3D, grip: Grip) -> Vector3:
@@ -139,6 +140,9 @@ func load_arm(upper: Transform3D, lower: Transform3D, grip: Grip) -> Vector3:
 	turn = -1.32*atan2(1.29*width.x*width.z,.29+width.x*width.x)
 	_roll = Basis(Vector3.UP,turn)
 	_turned = neutral*_roll
+	# In the twisted wrist frame, the active flexors still face the
+	# inside of the elbow. This vector fades at full extension.
+	_flexor = _turned.transposed()*(-long_axis).slide(axis)
 	return axis.slide(long_axis).normalized()*contraction
 
 
@@ -149,6 +153,15 @@ func finish(lower: Node3D, upper_length: float, grip: Grip, desk: float, bare: b
 	var frame := lower.transform
 	var back := frame.affine_inverse()
 	var lean := _turned.transposed()*grip.fingers
+	var palm := Basis.IDENTITY
+	if bare:
+		# Cross-sections at the wrist turn towards the metacarpals.
+		# Match the palm's width line, choosing the nearest of its two
+		# directions to prevent a half-turn on the mirrored hand.
+		var width := (_turned.transposed()*grip.across).slide(lean).normalized()
+		if width.x<.0: width = -width
+		if not width.is_zero_approx() and not lean.is_zero_approx():
+			palm = Basis(width,lean,width.cross(lean)).orthonormalized()
 	var rim := fore.rest[0].y-upper_length
 	var travel := maxf(.018,.804*grip.span-rim)
 	compression = .0
@@ -174,9 +187,22 @@ func finish(lower: Node3D, upper_length: float, grip: Grip, desk: float, bare: b
 			var drive := (.071*contraction+.048*grip.effort+.024*absf(turn))
 			var gain := drive*muscle*muscle*smoothstep(rim,rim+.047,q.y) if main else .0
 			bulge = maxf(bulge,gain)
+			if gain>.0:
+				# The pronator crosses the forearm obliquely. Shift
+				# tissue from the opposite side as the grip turns.
+				var fibres := _flexor.rotated(Vector3.UP,(free-.5)*turn)
+				var shift := gain*(.43 if bare else .21)*Vector2(q.x,q.z).length()
+				p += fibres*shift
 			p.x *= 1.+.74*gain
 			p.z *= 1.+gain
-			if not bare:
+			if bare and q.y>grip.span-.060:
+				var radius := Vector3(p.x,.0,p.z)
+				var span := q.y-grip.span
+				var bend := smoothstep(-.060,.017,span)
+				var wrist := Vector3.UP*grip.span
+				var bridge := wrist+Basis.IDENTITY.slerp(palm,bend)*radius
+				p = bridge+Vector3.UP.lerp(palm.y,smoothstep(-.024,.011,span))*span
+			elif not bare:
 				# Retract the edge on the side where the palm bends.
 				# Both overlapping trim and sleeve see the same field.
 				var edge := smoothstep(.75,.994,t)

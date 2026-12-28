@@ -37,6 +37,9 @@ varying float weave_cover103;
 /* panel uniforms */
 void vertex(){
 	p=VERTEX*1000.;
+#ifdef REFUGE_HANDS91
+	if(abs(COLOR.a-.12)<.004)stage_palm106(VERTEX,NORMAL,UV,UV2);
+#endif
 	/* panel deformation */
 	weave_cover103=stage_contact103(VERTEX,NORMAL);
 }
@@ -547,11 +550,11 @@ func _sister() -> void:
 	_end(_food)
 
 
-func _link(part: Node3D, a: Vector3, b: Vector3, reach: float) -> void:
+func _link(part: Node3D, a: Vector3, b: Vector3, reach: float, effort := .58) -> void:
 	var axes := Basis(Quaternion(Vector3.UP,a.direction_to(b)))
 	part.transform = Transform3D(axes.scaled_local(Vector3(1,a.distance_to(b)/reach,1)),a)
 	if part==_forearm:
-		Costume.Bend.follow(_upper_sleeve,_forearm,.32,.067,false,_body,-INF,null,Costume.Bend.Fore.Grip.new(.29,_hand.basis.x,_hand.basis.z,.58))
+		Costume.Bend.follow(_upper_sleeve,_forearm,.32,.067,false,_body,-INF,null,Costume.Bend.Fore.Grip.new(.29,_hand.basis.x,_hand.basis.z,effort))
 
 
 func _wrap_sleeve(shoulder: Vector3, elbow: Vector3, wrist: Vector3) -> void:
@@ -561,11 +564,11 @@ func _wrap_sleeve(shoulder: Vector3, elbow: Vector3, wrist: Vector3) -> void:
 			[-.01,.07,.07,0],[.0,.068,.064,0],[.003,.054,.053,0]],SEAM,.42,32,wrist,axis)
 
 
-func _support(t: float, grip: float) -> void:
+func _support(t: float, grip: float, offset := Transform3D.IDENTITY, effort := .58) -> void:
 	var wrist := Vector3(-.394,.944+.006*sin(t*2.71),.193)
 	var joint := Vector3(-.442,.818,-.013)
-	var turn := Basis(Vector3.UP,1.304)
-	var contact := BOWL-_body.position-turn*Vector3(-.008,.031,.087)
+	var turn := offset.basis*Basis(Vector3.UP,1.304)
+	var contact := BOWL+offset.origin-_body.position-turn*Vector3(-.008,.031,.087)
 	# Pass in front of the blanket instead of through it.
 	wrist = wrist.lerp(contact,grip)+Vector3(-.065,.012,.094)*sin(grip*PI)
 	var shoulder := Costume.Body.socket(Transform3D.IDENTITY,SHOULDER,wrist,.61,1.,_body,-.061)
@@ -578,7 +581,7 @@ func _support(t: float, grip: float) -> void:
 	joint = Costume.Bend.Tailor.clear_ribs(shoulder,joint,wrist,Transform3D.IDENTITY,.067)
 	_link(_upper_sleeve,shoulder,joint,.32)
 	_hand.transform = Transform3D(Basis.IDENTITY.slerp(turn,grip),wrist)
-	_link(_forearm,joint,wrist,.29)
+	_link(_forearm,joint,wrist,.29,effort)
 
 
 func _taste(phase: float, sharing := false) -> void:
@@ -703,11 +706,12 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 		_drape(t,still)
 
 
-func serve(holding: float, taste: float, who: String, voice: float, still: bool, sharing: bool) -> void:
+func serve(holding: float, taste: float, who: String, voice: float, still: bool, sharing: bool,
+		offset := Transform3D.IDENTITY, effort := .58) -> void:
 	var grip := smoothstep(0.,1.,holding)
 	if grip==0. and who.is_empty():
 		return
-	_support(0.,grip)
+	_support(0.,grip,offset,effort)
 	var phase := 0. if still else taste
 	var talking := who in ["mother","mother_sad"]
 	var sad := who in ["quiet","mother_sad","boy_sad"]

@@ -262,6 +262,7 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 
 	var _embrace := Node3D.new()
 	var _clasp := Node3D.new()
+	var _mother_hand106: ShaderMaterial
 	var _bows: Array[Node3D] = []
 	var _locks: MeshInstance3D
 	const ELBOW := Vector3(-.355,.159,.165)
@@ -511,6 +512,7 @@ uniform bool small86;
 		preload("res://src/rendering/hand_maps91.gd").bind(_thread)
 		_thread.set_shader_parameter(&"hand_age91",Portrait.AGE87[Portrait.Cast.MOTHER])
 		_thread.set_shader_parameter(&"hand_seed91",float(Portrait.Cast.MOTHER))
+		_mother_hand106 = _thread
 		_begin()
 		_st.set_uv(Vector2.ZERO)
 		_sleeve(elbow,wrist,true)
@@ -569,6 +571,12 @@ uniform bool small86;
 		_little.position = Vector3(.141-.027*alarm-.012*child,.511+.002*girl_air-.023*alarm,.112)
 		# A short delayed response to the touch, after the mother nods.
 		var relax := (smoothstep(3.88,4.49,exchange)-smoothstep(4.78,5.91,exchange))*strength
+		# The mother eases her grip as she lifts her arm. The girl's
+		# smaller hands relax later, in time with her head and shoulders.
+		var hold := clampf(.41+.44*alarm-.25*pat,.0,1.)
+		var cling := clampf(.32+.45*alarm-.22*relax,.0,1.)
+		_mother_hand106.set_shader_parameter(&"rest_grip106",Vector3(.74,.87,1.)*hold)
+		_thread.set_shader_parameter(&"rest_grip106",Vector3(.61,.79,.64)*cling)
 		_little.rotation = Vector3(.042+.079*turn-.27*alarm+.17*child-.092*relax,
 				PI-.26+.103*lean-.56*child,.174+.038*lean+.14*alarm+.058*relax)
 		_little.scale = Vector3.ONE*.88

@@ -46,6 +46,24 @@ uniform vec3 lock85 = vec3(0.);
 varying float cover103;
 void vertex(){
 	palm91=CUSTOM0;
+	seat106=vec4(.0);
+	if(CUSTOM0.w<-.5 && COLOR.a>.65 && COLOR.a<.68){
+		// Fingers have their own hinge solve. A wrist strip carries the
+		// continuation of the vessels, without adding mass at the seam.
+		float side106=sign(abs(UV.y)>3.5?UV.y:UV.x);
+		float load106=side106<.0?lower_l105.w:lower_r105.w;
+		float free106=clamp((abs(UV.x)-.4)*2.,.00001,1.);
+		vec3 drive106=vec3(.85*load106,load106,load106);
+		if(abs(UV.x)>1.5 || abs(abs(UV.y)-4.)<.1) {
+			vec3 curl106=side106<.0?curl_left:curl_right;
+			drive106=vec3(.82,.98,.0)*clamp(.19+curl106.x/.018,.0,1.);
+		}
+		if(abs(UV.x)<.35)drive106=vec3(.0);
+		seat106=vec4(drive106,free106*side106);
+		float seat_height106=palm_mm106(CUSTOM0.xz*vec2(36.,104.),CUSTOM0.y,drive106,
+			hand_seed91+.47*side106,complexion87.x,free106);
+		VERTEX+=NORMAL*(.001*seat_height106);
+	}
 	drape85(VERTEX,NORMAL,UV2,head_right,head_up);
 	bool capS=UV2.x==0. && UV2.y< -2.;
 	if(COLOR.a>.68 && (capS || UV2.x==4. || UV2.x==5.)){
@@ -76,7 +94,8 @@ void vertex(){
 					cuff105(VERTEX,NORMAL,elbowS,lowS,spanS,handS.xyz,loadS);
 				}
 				if(!capS && UV2.y>.001 && UV2.y<.999)
-					elbow105(VERTEX,NORMAL,elbowS,upS,lowS,bendS);
+					elbow106(VERTEX,NORMAL,elbowS,upS,lowS,bendS,
+							.062*clamp(ribs103.z,.78,1.14),loadS,leftS?-1.:1.);
 			}
 		}
 	}
@@ -182,7 +201,7 @@ void vertex(){
 		// difference vanishes at both ends of a handoff.
 		float phase105=clamp(length(release88)/.02433,0.,1.);
 		float delay105=(2.6-CUSTOM0.w)*.22*(1.-phase105);
-		VERTEX+=(release88*pad87+(UV.y<0.?spread_l87:spread_r87)*UV.x)*(1.+delay105);
+		if(CUSTOM0.w>.5) VERTEX+=(release88*pad87+(UV.y<0.?spread_l87:spread_r87)*UV.x)*(1.+delay105);
 		// Silver street scenes use G for occlusion and B for recovery
 		// along the skinned pad normal. Never drive this with frame time.
 		float open88=length(release88);

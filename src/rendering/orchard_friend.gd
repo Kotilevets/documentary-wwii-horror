@@ -435,7 +435,8 @@ func _sleeves() -> void:
 
 # The elbow points down and away from the ribs, with the cuff always
 # ending at the wrist specified by the hand-off. No independent tween.
-func _reach(side: int, wrist: Vector3, across105 := Vector3.RIGHT, direction105 := Vector3.BACK, apple105 := Vector3.INF) -> void:
+func _reach(side: int, wrist: Vector3, across105 := Vector3.RIGHT, direction105 := Vector3.BACK,
+		apple105 := Vector3.INF, load106 := .34) -> void:
 	var s := -1. if side==0 else 1.
 	var start := Costume.Body.socket(_chest.transform,Vector3(s,1.,1.)*SHOULDER,wrist,.627,1.,_chest)
 	var axis := start.direction_to(wrist)
@@ -452,18 +453,20 @@ func _reach(side: int, wrist: Vector3, across105 := Vector3.RIGHT, direction105 
 		var axes := Basis(Quaternion(Vector3.DOWN,y))*Basis(Vector3.LEFT,Vector3.DOWN,Vector3.BACK)
 		axes.y *= a.distance_to(b)/(.329 if j==0 else .298)
 		_arms[side*2+j].transform = Transform3D(axes,a)
-	var grip105 := Costume.Bend.Fore.Grip.new(.298,across105,direction105,.34 if apple105.is_finite() else .12)
+	var grip105 := Costume.Bend.Fore.Grip.new(.298,across105,direction105,load106 if apple105.is_finite() else .12)
 	if apple105.is_finite():
 		grip105.rod(apple105,apple105,.039)
 	Costume.Bend.follow(_arms[side*2],_arms[side*2+1],.329,.068,false,_chest,-INF,null,grip105)
 
 
-func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool, final_pose := true) -> void:
-	_sample103(t,speech,smile,wrist,still,final_pose,.53,.19)
+func sample(t: float, speech: float, smile: float, wrist: Vector3, still: bool, final_pose := true,
+		fruit := Vector3.INF, palm_axes := Basis.IDENTITY, load106 := .34) -> void:
+	_sample103(t,speech,smile,wrist,still,final_pose,.53,.19,fruit,palm_axes,load106)
 
 
 func _sample103(t: float, speech: float, smile: float, wrist: Vector3, still: bool,
-		final_pose: bool, phase: float, effort: float) -> float:
+		final_pose: bool, phase: float, effort: float, fruit := Vector3.INF,
+		palm_axes := Basis.IDENTITY, load106 := .34) -> float:
 	if still:
 		t = .0
 	speech = clampf(speech,.0,1.)
@@ -495,5 +498,8 @@ func _sample103(t: float, speech: float, smile: float, wrist: Vector3, still: bo
 	var palm := Basis(Vector3.FORWARD,Vector3.LEFT,Vector3.UP)
 	_right.wrist.transform = Transform3D(Basis(Vector3.RIGHT,-.21)*palm*Basis.from_scale(Vector3.ONE*1.16),rest)
 	_reach(0,rest,_right.wrist.basis.x,-_right.wrist.basis.z)
-	_reach(1,wrist)
+	if palm_axes!=Basis.IDENTITY:
+		_reach(1,wrist,palm_axes.x,-palm_axes.z,fruit,load106)
+	else:
+		_reach(1,wrist)
 	return breath

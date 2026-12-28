@@ -314,13 +314,16 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 			var colour := skin.darkened(shade)
 			if not glove:
 				colour.g*=1.-.093*knuckle
-				var vein := exp(-pow((x*side+.008+.004*sin(y*76.))*410.,2.))*back*(1.-reach)
-				colour.r*=1.-.18*vein
 			tint.append(imprint(colour,form,d,bulge,false))
 			var uv := Vector2(a*.029,y)
-			if active: uv=Vector2(.0,side*9.)
-			elif form==Form.LOOSE: uv.x=side*2.
-			elif form==Form.REACH: uv.y=side*4.
+			if not glove:
+				# Reserve the fitted part of the palm. UV.x stores available
+				# clearance and side on stationary grips, while CUSTOM0
+				# retains the anatomical chart. No changes to the digits.
+				uv.x=side*(.4+.5*smoothstep(.0001,.004,d))
+				if active: uv.y=side*9.
+				elif form==Form.LOOSE: uv.x=side*2.
+				elif form==Form.REACH: uv.y=side*4.
 			chart.append(uv)
 		grid.append(line)
 		tones.append(tint)

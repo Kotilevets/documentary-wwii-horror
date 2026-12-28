@@ -327,6 +327,8 @@ func _present() -> void:
 	_chapter.modulate.a = 1.-smoothstep(2.43,3.57,clock)
 	sound.hearth.volume_linear = (1.-fade)*db_to_linear(-26. if _current else -23.)
 	room.daylight(clock,door,give,heat,still)
+	var giving := stage==Stage.CALL and t>=6.27
+	var delivery := t-6.27 if giving else -1.
 	boy.visible = stage==Stage.CALL and t>=4.64
 	if boy.visible:
 		var step := 1. if still else smoothstep(4.37,5.08,t)
@@ -334,7 +336,7 @@ func _present() -> void:
 		var call := 0.
 		if _current==19:
 			call = (.55+.4*sin((t-4.77)*31.))*smoothstep(4.78,4.93,t)*(1.-smoothstep(5.56,5.87,t))
-		boy.sample(maxf(0.,t-4.06),call,still)
+		boy.sample(maxf(0.,t-4.06),call,still,delivery)
 	officer.sample(clock,1.,speech if OFFICER.has(_current) else 0.,maxf(look,listen*.93),0.,still)
 	if not still:
 		officer._head.basis = Basis(Vector3.UP,-.19-1.06*listen)*officer._head.basis
@@ -343,9 +345,8 @@ func _present() -> void:
 	parcel.visible = runner.visible
 	parcel.transform = runner.parcel()
 	parcel.sample(clock,open,still)
-	var giving := stage==Stage.CALL and t>=6.27
 	hands.sample(clock,open,stage==Stage.CALL or (stage==Stage.OPEN and t>=8.85),lift,still,
-			t-6.27 if giving else -1.,boy.gift() if giving else Vector3.ZERO)
+			delivery,boy.gift() if giving else Vector3.ZERO)
 	_camera()
 
 

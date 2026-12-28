@@ -1,6 +1,7 @@
 extends Node3D
 ## The time origin is the stop at the loading bay. Two existing storemen
 ## leave their rain routine, share one rigid load and resume under cover.
+const Transfer := preload("res://src/rendering/transfer106.gd")
 const Runner := preload("res://src/rendering/supply_runner.gd")
 const Lorry := preload("res://src/rendering/depot_lorry.gd")
 const Driver := preload("res://src/rendering/depot_driver.gd")
@@ -157,7 +158,9 @@ func _load(index: int, age: float) -> void:
 	var p := bed.origin.lerp(Vector3(15.57,0,PARK.z),pull)
 	p = p.lerp(Cases.BENCH,across)
 	var walk := smoothstep(3.21,3.83,age)*(1.0-smoothstep(7.16,7.72,age))
-	p.y = height+0.036*lift+0.013*walk*sin(9.26*age)
+	var pick := Transfer.sample(age,1.04,.42,3.1,GameState.flag("reduce_motion"))
+	# The bed is a hard stop, even before the rail clears it.
+	p.y = height+maxf(.0,.036-pick.z)*lift+.013*walk*sin(9.26*age)
 	crate.position = p
 	crate.rotation = Vector3(0,lerpf(AXIS,0,turn),0.015*walk*sin(4.63*age))
 
@@ -180,6 +183,7 @@ func _porter(i: int, dt: float, alert: float) -> void:
 	var a := Vector3.ZERO
 	var b := Vector3.ZERO
 	var amount := 0.0
+	var effort_share := 1.
 	var side := -1.0 if i==0 else 1.0
 	var intro := clock < LIFT[0]
 	var index := 0 if clock<16.45 else 1
@@ -210,6 +214,10 @@ func _porter(i: int, dt: float, alert: float) -> void:
 			carry_t = lerpf(8.0,0.0,Runner._distance(clock,14.54,19.12))
 		var full := smoothstep(0.12,0.96,age)*(1.0-smoothstep(8.77,9.23,age))
 		amount = full
+		# Balance the two rails. The lower hand takes more of the load.
+		var airborne := smoothstep(.96,1.35,age)*(1.-smoothstep(8.61,8.84,age))
+		var bias := clampf(crate.global_basis.x.y*8.,-.15,.15)
+		effort_share = airborne*(.85-side*bias)
 		var grip_start := lerpf(0.044,-0.13,smoothstep(1.30,1.92,age))
 		a = crate.to_global(Vector3(side*Cases.RAIL,0,grip_start))
 		b = crate.to_global(Vector3(side*Cases.RAIL,0,0.152))
@@ -247,7 +255,7 @@ func _porter(i: int, dt: float, alert: float) -> void:
 	man.gait._physics_process(dt)
 	man._expression(dt,blink,maxf(effort,0.37*amount),0)
 	man.gear.advance(dt,man.gait.cycle_fraction(),minf(1,man.gait.speed/1.36),man.gait.speed,false)
-	grips[i].reach(a,b,amount)
+	grips[i].reach(a,b,amount,effort_share)
 
 
 func _cue(time: float, key: StringName, p: Vector3) -> void:

@@ -1,5 +1,6 @@
 extends Node3D
 ## The messenger and the officer share a single, continuously moving valise.
+const Transfer := preload("res://src/rendering/transfer106.gd")
 const Runner := preload("res://src/rendering/supply_runner.gd")
 const Truck := preload("res://src/rendering/north_lorry.gd")
 const Arms := preload("res://src/rendering/mess_arms.gd")
@@ -19,6 +20,7 @@ var clock := 0.0
 var contact_error := 0.0
 var offered := 0.0
 var accepted := 0.0
+var support106 := Vector4.ZERO
 var _level: LevelBase
 var _target: GazeTarget
 var _truck: Truck
@@ -72,6 +74,7 @@ func reset() -> void:
 	_offset = 0.0
 	offered = 0.0
 	accepted = 0.0
+	support106 = Vector4.ZERO
 	bag.hide()
 	_lamp.light_energy = 0
 	door.reset()
@@ -140,10 +143,10 @@ func _palm(actor: Runner, sign_x: float) -> Vector3:
 	return actor.to_global(shoulder+Vector3(sign_x,-0.425,0.055+0.072*swing))
 
 
-func _grasp(actor: Runner, local: Vector3, direction: float, weight: float) -> void:
+func _grasp(actor: Runner, local: Vector3, direction: float, weight: float, pressure: float, load_share: float) -> void:
 	var p := bag.to_global(local)
 	var along := actor.global_basis.inverse()*bag.global_basis.x*direction
-	Arms.reach(actor,true,actor.to_local(p),along,weight)
+	Arms.reach(actor,true,actor.to_local(p),along,weight,pressure,load_share)
 	if weight>=1.0:
 		var arm := actor.gait._patrol._arms[1]
 		var grip: Vector4 = arm.get_instance_shader_parameter(&"joint")
@@ -172,15 +175,20 @@ func _carry(t: float) -> void:
 	var swing := minf(1,bearer.gait.speed/1.36)*sin(TAU*bearer.gait.cycle_fraction()-0.47)
 	var bounce := 0.26*Exit._pulse(t,4.27,4.80,4.91,5.32)-0.25*Exit._pulse(t,5.08,5.42,5.55,6.12)
 	var pitch := 0.17*inspection
-	var roll := bounce+0.21*swing*(1.0-lift-lower)
+	# Both hands are on the handle from 23.12 to 23.55. The seal,
+	# bag and the grips all use this one moving frame.
+	support106=Transfer.sample(t,23.12,.43,1.36,GameState.flag("reduce_motion"))
+	var hold := Transfer.pressures((t-23.12)/.43)
+	held.y-=support106.z
+	var roll := bounce+0.21*swing*(1.0-lift-lower)-support106.w
 	bag.basis = Basis(Vector3.UP,shift)*Basis(Vector3.BACK,roll)*Basis(Vector3.RIGHT,pitch)
 	var start := origin-bag.basis*Bag.LEFT
 	var end := carried-bag.basis*Bag.RIGHT
 	bag.global_position = start.lerp(held,lift).lerp(end,lower)
 	if offered>0:
-		_grasp(man,Bag.LEFT,1,offered)
+		_grasp(man,Bag.LEFT,1,offered,hold.x,support106.x)
 	if accepted>0:
-		_grasp(officer,Bag.RIGHT,-1,accepted)
+		_grasp(officer,Bag.RIGHT,-1,accepted,hold.y,support106.y)
 
 
 func advance(dt: float, ear: Vector3) -> void:

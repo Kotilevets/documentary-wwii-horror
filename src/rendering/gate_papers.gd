@@ -1,6 +1,7 @@
 extends Node3D
 ## One dispatch wallet, held at opposite edges for both exchanges. The
 ## seat and controls ride on the springs, while the sentry walks on the road.
+const Transfer := preload("res://src/rendering/transfer106.gd")
 const Runner := preload("res://src/rendering/supply_runner.gd")
 const Arms := preload("res://src/rendering/mess_arms.gd")
 const Lorry := preload("res://src/rendering/depot_lorry.gd")
@@ -16,6 +17,8 @@ var contact_error := 0.0
 var _guard: Runner
 var _cab: Node3D
 var _last := INF
+var support106 := Vector4.ZERO
+var closure106 := Vector2.ZERO
 
 
 func build(truck: Lorry, guard: Runner) -> void:
@@ -35,6 +38,8 @@ func reset() -> void:
 	inspecting = 0.0
 	contact_error = 0.0
 	_last = INF
+	support106=Vector4.ZERO
+	closure106=Vector2.ZERO
 	driver.gait.rest()
 	Arms.clear(driver)
 	_guard.gait.signal_hand(&"",0.0)
@@ -60,11 +65,14 @@ func pose(t: float, dt: float, alert: float) -> void:
 	_seat(t,dt,shock)
 	if t>7.38 and t<16.13:
 		var hand := _window(t,7.38,8.43,15.48,16.13)
-		_hold(_guard,true,paper.to_global(SENTRY_EDGE),paper.global_basis.y,hand)
 		var check := _window(t,9.76,10.56,13.26,14.01)
+		# Once the wallet is in his hands the second grip carries part of it.
+		var left_share := .41*check*support106.y
+		_hold(_guard,true,paper.to_global(SENTRY_EDGE),paper.global_basis.y,hand,
+				closure106.y,support106.y-left_share)
 		if check>0:
 			var left := Vector3(-0.081,-0.014+0.050*glance,0.0)
-			_hold(_guard,false,paper.to_global(left),paper.global_basis.y,check)
+			_hold(_guard,false,paper.to_global(left),paper.global_basis.y,check,check,left_share)
 
 
 func _sentry(t: float, dt: float, shock: float, glance: float) -> void:
@@ -109,7 +117,17 @@ func _document(t: float, glance: float) -> void:
 	point = point.lerp(Vector3(-0.68,1.804,-1.006),lift)
 	point = point.lerp(Vector3(-0.956,1.779,-0.98),out)
 	point = point.lerp(Vector3(-1.158,1.628,-0.959),passed)
-	var tilt := lerpf(-0.63,-1.39,lift)
+	# On return the guard keeps the lower edge until the driver can
+	# support the wallet. Indices always denote driver and guard.
+	var returning := t>=12.
+	var start := 15.32 if returning else 8.43
+	var span := .16 if returning else .20
+	var state := Transfer.sample(t,start,span,.19,GameState.flag("reduce_motion"))
+	var grip := Transfer.pressures((t-start)/span)
+	support106=Vector4(state.y,state.x,state.z,-state.w) if returning else state
+	closure106=Vector2(grip.y,grip.x) if returning else grip
+	point.y-=support106.z
+	var tilt := lerpf(-0.63,-1.39,lift)+support106.w
 	var basis := Basis(Vector3.UP,-PI/2)*Basis(Vector3.RIGHT,tilt)
 	var turn := 0.065*sin(t*3.1)
 	var angle := Basis.from_euler(Vector3(-0.65-0.16*glance,-0.06,turn))
@@ -138,10 +156,10 @@ func _seat(t: float, dt: float, shock: float) -> void:
 	point = point.lerp(Vector3(-0.767,1.347+0.024*cos(phase),-1.187+0.032*sin(phase)),crank)
 	tangent = tangent.slerp(Vector3.RIGHT,crank)
 	var give := _window(t,6.39,6.76,16.80,16.91)
+	var rest := _window(t,8.63,9.17,14.66,15.32)
 	if give>0:
 		# Withdraw only after the sentry has the lower edge. Rest on the
 		# sill while he compares the number, then reach for the same edge.
-		var rest := _window(t,8.63,9.17,14.66,15.32)
 		var grip := _cab.to_local(paper.to_global(DRIVER_EDGE)).lerp(Vector3(-0.787,1.674,-1.08),rest)
 		point = point.lerp(grip,give)
 		tangent = tangent.slerp(Vector3.FORWARD,give)
@@ -150,12 +168,13 @@ func _seat(t: float, dt: float, shock: float) -> void:
 	var carry := stride._carry
 	var tuck := 0.28*crank+1.6*_window(t,6.42,7.28,16.06,16.76)
 	stride._carry.basis = Basis(Vector3.UP,tuck)*carry.basis
-	_hold(driver,false,_cab.to_global(point),_cab.global_basis*tangent,1.0)
+	_hold(driver,false,_cab.to_global(point),_cab.global_basis*tangent,1.,
+			lerpf(1.,closure106.x,give),lerpf(1.,support106.x,give)*(1.-rest))
 	stride._carry = carry
 
 
-func _hold(man: Runner, right: bool, p: Vector3, along: Vector3, weight: float) -> void:
-	Arms.reach(man,right,man.to_local(p),man.global_basis.inverse()*along,weight)
+func _hold(man: Runner, right: bool, p: Vector3, along: Vector3, weight: float, pressure := 1., load_share := 1.) -> void:
+	Arms.reach(man,right,man.to_local(p),man.global_basis.inverse()*along,weight,pressure,load_share)
 	if weight>=1.0:
 		var arm := man.gait._patrol._arms[1 if right else 0]
 		var grip: Vector4 = arm.get_instance_shader_parameter(&"joint")

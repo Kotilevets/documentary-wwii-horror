@@ -131,12 +131,12 @@ func stride(t: float, voice: float, gait: float, down: float, smile: float) -> v
 	child._skin.set_shader_parameter("look",Vector2(.32,-2.3*down+.61))
 
 
-func _support(i: int, point: Vector3) -> void:
+func _support(i: int, point: Vector3, roll := Basis.IDENTITY, close := 1., effort := .36) -> void:
 	var side := float(2*i-1)
 	var mitten := child._palms[i]
-	mitten.rotation = Vector3(-.03,-.74*side,.27*side)
+	mitten.basis = roll*Basis.from_euler(Vector3(-.03,-.74*side,(.16+.11*close)*side))
 	var wrist := point-mitten.basis*Vector3(0,0,.043)
-	child.fit_sleeve104(i,wrist,Vector3(.093*side,-1.,-.51),point,.36)
+	child.fit_sleeve104(i,wrist,Vector3(.093*side,-1.,-.51),point,effort)
 
 
 func back() -> void:

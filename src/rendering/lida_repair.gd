@@ -4,6 +4,9 @@ extends Node3D
 const Box := preload("res://src/rendering/lida_box.gd")
 const Tit := preload("res://src/rendering/clockwork_tit.gd")
 const Hand := preload("res://src/player/hand_rig.gd")
+const Transfer := preload("res://src/rendering/transfer106.gd")
+const TOUCH := 4.18
+const OVERLAP := .59
 const BASE := Vector3(-.37,.76,.18)
 const REST := Vector3(-.012,.76,.165)
 const LOST := Vector3(.126,.0965,.069)
@@ -59,13 +62,40 @@ func pose(open: float, mount: Vector3, repair: float, pin: float, wind: float, f
 	_glint.hide()
 
 
-static func handover(u: float) -> Vector3:
+static func elapsed106(u: float) -> float:
+	return .56+5.85*Transfer.time_at(u)
+
+
+static func support106(u: float, quiet: bool) -> Vector4:
+	return Transfer.sample(elapsed106(u),TOUCH,OVERLAP,.24,quiet)
+
+
+static func _tangent(i: int) -> Vector3:
+	if i<=0 or i>=PASS.size()-1:
+		return Vector3.ZERO
+	var p: Vector3 = PASS[i][1]
+	var a: Vector3 = (p-PASS[i-1][1])/(PASS[i][0]-PASS[i-1][0])
+	var b: Vector3 = (PASS[i+1][1]-p)/(PASS[i+1][0]-PASS[i][0])
+	var slope := Vector3.ZERO
+	for axis in 3:
+		if a[axis]*b[axis]>.0:
+			slope[axis] = 2.*a[axis]*b[axis]/(a[axis]+b[axis])
+	return slope
+
+
+static func handover(u: float, drop := INF) -> Vector3:
+	if is_inf(drop):
+		drop = support106(u,GameState.flag("reduce_motion")).z
 	for i in range(1,PASS.size()):
 		if u<=PASS[i][0]:
 			var a: Vector3 = PASS[i-1][1]
 			var b: Vector3 = PASS[i][1]
+			var span: float = PASS[i][0]-PASS[i-1][0]
 			var w := inverse_lerp(float(PASS[i-1][0]),float(PASS[i][0]),u)
-			return a.lerp(b,lerpf(w,smoothstep(.0,1.,w),.34))
+			# The base keeps its velocity through the exchange. A flat
+			# tangent on the table prevents undershoot during pickup.
+			var v := _tangent(i-1)*(1.-w)-_tangent(i)*w
+			return a.lerp(b,smoothstep(.0,1.,w))+span*w*(1.-w)*v-Vector3.UP*drop
 	return PASS.back()[1]
 
 

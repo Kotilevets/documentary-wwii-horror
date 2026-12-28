@@ -1,6 +1,6 @@
 # Карта сцен Godot 4
 
-Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **217**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **196**.
+Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **221**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **200**.
 
 Обновление — `python tools/scene_map.py`. Сверка без записи — `python tools/scene_map.py --check`. Список строится по файлам проекта, пропуская скрытые пути, `addons` и каталоги с `.gdignore`. Числа, входная сцена, именованные слои и таблицы сцен читаются с диска. Описание сборки в коде и значений после запуска требует ручной сверки в [генераторе](../tools/scene_map.py).
 
@@ -130,7 +130,7 @@
 | [tests/playthrough_runner.tscn](../tests/playthrough_runner.tscn) · [код](../tests/playthrough_runner.gd) | `PlaythroughRunner (Node)` | 2 | `RunGuard` |
 | [tests/test_runner.tscn](../tests/test_runner.tscn) · [код](../tests/test_runner.gd) | `TestRunner (Node)` | 2 | `RunGuard` |
 
-### Проверки и инструменты в tools (182)
+### Проверки и инструменты в tools (186)
 
 | Файл | Корень | Узлов |
 | --- | --- | ---: |
@@ -172,7 +172,9 @@
 | [tools/check_dugout.tscn](../tools/check_dugout.tscn) · [код](../tools/check_dugout.gd) | `Dugout (Node)` | 1 |
 | [tools/check_duty.tscn](../tools/check_duty.tscn) · [код](../tools/check_duty.gd) | `Duty (Node)` | 1 |
 | [tools/check_echo75.tscn](../tools/check_echo75.tscn) · [код](../tools/check_echo75.gd) | `EchoChecks (Node)` | 2 |
+| [tools/check_elbows106.tscn](../tools/check_elbows106.tscn) · [код](../tools/check_elbows106.gd) | `Elbows106 (Node3D)` | 2 |
 | [tools/check_emotion100.tscn](../tools/check_emotion100.tscn) · [код](../tools/check_emotion100.gd) | `Emotion100 (Node3D)` | 2 |
+| [tools/check_exchange106.tscn](../tools/check_exchange106.tscn) · [код](../tools/check_exchange106.gd) | `Exchange106 (Node3D)` | 2 |
 | [tools/check_faces.tscn](../tools/check_faces.tscn) · [код](../tools/check_faces.gd) | `Faces (Node)` | 1 |
 | [tools/check_faces76.tscn](../tools/check_faces76.tscn) · [код](../tools/check_faces76.gd) | `FaceChecks (Node3D)` | 2 |
 | [tools/check_faces95.tscn](../tools/check_faces95.tscn) · [код](../tools/check_faces95.gd) | `Faces95 (Node)` | 2 |
@@ -237,6 +239,7 @@
 | [tools/check_order.tscn](../tools/check_order.tscn) · [код](../tools/check_order.gd) | `Order (Node)` | 1 |
 | [tools/check_pads88.tscn](../tools/check_pads88.tscn) · [код](../tools/check_pads88.gd) | `Pads88 (Node3D)` | 2 |
 | [tools/check_palm87.tscn](../tools/check_palm87.tscn) · [код](../tools/check_palm87.gd) | `Palm87 (Node3D)` | 2 |
+| [tools/check_palms106.tscn](../tools/check_palms106.tscn) · [код](../tools/check_palms106.gd) | `Palms106 (Node3D)` | 2 |
 | [tools/check_patrol_rain.tscn](../tools/check_patrol_rain.tscn) · [код](../tools/check_patrol_rain.gd) | `PatrolRain (Node)` | 1 |
 | [tools/check_performance84.tscn](../tools/check_performance84.tscn) · [код](../tools/check_performance84.gd) | `Performance84 (Node3D)` | 2 |
 | [tools/check_photo_album.tscn](../tools/check_photo_album.tscn) · [код](../tools/check_photo_album.gd) | `PhotoAlbumChecks (Node)` | 2 |
@@ -305,6 +308,7 @@
 | [tools/check_throat97.tscn](../tools/check_throat97.tscn) · [код](../tools/check_throat97.gd) | `Throat97 (Node3D)` | 2 |
 | [tools/check_tissue88.tscn](../tools/check_tissue88.tscn) · [код](../tools/check_tissue88.gd) | `Tissue88 (Node3D)` | 2 |
 | [tools/check_touch88.tscn](../tools/check_touch88.tscn) · [код](../tools/check_touch88.gd) | `TouchChecks (Node3D)` | 2 |
+| [tools/check_transfer106.tscn](../tools/check_transfer106.tscn) · [код](../tools/check_transfer106.gd) | `Transfer106 (Node3D)` | 2 |
 | [tools/check_unease.tscn](../tools/check_unease.tscn) · [код](../tools/check_unease.gd) | `UneaseField (Node)` | 1 |
 | [tools/check_village69.tscn](../tools/check_village69.tscn) · [код](../tools/check_village69.gd) | `VillageChecks (Node)` | 2 |
 | [tools/check_wardrobe82.tscn](../tools/check_wardrobe82.tscn) · [код](../tools/check_wardrobe82.gd) | `WardrobeChecks (Node)` | 2 |

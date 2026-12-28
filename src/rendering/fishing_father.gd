@@ -22,14 +22,18 @@ const HAIR := Color(.043,.024,.016,.84)
 const BRASS := Color(.37,.27,.119,.96)
 const CLOTH := """
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, sss_mode_skin;
+#include "res://src/rendering/shaders/scatter89.gdshaderinc"
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
 #include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
 #include "res://src/rendering/shaders/stage_contact103.gdshaderinc"
 varying float weave_cover103;
 #include "res://src/rendering/shaders/forearm91.gdshaderinc"
+#include "res://src/rendering/shaders/wrist106.gdshaderinc"
+instance uniform vec3 tissue106;
 varying vec3 rest;
 void vertex() { rest = VERTEX;
+	bridge106=wrist106(VERTEX,mat3(MODELVIEW_MATRIX));
 	clavicle102(VERTEX,NORMAL);
 	weave_cover103=stage_contact103(VERTEX,NORMAL);
 }
@@ -39,6 +43,8 @@ float fleck(vec3 p){
 void fragment(){
 	vec3 p=rest*1000.;
 	float zone=COLOR.a;
+	bool fore106=UV2.y<-.5 && abs(zone-.12)<.004;
+	if(fore106)p=vec3(UV.x,UV2.x,UV.y);
 	float g=fleck(p*.69);
 	float value=1.+g*.065;
 	float rough=.76;
@@ -62,8 +68,26 @@ void fragment(){
 		value+=.048*g;
 	}
 	ALBEDO=costume_panel(COLOR.rgb*value,p,UV2,VERTEX,NORMAL);
-	if(abs(zone-.12)<.004 && p.y>482.) ALBEDO=collar_skin96(ALBEDO,atan(p.x,-21.-p.z),687.-p.y,.51);
-	if(UV2.y<-.5 && abs(zone-.12)<.004) forearm91(p,VERTEX,NORMAL,ALBEDO,rough);
+	SSS_STRENGTH=.0;
+	SSS_TRANSMITTANCE_COLOR=vec4(.0);
+	SSS_TRANSMITTANCE_DEPTH=.015;
+	SPECULAR=.5;
+	if(fore106){
+		// Keep the fine relief, but don't tile wrist pigment up the arm.
+		// Match the hand's base tint and skin response at the overlap.
+		NORMAL=wrist_normal106(NORMAL,bridge106);
+		vec3 plain106=ALBEDO*.94;
+		forearm91(p,VERTEX,NORMAL,ALBEDO,rough);
+		ALBEDO=mix(plain106,ALBEDO,.57);
+		float wrist106=smoothstep(192.,280.,p.y);
+		rough=mix(rough,.623,wrist106);
+		SPECULAR=.31;
+		vec3 scatter106=hand_transport89(.0,.0,.0,footprint89(VERTEX));
+		SSS_STRENGTH=scatter106.x;
+		SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,scatter106.y);
+		SSS_TRANSMITTANCE_DEPTH=scatter106.z;
+		vessels106(p,VERTEX,NORMAL,ALBEDO,rough,tissue106);
+	}else if(abs(zone-.12)<.004 && p.y>482.) ALBEDO=collar_skin96(ALBEDO,atan(p.x,-21.-p.z),687.-p.y,.51);
 	ROUGHNESS=rough;
 	AO=visibility103(weave_cover103,VERTEX);
 	AO_LIGHT_AFFECT=.63;
@@ -394,7 +418,8 @@ func _arms() -> void:
 		_form([[-.043,.011,.014,0],[-.03,.034,.036,-.006],[-.006,.045,.043,-.004],
 				[.024,.05,.046,-.003],[.056,.051,.046,.001],[.097,.047,.044,.005],
 				[.129,.042,.041,.006],[.178,.037,.034,.005],[.224,.032,.027,.003],
-				[.258,.032,.024,.002],[.276,.033,.026,.001],[.302,.027,.021,0]],SKIN,.033,32)
+				[.248,.032,.025,.002],[.261,.032,.024,.001],[.272,.0318,.0237,.001],
+				[.28,.0316,.0234,0],[.287,.0308,.0225,0],[.295,.028,.019,0],[.302,.022,.015,0]],SKIN,.033,32)
 		_end(lower)
 	_point87.point()
 	_point87.place(_hand,SKIN,_fine)
@@ -459,10 +484,21 @@ func _solve(i: int, start: Vector3, wrist: Vector3) -> void:
 		part.transform = Transform3D(axes,pair[1])
 	var palm105 := _pole if i==0 else _hand
 	var hand105 := _rod87 if i==0 else _point87
-	var grip105 := Costume.Bend.Fore.Grip.new(.28,palm105.basis*hand105.width105(),palm105.basis.y,.56 if i==0 else .09)
+	var ray := hand105.base.direction_to(hand105._knuckles)
+	var width := ray.cross(hand105.back).normalized()
+	var grip105 := Costume.Bend.Fore.Grip.new(.28,palm105.basis*width,palm105.basis*ray,.56 if i==0 else .09)
 	if i==0:
 		grip105.rod(_pole.transform*Vector3(.031,-.038,.219),_pole.transform*Vector3(-.2,.19,-.75),.013)
 	Costume.Bend.follow(_upper[i],_lower[i],.324,.046,true,_chest,-INF,null,grip105)
+	var panel := _upper[i].get_node_or_null(^"Flexure85/Continuous") as MeshInstance3D
+	if panel:
+		var axis106 := (_lower[i].basis.y.normalized()+grip105.fingers).normalized()
+		var skin_frame := _upper[i].transform*panel.get_parent_node_3d().transform
+		for piece: MeshInstance3D in [panel,hand105.mesh]:
+			var mount := skin_frame if piece==panel else palm105.transform
+			var local := (mount*piece.transform).affine_inverse()
+			piece.set_instance_shader_parameter(&"wrist_base106",local*wrist)
+			piece.set_instance_shader_parameter(&"wrist_axis106",local.basis*axis106)
 
 
 func sample(t: float, speech: float, attention: float, gesture: float, smile: float, still: bool) -> void:

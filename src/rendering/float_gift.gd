@@ -5,6 +5,7 @@ const Hand := preload("res://src/player/hand_rig.gd")
 const Bag := preload("res://src/inventory/inventory.gd")
 const QUILL := preload("res://assets/data/items/feather_float.tres")
 const Tackle := preload("res://src/rendering/fishing_tackle.gd")
+const LEVEL := -1.49
 const HOME := Vector3(.66,.457,-5.21)
 const LINEN := Color("92805a")
 const SEAM := Color("594a35")
@@ -153,23 +154,26 @@ func present(rise: float, time: float, still: bool) -> void:
 	hand.aim_sleeve(hand.wrist.position+Vector3(.18,-.087,.39))
 
 
-func transfer(target: Vector3, u: float, lower: float, angle: float) -> void:
+func transfer(target: Vector3, u: float, lower: float, angle: float, pressure: float, roll: Basis) -> void:
 	visible = true
 	pocket.visible = false
 	arm.visible = lower<1.
 	var p := target+Vector3(.041,.032,.279)*(1.-u)
 	p.y += .049*sin(PI*u)
-	_pose(p,angle+.14*(1.-u),lower)
+	_pose(p,angle+.14*(1.-u),lower,pressure,roll)
 	hand.aim_sleeve(hand.wrist.position+Vector3(.172,-.115,.394))
 
 
-func _pose(p: Vector3, turn: float, lower: float) -> void:
+func _pose(p: Vector3, turn: float, lower: float, pressure := 1., roll := Basis.IDENTITY) -> void:
 	quill.visible = true
-	quill.transform = Transform3D(Basis(Vector3.UP,turn)*Basis(Vector3.BACK,-1.49).scaled(
-			Vector3.ONE*.53),p)
-	hand.pose(Vector4(.183,.18,.21,.24)*(1.-lower*.77),.44-.23*lower,.18)
+	var frame := Basis(Vector3.UP,turn)*roll
+	quill.transform = Transform3D(frame*Basis(Vector3.BACK,LEVEL).scaled(Vector3.ONE*.53),p)
+	var bend := Vector4(.183,.18,.21,.24)
+	for i in 4:
+		bend[i] *= 1.-.77*smoothstep(.04*i,.87+.04*i,1.-pressure)
+	hand.pose(bend,.21+.23*smoothstep(.17,1.,pressure),.18)
 	var wrist := hand.wrist
-	wrist.basis = Basis(Vector3.UP,.61)*Basis(Vector3.RIGHT,.076)*Basis(Vector3.BACK,PI-.049)
-	wrist.position = p-wrist.basis*Vector3(.0,-.026,-.058)+Vector3(.01,-.001,.0)
+	wrist.basis = frame*Basis(Vector3.UP,.405)*Basis(Vector3.RIGHT,.076)*Basis(Vector3.BACK,PI-.049)
+	wrist.position = p-wrist.basis*Vector3(.0,-.026,-.058)+frame*Vector3(.01,-.001,.002)
 	wrist.position += Vector3(.22,-.23,.26)*lower
-	hand.touch_axis(wrist.transform.affine_inverse()*p,wrist.basis.inverse()*quill.basis.y,.006,1.-lower)
+	hand.touch_axis(wrist.transform.affine_inverse()*p,wrist.basis.inverse()*quill.basis.y,.0096,pressure)

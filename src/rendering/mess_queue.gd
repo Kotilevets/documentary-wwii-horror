@@ -2,6 +2,7 @@ extends Node3D
 ## A small non-combatant detail between the boiler and the shed in Act III.
 ## One clock drives the hands, food, sound and queue. The street's alarm
 ## interrupts any part of the serving cycle and returns them to that pose.
+const Transfer := preload("res://src/rendering/transfer106.gd")
 const Runner := preload("res://src/rendering/supply_runner.gd")
 const Arms := preload("res://src/rendering/mess_arms.gd")
 const Utensils := preload("res://src/rendering/mess_tins.gd")
@@ -227,9 +228,11 @@ func _diner(j: int, dt: float, alert: float) -> void:
 	var tin := ware.tins[j]
 	tin.position = carry.lerp(PASS,handoff).lerp(Vector3(-0.015,1.303,-0.331),spoon)
 	tin.position = tin.position.lerp(Vector3(-0.05,1.15+bob*0.75-0.075*bend,-0.36),_duck)
+	var pour := Transfer.sample(t,2.69,.65,.32,GameState.flag("reduce_motion"))
+	tin.position.y -= pour.z*(1.-_duck)
 	ware.meals[j].visible = level > 0.01
 	ware.meals[j].position.y = lerpf(-0.107,-0.018,level)
-	Arms.reach(man,false,tin.position+Utensils.HANDLE,Vector3.FORWARD,1.0)
+	Arms.reach(man,false,tin.position+Utensils.HANDLE,Vector3.FORWARD,1.,1.,.36+.64*level)
 	_spoon(j,spoon,eat,bob,bend)
 
 

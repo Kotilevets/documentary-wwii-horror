@@ -249,6 +249,15 @@ func spread(four: float, thumb := -1.) -> void:
 		loads93[digit_id] = 1.-smoothstep(.0,stop,openings93[digit_id])
 	mat.set_shader_parameter(&"timing93",Vector4(openings93[0],openings93[1],openings93[2],openings93[3]))
 	mat.set_shader_parameter(&"loads93",Vector4(loads93[0],loads93[1],loads93[2],loads93[3]))
+	# The outer metacarpals contribute most to cupping. A page is
+	# pinched between digits and carries little weight on the palm.
+	var flex := .19*loads93[0]+.21*loads93[1]+.29*loads93[2]+.31*loads93[3]
+	var drive := Vector3(.35*(1.-opposed)+.65*_bearing.y,.38*(1.-release)+.62*flex,_bearing.x)
+	match _support:
+		Support.AIR: drive*=Vector3(.24,.27,.0)
+		Support.MAP,Support.PAPER: drive*=Vector3(.42,.28,.08)
+		Support.PENCIL,Support.CLOTH: drive*=Vector3(.81,.57,.34)
+	mat.set_shader_parameter(&"grip106",drive)
 	for i in _decals.size():
 		var mark := _decals[i]
 		if mark:

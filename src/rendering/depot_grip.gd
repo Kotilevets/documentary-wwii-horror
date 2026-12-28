@@ -24,7 +24,7 @@ func bend(a: Vector3, b: Vector3, amount: float) -> float:
 ## Called after gait and webbing. The latch supplies only one contact,
 ## so the inside hand steadies the top board near it. The two men face
 ## the tailboard from its left and right ends respectively.
-func reach(a: Vector3, b: Vector3, amount: float) -> void:
+func reach(a: Vector3, b: Vector3, amount: float, effort_share := 1.) -> void:
 	error = 0.0
 	if amount <= 0.0:
 		Arms.clear(_man)
@@ -40,7 +40,7 @@ func reach(a: Vector3, b: Vector3, amount: float) -> void:
 	var axis := left.direction_to(right)
 	for i in 2:
 		var target := left if i == 0 else right
-		Arms.reach(_man, i == 1, target, axis if i == 0 else -axis, amount)
+		Arms.reach(_man, i == 1, target, axis if i == 0 else -axis, amount, 1., effort_share)
 		if amount >= 1.0:
 			# Measure the point actually bound by the sleeve shader. A
 			# straight elbow at the reach limit can fall short of the target.

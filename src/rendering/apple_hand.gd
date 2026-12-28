@@ -12,7 +12,7 @@ const FREE := [Vector3(.049,.010,-.053),Vector3(.063,.016,-.075),Vector3(.064,.0
 var hand := Hand.new()
 var _mount := Node3D.new()
 var _size := 1.145
-var _previous := Vector2(-1.,-1.)
+var _previous := Vector4(-1.,-1.,-1.,-1.)
 
 
 func build(left: bool, guest: bool) -> void:
@@ -44,19 +44,27 @@ func aim(elbow: Vector3) -> void:
 	var up := Vector3.UP if absf(back.y)<.999 else Vector3.FORWARD
 	hand.sleeve.basis = Basis.looking_at(-back,up)
 	hand.sleeve.scale = Vector3(_size,_size,maxf(1.,elbow.length()/.52))
+	# The hand can carry a steady grip while the elbow changes direction.
+	hand._fit105()
 
 
-func grasp(radius: float, curl: float) -> void:
+func grasp(radius: float, curl: float, contact := -1.) -> void:
 	var amount := clampf(curl,.0,1.)
-	if _previous==Vector2(radius,amount):
+	var pressure := amount if contact<.0 else clampf(contact,.0,1.)
+	var key := Vector4(radius,amount,pressure,float(contact>=.0))
+	if _previous==key:
 		return
-	_previous = Vector2(radius,amount)
+	_previous = key
 	var fruit := center(radius)
 	for digit in 4:
-		_wrap(digit,fruit,radius,amount)
-	_thumb(fruit,radius,amount)
+		# The ring and little fingers begin the cradle. The last to lock
+		# is the opposing thumb, so it also leads when letting go.
+		var delay := .036*(3-digit)
+		var close := smoothstep(delay,.87+delay,amount) if contact>=.0 else amount
+		_wrap(digit,fruit,radius,close)
+	_thumb(fruit,radius,smoothstep(.15,1.,amount) if contact>=.0 else amount)
 	var core := hand.wrist.transform.affine_inverse()*(fruit+Vector3.UP*(.095*radius))
-	hand.touch_oval(core,Vector3.ONE*(.995*radius/_size),amount)
+	hand.touch_oval(core,Vector3.ONE*(.995*radius/_size),pressure)
 
 
 func _wrap(digit: int, fruit: Vector3, r: float, amount: float) -> void:

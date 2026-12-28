@@ -6,6 +6,7 @@ const Motion := preload("res://src/rendering/motion83.gd")
 const Portrait := preload("res://src/rendering/portrait.gd")
 const Shape := preload("res://src/rendering/figure_mesh.gd")
 const Costume := preload("res://src/rendering/costume83.gd")
+const Support106 := preload("res://src/rendering/transfer106.gd")
 const TABLE := Vector3(-.287,.001,-.102)
 const BOY := Vector3(-.026,.438,.808)
 const CAPTAIN := Vector3(.214,.527,-.582)
@@ -36,6 +37,7 @@ varying float weave_cover103;
 #include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 local;
 instance uniform float coat86;
+instance uniform vec3 tissue106;
 uniform vec3 leg86[4];
 void vertex(){
 	local=VERTEX;
@@ -91,6 +93,7 @@ void fragment(){
 	if(UV2.y<-.5 && abs(zone-.12)<.004) {
 		float wet_skin91=.56;
 		forearm91(p,VERTEX,NORMAL,ALBEDO,wet_skin91);
+		vessels106(p-vec3(.0,30.,.0),VERTEX,NORMAL,ALBEDO,wet_skin91,tissue106);
 		ROUGHNESS=wet_skin91;
 	}
 	AO=visibility103(weave_cover103,VERTEX);
@@ -465,7 +468,8 @@ func _grip87(i: int) -> Grasp87:
 # Two bone solution constrained by the tabletop. Raise any low elbow
 # along its feasible circle instead of stretching the upper arm.
 func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
-		first: Node3D, last: Node3D, arm: bool, load_pose: Variant = null, page105: Variant = null) -> void:
+		first: Node3D, last: Node3D, arm: bool, load_pose: Variant = null,
+		page105: Variant = null, fraction := 1.) -> void:
 	# The neighbours reuse the rig away from a table. Only run this
 	# correction on arms, including their unconstrained seated gestures.
 	if first in _sleeves:
@@ -507,11 +511,17 @@ func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
 		if load_pose!=null:
 			var parcel105: Transform3D = load_pose*Transform3D(Basis.IDENTITY,Vector3(.0,.062,.0))
 			grip105.box(parcel105,Vector3(.098,.066,.070))
-			grip105.effort = .8*(1.-smoothstep(.16,.33,b.distance_to(parcel105.origin)))
+			grip105.effort = (.09+.71*fraction)*(1.-smoothstep(.16,.33,b.distance_to(parcel105.origin)))
 		elif page105!=null:
-			grip105.box(page105,Vector3(.142,.003,.088))
-			grip105.effort = .14
+			# The folded sheet is in XY. Its short edge is vertical.
+			grip105.box(page105,Vector3(.075,.0525,.003))
+			grip105.effort = .09+.05*fraction
 		Costume.Bend.follow(first,last,n,.07,false,_body,.003 if load_pose!=null else -INF,load_pose,grip105)
+		# The visible skin strip belongs to the cuff draw after the
+		# wool panels are joined. Keep the two wrist loads independent.
+		var wrist106 := last.get_child(0) as MeshInstance3D
+		var flex106 := .5-.5*first.basis.y.normalized().dot(last.basis.y.normalized())
+		wrist106.set_instance_shader_parameter(&"tissue106",Vector3(flex106,grip105.effort,2*k105-1))
 	else:
 		Costume.Bend.follow(first,last,n,.076)
 
@@ -573,7 +583,7 @@ func _hem86(t: float, still: bool, seated := false) -> void:
 	_thread.set_shader_parameter(&"leg86",legs)
 
 
-func _grasp(i: int, pull: float) -> void:
+func _grasp(i: int, pull: float, release: float, fraction: float) -> void:
 	var side := -1. if i==0 else 1.
 	var wrist := _load*Vector3(.117*side,.093,-.088)
 	var rest := Vector3(-.605+.208*side,.086,-.513-.013*side)
@@ -581,9 +591,9 @@ func _grasp(i: int, pull: float) -> void:
 	wrist += Vector3(.04*side,.078,0)*sin(PI*pull)
 	var turn := Basis.from_euler(Vector3(.25,-.26*side,-.51*side))
 	_hands[i].transform = Transform3D(_load.basis.slerp(turn,pull),wrist)
-	_fingers87[i].spread(smoothstep(.03,.54,pull),smoothstep(.0,.37,pull))
+	_fingers87[i].spread(smoothstep(.12,1.,release),smoothstep(.0,.81,release))
 	var shoulder := _body.transform*Vector3(.195*side,.433,0)
-	_solve(shoulder,wrist,Vector3(.79*side,-1.,-.383),.324,.304,_sleeves[i],_arms[i],true,_load)
+	_solve(shoulder,wrist,Vector3(.79*side,-1.,-.383),.324,.304,_sleeves[i],_arms[i],true,_load,null,fraction)
 
 
 func sample(t: float, arrive: float, give: float, speech: float, look: float, still: bool) -> void:
@@ -597,7 +607,11 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	var h := clampf(give,0.,1.)
 	var step := sin(TAU*u*2.)*sin(PI*u)
 	var breath := Costume.Body.Air.breathe(_body,t,1.08,.62-.37*h,speech,false,still)
-	var pull := smoothstep(.72,.993,h)
+	# The rigid tabletop takes both half-loads. Only then open the
+	# opposing thumbs and withdraw the two empty hands.
+	var fraction := Support106.sample(h*3.4,.72*3.4,.085*3.4,.0,true).x
+	var release := 1.-Support106.pressures((h-.72)/.085).x
+	var pull := smoothstep(.805,.993,h)
 	var set_down := smoothstep(.013,.72,h)
 	var bend := smoothstep(.093,.707,h)*(1.-smoothstep(.765,1.,h))
 	var base := Vector3(lerpf(-1.37,-.6,u),.142+.003*breath-.023*absf(step)-.034*bend,
@@ -612,9 +626,11 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	var loaded := Basis.from_euler(Vector3(-.096+.038*step,angle*.94,.041*step))
 	_load = Transform3D(loaded.slerp(Basis.IDENTITY,set_down),carry.lerp(TABLE,set_down))
 	_load.origin.y += .049*sin(PI*set_down)
+	var hem := .094*absf(_load.basis.x.y)+.066*absf(_load.basis.z.y)
+	_load.origin.y = maxf(_load.origin.y,TABLE.y+hem)
 	for i in 2:
 		_step(i,u,base,angle)
-		_grasp(i,pull)
+		_grasp(i,pull,release,fraction)
 	_hem86(t,still)
 	_head.position = _body.transform*Vector3(0,.605,.043)
 	var sight := clampf(look,-1.,1.)*(1.-.93*bend)

@@ -15,10 +15,10 @@ static func sheet(hand: Hand, paper: Transform3D, amount: float) -> void:
 	hand.touch_surface(centre.origin,centre.basis.z,amount,true)
 
 
-static func cradle(hand: Hand, center: Vector3, radii: Vector3, amount: float) -> void:
-	# The toy stays upright during handover. Recover the object axes,
-	# including the reflection in the second wrist.
-	var axes := hand.wrist.basis.orthonormalized().transposed()
+static func cradle(hand: Hand, center: Vector3, radii: Vector3, amount: float, frame := Basis.IDENTITY) -> void:
+	# Rotate the contact surface with the toy, preserving the reflection
+	# in the second wrist.
+	var axes := hand.wrist.basis.orthonormalized().transposed()*frame
 	_fit(hand,Transform3D(axes,center),radii,amount)
 	hand.touch_oval(center,radii,amount,axes)
 

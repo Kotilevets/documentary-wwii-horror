@@ -22,6 +22,8 @@ static var _shared_wool: ArrayMesh
 
 const Cuff := preload("res://src/player/cuff105.gd")
 var effort105 := .0
+var _opposition106 := .0
+var _tendons106 := Vector4.ZERO
 var wrist: Skeleton3D
 var sleeve: MeshInstance3D
 var skin: MeshInstance3D
@@ -123,6 +125,8 @@ func tint_skin(tint: Color, maturity := .35, dirt := .12) -> void:
 	if not _pads.is_empty():
 		custom.set_shader_parameter(&"pads88",_pads)
 		custom.set_shader_parameter(&"hinges92",_hinges92)
+		custom.set_shader_parameter(&"tension105",_tendons106)
+		custom.set_shader_parameter(&"oppose106",_opposition106)
 		_send_contact()
 
 
@@ -159,6 +163,12 @@ func _sample_pads() -> void:
 		var middle := Basis(wrist.get_bone_pose_rotation(2+3*d))
 		tendons[d]=smoothstep(.06,1.58,acos(clampf(middle.z.z,-1.,1.)))
 	effort105=tendons.dot(Vector4(.28,.29,.24,.19))
+	_tendons106=tendons
+	# Measure the thumb after IK. A straight thumb at the side of the
+	# hand must not tense the thenar pad just because a finger curls.
+	var tip := _pads[14]
+	_opposition106=.55*smoothstep(9.,49.,-tip.y)+.45*smoothstep(-54.,-8.,tip.x)
+	skin.material_override.set_shader_parameter(&"oppose106",_opposition106)
 	skin.material_override.set_shader_parameter(&"tension105",tendons)
 	_fit105()
 	skin.material_override.set_shader_parameter(&"pads88",_pads)
@@ -472,9 +482,6 @@ func _hand_mesh() -> ArrayMesh:
 					knuckles += exp(-pow((x - axis) / 5.3, 2.0) - pow((r.x + knuckle.z + 3.0) / 6.7, 2.0))
 				var ridge := tendon * smoothstep(-8.0, 26.0, r.x) * (1.0 - smoothstep(56.0, 73.0, r.x))
 				y += 1.04 * ridge + 2.9 * knuckles
-				# Dorsal venous arch, blending out near the base of each finger.
-				var path := x-.176*r.x-2.18*sin(.117*r.x+1.)+6.
-				y += .39*exp(-path*path/3.3)*smoothstep(4.,15.,r.x)*(1.-smoothstep(44.,61.,r.x))
 				value = 0.57 + 0.055 * ridge - 0.049 * knuckles
 			elif r.x > 0.0:
 				# The arch between the two pads runs out under the fingers.

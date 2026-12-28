@@ -12,6 +12,8 @@ const CUTS := {10:"bed",36:"latch",61:"tailgate",91:"first",112:"edge",133:"spri
 var north: North
 var detail: Detail
 var _both := 0
+var _carrying106 := true
+var _shared106 := 0
 var _worst := 0.0
 var _lintel := 9.0
 var _pass := 0
@@ -56,6 +58,13 @@ func _measure() -> void:
 		_floor = minf(_floor,detail.bag.to_global(Vector3(0,-0.388,0)).y)
 	if detail.offered==1 and detail.accepted==1 and detail.bag.get_instance_id()==_bag_id:
 		_both += 1
+		var state := detail.support106
+		var left: Vector4 = detail.man.gait._patrol._arms[1].get_instance_shader_parameter(&"grasp")
+		var right: Vector4 = detail.officer.gait._patrol._arms[1].get_instance_shader_parameter(&"grasp")
+		_carrying106 = _carrying106 and absf(state.x+state.y-1.)<.0001 and minf(left.z,right.z)<.001
+		if state.x>.01 and state.y>.01:
+			_shared106 += 1
+			_carrying106 = _carrying106 and state.z>=0. and left.w<0. and right.w<0.
 	if detail.bag.visible and t>18.91 and t<28:
 		_gap = minf(_gap,detail.man.position.distance_to(detail.officer.position))
 	if scene.dispatch.active:
@@ -68,6 +77,7 @@ func _result() -> void:
 	print("DISPATCH error ",error," at ",_worst," head ",_lintel," gap ",_gap,
 			" floor ",_floor," both ",_both," visible ",_pass," cues ",_sounds)
 	_check(error<0.0001 and _lintel>0.02 and _floor>0.01,"clear of canvas and ground, hand contacts")
+	_check(_carrying106 and _shared106>=4,"pouch supported during the glove change")
 	_check(_gap>0.79 and _both>=11 and _pass>388,"shared handle and two observations")
 	_check(detail.clock==Detail.FINISH and detail.door.lift==0 and not detail.officer.visible and
 			not detail.bag.visible and detail.man.position.distance_to(Detail.Exit.HANDOFF)<0.01,

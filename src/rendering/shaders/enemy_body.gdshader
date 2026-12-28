@@ -63,6 +63,7 @@ void vertex() {
 	leather_contact88=0.0;
 	rest_position = VERTEX;
 	rest_normal = NORMAL;
+	if(fabric==7.0 && COLOR.g<.78)stage_palm106(VERTEX,NORMAL,UV,UV2);
 	if (shepherd_hide && COLOR.a < 0.875) {
 		// In the fitted meshes, alpha distinguishes four rigid or bending
 		// sections. The head and ear pivots are in ShepherdPose.
@@ -157,7 +158,7 @@ void vertex() {
 		VERTEX.yz = pivot + pitch(VERTEX.yz - pivot, hinge);
 		NORMAL.yz = pitch(NORMAL.yz, hinge);
 		if(abs(rest_position.y-.012)<.132)
-			elbow105(VERTEX,NORMAL,elbowS,upperS,lowerS,flex105);
+			elbow106(VERTEX,NORMAL,elbowS,upperS,lowerS,flex105,.069,effort105,grasp.x);
 		float shaft105=.0;
 		if(rest_position.y<.012 && rest_position.y>-.246){
 			vec3 dorsal105=rotate104(vec3(1.,0.,0.),glove_basis);
@@ -201,6 +202,15 @@ void vertex() {
 			// The prop frame runs along Z. Shorten the inward surface
 			// and spread the compressed leather along the stock.
 			float load88=close_hand*(1.0-grasp.z)*smoothstep(0.224,0.271,-p.y)*(1.-cuff104);
+			// The outer metacarpals roll around the handle. Leather over
+			// the hollow tightens as the heel compresses. Keep both ends
+			// fixed and do the final handle / stock projection afterwards.
+			float pad106=smoothstep(.248,.279,-p.y)*(1.-smoothstep(.288,.315,-p.y));
+			float leather106=load88*pad106*(.43+.57*effort105);
+			float across106=clamp((p.z+.134)/.043,-1.,1.);
+			float valley106=1.-across106*across106;
+			curled.x+=side*leather106*(.0022*valley106-.00135-.00032*across106);
+			curled.z-=.00115*leather106*across106;
 			float radius88=length(curled.xy);
 			float squeeze88=load88*(1.0-smoothstep(0.024,0.031,radius88));
 			if(grasp.w<=.0)curled.xy+=curled.xy/max(0.001,radius88)*clamp(0.026-radius88,0.0,0.003)*squeeze88;
@@ -216,6 +226,8 @@ void vertex() {
 			vec4 q = glove_basis;
 			vec3 goal = curled + 2.0 * cross(q.xyz, cross(q.xyz, curled) + q.w * curled);
 			vec3 normal = rest_normal;
+			normal.z+=side*normal.x*leather106*(.1023*across106+.00744);
+			normal=normalize(normal);
 			normal.xy = pitch(normal.xy, -bend);
 			normal += 2.0 * cross(q.xyz, cross(q.xyz, normal) + q.w * normal);
 			VERTEX = mix(VERTEX, joint.yzw + goal, close_hand);

@@ -12,6 +12,8 @@ const CUTS := {10:"far",54:"near",78:"hail",101:"halt",126:"braking",159:"seven"
 var north: North
 var _lift := 1.0
 var _see := 0
+var _turns := Vector2i.ZERO
+var _stable := true
 var _lever := 0
 var _through := 0
 var _total := 0.0
@@ -35,6 +37,11 @@ func _prepare() -> Dictionary:
 func _measure() -> void:
 	var truck := north.truck
 	error = maxf(error,maxf(north.papers.contact_error,north.bar.contact_error))
+	var state := north.papers.support106
+	if state.x>.01 and state.y>.01:
+		_turns[int(north.clock>=12.)] += 1
+		var grip := north.papers.closure106
+		_stable = _stable and absf(state.x+state.y-1.)<.0001 and maxf(grip.x,grip.y)>.999
 	if north.papers.inspecting>=1 and north.papers.held_by_guard and truck.opened==1:
 		_see += 1
 	if north.bar.grip>=1:
@@ -51,6 +58,7 @@ func _result() -> void:
 			" error ",error," cues ",_sounds," at ",north.truck.position)
 	_check(north.clock==North.FINISH and north.truck.position.x>13.9 and
 			north.truck.position.z > -98.1 and _slip==0,"arrived in yard")
+	_check(_stable and mini(_turns.x,_turns.y)>0,"wallet supported in both directions")
 	_check(error<0.0001 and _see>=88 and _lever>=140,"paper and handle contacts")
 	_check(_through>58 and _lift==1 and north.bar.lift==0,"arm clears all axles, returns")
 	_check(north.sounds.motor==null and north._beam.light_energy==0 and

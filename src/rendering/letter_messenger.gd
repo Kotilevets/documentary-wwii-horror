@@ -3,6 +3,9 @@ extends Node3D
 ## His right thumb and Kolya's thumb pinch opposite edges of the same sheet.
 const Runner := preload("res://src/rendering/courier_actor.gd")
 const Hand := preload("res://src/player/hand_rig.gd")
+const Transfer := preload("res://src/rendering/transfer106.gd")
+const BOTH := .573
+const FREE := .621
 const STEPS := [.41,.87,1.33,1.79,2.25,2.71,3.17,3.63,4.13]
 const FOOTFALL := [-3.75,-3.16,-2.57,-1.98,-1.39,-.80,-.21,.35,.526]
 const PALM := Vector3(-.141,-.018,-.079)
@@ -79,9 +82,8 @@ func _foot(i: int, t: float, hip: Vector3) -> void:
 			actor._thighs[i],actor._boots[i],false)
 
 
-func _arms(wave: float, give: float, offer: Transform3D) -> void:
-	var release := smoothstep(.59,.64,give)
-	var rest := smoothstep(.609,.936,give)
+func _arms(wave: float, give: float, offer: Transform3D, release: float, weight: float) -> void:
+	var rest := smoothstep(FREE,.936,give)
 	actor._fingers87[0].spread(smoothstep(.13,.96,release),release)
 	actor._fingers87[1].spread(.46+.09*wave)
 	for i in 2:
@@ -90,31 +92,35 @@ func _arms(wave: float, give: float, offer: Transform3D) -> void:
 		var wrist := shoulder+Vector3(.087*side,-.562+.029*wave*wave,.053+.204*wave*side)
 		var basis := Basis.from_euler(Vector3(1.24-.42*wave*side,-.07*side,-.23*side))
 		if i==0:
-			wrist = (offer*PALM).lerp(wrist,rest)
+			var edge := (_page*PALM).lerp(offer*PALM,smoothstep(FREE,.708,give))
+			wrist = edge.lerp(wrist,rest)
 			wrist += Vector3(-.054,.035,-.063)*sin(PI*rest)
-			basis = offer.basis.slerp(basis,rest)
+			basis = _page.basis.slerp(basis,rest)
 		actor._hands[i].transform = Transform3D(basis,wrist)
 		actor._solve(shoulder,wrist,Vector3(.69*side,-1.,-.58),.324,.304,
-				actor._sleeves[i],actor._arms[i],true,null,offer if i==0 else null)
+				actor._sleeves[i],actor._arms[i],true,null,_page if i==0 else null,weight)
 
 
-func _receive(give: float) -> void:
+func _receive(give: float, close: float) -> void:
 	receiving.visible = give>.5
 	if not receiving.visible:
+		hand.pose(Vector4.ZERO,.0,.19)
 		return
 	# The pads slide behind the paper. Swing the opposed thumb around
 	# its right edge, then let the arm and the page move as one unit.
-	var reach := smoothstep(.501,.587,give)
-	var close := smoothstep(.561,.595,give)
+	var reach := smoothstep(.501,BOTH,give)
 	var wrist := hand.wrist
-	hand.pose(Vector4(.06,.04,.07,.13)*close,.0,.19)
+	var bend := Vector4(.06,.04,.07,.13)
+	for i in 4:
+		bend[i] *= smoothstep(.034*i,.83+.034*i,close)
+	hand.pose(bend,.0,.19)
 	wrist.basis = _page.basis*Basis(Vector3.DOWN,Vector3.FORWARD,Vector3.RIGHT)
 	wrist.position = _page*(PINCH+Vector3(.225,-.168,.222)*(1.-reach))
 	var point: Vector3 = PINCH+Basis(Vector3.DOWN,Vector3.FORWARD,Vector3.RIGHT)*(Hand.BASE[4]*.001)
 	var aim := [Vector3(.095,.014,-.001), Vector3(.072,.014,.017), Vector3(.044,.017,.010)]
 	var parent := Basis(Vector3.DOWN,Vector3.FORWARD,Vector3.RIGHT)
 	for j in 3:
-		var target: Vector3 = aim[j]+Vector3(.011,.012,.012)*(1.-close)
+		var target: Vector3 = aim[j]+Vector3(.011,.012,.012)*(1.-smoothstep(.15,1.,close))
 		var b := Basis.looking_at(target-point,Vector3.UP)
 		wrist.set_bone_pose_rotation(13+j,(parent.inverse()*b).get_rotation_quaternion())
 		point -= b.z*Hand.LENGTH[4][j]*.001
@@ -124,7 +130,13 @@ func _receive(give: float) -> void:
 	preload("res://src/rendering/grip105.gd").sheet(hand,paper,close)
 
 
-func sample(clock: float, approach: float, give: float, voice: float, still: bool) -> void:
+# Reply retraces the blocking on a different clock. Reconstruct seconds
+# so settling still follows contact rather than playing backwards.
+static func _reply_time(give: float) -> float:
+	return 2.16*Transfer.time_at((.712-give)/.211)
+
+
+func sample(clock: float, approach: float, give: float, voice: float, still: bool, returning := false) -> void:
 	var t := 4.4 if still else 4.4*clampf(approach,0.,1.)
 	var u := .0 if still else clock
 	var talk := .0 if still else clampf(voice,0.,1.)
@@ -154,11 +166,20 @@ func sample(clock: float, approach: float, give: float, voice: float, still: boo
 	var tilt := Basis.from_euler(Vector3(-.23-.041*wave,.083-.126*wave,-.191+.055*wave))
 	var flat := Basis.from_euler(Vector3(-.286,.063,.045+.013*breath))
 	var offer := Transform3D(tilt.slerp(flat,out),center)
-	_arms(wave,give,offer)
+	var elapsed := (give-BOTH)/.12
+	var duration := (FREE-BOTH)/.12
+	if returning:
+		elapsed = _reply_time(give)-_reply_time(FREE)
+		duration = _reply_time(BOTH)-_reply_time(FREE)
+	var load106 := Transfer.sample(elapsed,.0,duration,.012,still)
+	var grips := Transfer.pressures(elapsed/duration)
 	_page = offer
+	_page.basis *= Basis(Vector3.BACK,load106.w if returning else -load106.w)
+	_page.origin.y -= load106.z
 	_page.origin += Vector3(.046,-.053,.177)*smoothstep(.602,.713,give)
+	_arms(wave,give,offer,1.-(grips.y if returning else grips.x),load106.y if returning else load106.x)
 	actor._fingers87[0].paper105(actor._hands[0].transform.affine_inverse()*_page)
-	_receive(give)
+	_receive(give,grips.x if returning else grips.y)
 	var glance := smoothstep(.024,.15,give)*(1.-smoothstep(.211,.39,give))
 	glance += .47*smoothstep(.525,.623,give)*(1.-smoothstep(.68,.91,give))
 	var nod := .039*sin(PI*smoothstep(.28,.497,give))

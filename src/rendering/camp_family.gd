@@ -54,8 +54,11 @@ func serving_place() -> Vector3:
 
 
 # Applied after the ordinary camp pose, including idle breathing and blinks.
-func serve(holding: float, taste: float, who: String, voice: float, still: bool, sharing := false) -> void:
-	mother.serve(holding,taste,who,voice,still,sharing)
+func serve(holding: float, taste: float, who: String, voice: float, still: bool, sharing := false,
+		offset := Transform3D.IDENTITY, effort := .58) -> void:
+	var inv := mother.global_basis.inverse()
+	var local := Transform3D(inv*offset.basis*mother.global_basis,inv*offset.origin)
+	mother.serve(holding,taste,who,voice,still,sharing,local,effort)
 	var solemn := who in ["quiet","mother_sad","boy_sad"]
 	if who in ["boy","boy_sad"] and not still:
 		boy._skin.set_shader_parameter("speech",voice)

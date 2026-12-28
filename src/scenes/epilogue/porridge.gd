@@ -1,6 +1,7 @@
 extends "res://src/scenes/epilogue/camp_choices.gd"
 ## The meal lives for one walk only. Reaching the kitchen, carrying the
 ## dish and sitting down share one viewport and one set of people.
+const Transfer := preload("res://src/rendering/transfer106.gd")
 const Bowl := preload("res://src/rendering/porridge_bowl.gd")
 const Foley := preload("res://src/rendering/porridge_audio.gd")
 const SCRIPT := "res://assets/data/porridge.json"
@@ -307,6 +308,8 @@ func _carrying() -> Transform3D:
 func _dish() -> void:
 	var pose := world.stations.plate
 	var grip := 0.
+	var correction := Transform3D.IDENTITY
+	var support := Vector4(1.,0.,0.,0.)
 	_hold = 0.
 	_taste = 0.
 	_sharing = false
@@ -330,13 +333,23 @@ func _dish() -> void:
 			grip = 1.-smoothstep(2.32,3.14,t)
 			pose = _carried.interpolate_with(_shared,u)
 			pose.origin.y += .038*sin(u*PI)
+			support = Transfer.sample(t,2.04,.32,.55,still)
+			pose.origin.y -= support.z
+			pose.basis = Basis(Vector3.RIGHT,support.w)*pose.basis
+			# Catch the moving base as the hand closes, then stay on it.
+			var follow := smoothstep(1.62,2.04,t)
+			correction = Transform3D(Basis.IDENTITY.slerp(pose.basis,follow),
+					(pose.origin-_shared.origin)*follow)
 			_taste = clampf((t-7.64)/2.72,0.,1.)
 			if still:
 				grip = 0.
 				pose = _shared
+				correction = Transform3D.IDENTITY
+				support = Vector4(0.,1.,0.,0.)
 				_hold = 1.
 		Step.SIT,Step.CHOICE,Step.SHARE,Step.SILENCE,Step.DONE:
 			pose = _shared
+			support = Vector4(0.,1.,0.,0.)
 			_hold = 1.
 			if step==Step.SHARE:
 				_taste = clampf((t-.42)/2.72,0.,1.)
@@ -350,7 +363,7 @@ func _dish() -> void:
 	if world.stations.contact:
 		world.stations.contact.visible = pose.origin.distance_to(world.stations.plate.origin)<.02
 	var heat := 1. if _lifted==0. else .27+.73*exp(-.027*(clock-_lifted))
-	bowl.sample(pose,grip,heat,clock,still)
+	bowl.sample(pose,grip,heat,clock,still,support.x)
 	if step>=Step.GIVE and step!=Step.DONE:
 		var quiet := step==Step.CHOICE or (step==Step.SIT and _next>=2) or (step==Step.SILENCE and t<5.4)
 		var who := "quiet" if quiet else ""
@@ -358,7 +371,7 @@ func _dish() -> void:
 			var role: String = _cast[line-_line_base-1].role
 			if role in ["mother","girl","boy"]:
 				who = role+"_sad" if quiet else role
-		world.family.serve(_hold,_taste,who,_voice(),still,_sharing)
+		world.family.serve(_hold,_taste,who,_voice(),still,_sharing,correction,.15+.43*support.y)
 
 
 func _lens(eye: Vector3, aim: Vector3, field: float, blend := 1.) -> void:

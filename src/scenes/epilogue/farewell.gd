@@ -6,6 +6,9 @@ const Boy := preload("res://src/rendering/seed_walk.gd")
 const Mother := preload("res://src/rendering/camp_mother.gd")
 const Pack := preload("res://src/rendering/evac_pack.gd")
 const Gift := preload("res://src/rendering/float_gift.gd")
+const Transfer := preload("res://src/rendering/transfer106.gd")
+const TOUCH := 1.32
+const OVERLAP := .38
 const Yard := preload("res://src/rendering/yard.gd")
 const Effects := preload("res://src/rendering/farewell_audio.gd")
 const STORY := "res://assets/data/farewell.json"
@@ -151,7 +154,7 @@ func advance(delta: float) -> void:
 	f._dialogue()
 	if beat==Beat.OPEN and f.elapsed>=f.ready_at:
 		_next(Beat.CHOICE)
-	if beat==Beat.GIVE and f.elapsed>=1.32 and not delivered:
+	if beat==Beat.GIVE and f.elapsed>=TOUCH and not delivered:
 		delivered = gift.satchel.remove_item(Gift.QUILL.id)
 	if beat==Beat.LEAVE:
 		if f.elapsed>2.16+foot*.42 and foot<21:
@@ -249,13 +252,25 @@ func _family(depart: float, voice: float) -> void:
 			if t>3.18:
 				gift.hide()
 	if decision==0:
-		var extend := smoothstep(.0,1.25,t)*(1.-smoothstep(1.53,2.66,t)) if beat==Beat.GIVE else 0.
-		var at := child._body.transform*Vector3(.0,.204+.034*extend,.183+.133*extend)
-		for i in 2:
-			actor._support(i,at+Vector3((i*2-1)*.063,-.028,.002))
-		var reach := smoothstep(.0,1.32,t) if beat==Beat.GIVE else 1.
-		var lower := smoothstep(1.33,2.16,t) if beat==Beat.GIVE else 1.
-		gift.transfer(child.to_global(at),reach,lower,child.rotation.y)
+		_give_float(t if beat==Beat.GIVE else 3.,f.still)
+
+
+func _give_float(t: float, still: bool) -> void:
+	var child := actor.child
+	var support := Transfer.sample(t,TOUCH,OVERLAP,.015,still)
+	var grip := Transfer.pressures((t-TOUCH)/OVERLAP)
+	var roll := Basis(Vector3.BACK,-support.w)
+	var extend := smoothstep(.0,1.25,t)*(1.-smoothstep(1.53,2.66,t))
+	var at := child._body.transform*Vector3(.0,.204+.034*extend,.183+.133*extend)
+	at.y -= support.z
+	# Both mittens follow the shaft, including its slight incline.
+	var shaft := Basis(Vector3.BACK,Gift.LEVEL).y
+	for i in 2:
+		var point := shaft*((i*2-1)*.063)+Vector3(.0,-.022,.002)
+		actor._support(i,at+roll*point,roll,grip.y,.14+.22*support.y)
+	var reach := smoothstep(.0,TOUCH,t)
+	var lower := smoothstep(TOUCH+OVERLAP,2.16,t)
+	gift.transfer(child.to_global(at),reach,lower,child.rotation.y,grip.x,roll)
 
 
 func _faces(boy: bool, wide := false) -> void:

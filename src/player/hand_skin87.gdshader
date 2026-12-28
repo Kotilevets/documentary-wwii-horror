@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/scatter89.gdshaderinc"
 #include "res://src/rendering/shaders/hand_maps91.gdshaderinc"
+#include "res://src/rendering/shaders/palm106.gdshaderinc"
 // Rest coordinates (mm) survive skinning. Joint colour, nail beds and
 // creases should stay in place as the fingers curl around a prop.
 uniform vec3 complexion : source_color = vec3(.741,.546,.435);
@@ -13,6 +14,12 @@ uniform mat4 frame88;
 uniform vec4 contact88;
 uniform vec4 hinges92[10];
 uniform vec4 tension105;
+uniform float oppose106;
+varying float free106;
+varying float seed106;
+vec3 drive106(){
+	return vec3(oppose106,dot(tension105,vec4(.19,.21,.29,.31)),contact88.w);
+}
 varying vec3 response88;
 const float mcp[5] = float[5](34.,37.,35.,28.,32.);
 const float dip[5] = float[5](56.,61.,57.,45.,56.);
@@ -43,7 +50,14 @@ void vertex(){
 	// Godot supplies the skinned position in the skeleton's local space.
 	vec3 p=VERTEX*1000.;
 	int own=int(round(UV2.y))-1;
+	free106=1.;
+	seed106=hand_seed91+.47*sign(determinant(mat3(MODEL_MATRIX)));
 	if(own<0){
+		if(contact88.w>.0)free106=mix(1.,smoothstep(.15,4.,obstacle88(p).w),contact88.w);
+		vec2 chart106=vec2(-UV.x,(UV.y+24.)*(104./103.));
+		vec3 shift106=NORMAL*palm_mm106(chart106,UV2.x,drive106(),seed106,age,free106);
+		p+=shift106;
+		VERTEX+=shift106*.001;
 		// Locate the four tendons in the undeformed palm chart. Keep
 		// the arch out of the heel and away from the contact pads.
 		float along=smoothstep(1.,36.,UV.y)*(1.-smoothstep(54.,72.,UV.y));
@@ -198,6 +212,10 @@ void fragment() {
 	AO_LIGHT_AFFECT=.21;
 	ROUGHNESS=mix(.649+.039*rough-.18*damp,.385,nail);
 	hand_maps91(surface91,joint91,age,nail,VERTEX,NORMAL,ALBEDO,ROUGHNESS);
+	if(index==0){
+		palm_surface106(vec2(surface91.x*36.,joint91.x*104.),UV2.x,drive106(),seed106,age,free106,
+			VERTEX,NORMAL,ALBEDO,ROUGHNESS);
+	}
 	SPECULAR=.302+.124*nail+.041*damp;
 	vec3 transport89=hand_transport89(distal89,nail,max(response88.y,response88.x),footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;

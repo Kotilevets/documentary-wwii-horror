@@ -3,6 +3,7 @@ extends Node3D
 ## solved in the frame of the little wooden base, even after a camera cut.
 const LIDA := Vector3(-.34,.0,-.409)
 const BOY := Vector3(.30,.0,-.345)
+const Shop := preload("res://src/rendering/lida_repair.gd")
 var _lida := Relative.new()
 var _boy := Relative.new()
 
@@ -49,13 +50,19 @@ func sample(t: float, toy: Vector3, give: float, lida: float, boy: float, look: 
 	# There is no frame of lag when the two people look up together.
 	_lida.attend(t,gaze,_boy.reference(),exchange,level,lida)
 	_boy.attend(t,gaze,_lida.reference(),exchange,level,boy)
-	_lida.offer(_lida.to_local(toy),share)
-	_boy.receive(_boy.to_local(toy),share)
+	var support := Shop.support106(share,still)
+	var progress := (Shop.elapsed106(share)-Shop.TOUCH)/Shop.OVERLAP
+	var grip := Shop.Transfer.pressures(progress)
+	var roll := Basis(Vector3.BACK,-support.w)
+	_lida.offer(_lida.to_local(toy),share,roll,grip.x,support.x)
+	_boy.receive(_boy.to_local(toy),share,roll,grip.y,support.y)
 
 
 class Relative extends "res://src/rendering/courier_boy.gd":
 	const Hand := preload("res://src/player/hand_rig.gd")
 	const UPWARD := Basis(Vector3.RIGHT,Vector3.DOWN,Vector3.FORWARD)
+	const OFFER := Vector3(-.085,-.016,-.024)
+	const SUPPORT := Vector3(.055,.006,-.055)
 	const PLUM := Color(.244,.061,.084,.26)
 	const RIB := Color(.149,.036,.055,.35)
 	const MAUVE := Color(.362,.111,.125,.36)
@@ -597,15 +604,16 @@ void fragment(){
 		axes.y *= a.distance_to(b)/span
 		part.transform = Transform3D(axes,a)
 
-	func _reach(i: int, wrist: Vector3, tilt: Basis, bend: Vector4, thumb: float, fan: float, toy105 := Vector3.INF, load105 := .0) -> void:
+	func _reach(i: int, wrist: Vector3, tilt: Basis, bend: Vector4, thumb: float, fan: float,
+			toy105 := Vector3.INF, load105 := .0, roll106 := Basis.IDENTITY) -> void:
 		var s := -1. if i==0 else 1.
 		var hand := _hands[i]
 		var mirror := Vector3(-s,1.,1.)*_hand_size
 		hand.wrist.transform = Transform3D(tilt*Basis.from_scale(mirror),wrist)
 		hand.pose(bend,thumb,fan)
-		if _at_table:
+		if _at_table and wrist.y<.829:
 			hand.touch_surface(hand.wrist.transform.affine_inverse()*Vector3(.0,.761,.0),
-					hand.wrist.basis.inverse()*Vector3.UP,.76)
+					hand.wrist.basis.inverse()*Vector3.UP,.76*(1.-smoothstep(.802,.829,wrist.y)))
 		var rest := Vector3(s*.174,.359,.023) if _adult else Vector3(s*.117,.256,.014)
 		var start := Costume.Body.socket(_body.transform,rest,wrist,_length+_fore,1.,_body)
 		var axis := start.direction_to(wrist)
@@ -632,23 +640,23 @@ void fragment(){
 			contact = lerpf(.641,.762,smoothstep(-.236,-.173,elbow.z+position.z))
 		var grip105 := Costume.Bend.Fore.Grip.new(_fore,hand.wrist.basis.x,-hand.wrist.basis.z,.13*bend.x+load105)
 		if toy105.is_finite():
-			var center105 := toy105+Vector3.UP*.034
+			var center105 := toy105+roll106*(Vector3.UP*.034)
 			grip105.rod(center105,center105,.044)
 		Costume.Bend.follow(_upper[i],_lower[i],_length,.054 if _adult else .039,false,_body,contact,null,grip105)
 
-	func offer(toy: Vector3, share: float) -> void:
+	func offer(toy: Vector3, share: float, roll: Basis, close: float, weight: float) -> void:
 		const RELAX := Vector4(.047,.069,.096,.124)
 		var rest := Basis(Vector3.UP,PI+.186)*Basis(Vector3.RIGHT,-.151)
 		_reach(0,Vector3(-.223,.802,.29),rest,RELAX,.242,.112)
 		var raising := smoothstep(.0,.184,share)
-		var under := smoothstep(.18,.242,share)
-		var release := smoothstep(.687,.81,share)
-		var retreat := smoothstep(.745,.994,share)
+		var under := smoothstep(.139,.19,share)
+		var withdraw := smoothstep(.809,.901,share)
+		var retreat := smoothstep(.859,.994,share)
 		var home := Vector3(.203,.802,.302)
-		var hold := toy+Vector3(-.085,-.016,-.024)
+		var hold := toy+roll*OFFER
 		hold.z -= .091*(1.-under)
-		hold.x -= .154*release
-		hold.y = maxf(.795,hold.y-.057*release)
+		hold.x -= .154*withdraw
+		hold.y = maxf(.795,hold.y-.057*withdraw)
 		var wrist := home.lerp(hold,raising*(1.-retreat))
 		wrist.y += .017*sin(PI*raising)
 		var open := Basis(Vector3.UP,1.284)*UPWARD
@@ -658,31 +666,44 @@ void fragment(){
 		var raised := raising*(1.-retreat)
 		var turn := Basis(Vector3.RIGHT,.261*(1.-raised))*angle.slerp(open,raised)
 		var curl := RELAX.lerp(Vector4(.026,.041,.046,.09),raised)
-		_reach(1,wrist,turn,curl,.227+.102*under*(1.-release),.171,toy,.46*under*(1.-release))
-		if under>0. and release<1.:
-			_support(1,toy,under*(1.-release))
+		for i in 4:
+			curl[i] *= 1.-.74*raised*smoothstep(.04*i,.87+.04*i,1.-close)
+		var base := toy+roll*(Vector3.UP*.034)
+		var thumb := .227+.102*under*smoothstep(.17,1.,close)
+		_reach(1,wrist,roll*turn,curl,thumb,.171,toy,.46*under*weight,roll)
+		if under*close>0.:
+			_support(1,base,roll,under*close)
 
-	func _support(i: int, toy: Vector3, amount: float) -> void:
+	func _support(i: int, base: Vector3, roll: Basis, amount: float) -> void:
 		var hand := _hands[i]
-		var center := hand.wrist.transform.affine_inverse()*(toy+Vector3.UP*.034)
+		var center := hand.wrist.transform.affine_inverse()*base
 		preload("res://src/rendering/grip105.gd").cradle(hand,center,
-				Vector3(.042,.038,.045)/_hand_size,amount)
+				Vector3(.042,.038,.045)/_hand_size,amount,roll)
 
-	func receive(toy: Vector3, share: float) -> void:
+	func receive(toy: Vector3, share: float, roll: Basis, grip: float, weight: float) -> void:
+		var base := toy+roll*(Vector3.UP*.034)
+		var brace := smoothstep(.904,.951,share)
 		for i in 2:
 			var s := -1. if i==0 else 1.
-			var taking := smoothstep(.52 if i==0 else .498,.786 if i==0 else .734,share)
-			var close := smoothstep(.646,.803,share)
+			var taking := smoothstep(.549,.904,share) if i==0 else smoothstep(.45,.674,share)
+			var close := brace if i==0 else grip
 			var home := Vector3(s*.121,.792,.241)
-			var hold := toy+Vector3(s*.055,.006,-.055)
+			var hold := toy+roll*(SUPPORT*Vector3(s,1.,1.))
+			# The near hand takes the base first. The second hand stays
+			# behind the wrist that is still supporting the toy.
 			if i==0:
-				hold.z -= .059*(1.-smoothstep(.685,.778,share))
+				hold.z -= .12*(1.-smoothstep(.848,.904,share))
 			var wrist := home.lerp(hold,taking)
 			wrist.y += .026*sin(PI*taking)
 			var cradle := Basis(Vector3.BACK,s*1.093)*UPWARD
 			var turn := (Basis(Vector3.UP,PI-s*.159)*Basis(Vector3.RIGHT,.117)).slerp(cradle,taking)
 			turn = Basis(Vector3.RIGHT,.256*(1.-taking))*turn
-			var curl := Vector4(.059,.073,.102,.136).lerp(Vector4(.291,.304,.322,.363),close)
-			_reach(i,wrist,turn,curl,.174+.147*close,.128,toy,.39*close)
+			var curl := Vector4(.059,.073,.102,.136)
+			var full := Vector4(.291,.304,.322,.363)
+			for digit in 4:
+				var delay := .04*(3-digit)
+				curl[digit] = lerpf(curl[digit],full[digit],smoothstep(delay,.87+delay,close))
+			var load106 := weight*(.5*brace if i==0 else 1.-.5*brace)
+			_reach(i,wrist,roll*turn,curl,.174+.147*smoothstep(.16,1.,close),.128,toy,.39*load106,roll)
 			if close>0.:
-				_support(i,toy,close)
+				_support(i,base,roll,close)

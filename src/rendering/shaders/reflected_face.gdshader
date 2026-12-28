@@ -23,6 +23,21 @@ void vertex() {
 			vec3 root105=low105?vec3(0.,-.419,-.032):vec3(0.,-.212,-.023);
 			section105(VERTEX,NORMAL,root105,vec3(0.,-1.,0.),vec3(0.,0.,1.),
 					low105?.216:.207,.08+.57*fear,low105?sign(panel103.x)*.215*fear:.0,low105);
+			// A slight protective bend in the reflected sleeve. The
+			// mirror shows the front of the jumper towards positive Z.
+			float bend106=.246*clamp(fear,.0,1.);
+			vec3 pivot106=vec3(.0,-.419,-.032);
+			vec2 delta106=VERTEX.yz-pivot106.yz;
+			float u106=clamp((.056-delta106.x)/.112,.0,1.);
+			float angle106=bend106*u106*u106*(3.-2.*u106);
+			float slope106=-bend106*6.*u106*(1.-u106)/.112;
+			mat2 turn106=mat2(vec2(cos(angle106),-sin(angle106)),vec2(sin(angle106),cos(angle106)));
+			NORMAL.y=(NORMAL.y+slope106*delta106.x*NORMAL.z)/(1.+slope106*delta106.y);
+			NORMAL.yz=turn106*NORMAL.yz;
+			NORMAL=normalize(NORMAL);
+			VERTEX.yz=pivot106.yz+turn106*delta106;
+			elbow106(VERTEX,NORMAL,pivot106,vec3(.0,-1.,.0),vec3(.0,-cos(bend106),sin(bend106)),
+					.5-.5*cos(bend106),.057,fear,-sign(panel103.x));
 		}
 		// In the mirror the boy faces +Z. Move the buttons with the
 		// front panel while retaining each button's size and local axes.

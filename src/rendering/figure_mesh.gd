@@ -162,10 +162,15 @@ static func _fold(p: Vector3, centre_z: float, side: float) -> Vector3:
 		# The forearm is held across the chest. Measure compression in
 		# its actual plane so a left and right sleeve fold towards each other.
 		var inner := (wrist-elbow).slide(Vector3.UP).normalized()
+		var lateral := Vector3.DOWN.cross(inner)
+		var direction := ray.normalized()
+		var flex := .5-.5*cos(turn.get_angle())
+		var contour := preload("res://src/rendering/elbow106.gd").relief(phase,
+				direction.dot(lateral),direction.dot(inner),flex,.0,side,false)
 		var strain := clampf(ray.dot(inner)*turn.get_angle()/.185,.0,.72)
 		var slack := sqrt(strain*(2.-strain))
 		var wave := sin(phase*12.4+side*ray.x*18.)
-		ray *= 1.+(.087*slack*wave-.15*strain)*pow(sin(phase*PI),2.)
+		ray *= 1.+contour+(.087*slack*wave-.15*strain)*pow(sin(phase*PI),2.)
 		var high := Vector3(0,.105,.004)
 		var low := elbow.lerp(wrist,.092/.25)
 		centre = high.lerp(elbow,phase).lerp(elbow.lerp(low,phase),phase)

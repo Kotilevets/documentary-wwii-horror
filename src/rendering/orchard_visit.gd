@@ -6,6 +6,9 @@ const Hand := preload("res://src/rendering/apple_hand.gd")
 const TreeModel := preload("res://src/rendering/orchard_tree.gd")
 const Quill := preload("res://src/rendering/float_gift.gd")
 const Parcel := preload("res://src/rendering/courier_parcel.gd")
+const Transfer := preload("res://src/rendering/transfer106.gd")
+const TOUCH := 4.08
+const OVERLAP := .82
 enum Beat { BRANCH, FIRST, TURN, TOKEN, SECOND, PAIR, GIVE, SMILE, END }
 const SPOT := Vector3(.58,.0,-3.015)
 const EYE := Vector3(.58,1.63,-1.91)
@@ -36,6 +39,8 @@ var distance := 1.
 var blur := .0
 var _camera: Camera3D
 var _bounce := OmniLight3D.new()
+var _load106 := Vector4(1.,.0,.0,.0)
+var _grips106 := Vector2(1.,.0)
 
 
 func build(tree: TreeModel, camera: Camera3D, quality: int, gift: int, still: bool) -> void:
@@ -99,14 +104,23 @@ func _visitor(beat: int, t: float, clock: float, mouth: float, look: Vector2) ->
 	wrist.x += .093*sin(lift*PI)
 	wrist.z += .137*sin(lift*PI)
 	wrist += Vector3(.058,-.014,.067)*sin(raise*PI)
-	wrist.y += .002*sin(clock*2.7)*lift
+	if not quiet:
+		wrist.y += .002*sin(clock*2.7)*lift
 	var phase := smoothstep(2.16,3.4,t) if beat==Beat.TOKEN else .0
 	var rot := Basis(UP,PI+.24+.16*display+look.x*phase)
 	rot = rot*Basis(Vector3.RIGHT,lerpf(-1.414,.08,lift)+look.y*phase-.22*raise)
 	rot = rot*Basis(Vector3.BACK,-.08*display+.18*raise)
+	# Tip about the fruit, not the wrist. The other hand follows this
+	# same centre until the last donor finger is clear.
+	var yield_axes := Basis(Vector3.RIGHT,-_load106.w)
+	var centre := rot*palm.center(R2)
+	wrist += centre-yield_axes*centre-UP*_load106.z
+	rot = yield_axes*rot
 	palm.transform = Transform3D(rot,wrist)
-	var close := smoothstep(4.09,5.08,t) if beat==Beat.GIVE else float(beat>Beat.GIVE)
-	palm.grasp(R2,lerpf(.39,.025,lift)+.95*close)
+	if beat>=Beat.GIVE:
+		palm.grasp(R2,lerpf(.39,.025,lift)+.975*_grips106.y,.68*_grips106.y+.32*_load106.y)
+	else:
+		palm.grasp(R2,lerpf(.39,.025,lift))
 	token.visible = beat<=Beat.TOKEN or (beat==Beat.SECOND and t<1.11)
 	token.basis = Basis(UP,.7*look.x*phase)*_rest
 	var smile := smoothstep(3.79,5.88,t)*.45 if beat==Beat.TURN else .45
@@ -115,14 +129,16 @@ func _visitor(beat: int, t: float, clock: float, mouth: float, look: Vector2) ->
 	elif beat==Beat.END:
 		smile = 1.
 	friend.gaze = maxf(display,take*(1.-smoothstep(2.,3.55,t) if beat==Beat.SMILE else float(beat<Beat.END)))
-	friend.sample(clock,mouth,smile,wrist,quiet)
+	var fruit_at := palm.transform*palm.center(R2) if _grips106.y>0. else Vector3.INF
+	friend.sample(clock,mouth,smile,wrist,quiet,true,fruit_at,rot,.12+.22*_load106.y)
 
 
-func _hold(hand: Hand, apple: Node3D, at: Vector3, basis: Basis, bend: float, off: Vector3, elbow: Vector3) -> void:
+func _hold(hand: Hand, apple: Node3D, at: Vector3, basis: Basis, bend: float,
+		off: Vector3, elbow: Vector3, contact := -1.) -> void:
 	var r := R1 if hand==left else R2
 	apple.position = at
 	hand.transform = Transform3D(basis,at-basis*hand.center(r)+off)
-	hand.grasp(r,bend)
+	hand.grasp(r,bend,contact)
 	hand.aim(basis.inverse()*(elbow-hand.position))
 
 
@@ -147,19 +163,21 @@ func _pick(first: bool, t: float, origin: Transform3D, goal: Vector3) -> void:
 
 func _share(beat: int, t: float) -> void:
 	var joined := SPOT+palm.transform*palm.center(R2)
-	var move := smoothstep(.75,4.08,t) if beat==Beat.GIVE else float(beat>Beat.GIVE)
-	var release := smoothstep(4.09,4.89,t) if beat==Beat.GIVE else float(beat>Beat.GIVE)
-	var away := smoothstep(4.63,6.45,t) if beat==Beat.GIVE else float(beat>Beat.GIVE)
+	var move := smoothstep(.75,TOUCH,t) if beat==Beat.GIVE else float(beat>Beat.GIVE)
+	var away := smoothstep(TOUCH+OVERLAP,6.45,t) if beat==Beat.GIVE else float(beat>Beat.GIVE)
 	var offer := sin(PI*move)
 	var at := YOURS.lerp(joined,move)+Vector3(.051,.093,.017)*offer
 	var turn := smoothstep(.0,.74,move)
 	var pose := Basis(UP,.57+.28*turn)*Basis(Vector3.RIGHT,-.01)*Basis(Vector3.BACK,.37+1.45*turn)
+	var follow := Basis.IDENTITY
+	if move>=1.:
+		var receive := Basis(UP,PI+.24)*Basis(Vector3.RIGHT,.08)
+		follow = palm.basis*receive.transposed()
 	var leave := Vector3(.271*away,.048*sin(PI*away)-.285*away,.278*away)
-	leave.x += .022*release
 	var elbow := Vector3(.938,1.023+.203*turn,-1.892)
-	_hold(right,second,at,pose,1.-release,leave,elbow)
+	_hold(right,second,at,follow*pose,_grips106.x,leave,elbow,.68*_grips106.x+.32*_load106.x)
 	right.visible = away<1.
-	second.basis = Basis(UP,.74-.64*move)*Basis(Vector3.BACK,-.29+.17*move)*_other.basis
+	second.basis = follow*Basis(UP,.74-.64*move)*Basis(Vector3.BACK,-.29+.17*move)*_other.basis
 	var present := smoothstep(.37,2.69,t) if beat==Beat.END else .0
 	var lower := smoothstep(.05,1.9,t) if beat==Beat.GIVE else float(beat>Beat.GIVE)
 	var mine := MINE+Vector3(-.046,-.158,.02)*lower+Vector3(-.003,.323,.012)*present
@@ -220,6 +238,9 @@ func _shots(beat: int, t: float, look: Vector2) -> void:
 
 
 func sample(beat: int, t: float, clock: float, mouth: float, look: Vector2) -> void:
+	var seconds := t if beat==Beat.GIVE else (6. if beat>Beat.GIVE else .0)
+	_load106 = Transfer.sample(seconds,TOUCH,OVERLAP,.16,quiet)
+	_grips106 = Transfer.pressures((seconds-TOUCH)/OVERLAP)
 	_visitor(beat,t,clock,mouth,look)
 	left.visible = beat in [Beat.FIRST,Beat.PAIR,Beat.GIVE,Beat.SMILE,Beat.END]
 	right.visible = beat>=Beat.PAIR or (beat==Beat.SECOND and t>=1.12)

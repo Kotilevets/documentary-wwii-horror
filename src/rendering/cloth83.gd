@@ -202,8 +202,9 @@ static func cord(batch, path: PackedVector3Array, widths: Array, tone: Color, n:
 			var color := tone.darkened(.102+.087*cos(a*3.+dist*16.))
 			var v: int = batch.count
 			if wrist_side!=.0:
-				# The short bare wrist between the cuff and the separate hand.
-				batch.surface.set_custom(0,Color(-radial.z,wrist_side*radial.x,dist*3.4,-1.))
+				# The cuff flattens the wrist profile, but its chart still
+				# needs a unit circle. Use the angle before applying flat.
+				batch.surface.set_custom(0,Color(-cos(a),-wrist_side*sin(a),dist*3.4,-1.))
 			var row := grip_side*(6.+dist) if grip_side!=.0 else dist
 			batch.point(p+radial*w,normal,Vector2(a*widths[1],row),color)
 			if i and j:
