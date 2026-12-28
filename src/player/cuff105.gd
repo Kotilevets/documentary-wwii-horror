@@ -50,10 +50,21 @@ static func build(surface: SurfaceTool) -> ArrayMesh:
 	return mesh
 
 
-static func fit(sleeve: MeshInstance3D, wrist: Skeleton3D, amount: float, shape: Vector4, contact: Transform3D) -> void:
+static func fit(sleeve: MeshInstance3D, wrist: Skeleton3D, amount: float, shape: Vector4, contact: Transform3D,
+		pads := PackedVector4Array()) -> void:
 	var hand := sleeve.transform.affine_inverse()*wrist.transform
 	var axis := hand.basis.z.normalized()
 	var gather := .25*(1.-axis.z)
+	# Contract the cuff before displacing skin. The hem is at 10 mm,
+	# slides by at most 14 mm and tilts on the loaded side.
+	for finger in pads:
+		var centre := hand*Vector3(finger.x,finger.y,finger.z)*.001
+		var reach := finger.w*.001
+		if centre.z+reach<.003 or centre.z-reach>.08: continue
+		var side := Vector2(centre.x,centre.y)
+		var near := 1.-smoothstep(.030,.038,side.length()-reach)
+		var hem := .009-.49*side.dot(Vector2(axis.x,axis.y))
+		gather=maxf(gather,near*smoothstep(-.003,.014,centre.z+reach-hem))
 	if shape.w>.0:
 		# Object-space distances are in mm. The three support functions
 		# cover the ground, the side of a rod and an ellipsoid.

@@ -152,7 +152,7 @@ func _serve(dt: float) -> void:
 	var guide := Vector3(12.48,1.50,-80.386).lerp(Vector3(12.42,1.54,-80.31),reach)
 	guide.y += 0.094*lift*(1.0-reach)
 	var grip := ware.ladle(centre,1.15*tilt*(1.0-release),guide,scoop*(1.0-release))
-	Arms.reach(cook,true,cook.to_local(grip),cook.basis.transposed()*ware.shaft.basis.y,1.0-_duck)
+	Arms.reach(cook,true,cook.to_local(grip),cook.basis.transposed()*ware.shaft.basis.y,1.0-_duck,1.,1.,.021)
 	Arms.reach(cook,false,Vector3(-0.185,1.264,-0.397),Vector3.UP,0.81*(1.0-_duck))
 	ware.pour(t-2.55 if not _alarm else -1.0, bowl.y+ware.meals[j].position.y)
 	if _crossed(j*GAP+0.81):
@@ -232,7 +232,7 @@ func _diner(j: int, dt: float, alert: float) -> void:
 	tin.position.y -= pour.z*(1.-_duck)
 	ware.meals[j].visible = level > 0.01
 	ware.meals[j].position.y = lerpf(-0.107,-0.018,level)
-	Arms.reach(man,false,tin.position+Utensils.HANDLE,Vector3.FORWARD,1.,1.,.36+.64*level)
+	Arms.reach(man,false,tin.position+Utensils.HANDLE,Vector3.FORWARD,1.,1.,.36+.64*level,.019)
 	_spoon(j,spoon,eat,bob,bend)
 
 
@@ -252,4 +252,4 @@ func _spoon(j: int, dip: float, eat: float, bob: float, bend: float) -> void:
 	var sideways := axis.cross(Vector3.UP).normalized()
 	spoon.basis = Basis(sideways,axis,sideways.cross(axis))
 	spoon.position = grip
-	Arms.reach(man,true,grip,axis,1.0)
+	Arms.reach(man,true,grip,axis,1.0,1.,1.,.011)

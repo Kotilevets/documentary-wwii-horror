@@ -19,13 +19,15 @@ static func _hand(side: float, along: Vector3, to_elbow: Vector3) -> Basis:
 
 
 static func reach(man: Runner, right: bool, grip: Vector3, along: Vector3, weight: float,
-		pressure := 1., load_share := 1.) -> void:
+		pressure := 1., load_share := 1., radius107 := .0,
+		normal107 := Vector3.ZERO, edge107 := Vector2.ZERO) -> void:
 	var gait := man.gait
 	var stride := gait._patrol
 	var arm := stride._arms[1 if right else 0]
 	weight = clampf(weight, 0.0, 1.0)
 	if weight <= 0.0:
 		arm.set_instance_shader_parameter(&"grasp", Vector4.ZERO)
+		arm.set_instance_shader_parameter(&"drape", Vector4.ZERO)
 		return
 	# Request a fresh neutral pose even on stationary ticks. Gait clears
 	# the previous glove bindings before the next pair of reach calls.
@@ -67,6 +69,13 @@ static func reach(man: Runner, right: bool, grip: Vector3, along: Vector3, weigh
 	# the fingers then follow the moving forearm instead of staying put.
 	var back := aim.transposed()
 	var at := joint + back * (wrist - offset - shoulder)
+	# Only the coat uses the drape slot for cloth. On the arm, it holds the obstacle.
+	# Glove Z is minus the handle axis or minus the wallet's long edge.
+	var stop107 := Vector4(.0,.0,.0,radius107)
+	if not normal107.is_zero_approx():
+		var flat := hand.transposed() * (local.basis * normal107).normalized()
+		stop107 = Vector4(flat.x,flat.y,edge107.x,edge107.y)
+	arm.set_instance_shader_parameter(&"drape",stop107)
 	var q := (back * hand).get_rotation_quaternion()
 	arm.set_instance_shader_parameter(&"joint", Vector4(flex, at.x, at.y, at.z))
 	arm.set_instance_shader_parameter(&"glove_basis", Vector4(q.x, q.y, q.z, q.w))
@@ -81,4 +90,5 @@ static func reach(man: Runner, right: bool, grip: Vector3, along: Vector3, weigh
 static func clear(man: Runner) -> void:
 	for arm in man.gait._patrol._arms:
 		arm.set_instance_shader_parameter(&"grasp", Vector4.ZERO)
+		arm.set_instance_shader_parameter(&"drape", Vector4.ZERO)
 	man.gait._rubbing = false

@@ -321,11 +321,15 @@ class Pattern:
 			for i in STEPS:
 				var angle := TAU * i / STEPS
 				var ring := width * sin(angle) + depth * cos(angle)
-				var face := (ring + axis * slope).normalized()
-				var shade := -0.29 + 0.13 * ring.x * side - 0.22 * absf(ring.z)
+				# Leather rolls over the joint and gathers on the flexor side.
+				var dorsal := side * ring.x
+				var hinge := 1. if j == 2 else (.68 if j == 4 and path.size() == 7 else .0)
+				var roll := hinge * (.019 + .074 * dorsal)
+				var face := (ring + axis * slope - .074 * side * hinge * Vector3.RIGHT).normalized()
+				var shade := -0.29 + 0.13 * dorsal - .08 * hinge * maxf(.0,-dorsal) - 0.22 * absf(ring.z)
 				if j == 2 or j == 4:
 					shade -= 0.075
-				_point(path[j] + ring * radii[j], face, shade, false)
+				_point(path[j] + ring * radii[j] * (1. + roll), face, shade, false)
 				if j > 0:
 					var k := (i + 1) % STEPS
 					var old := first - STEPS

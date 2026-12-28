@@ -448,6 +448,12 @@ uniform bool small86;
 				root+Vector3(fan,-.17*dip-.004*wrap,.764*reach),
 				root+Vector3(fan*1.08,-dip,reach-.007*wrap)]
 
+	static func sleeve107(side: float) -> RefCounted:
+		# Opposite child forearm. The palm chart reverses the sleeve sign.
+		var elbow := Vector3(.168+.116*side,.094,.142)
+		var wrist := Vector3(.114+.041*side,.069+.014*side,.284)
+		return preload("res://src/rendering/support107.gd").new(elbow,wrist+elbow.direction_to(wrist)*.002,.047)
+
 	func _palm(p: Vector3,towards: Vector3,small: bool,side: float,shoulder := false) -> void:
 		var d := p.direction_to(towards)
 		var dorsal := Vector3(.66,.27,.68) if shoulder else Vector3.UP
@@ -470,13 +476,14 @@ uniform bool small86;
 			if row.x>ROWS[0].x:
 				_skin_ring(count)
 			_first+=count
+		var support := sleeve107(side) if small else null
 		for i in 5:
 			var path := resting_path93(i,side,shoulder)
 			for j in path.size():
 				path[j] = p+b*path[j]*k
 			var radius := .012 if i==4 else .0098-i*.0004
 			var back := b.x*side+.24*b.y if i==4 else b.y
-			_first += Costume.Body.digit(_st,_first,path,radius*k,back,SKIN,_fine,i+1,-side)
+			_first += Costume.Body.digit(_st,_first,path,radius*k,back,SKIN,_fine,i+1,-side,support)
 
 	func _gesture() -> void:
 		# The mother's left arm circles her daughter. Her other hand covers

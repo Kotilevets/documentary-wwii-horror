@@ -3,6 +3,7 @@ render_mode sss_mode_skin;
 #include "res://src/rendering/shaders/scatter89.gdshaderinc"
 #include "res://src/rendering/shaders/hand_maps91.gdshaderinc"
 #include "res://src/rendering/shaders/palm106.gdshaderinc"
+#include "res://src/rendering/shaders/nail107.gdshaderinc"
 // Rest coordinates (mm) survive skinning. Joint colour, nail beds and
 // creases should stay in place as the fingers curl around a prop.
 uniform vec3 complexion : source_color = vec3(.741,.546,.435);
@@ -10,6 +11,7 @@ uniform float age : hint_range(0.,1.) = .14;
 uniform float soil : hint_range(0.,1.) = .33;
 uniform float damp : hint_range(0.,1.) = .0;
 #include "res://src/player/pads88.gdshaderinc"
+#include "res://src/player/contact107.gdshaderinc"
 uniform mat4 frame88;
 uniform vec4 contact88;
 uniform vec4 hinges92[10];
@@ -26,26 +28,6 @@ const float dip[5] = float[5](56.,61.,57.,45.,56.);
 const float last[5] = float[5](17.,18.,17.,15.,20.);
 const float width[5] = float[5](8.4,8.6,8.,7.,10.1);
 
-vec4 obstacle88(vec3 p){
-	vec3 q=(frame88*vec4(p,1.)).xyz;
-	vec4 hit=vec4(0.,1.,0.,q.y);
-	if(contact88.y<.0){
-		hit.y=q.y<0. ? -1. : 1.;
-		hit.w=abs(q.y)+contact88.y;
-	}
-	if(contact88.y>.0){
-		vec3 ir=1./max(contact88.xyz,vec3(.001));
-		if(contact88.x<=.0) ir.x=0.;
-		vec3 scaled=q*ir;
-		vec3 gradient=scaled*ir;
-		float mag=max(.00001,length(gradient));
-		float rho=length(scaled);
-		hit=vec4(gradient/mag,(rho-1.)*rho/mag);
-	}
-	hit.xyz=transpose(mat3(frame88))*hit.xyz;
-	return hit;
-}
-
 void vertex(){
 	// Godot supplies the skinned position in the skeleton's local space.
 	vec3 p=VERTEX*1000.;
@@ -53,7 +35,10 @@ void vertex(){
 	free106=1.;
 	seed106=hand_seed91+.47*sign(determinant(mat3(MODEL_MATRIX)));
 	if(own<0){
-		if(contact88.w>.0)free106=mix(1.,smoothstep(.15,4.,obstacle88(p).w),contact88.w);
+		if(contact88.w>.0){
+			vec4 prop106=wrist_hit107(p,own,frame88,contact88.xyz,bread107);
+			free106=mix(1.,smoothstep(.15,4.,prop106.w),contact88.w);
+		}
 		vec2 chart106=vec2(-UV.x,(UV.y+24.)*(104./103.));
 		vec3 shift106=NORMAL*palm_mm106(chart106,UV2.x,drive106(),seed106,age,free106);
 		p+=shift106;
@@ -80,39 +65,43 @@ void vertex(){
 		float fall92=max(.0,1.-band92*band92);
 		vec4 bend92=hinges92[2*own+h92];
 		float bulge92=fall92*fall92*UV2.x*bend92.w;
-		vec3 correction92=bend92.xyz*bulge92;
+		// Collateral pads at either side of the folded hinge. The
+		// central extensor stays broader than the two shoulders.
+		float flank107=smoothstep(.03,.31,UV2.x)*(1.-smoothstep(.45,.94,UV2.x));
+		vec3 correction92=bend92.xyz*bulge92+NORMAL*(.16*bend92.w*flank107*fall92*fall92);
 		p+=correction92;
 		VERTEX+=correction92*.001;
 	}
 	vec4 other=neighbours88(p,own);
 	float soft=1.-.94*smoothstep(.04,.66,UV2.x);
-	float pad=own<0 ? .77 : .63+.37*smoothstep(.36,.79,-UV2.x);
+	float pulp107=.47;
+	if(own>=0 && own<5){
+		float distal107=(UV.y-dip[own])/last[own];
+		float crown107=smoothstep(.04,.44,distal107)*(1.-smoothstep(.83,1.,distal107));
+		pulp107=(.44+.56*crown107)*smoothstep(.08,.84,-UV2.x);
+	}
 	float facing=smoothstep(-.07,.72,-dot(NORMAL,other.xyz));
 	float between=(1.-smoothstep(-.4,7.,other.w))*facing;
 	float squeeze=.5*clamp(-other.w,0.,1.44)*soft*facing;
 	vec3 shift=other.xyz*squeeze;
-	float shade=.46*between;
-	float pressure=.44*between;
-	float edge=0.;
+	vec3 pressure107=vec3(.46*between,.44*between,.0);
+	vec3 original107=NORMAL;
+	if(own>=0 && seam107.z>=.0){
+		vec4 cuffHit107=wool107(p+shift,cloth107,seam107,.0);
+		if(cuffHit107.w<7.6)shift+=cushion107(cuffHit107,original107,1.,soft,pulp107,pressure107,NORMAL);
+	}
+	if(own>=0 && layers107.x>.0){
+		vec4 wrapHit107=wool107(p+shift,wrap107,vec3(.0),layers107.y);
+		if(wrapHit107.w<7.6)shift+=cushion107(wrapHit107,original107,layers107.x,soft,pulp107,pressure107,NORMAL);
+	}
 	if(contact88.w>.0){
-		vec4 obj=obstacle88(p);
-		float facingObj=smoothstep(-.12,.73,-dot(NORMAL,obj.xyz));
-		float load=contact88.w*facingObj;
-		// Flatten only the loaded side, displace tissue at the edges of
-		// the print and preserve the hard nail. Bound every correction.
-		float contact=load*(1.-smoothstep(.03,3.8,obj.w));
-		float falloff=load*(1.-smoothstep(.0,9.,obj.w));
-		float bulge=load*smoothstep(.0,2.1,obj.w)*(1.-smoothstep(2.1,5.7,obj.w));
-		float depth=clamp(-obj.w,0.,1.96);
-		shift*=1.-contact;
-		shift+=soft*pad*(obj.xyz*load*depth+NORMAL*bulge*.46);
-		pressure=max(pressure,contact*soft);
-		edge=bulge*soft;
-		shade=max(shade,.37*contact+.24*falloff);
-		NORMAL=normalize(mix(NORMAL,-obj.xyz,contact*soft*.43));
+		// Last constraint uses the already deformed point. A neighbouring
+		// pad or a raised cuff must not push the finger back into a prop.
+		vec4 obj=wrist_hit107(p+shift,own,frame88,contact88.xyz,bread107);
+		if(obj.w<7.6)shift+=cushion107(obj,original107,contact88.w,soft,pulp107,pressure107,NORMAL);
 	}
 	VERTEX+=shift*.001;
-	response88=vec3(shade,pressure,edge);
+	response88=pressure107;
 }
 
 float grain(vec2 p) {
@@ -145,9 +134,8 @@ void fragment() {
 	float blush=.0;
 	float distal89=.0;
 	float nail=.0;
-	float root=.0;
+	vec4 plateShape107=vec4(.0);
 	float rim=.0;
-	float edge=.0;
 	float height=.0;
 	vec2 surface91=vec2(-p.x/36.,UV2.x);
 	vec2 joint91=vec2((p.y+24.)/103.,-1.);
@@ -171,30 +159,21 @@ void fragment() {
 		float phase91=min(p.y/mcp[i],1.)+clamp((p.y-mcp[i])/(dip[i]-mcp[i]),0.,1.);
 		surface91.x=u*(1.+.17*smoothstep(.0,.32,v));
 		joint91=vec2(phase91+tip91,float(index));
-		// Crown and cuticle follow the sculpted nail. The pale lunula is
-		// distinct from the lighter free edge, even on a thumbnail.
-		float a=(v-.527+.015*u)/.375;
-		float b=u/(.595+.037*v);
-		float dist=(1.-pow(abs(a),4.)-pow(abs(b),3.))*.96;
-		float aa=max(.074,.86*pixel);
-		nail=back*smoothstep(-aa,aa,dist);
-		rim=back*line(dist+.18,.31,pixel);
-		root=nail*(1.-smoothstep(.238,.303,v+.20*u*u));
-		edge=nail*smoothstep(.811,.851,v+.115*u*u+.014*broad);
-		height+=.12*nail-.069*rim;
+		plateShape107=plate107(surface91,joint91,seed106,true);
+		nail=cover107(plateShape107,UV2.x);
+		rim=back*line(plateShape107.x+.18,.26,pixel);
+		height+=.038*nail-.029*rim;
 	}
 	float rough=(cells(st*.74)-.5)*(1.-smoothstep(.47,1.3,pixel));
 	float dry=.44*pore+.27*rough;
 	vec3 tint=complexion*skin*(.984+.083*broad+.086*dry);
 	tint*=vec3(1.+.059*blush,1.-.104*blush,1.-.054*blush);
 	tint=mix(tint,tint*vec3(1.127,1.088,1.15),pad);
-	tint*=1.-(.14+.08*age)*fold;
+	tint*=1.-(.079+.042*age)*fold;
 	tint*=1.-soil*(.073+.25*max(.0,rough)+.24*rim);
 	vec3 plate=complexion*vec3(1.07,1.08,1.26)+vec3(.024,.01,.014);
-	plate+=vec3(.069,.061,.055)*root;
-	plate=mix(plate,vec3(.582,.432,.313)*(.99-.35*soil),edge);
 	tint=mix(tint,plate,nail);
-	tint*=1.-rim*(.159+.291*soil);
+	tint*=1.-rim*(.094+.207*soil);
 	height+=.023*dry*(1.-nail)-.048*fold;
 	// Finite surface gradient in view space, independent of UV seams
 	// and of the mirrored skeleton used by the left hand.
@@ -215,6 +194,12 @@ void fragment() {
 	if(index==0){
 		palm_surface106(vec2(surface91.x*36.,joint91.x*104.),UV2.x,drive106(),seed106,age,free106,
 			VERTEX,NORMAL,ALBEDO,ROUGHNESS);
+	}
+	if(index>0){
+		float curl107=index==5?oppose106:tension105[clamp(index-1,0,3)];
+		vec2 force107=vec2(max(response88.y,contact88.w*curl107*.74),curl107);
+		digit_surface107(surface91,joint91,plateShape107,nail,force107,age,seed106,soil,
+				VERTEX,NORMAL,ALBEDO,ROUGHNESS);
 	}
 	SPECULAR=.302+.124*nail+.041*damp;
 	vec3 transport89=hand_transport89(distal89,nail,max(response88.y,response88.x),footprint89(VERTEX));

@@ -87,6 +87,9 @@ func _bend(a: Vector3, b: Vector3, towards: Vector3, length_a: float, length_b: 
 		bone.transform = Transform3D(basis_y,pair[1])
 	if desk:
 		Costume.Bend.follow(first,second,length_a,.071,false,_body,.003,null,_wrist105(0 if first==_upper[0] else 1,false))
+		var hand := _writer87 if first==_upper[0] else _reader87
+		var holder := _writing if first==_upper[0] else _folding
+		hand.clear107(holder.transform,_body.transform,joint,b,.067)
 
 
 func _limbs(i: int, u: float, sit: float, receive: float) -> void:
@@ -120,6 +123,9 @@ func _limbs(i: int, u: float, sit: float, receive: float) -> void:
 		roll = .07*receive
 	hand.position = wrist
 	hand.rotation = Vector3(pitch,yaw,roll)
+	if i==1:
+		var gift := preload("res://src/rendering/morning_breakfast.gd").GIFT
+		_reader87.crust107(hand.transform,Transform3D(Basis(Vector3.UP,-.10),gift),receive>.0)
 	# Release pressure while crossing the table. The thumb leads the
 	# other fingertips on the way down to the bread.
 	var loose_fingers := .37*(1.-brace)+.42*sin(PI*brace)

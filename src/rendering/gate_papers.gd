@@ -69,10 +69,10 @@ func pose(t: float, dt: float, alert: float) -> void:
 		# Once the wallet is in his hands the second grip carries part of it.
 		var left_share := .41*check*support106.y
 		_hold(_guard,true,paper.to_global(SENTRY_EDGE),paper.global_basis.y,hand,
-				closure106.y,support106.y-left_share)
+				closure106.y,support106.y-left_share,SENTRY_EDGE)
 		if check>0:
 			var left := Vector3(-0.081,-0.014+0.050*glance,0.0)
-			_hold(_guard,false,paper.to_global(left),paper.global_basis.y,check,check,left_share)
+			_hold(_guard,false,paper.to_global(left),paper.global_basis.y,check,check,left_share,left)
 
 
 func _sentry(t: float, dt: float, shock: float, glance: float) -> void:
@@ -162,19 +162,24 @@ func _seat(t: float, dt: float, shock: float) -> void:
 		# sill while he compares the number, then reach for the same edge.
 		var grip := _cab.to_local(paper.to_global(DRIVER_EDGE)).lerp(Vector3(-0.787,1.674,-1.08),rest)
 		point = point.lerp(grip,give)
-		tangent = tangent.slerp(Vector3.FORWARD,give)
+		tangent = tangent.slerp((_cab.global_basis.inverse()*paper.global_basis.y).normalized(),give*(1.-rest))
 	# Tuck this elbow inside the cab rather than through the window sill.
 	var stride := driver.gait._patrol
 	var carry := stride._carry
 	var tuck := 0.28*crank+1.6*_window(t,6.42,7.28,16.06,16.76)
 	stride._carry.basis = Basis(Vector3.UP,tuck)*carry.basis
 	_hold(driver,false,_cab.to_global(point),_cab.global_basis*tangent,1.,
-			lerpf(1.,closure106.x,give),lerpf(1.,support106.x,give)*(1.-rest))
+			lerpf(1.,closure106.x,give),lerpf(1.,support106.x,give)*(1.-rest),
+			DRIVER_EDGE if give>.999 and rest<.001 else Vector3.INF)
 	stride._carry = carry
 
 
-func _hold(man: Runner, right: bool, p: Vector3, along: Vector3, weight: float, pressure := 1., load_share := 1.) -> void:
-	Arms.reach(man,right,man.to_local(p),man.global_basis.inverse()*along,weight,pressure,load_share)
+func _hold(man: Runner, right: bool, p: Vector3, along: Vector3, weight: float,
+		pressure := 1., load_share := 1., page := Vector3.INF) -> void:
+	var n107 := man.global_basis.inverse()*paper.global_basis.z if page.is_finite() else Vector3.ZERO
+	var edge107 := Vector2(page.x,page.y) if page.is_finite() else Vector2.ZERO
+	Arms.reach(man,right,man.to_local(p),man.global_basis.inverse()*along,
+			weight,pressure,load_share,.0,n107,edge107)
 	if weight>=1.0:
 		var arm := man.gait._patrol._arms[1 if right else 0]
 		var grip: Vector4 = arm.get_instance_shader_parameter(&"joint")

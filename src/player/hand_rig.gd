@@ -21,6 +21,7 @@ static var _shared_skin: ArrayMesh
 static var _shared_wool: ArrayMesh
 
 const Cuff := preload("res://src/player/cuff105.gd")
+const Support := preload("res://src/player/support107.gd")
 var effort105 := .0
 var _opposition106 := .0
 var _tendons106 := Vector4.ZERO
@@ -35,6 +36,10 @@ var _space := Transform3D.IDENTITY
 var _pads := PackedVector4Array()
 var _hinges92 := PackedVector4Array()
 var _receivers: Array[MeshInstance3D] = []
+var _bread107 := PackedVector4Array()
+var _bread_size107 := .0
+var _other107 := Transform3D.IDENTITY
+var _layers107 := Vector2.ZERO
 
 
 ## Static vignette. Place the returned node at the centre of the base of
@@ -127,6 +132,9 @@ func tint_skin(tint: Color, maturity := .35, dirt := .12) -> void:
 		custom.set_shader_parameter(&"hinges92",_hinges92)
 		custom.set_shader_parameter(&"tension105",_tendons106)
 		custom.set_shader_parameter(&"oppose106",_opposition106)
+		if not _bread107.is_empty(): custom.set_shader_parameter(&"crust107",_bread107)
+		custom.set_shader_parameter(&"wrap107",_other107)
+		custom.set_shader_parameter(&"layers107",_layers107)
 		_send_contact()
 
 
@@ -200,12 +208,63 @@ func _project(receiver: MeshInstance3D) -> void:
 
 func _fit105() -> void:
 	if sleeve:
-		Cuff.fit(sleeve,wrist,maxf(effort105,.74*_shape.w),_shape,_space)
+		Cuff.fit(sleeve,wrist,maxf(effort105,.74*_shape.w),_shape,_space,_pads)
+		var local := sleeve.transform.affine_inverse()*wrist.transform
+		local.origin *= 1000.
+		skin.material_override.set_shader_parameter(&"cloth107",local)
+		skin.material_override.set_shader_parameter(&"seam107",Vector3(
+				sleeve.get_blend_shape_value(Cuff.Mode.RADIAL),
+				sleeve.get_blend_shape_value(Cuff.Mode.DORSAL),
+				sleeve.get_blend_shape_value(Cuff.Mode.GATHER)) if sleeve.visible else Vector3(0,0,-1))
+
+
+func fit_bread107(holder: Node3D, parts: Array[Node]) -> void:
+	_bread107 = Support.bread(holder,parts)
+	if _bread107.size()==Support.PLANES:
+		skin.material_override.set_shader_parameter(&"crust107",_bread107)
+
+
+## Correct deep contacts with the whole wrist before compressing skin.
+## Follow a continuous outward direction around the other arm. A radial
+## normal taken from the closest finger would flip if it crossed the axis.
+func clear_wrap107(other: Transform3D, press: float, wind: float, tuck: float, roll: float) -> void:
+	_sample_pads()
+	var local := other.affine_inverse()*wrist.transform
+	local.origin*=1000.
+	var a := lerpf(.34,PI*.5,tuck)-.5*roll
+	var side := Vector3(-cos(a),sin(a),.0)
+	var push := .0
+	for c in _pads:
+		var p := local*Vector3(c.x,c.y,c.z)
+		if p.z+c.w< -30.: continue
+		var outer := 34.+6.*smoothstep(42.,68.,p.z)+11.*smoothstep(80.,160.,p.z)
+		if wind>.0:
+			var u := (p.z-13.)/(.08+.92*wind)
+			var layer := smoothstep(-8.,.0,u)*(1.-smoothstep(46.,57.,u))
+			outer=maxf(outer,34.+(5.+6.*smoothstep(24.,45.,u))*layer)
+		var radius := outer+c.w
+		var tangent := p.x*side.y-p.y*side.x
+		# Smooth upper bound on the half chord. Ease out once the
+		# fingertip takes over and the other fingers are extended.
+		var gap := radius-p.dot(side)-.42*tangent*tangent/radius
+		push=maxf(push,gap*smoothstep(-30.,7.,p.z+c.w))
+	wrist.position+=other.basis*side*(push*.001*smoothstep(.0,.44,press)*(1.-smoothstep(.78,1.,tuck)))
+
+
+## Both the mirrored sleeve and the gauze wind in the other arm's frame.
+## This stays independent of the primary fingertip contact during tucking.
+func guard_wrap107(other: Transform3D, amount: float, winding: float) -> void:
+	_other107 = other.affine_inverse()*wrist.transform
+	_other107.origin *= 1000.
+	_layers107 = Vector2(amount,winding).clamp(Vector2.ZERO,Vector2.ONE) if amount>.0 else Vector2.ZERO
+	skin.material_override.set_shader_parameter(&"wrap107",_other107)
+	skin.material_override.set_shader_parameter(&"layers107",_layers107)
 
 
 func _send_contact() -> void:
 	_fit105()
 	skin.material_override.set_shader_parameter(&"contact88",_shape)
+	skin.material_override.set_shader_parameter(&"bread107",_bread_size107)
 	if _shape.w>0.:
 		skin.material_override.set_shader_parameter(&"frame88",_space)
 
@@ -213,10 +272,15 @@ func _send_contact() -> void:
 ## Zero axes describe a plane (normal Y) or an elliptical shaft (axis X).
 ## All inputs are in wrist space in metres. Mirroring and camera scaling
 ## belong to the parent transform, outside the local distance calculation.
-func touch_surface(point: Vector3, normal: Vector3, amount: float, two_sided := false) -> void:
+func touch_surface(point: Vector3, normal: Vector3, amount: float, two_sided := false,
+		half := Vector2.ZERO, frame := Basis.IDENTITY, thickness := .0003) -> void:
 	var y := normal.normalized()
+	if two_sided and half.x>.0 and half.y>.0:
+		var plane := Basis(frame.x,y,frame.y).orthonormalized()
+		touch_oval(point,Vector3(half.x,-maxf(.00001,thickness),half.y),amount,plane)
+		return
 	var x := y.cross(Vector3.BACK if absf(y.z)<.95 else Vector3.RIGHT).normalized()
-	touch_oval(point,Vector3.DOWN*.0003 if two_sided else Vector3.ZERO,amount,Basis(x,y,x.cross(y)))
+	touch_oval(point,Vector3.DOWN*thickness if two_sided else Vector3.ZERO,amount,Basis(x,y,x.cross(y)))
 
 
 func touch_axis(point: Vector3, axis: Vector3, radius: float, amount: float) -> void:
@@ -225,7 +289,9 @@ func touch_axis(point: Vector3, axis: Vector3, radius: float, amount: float) -> 
 	touch_oval(point,Vector3(.0,radius,radius),amount,Basis(x,z.cross(x),z))
 
 
-func touch_oval(center: Vector3, radii: Vector3, amount: float, axes := Basis.IDENTITY) -> void:
+func touch_oval(center: Vector3, radii: Vector3, amount: float, axes := Basis.IDENTITY,
+		bread_width := .0) -> void:
+	_bread_size107 = bread_width*1000. if _bread107.size()==Support.PLANES and amount>.0 else .0
 	_space = Transform3D(axes,center*1000.).inverse()
 	_shape = Vector4(radii.x*1000.,radii.y*1000.,radii.z*1000.,clampf(amount,.0,1.))
 	_send_contact()
@@ -305,7 +371,11 @@ func bandage() -> MeshInstance3D:
 ## MCP, PIP and DIP joints curl in sequence. The little finger rotates
 ## into the palm. The thumb opposes the other fingers across the palm.
 func pose(curl: Vector4, thumb: float, spread: float) -> void:
+	if _layers107.x>.0:
+		_layers107 = Vector2.ZERO
+		skin.material_override.set_shader_parameter(&"layers107",_layers107)
 	if _shape.w>0.:
+		_bread_size107 = .0
 		_shape.w = .0
 		_send_contact()
 	if is_instance_valid(_player):
@@ -576,6 +646,11 @@ func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
 		var pulp := exp(-pow((v-.59)/.306,2.))*smoothstep(.0,.42,v)
 		var pad := exp(-pow((d-mid*.47)/9.,2.))+.76*exp(-pow((d-mid-lengths.y*.51)/6.,2.))
 		var knuckle := exp(-pow(joint/3.62,2.))
+		# The paired heads are wider on the proximal side of the hinge.
+		# Preserve the longer volar weight ramp under a closed fist.
+		var distal_joint := d>mid+.5*lengths.y
+		var head := exp(-pow((joint+.93)/(3.04 if distal_joint else 3.91),2.))
+		var phalanx := exp(-pow((joint-2.37)/2.29,2.))
 		for j in SIDES:
 			var angle := TAU*j/SIDES
 			var x := cos(angle)
@@ -593,6 +668,8 @@ func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
 			# Fat pads are broad towards the palm and slightly offset towards
 			# the opposing finger. Keep the two lateral ridges of the joint.
 			var lateral := x*(1.+z*z*(.084+.10*pulp))+radial*palm*pulp
+			var wall := (1.-palm)*(.033 if distal_joint else .043)
+			lateral += wall*x*(1.-z*z)*(head+.45*phalanx)*(1.+radial*x*3.)
 			var across := width*r.y*lateral
 			var u := across/width
 			var crease := joint+.68*u*u
@@ -603,6 +680,9 @@ func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
 			var y := z*width*r.y*(.98+.105*x*x)
 			y += palm*(roll-.67*pad-.57*pulp)
 			y += back*(.72*knuckle+.27*extensor-.38*roll)
+			var paired := exp(-pow((absf(u)-.48)/.239,2.))
+			y += back*(.29*head*paired+.149*phalanx*extensor)
+			y -= .16*palm*pulp*(1.-x*x)
 			var value := .56+.04*z-(.036+.12*palm)*fold+.028*back*extensor
 			if v>.0:
 				y -= width*.181*v
@@ -613,11 +693,13 @@ func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
 					var b := u/(.595+.037*v)
 					var edge := 1.-pow(absf(a),4.)-pow(absf(b),3.)
 					var crown := width*(.816-.249*v*v-u*u/2.27)
+					crown += .145*(1.-absf(u))+.105*u*float(digit-2)
 					var blend := smoothstep(-.78,.07,edge)*smoothstep(.0,.56,z)
 					blend *= 1.-smoothstep(.905,.969,v)
 					var cuticle := exp(-pow((edge+.38)/.3,2.))*(1.-smoothstep(.70,.82,v))
-					var lip := .12+.17*smoothstep(.72,.86,v)
-					y = lerpf(y,crown+lip,blend)+.142*cuticle*back
+					var lip := .13+.22*smoothstep(.72,.86,v)
+					var sulcus := exp(-pow((edge+.085)/.21,2.))
+					y = lerpf(y,crown+lip,blend)+(.179*cuticle-.079*sulcus)*back
 					value += .024*blend-.018*cuticle
 			surface.set_uv(Vector2(across,d))
 			surface.set_uv2(Vector2(z,float(digit+1)))

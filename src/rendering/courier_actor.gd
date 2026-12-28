@@ -517,6 +517,8 @@ func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
 			grip105.box(page105,Vector3(.075,.0525,.003))
 			grip105.effort = .09+.05*fraction
 		Costume.Bend.follow(first,last,n,.07,false,_body,.003 if load_pose!=null else -INF,load_pose,grip105)
+		if _fingers87[k105]:
+			_fingers87[k105].clear107(palm105.transform,_body.transform,last.position,b,.066,load_pose)
 		# The visible skin strip belongs to the cuff draw after the
 		# wool panels are joined. Keep the two wrist loads independent.
 		var wrist106 := last.get_child(0) as MeshInstance3D

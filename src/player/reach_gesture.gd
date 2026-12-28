@@ -266,8 +266,10 @@ func _cup_item(item: Node3D, amount: float) -> void:
 	var bite := width<.064
 	var center := Vector3(-.004,-.0168-section.x,-.075 if not bite else -.082)
 	item.position = center+Vector3(.0,-.013,-.009)*(1.-amount)
-	_right.clasp(center,section,amount,.0 if roll else reach*1.14)
-	_right.touch_oval(item.position,Vector3(.0 if roll else reach*1.14,section.x,section.y),amount)
+	# Solve against the moving centre, including transfer and release.
+	_right.clasp(item.position,section,amount,.0 if roll else reach*1.14)
+	_right.touch_oval(item.position,Vector3(-reach if roll else reach*1.14,section.x,section.y),
+			amount,Basis.IDENTITY,.0 if roll else width)
 
 
 ## Follow the actual distance through the wire in either direction. A palm
@@ -327,20 +329,26 @@ func _wrap(t: float, fit: float) -> void:
 			high + 0.041 - 0.044 * roll, -0.255 + 0.026 * roll - 0.012 * tuck)
 	_right.wrist.position = Vector3(0.24, -0.42, -0.115).lerp(target, press)
 	_right.wrist.rotation_degrees = Vector3(-12.0 + 18.0 * roll, 56.0 + 7.0 * pull, 12.0 + 30.0 * roll)
-	_right.aim_sleeve(Vector3(0.39, -0.32, -0.071))
-	_right.pose(Vector4(0.36 - 0.29 * tuck, 0.38, 0.50, 0.54) + Vector4.ONE * (0.20 * roll),
+	# Release the other fingers as the index finds the end. Keeping
+	# the middle finger flexed here would send it through the sleeve.
+	var open := Vector4(.29,.36,.46,.50)*tuck
+	_right.pose(Vector4(.36,.38,.50,.54)-open+Vector4.ONE*(.20*roll),
 			0.64 + 0.21 * tuck, 0.25)
+	var wrap := _mirror.transform*_left.sleeve.transform
 	if tuck>.0:
 		# Meet the moving gauze, including the left arm's mirror. Contact
 		# is computed in camera space after the fingers finish flexing.
-		var wrap := _mirror.transform*_left.sleeve.transform
 		var point := wrap*Vector3(.0,.038,.033)
 		var finger := _right.wrist.get_bone_global_pose(3)*Vector3(.0,-.0067,-.013)
 		var correction := point-_right.wrist.transform*finger
 		_right.wrist.position += correction*smoothstep(.0,1.,tuck)
+	if press>.0 and tuck<1.:
+		_right.clear_wrap107(wrap,press,wind,tuck,roll)
+	_right.aim_sleeve(Vector3(.39,-.32,-.071))
+	if tuck>.0:
 		var axis := _right.wrist.transform.affine_inverse()*wrap
 		_right.touch_axis(axis.origin,axis.basis.z,.038,tuck)
-		_right.aim_sleeve(Vector3(.39,-.32,-.071))
+	_right.guard_wrap107(wrap,press,wind)
 
 
 func _build_left() -> void:
@@ -386,6 +394,8 @@ func _prop(id: String) -> Node3D:
 	model.position *= ratio
 	if id == "bandage":
 		hold.rotation_degrees.z = 90.0
+	elif id == "bread":
+		_right.fit_bread107(hold,nodes)
 	_props[id] = hold
 	_right.shade_prop(hold)
 	return hold

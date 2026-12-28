@@ -64,7 +64,7 @@ func grasp(radius: float, curl: float, contact := -1.) -> void:
 		_wrap(digit,fruit,radius,close)
 	_thumb(fruit,radius,smoothstep(.15,1.,amount) if contact>=.0 else amount)
 	var core := hand.wrist.transform.affine_inverse()*(fruit+Vector3.UP*(.095*radius))
-	hand.touch_oval(core,Vector3.ONE*(.995*radius/_size),pressure)
+	preload("res://src/rendering/grip105.gd").fruit(hand,core,.995*radius/_size,pressure)
 
 
 func _wrap(digit: int, fruit: Vector3, r: float, amount: float) -> void:

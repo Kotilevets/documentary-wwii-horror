@@ -146,7 +146,7 @@ func _palm(actor: Runner, sign_x: float) -> Vector3:
 func _grasp(actor: Runner, local: Vector3, direction: float, weight: float, pressure: float, load_share: float) -> void:
 	var p := bag.to_global(local)
 	var along := actor.global_basis.inverse()*bag.global_basis.x*direction
-	Arms.reach(actor,true,actor.to_local(p),along,weight,pressure,load_share)
+	Arms.reach(actor,true,actor.to_local(p),along,weight,pressure,load_share,.017)
 	if weight>=1.0:
 		var arm := actor.gait._patrol._arms[1]
 		var grip: Vector4 = arm.get_instance_shader_parameter(&"joint")

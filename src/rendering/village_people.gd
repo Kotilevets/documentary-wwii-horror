@@ -510,6 +510,7 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 	var lid_motion87 := Vector2.ZERO
 	var strand102 := Vector2.ZERO
 	var finger_side := .0
+	var finger107 := Vector2.ZERO
 	var cloth_tag := .0
 	var yoke_weighted := false
 
@@ -581,6 +582,10 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			uv.x /= maxf(.01,frame_width)
 		if attachment==1 and c.a>.881 and c.a<.932:
 			tag = strand102
+		# The hand never shares the sleeve's drape chart. Small signed
+		# codes round to zero in drape85, including on the held book.
+		if finger107.x!=.0:
+			tag = finger107
 		surface.set_uv2(lid_motion87 if attachment==1 and c.a<.65 else tag)
 		super.point(at,normal,uv,c)
 

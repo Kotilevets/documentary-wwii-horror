@@ -8,6 +8,7 @@ shader_type spatial;
 #include "res://src/rendering/shaders/sleeve104.gdshaderinc"
 #include "res://src/rendering/shaders/arms105.gdshaderinc"
 #include "res://src/rendering/shaders/glove105.gdshaderinc"
+#include "res://src/rendering/shaders/glove107.gdshaderinc"
 #include "res://src/rendering/shaders/scapula103.gdshaderinc"
 
 uniform vec3 albedo : source_color = vec3(0.16, 0.16, 0.15);
@@ -188,7 +189,11 @@ void vertex() {
 			float r = 0.036 + p.x * side + 0.029 * smoothstep(0.035, 0.087, finger);
 			// The finger closure limit must not flatten the inner cuff.
 			float cuff104=smoothstep(-.272,-.247,p.y)*step(.75,COLOR.a);
-			r = mix(max(r,0.024+0.002*hinge87),r,cuff104);
+			// Coat simulation never runs on a glove. Share its instance slot.
+			vec4 stop107=drape;
+			float shaft107=grasp.w<.0 && dot(stop107.xy,stop107.xy)<.5 && stop107.w>.0 ? stop107.w : .026;
+			float tuck107=min(.009,max(.0,.026-shaft107))*hinge87;
+			r = mix(max(r-tuck107,shaft107-.002+.002*hinge87),r,cuff104);
 			vec3 curled = vec3(side * r * cos(bend), -side * r * sin(bend) - min(s, 0.0) - 0.012, p.z + 0.134);
 			if (COLOR.a < 0.75) {
 				// The thumb comes over the top, opposite the fingertips.
@@ -212,14 +217,18 @@ void vertex() {
 			curled.x+=side*leather106*(.0022*valley106-.00135-.00032*across106);
 			curled.z-=.00115*leather106*across106;
 			float radius88=length(curled.xy);
-			float squeeze88=load88*(1.0-smoothstep(0.024,0.031,radius88));
-			if(grasp.w<=.0)curled.xy+=curled.xy/max(0.001,radius88)*clamp(0.026-radius88,0.0,0.003)*squeeze88;
+			float squeeze88=load88*(1.0-smoothstep(shaft107-.002,shaft107+.005,radius88));
+			if(grasp.w==.0)curled.xy+=curled.xy/max(0.001,radius88)*clamp(0.026-radius88,0.0,0.003)*squeeze88;
 			curled.z+=0.00094*rest_normal.z*squeeze88;
 			leather_contact88=load88*(1.0-smoothstep(0.025,0.041,radius88));
 			// The idle pose seats a relaxed glove by its palm, fingers out.
 			vec3 open_hand = p + vec3(0.,0.300,0.120);
 			open_hand.x += side * (0.017 - outer87 * 0.007) * smoothstep(0.044, 0.086, finger);
 			curled = mix(curled, open_hand, grasp.z);
+			if(grasp.w<.0 && p.y<=-.246){
+				float seal107=fit_glove107(curled,stop107,close_hand*(1.-cuff104),side);
+				leather_contact88=seal107*(1.-grasp.z);
+			}
 			if(grasp.w>.0 && p.y<=-.246)
 				leather_contact88=press105(curled,side,grasp.w*close_hand);
 			bend *= 1.0 - grasp.z;
@@ -545,7 +554,10 @@ void fragment() {
 	}
 	if (fabric == 4.0 && grasp.x != 0.0 && p.y < -0.240) {
 		// Dull, scuffed leather at the heel and knuckles.
-		base *= 1.0 - 0.48 * leather_contact88;
+		float u107=-p.y+.0016*sin(251.*p.z);
+		float crease107=min(abs(u107-.349),abs(u107-.377));
+		float pleat107=(1.-smoothstep(.0006,.0033,crease107))*detail*grasp.y*(1.-grasp.z);
+		base *= 1.0 - 0.44 * leather_contact88 - .112*pleat107;
 		float sheen = 0.065 * nap * detail + 0.041 * sin(245.0 * p.y + p.z * 41.0);
 		finish = 0.64 + sheen - 0.15 * patrol_wetness;
 		SPECULAR = 0.30;

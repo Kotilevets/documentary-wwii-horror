@@ -490,6 +490,7 @@ func _solve(i: int, start: Vector3, wrist: Vector3) -> void:
 	if i==0:
 		grip105.rod(_pole.transform*Vector3(.031,-.038,.219),_pole.transform*Vector3(-.2,.19,-.75),.013)
 	Costume.Bend.follow(_upper[i],_lower[i],.324,.046,true,_chest,-INF,null,grip105)
+	hand105.clear107(palm105.transform,_chest.transform,elbow,wrist,.042)
 	var panel := _upper[i].get_node_or_null(^"Flexure85/Continuous") as MeshInstance3D
 	if panel:
 		var axis106 := (_lower[i].basis.y.normalized()+grip105.fingers).normalized()

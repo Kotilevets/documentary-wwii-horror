@@ -217,6 +217,15 @@ static func folded_path93(i: int, side: float) -> Array:
 			at+Vector3(-side*along,lateral,.0138*bend)]
 
 
+static func opposite107(side: float) -> RefCounted:
+	# Both Arm nodes sit 250 mm from centre. Express the other sleeve
+	# in this hand's coordinates before applying the common interview pose.
+	var across := Vector3(-side*.5,.0,.0)
+	var elbow := Vector3(.0,.012,.028)
+	var wrist := Vector3(side*.165,-.103+side*.014,-.228-side*.031)
+	return preload("res://src/rendering/support107.gd").new(across+elbow,across+wrist,.069)
+
+
 static func _fingers(vertices: PackedVector3Array, normals: PackedVector3Array,
 		colors: PackedColorArray, index: PackedInt32Array, side: float,
 		chart: PackedVector2Array, phase: PackedVector2Array) -> void:
@@ -228,10 +237,11 @@ static func _fingers(vertices: PackedVector3Array, normals: PackedVector3Array,
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var first := 0
 	var skin := Color(.5,.4,.3)
+	var support := opposite107(side)
 	for i in 4:
 		var path := folded_path93(i,side)
-		first += Body.digit(s,first,path,.0103-.0005*i,Vector3.FORWARD,skin,true,i+1,-side)
-	Body.digit(s,first,folded_path93(4,side),.0145,Vector3(-.35*side,.49,-.84),skin,true,5,-side)
+		first += Body.digit(s,first,path,.0103-.0005*i,Vector3.FORWARD,skin,true,i+1,-side,support)
+	Body.digit(s,first,folded_path93(4,side),.0145,Vector3(-.35*side,.49,-.84),skin,true,5,-side,support)
 	s.generate_normals()
 	var data := s.commit_to_arrays()
 	var offset := vertices.size()

@@ -72,7 +72,7 @@ vec3 threads(vec3 cloth,vec2 st,float kind,float faded,float px,vec3 point93,ino
 # Smooth a connected panel in rest space. Winding and normals must agree
 # on both halves of a two-sided garment, including its folded-back edge.
 static func panel(batch, grid: Array, tones: Array, coords: Array, reverse := false, loop := false,
-		hand_chart := PackedColorArray()) -> void:
+		hand_chart := PackedColorArray(), pressure := PackedVector2Array()) -> void:
 	var width: int = grid[0].size()
 	var start: int = batch.count
 	var mapped := not hand_chart.is_empty()
@@ -88,6 +88,8 @@ static func panel(batch, grid: Array, tones: Array, coords: Array, reverse := fa
 			var normal := (u.cross(v) if reverse else v.cross(u)).normalized()
 			if mapped:
 				batch.surface.set_custom(0,hand_chart[j*width+i])
+				if not pressure.is_empty():
+					batch.finger107 = pressure[j*width+i]
 			batch.point(row[i],normal,coords[j][i],tones[j][i])
 			if i and j:
 				var k := start+j*width+i
@@ -97,6 +99,8 @@ static func panel(batch, grid: Array, tones: Array, coords: Array, reverse := fa
 					batch.surface.add_index(idx)
 	if mapped:
 		batch.surface.set_custom(0,Color(0,0,0,0))
+		if not pressure.is_empty():
+			batch.finger107 = Vector2.ZERO
 
 
 enum Cut { BINDING, JACKET, SLEEVE, CUFF, LEG }

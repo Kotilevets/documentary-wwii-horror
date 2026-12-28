@@ -29,6 +29,7 @@ uniform vec2 articulation = vec2(0.);
 uniform vec3 head_up = vec3(0.,1.,0.);
 uniform vec3 head_right = vec3(1.,0.,0.);
 #include "res://src/rendering/shaders/digits105.gdshaderinc"
+#include "res://src/rendering/shaders/finger_contact107.gdshaderinc"
 uniform vec3 curl_left = vec3(0.);
 uniform vec3 curl_right = vec3(0.);
 uniform vec3 spread_l87 = vec3(0.);
@@ -47,6 +48,7 @@ varying float cover103;
 void vertex(){
 	palm91=CUSTOM0;
 	seat106=vec4(.0);
+	touch107=vec2(.0);
 	if(CUSTOM0.w<-.5 && COLOR.a>.65 && COLOR.a<.68){
 		// Fingers have their own hinge solve. A wrist strip carries the
 		// continuation of the vessels, without adding mass at the seam.
@@ -225,6 +227,34 @@ void vertex(){
 		bool right85=UV.y>4.5;
 		UV.y-=right85?5.:4.;
 		VERTEX+=right85?right_tip85:braid_tip84;
+	}
+	if(CUSTOM0.w>.5 && COLOR.a>.65 && COLOR.a<.68 && abs(UV2.x)>.02){
+		float side107=sign(UV2.x);
+		int form107=int(abs(UV2.x)*32.+.5)-1;
+		bool left107=side107<.0;
+		bool active107=form107==5 || form107==7;
+		vec4 fore107=left107?lower_l105:lower_r105;
+		float force107=clamp(fore107.w,.0,1.);
+		float relax107=active107?smoothstep(.001,.023,length(left107?open_l87:open_r87)):.0;
+		float bend107=clamp(.17+.85*force107-.16*relax107,.0,1.);
+		float load107=active107?(1.-relax107)*(.55+.45*force107):force107;
+		touch107=vec2(fingertip107(VERTEX,NORMAL,CUSTOM0,load107,UV2.y,bend107),bend107);
+		// A planted grip must not leave the book to avoid the wearer's
+		// cuff. Fade free-hand clearance out as both hands take weight.
+		if(form107==0 || form107==4 || form107>=8 || active107){
+			vec3 free107=VERTEX;
+			float width107=clamp(ribs103.z,.78,1.12);
+			float cloth107=coat107(free107,grain85,waist85,scale86,width107);
+			cloth107=max(cloth107,seam107(free107,left_elbow85,lower_l105.xyz,width107));
+			cloth107=max(cloth107,seam107(free107,right_elbow85,lower_r105.xyz,width107));
+			float move107=smoothstep(-.1,.62,CUSTOM0.z)*(active107?relax107:1.);
+			VERTEX=mix(VERTEX,free107,move107);
+			touch107.x=max(touch107.x,cloth107*move107);
+		}
+		if(active107){
+			float fit107=shell107(VERTEX,left107?object_l107:object_r107,form107==5,side107);
+			touch107.x=max(touch107.x,fit107);
+		}
 	}
 	cover103=.0;
 	if(COLOR.a<.65 && UV.y< -72. && COLOR.g>.20 && COLOR.g<.32){

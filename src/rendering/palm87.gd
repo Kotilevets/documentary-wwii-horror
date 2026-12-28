@@ -8,6 +8,9 @@ const LENGTH := [.073,.080,.073,.058]
 const START := [.027,.029,.026,.019]
 const BOOK := Vector3(.134,.252,-.167)
 const BREAD_SIZE := Vector3(.058,.034,.087)
+# Body of the sheet is 1.4 mm thick, the print stands 2 mm above
+# its centre plane. The older boy is scaled to .928 in the street.
+const PAPER_CLEARANCE := .0212-.00213/.928
 
 
 # The adult reaches from the end of the slice. The child's hands approach
@@ -67,31 +70,57 @@ static func _stock_radius(hit: Vector2) -> float:
 	return .026+.003*smoothstep(.43,.79,absf(hit.normalized().y))
 
 
+# Match the paper label and raised strips on the teacher's book. The
+# four-millimetre shoulder outside each strip carries the adjoining
+# triangle, including when a low-detail edge crosses the printed line.
+static func _cover_floor(p: Vector3) -> float:
+	var d := Vector2(-.905,-.425).normalized()
+	var q := Vector2(.028,-.033)+d*p.y+Vector2(-d.y,d.x)*p.x
+	var edge := maxf(absf(q.x)-.0405,absf(q.y-.045)-.021)
+	var label := 1.-smoothstep(.0,.004,edge)
+	var ink := 1.-smoothstep(.0,.004,maxf(absf(q.x)-.0305,absf(q.y-.045)-.010))
+	return -.03358+.00185*label+.00150*ink
+
+
+static func _pail_floor(p: Vector3, side: float) -> float:
+	var h := .057+p.y
+	var body := .094+.015*clampf(h/.119,.0,1.)
+	# Circular cross-section, rolled lip and the sloped wire from _bowl.
+	# Facing the handle, the two grips encounter opposite arcs.
+	var rim := .113*smoothstep(.101,.119,h)
+	var radius := maxf(body,rim)
+	var wall := sqrt(maxf(.0,radius*radius-p.x*p.x))
+	var front := side*p.x
+	var u := clampf(front/.131,.0,1.)
+	var socket := .113*sqrt(1.-u*u)+.006
+	socket *= smoothstep(-.012,-.006,front)*(1.-smoothstep(.006,.012,absf(h-.082+.064*u)))
+	return maxf(wall,socket)-.126-.091*smoothstep(.129,.160,h)
+
+
 # Local separation in metres. Convert implicit surface values to lengths
 # using the gradient, including actor scale in the shared loaf frame.
 static func gap(p: Vector3, form: int, side: float, child: bool) -> float:
 	match form:
-		Form.COVER: return p.z+.0338
+		Form.COVER: return p.z-_cover_floor(p)
 		Form.STOCK:
 			var hit := Vector2(p.y-.026,p.z+.041)
 			return hit.length()-_stock_radius(hit)
 		Form.BUNDLE:
 			var q := (Basis.from_euler(Vector3(.0,.104,-.148)).transposed()*(frame(form,side)*p))/Vector3(.236,.147,.154)
 			return (q.length()-1.)/maxf(.001,(q.normalized()/Vector3(.236,.147,.154)).length())
-		Form.PAPER: return p.z+.0205
+		Form.PAPER: return p.z+PAPER_CLEARANCE
 		Form.BREAD:
 			var scale := .756 if child else .975
 			var q := ((loaf(child,side)*(p*scale))/BREAD_SIZE).abs()
 			var d := pow(q.dot(q*q),1./3.)
 			return (d-1.005)*d*d/maxf(.001,(q*q/BREAD_SIZE).length()*scale)
-		Form.CUP:
-			if p.y<.074: return p.z+.032-.015*clampf((p.y+.057)/.119,.0,1.)
+		Form.CUP: return p.z-_pail_floor(p,side)
 	return 1.
 
 
 static func _contact(p: Vector3, form: int, side: float, child := false) -> Vector3:
 	if form==Form.COVER:
-		p.z = maxf(p.z,-.0338)
+		p.z = maxf(p.z,_cover_floor(p))
 	elif form==Form.STOCK:
 		var d := p.y-.026
 		var hit := Vector2(d,p.z+.041)
@@ -108,14 +137,11 @@ static func _contact(p: Vector3, form: int, side: float, child := false) -> Vect
 		if u.length()<1.:
 			p=hand.affine_inverse()*(wrap*(u.normalized()*size))
 	elif form==Form.PAPER:
-		p.z=maxf(p.z,-.0205)
+		p.z=maxf(p.z,-PAPER_CLEARANCE)
 	elif form==Form.BREAD:
 		p=_crust(p,side,child,.0)
 	elif form==Form.CUP:
-		var h := .057+p.y
-		var r := .094+.015*clampf(h/.119,.0,1.)
-		if h<.131:
-			p.z=maxf(p.z,r-.126)
+		p.z=maxf(p.z,_pail_floor(p,side))
 	return p
 
 
@@ -333,6 +359,27 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 		_digit(batch,xf,i,side,skin,form,fine,glove)
 
 
+# The paired condyles sit to either side of the extensor, a little
+# proximal to the hinge. Keep this reshape inside Finger.offset so its
+# curvature bound still applies on the inside of a tightly flexed digit.
+static func section107(shape: Vector4, t: float, x: float, z: float, radial: float, thumb: bool) -> Vector4:
+	var pip := 1.-smoothstep(.0,.287,absf(t-.952))
+	var dip := 1.-smoothstep(.0,.227,absf(t-1.947))
+	var head := pip*(.35 if thumb else 1.)+dip*(1. if thumb else .73)
+	var dorsal := maxf(.0,z)
+	var lateral := smoothstep(.16,.88,absf(x))
+	var cord := 1.-smoothstep(.0,.49,absf(x))
+	shape.x *= 1.+(.069+.013*radial)*head*lateral
+	shape.y += head*(.052*cord+.031*lateral)*dorsal
+	# A wider thumb tip rolls onto its pad during opposition. Preserve
+	# the dorsal plate and the final two cap rings in both LODs.
+	var pulp := smoothstep(2.03,2.65,t)*(1.-smoothstep(2.94,3.21,t))
+	var volar := maxf(.0,-z)
+	shape.x *= 1.+pulp*(.052 if thumb else .033)*volar
+	shape.y -= (.071+.019*radial)*pulp*volar*volar
+	return shape
+
+
 # Soft rings before and after each hinge keep the knuckles rounded.
 # The shorter half of the terminal ring grows into a flattened nail bed.
 static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, form: int,
@@ -345,10 +392,26 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 	var coords := []
 	var thumb := i==4
 	var hand_chart := PackedColorArray()
+	var pressure := PackedVector2Array()
+	var tag := side*float(form+1)/32.
 	var edge := Vector3(.62*side,.0,.78) if thumb else Vector3.BACK
 	if form==Form.BREAD:
 		for j in path87.size():
 			path87[j]=_crust(path87[j],side,batch.petite,r*(1.-.084*j))
+	elif form in [Form.CUP,Form.BUNDLE]:
+		# Seat the bone first, keeping a soft layer on the contact side.
+		# Clamping only the vertices can bury the distal joint in the rim.
+		for j in range(1,4):
+			var q := path87[j]
+			var distance := gap(q,form,side,batch.petite)
+			var direction := Vector3.BACK
+			if form==Form.BUNDLE:
+				var hand := frame(form,side)
+				var wrap := Basis.from_euler(Vector3(.0,.104,-.148))
+				var size := Vector3(.236,.147,.154)
+				var ellipsoid := wrap.transposed()*(hand*q)
+				direction = hand.basis.transposed()*(wrap*(ellipsoid/(size*size)).normalized())
+			path87[j] += direction*maxf(.0,r*(.83-.088*j)-distance)
 	var curve := Finger.new(path87,r,edge,fine,true)
 	var sections := Finger.sections(fine,thumb,glove,true)
 	for j in curve.phase.size():
@@ -369,6 +432,8 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 			if not glove:
 				hand_chart.append(Color(-side*x,z,maxf(-.2,t),i+1.))
 			var shape := sections[j*n+l%n]
+			if not glove:
+				shape = section107(shape,t,x,z,-side*x,thumb)
 			var nail := shape.z>.5
 			var pad := (1.-smoothstep(.0,.8,absf(t-2.69)))*maxf(.0,-z)
 			var crease := shape.w
@@ -379,8 +444,12 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 			var bulge := .0
 			if load88>.0 and not nail:
 				var shoulder := smoothstep(-.002,.001,d)*(1.-smoothstep(.001,.010,d))
-				bulge=radius*load88*shoulder*(.086 if glove else .154)
+				bulge=radius*load88*shoulder*(.086 if glove else .115+.055*pad)
 				p+=width*x*bulge
+			if not glove:
+				var patch := 1.-smoothstep(.0,.0045,d)
+				var sink := smoothstep(.0,.0036,-d)
+				pressure.append(Vector2(tag,.0 if nail else patch*maxf(sink,.62*load88)))
 			line.append(xf*_contact(p,form,side,batch.petite))
 			var shade := .049*(1.-z)+.19*maxf(.0,absf(x)-.54)+crease
 			var colour := tone.darkened(shade)
@@ -405,7 +474,7 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 		grid.append(line)
 		tones.append(tint)
 		coords.append(chart)
-	Panels.panel(batch,grid,tones,coords,true,true,hand_chart)
+	Panels.panel(batch,grid,tones,coords,true,true,hand_chart,pressure)
 	# Close the two boundaries. Reuse the ring attributes so the cap
 	# follows both the free curl and the paper/bread release in the shader.
 	var last: int = batch.count-(n+1)

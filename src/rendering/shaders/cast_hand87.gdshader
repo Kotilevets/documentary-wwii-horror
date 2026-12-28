@@ -6,9 +6,12 @@ uniform float hand_age91 : hint_range(0.,1.) = .4;
 uniform vec3 tint;
 #include "res://src/rendering/shaders/grip105.gdshaderinc"
 #include "res://src/rendering/shaders/palm106.gdshaderinc"
+#include "res://src/rendering/shaders/nail107.gdshaderinc"
 #include "res://src/rendering/shaders/wrist106.gdshaderinc"
 uniform vec3 grip106;
 varying float free106;
+uniform vec4 bends107[5];
+varying float flex107;
 uniform vec4 pressure88 = vec4(1.,1.,0.,0.);
 uniform vec4 timing93=vec4(0.);
 uniform vec4 loads93=vec4(1.);
@@ -57,11 +60,19 @@ void vertex() {
 		VERTEX+=NORMAL*(.001*palm_mm106(vec2(UV.x*36.,UV2.x*104.),UV.y,grip106,
 			hand_seed91,hand_age91,free106));
 	}
+	flex107=.0;
+	if(UV2.y>.5){
+		int digit107=clamp(int(round(UV2.y))-1,0,4);
+		vec4 curves107=bends107[digit107];
+		vec2 angles107=mix(curves107.xy,curves107.zw,opening);
+		flex107=mix(angles107.x,angles107.y,smoothstep(1.3,1.65,UV2.x));
+	}
 	float contact105=limit105(VERTEX,NORMAL,UV,UV2,opening);
 	bridge106=UV2.y<-.5?wrist106(VERTEX,mat3(MODELVIEW_MATRIX)):vec4(.0);
 	rest=VERTEX*1000.;
 	pad88=COLOR.rgb*vec3(pressure,sqrt(pressure),pressure);
 	pad88.rg=max(pad88.rg,vec2(.72,.93)*contact105);
+	pad88.b=max(pad88.b,contact105*(1.-contact105)*1.7);
 	shade88=CUSTOM0.w*(1.-.38*opening);
 }
 
@@ -87,6 +98,7 @@ void fragment(){
 	vec3 c=tint*(.94+.037*grain);
 	c*=mix(vec3(.949,.969,.992),vec3(1.055,1.023,.979),flush);
 	float nail=0.;
+	vec4 plateShape107=vec4(.0);
 	if (UV2.y>.0){
 		float fold=min(abs(t),min(abs(t-1.),abs(t-2.)));
 		float side=pow(abs(x),3.)*(1.-smoothstep(.59,2.7,t));
@@ -98,17 +110,10 @@ void fragment(){
 		float k=a-floor(a+.50);
 		float near_joint=step(-.11,t)*(1.-step(2.37,t))*abs(z);
 		crease=near_joint*(line87(k,.012,aa)+.45*line87(k+.074,.009,aa)+.35*line87(k-.069,.007,aa));
-		float cuticle=2.394+.127*x*x;
-		float arc=3.10-.125*x*x;
-		float edge=max(max(cuticle-t,t-arc),abs(x)-.739+.28*(t-2.78)*(t-2.78));
-		float aa2=clamp(aa+.52*fwidth(x),.008,.24);
-		nail=(1.-smoothstep(-aa2,aa2,edge))*smoothstep(.3,.58,z);
-		crease+=.96*line87(edge-.038,.02,aa2)*smoothstep(.3,.64,z);
-		float halfmoon=(1.-smoothstep(2.5-aa,2.5+aa,t+.16*x*x))*.115;
-		float tip=smoothstep(3.018-aa,3.018+aa,t+.1*x*x);
-		vec3 bed=tint*vec3(1.15,1.08,1.17);
-		bed+=vec3(.079,.069,.061)*tip+halfmoon*vec3(.76,.71,.64);
-		bed*=1.+.018*cos(x*41.)*dry;
+		plateShape107=plate107(UV,UV2,hand_seed91,false);
+		nail=cover107(plateShape107,z);
+		crease*=.53;
+		vec3 bed=tint*vec3(1.117,1.076,1.166);
 		c=mix(c,bed,nail);
 		spec+=.124*nail;
 	}else{
@@ -133,6 +138,11 @@ void fragment(){
 	if(UV2.y<-.5){
 		palm_surface106(vec2(UV.x*36.,UV2.x*104.),UV.y,grip106,hand_seed91,hand_age91,
 			free106,VERTEX,NORMAL,ALBEDO,ROUGHNESS);
+	}
+	if(UV2.y>.5){
+		vec2 force107=vec2(max(pad88.r,.64*pressure88.x*flex107),flex107);
+		digit_surface107(UV,UV2,plateShape107,nail,force107,hand_age91,hand_seed91,.26,
+				VERTEX,NORMAL,ALBEDO,ROUGHNESS);
 	}
 	SPECULAR=spec;
 	vec3 transport89=hand_transport89(smoothstep(1.89,2.77,t),nail,max(pad88.r,trapped),footprint89(VERTEX));

@@ -51,6 +51,8 @@ var _n := 0
 var _s: SurfaceTool
 var _fine := true
 var _cast91 := Portrait91.Cast.NEIGHBOUR
+var _curves107 := PackedVector4Array()
+var _origin107 := Vector3.ZERO
 
 
 func digit(a: Vector3, b: Vector3, c: Vector3, d: Vector3, radius: float, nail: Vector3,
@@ -70,6 +72,7 @@ func width105() -> Vector3:
 
 func place(parent: Node3D, skin: Color, fine := true) -> void:
 	_fine = fine
+	_curves107.resize(5)
 	for i in fingers.size():
 		_pads.append(_contact(i))
 	var body := ArrayMesh.new()
@@ -115,6 +118,7 @@ func place(parent: Node3D, skin: Color, fine := true) -> void:
 	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,rest,shapes,{},format)
 	var mat := ShaderMaterial.new()
 	mat.shader = SKIN
+	mat.set_shader_parameter(&"bends107",_curves107)
 	Maps91.bind(mat)
 	_support105(mat)
 	mat.set_shader_parameter(&"hand_seed91",float(_cast91))
@@ -134,6 +138,34 @@ func place(parent: Node3D, skin: Color, fine := true) -> void:
 func paper105(page: Transform3D) -> void:
 	var mat := mesh.material_override as ShaderMaterial
 	mat.set_shader_parameter(&"sheet105",page.affine_inverse())
+
+
+# The share is already on the desk when the commander reaches for it.
+# Reset on seeks so the earlier empty-table pose can be revisited.
+func crust107(hand: Transform3D, slice: Transform3D, accepted: bool) -> void:
+	var mat := mesh.material_override as ShaderMaterial
+	mat.set_shader_parameter(&"contact_kind105",9 if accepted else 0)
+	if accepted:
+		mat.set_shader_parameter(&"driver107",slice.affine_inverse()*hand)
+
+
+# Moving cloth collision volumes in hand space. Keep the metacarpal
+# opening clear at the wrist and stop the moving sleeve behind it.
+func clear107(hand: Transform3D, chest: Transform3D, elbow: Vector3,
+		wrist: Vector3, radius: float, parcel: Variant = null) -> void:
+	var local := hand.affine_inverse()
+	var tilt := wrist.direction_to(elbow)
+	var upper := local*elbow
+	var lower := local*(wrist+tilt*minf(.046,.22*elbow.distance_to(wrist)))
+	var collar := local*(chest*Vector3(.0,.323,.012))
+	var waist := local*(chest*Vector3(.0,.019,.008))
+	var mat := mesh.material_override as ShaderMaterial
+	mat.set_shader_parameter(&"hem107",Vector4(upper.x,upper.y,upper.z,radius))
+	mat.set_shader_parameter(&"cuff107",Vector4(lower.x,lower.y,lower.z,radius*.73))
+	mat.set_shader_parameter(&"torso107",Vector4(collar.x,collar.y,collar.z,.153))
+	mat.set_shader_parameter(&"hip107",Vector4(waist.x,waist.y,waist.z,.139))
+	if _support==Support.CLOTH and parcel is Transform3D:
+		mat.set_shader_parameter(&"driver107",parcel.affine_inverse()*hand)
 
 
 func _support105(mat: ShaderMaterial) -> void:
@@ -156,6 +188,10 @@ func _support105(mat: ShaderMaterial) -> void:
 			mat.set_shader_parameter(&"sheet105",Transform3D(Basis.IDENTITY,Vector3(-.141,-.018,-.079)))
 		Support.MAP:
 			mat.set_shader_parameter(&"contact_kind105",4)
+		Support.CLOTH,Support.BOWL,Support.LINEN,Support.PHONE:
+			var kind := 5 if _support==Support.CLOTH else 6 if _support==Support.BOWL else 7 if _support==Support.LINEN else 8
+			mat.set_shader_parameter(&"contact_kind105",kind)
+			mat.set_shader_parameter(&"driver107",Transform3D(Basis.IDENTITY,_origin107))
 
 
 func _contact(i: int) -> Pad:
@@ -169,6 +205,12 @@ func _contact(i: int) -> Pad:
 	match _support:
 		Support.CLOTH:
 			pad.weight = .93 if i==4 else .84-.048*i
+			if i==4:
+				# The authored thumb marker follows the knot itself.
+				# Seat the soft face on the upper fold above that knot.
+				pad.normal = Vector3.UP
+				pad.center = tip.lerp(row[2],.32)
+				pad.center.y = .099-_origin107.y
 		Support.BOWL:
 			pad.weight = .94 if i==4 else .82
 			if i==4:
@@ -453,6 +495,13 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 	var d: Vector3 = row[3]
 	var r: float = row[4]
 	var opening: Vector3 = row[6] if loose else Vector3.ZERO
+	if _support==Support.CLOTH and digit_id==4:
+		# Lift the entire phalanx off the binding first. A per-vertex
+		# projection alone would crush the thumb up to its centre line.
+		var lift := pad.center.y+r*.692-d.y
+		b.y += lift*(.67 if loose else .89)
+		c.y += lift*(.45 if loose else 1.)
+		if not loose: d.y += lift
 	# Free digits curl around the palm, opposed digits turn away from
 	# the object. Preserve both authored endpoints and metacarpal roots.
 	var prox: float = [.225,.201,.19,.172,.31][digit_id]
@@ -483,6 +532,17 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 		c = c.lerp(a.lerp(d,.73),.19 if bent_d else .04)
 		pip = Bend92.new(a,b,c,r,true)
 		dip = Bend92.new(b,c,d,r,false)
+	# Record both transported rotations for the material. The independent
+	# thumb pose leaves the pose of the other four fingers intact.
+	var bends := _curves107[digit_id]
+	var hinge_angles := Vector2(smoothstep(.04,1.66,pip.sweep),smoothstep(.04,1.36,dip.sweep))
+	if loose:
+		bends.z = hinge_angles.x
+		bends.w = hinge_angles.y
+	else:
+		bends.x = hinge_angles.x
+		bends.y = hinge_angles.y
+	_curves107[digit_id] = bends
 	for t: float in (RAIL92 if _fine else FAST92):
 		rail.append(pip.point(t-1.) if t<1.5 else dip.point(t-2.))
 		along.append(t)
@@ -513,6 +573,10 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 		var bend := pip if first else dip
 		var inside := bend.cushion(rail[j],hinge,r)
 		var bump := 1.-smoothstep(.0,.244,absf(hinge))
+		var flexion := hinge_angles.x if first else hinge_angles.y
+		var flare := (1.-smoothstep(.036,.278,absf(hinge)))*(.57+.43*flexion)
+		var crest := (1.-smoothstep(.0,.225,absf(hinge+.046)))*flexion
+		var webbing := 1.-smoothstep(.0,.234,absf(t))
 		var size := r*(1.008-.084*t+.081*bump+.022*sin(PI*t))
 		size *= .46+.54*smoothstep(-.76,-.28,t)
 		size *= 1.+.118*(1.-smoothstep(-.13,.53,t))
@@ -536,6 +600,14 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 			h += bump*(.039+.053*z*z)+.033*back92*exp(-pow(x/.31,2.))*(1.-smoothstep(2.01,2.34,t))
 			h += palm92*(.069*fold+.024*ridges-.057*shaft-.038*pulp)
 			h -= back92*(.025*fold+.012*ridges)
+			# The collateral ligaments flank the head of the phalanx.
+			# The volar plate folds inward, while the paired dorsal peaks
+			# straddle the extensor tendon on a flexed knuckle.
+			var heads := exp(-pow((absf(x)-.54)*4.1,2.))
+			var side107 := maxf(left.z if x<.0 else right.z,.0)
+			lateral += x*flare*(.059 if first else .043)*(1.-.86*side107)
+			h += back92*(.086*crest*(.44+.56*heads)+.061*webbing*heads)
+			h += palm92*flexion*(.041*fold-.028*ridges)
 			# The crown and cuticle follow the visible material boundary.
 			# Blend into the lateral folds before the plate reaches the tip.
 			if t>2.21 and z>.0:
@@ -567,8 +639,16 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 				# flatten it at contact. Displaced flesh fills both sides.
 				var press := r*.148*pad.weight
 				var travel := clampf(.00004-gap,-press,.0024)*footprint
-				var bulge := axis.x*(x*r*.128*brim)
-				delta = pad.normal*travel+bulge.slide(pad.normal)
+				# A curved support has a different normal on each side of the
+				# pad. Spread the displaced tissue out along the rim, preserving
+				# nail stiffness and reducing lateral growth near other digits.
+				var radial := pad.normal
+				if pad.radius>.0:
+					var d107 := (point-pad.center+pad.normal*pad.radius).slide(pad.axis)
+					if d107.length_squared()>1.e-10: radial = d107.normalized()
+				var bulge := axis.x*(x*r*.139*brim*(1.-.65*side107))
+				bulge += axis.y*(r*.055*brim*clampf((t-2.78)*3.1,-1.,1.))
+				delta = radial*travel+bulge.slide(radial)
 				shade.r = peak*pad.weight
 				shade.g = footprint
 				shade.b = brim
@@ -590,6 +670,7 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 func _prop(a: Vector3,b: Vector3,c: Vector3,d: Vector3,r: float,dorsal: Vector3,
 		loose: Vector3,wrist: Vector3,side: float) -> void:
 	var mirror := Vector3(side,1.,1.)
+	_origin107 = wrist*mirror*.001
 	digit((a-wrist)*mirror,(b-wrist)*mirror,(c-wrist)*mirror,(d-wrist)*mirror,
 			r,dorsal*mirror,loose*mirror)
 
@@ -601,8 +682,8 @@ func bundle(s: float) -> void:
 	back = Vector3(s,.36,.0)
 	for i in 4:
 		var y := 73.-18.6*i
-		_prop(Vector3(124.,y+4.,-10.-3.*i),Vector3(119.,y+3.,22.-4.*i),
-				Vector3(112.,y-4.,47.-4.*i),Vector3(105.,y-8.,61.-5.*i),
+		_prop(Vector3(124.,y+4.,-10.-3.*i),Vector3(120.,y+3.,22.-4.*i),
+				Vector3(116.-.45*i,y-4.,47.-4.*i),Vector3(112.6-.42*i,y-8.,62.-5.*i),
 				11.4-.64*i,Vector3(1,.05,.67),Vector3(17.-i,4.-2.*i,5.),wrist,s)
 	_prop(Vector3(115.,87.,-50.),Vector3(83.,99.,-35.),Vector3(63.,99.,-13.),Vector3(48.,97.,9.),
 			13.8,Vector3(-.2,1.,.04),Vector3(19.,23.,-2.),wrist,s)

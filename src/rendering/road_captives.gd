@@ -156,12 +156,14 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 	var loaf := _piece.global_transform
 	mother.gesture105(1,t,.28*alarm+.14*(1.-holding),quiet,Palm.Form.REACH)
 	mother.contact(0,loaf*Palm.loaf(false,-1.),holding,grasp)
+	mother.obstacle107(0,loaf,_piece.visible)
 	var loads := Vector3(holding*grasp,.0,.0)
 	for j in 2:
 		# A brief overlap avoids a weightless pause at the handoff.
 		var lift := smoothstep(2.84+.22*j,3.36+.19*j,age)
 		var pressure := smoothstep(3.24+.17*j,3.58+.18*j,age)
 		young.contact(j,loaf*Palm.loaf(true,j*2.-1.),lift,pressure)
+		young.obstacle107(j,loaf,_piece.visible)
 		loads[j+1]=lift*pressure
 	# Pressure prints and the fraction of weight carried are different.
 	# Normalise only over closed contacts. No phantom load on approach.
@@ -201,6 +203,14 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		piece.custom_aabb = AABB(Vector3(-.92,-.25,-1.14),Vector3(1.84,2.41,2.05))
 		piece.visibility_range_end = 52.
 		piece.visibility_range_end_margin = 2.
+
+	# Unlike the wrist target, the obstacle must retain inverse actor scale.
+	# A hidden prop has zero axes so the shader skips its inverse entirely.
+	func obstacle107(j: int, support: Transform3D, enabled: bool) -> void:
+		var frame := Transform3D(Basis(Vector3.ZERO,Vector3.ZERO,Vector3.ZERO),Vector3.ZERO)
+		if enabled:
+			frame=global_transform.affine_inverse()*support
+		fabric.set_shader_parameter(&"object_l107" if j==0 else &"object_r107",frame)
 
 	func contact(j: int, target: Transform3D, reach: float, pressure: float) -> void:
 		var current := get_bone_pose(13+j)

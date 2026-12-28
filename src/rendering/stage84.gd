@@ -141,8 +141,13 @@ const Finger := preload("res://src/rendering/phalanges92.gd")
 ## phalanx centre lines. Transport the dorsal direction around each bend.
 ## A single ring spans the bend so there is no sphere at the two joints.
 static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
-		dorsal: Vector3, skin: Color, fine: bool, digit_id := 0, across := 1.) -> int:
+		dorsal: Vector3, skin: Color, fine: bool, digit_id := 0, across := 1.,
+		support: RefCounted = null) -> int:
 	var count := Finger.FINE_SIDES if fine else Finger.LOW_SIDES
+	if support!=null:
+		path=path.duplicate()
+		for k in 4:
+			path[k]=support.seat(path[k],radius*(.86-.089*k))
 	var curve := Finger.new(PackedVector3Array(path),radius,dorsal,fine)
 	var sections := Finger.sections(fine,digit_id==5,false,false)
 	# Opposing pads broaden inside a folded hand. Estimate the fold at
@@ -179,7 +184,10 @@ static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
 			if digit_id>0:
 				surface.set_uv(Vector2(across*x,z))
 				surface.set_uv2(Vector2(t,digit_id))
-			surface.add_vertex(curve.points[j]+curve.offset(j,shape,radius))
+			var point := curve.points[j]+curve.offset(j,shape,radius)
+			if support!=null:
+				point=support.seat(point,.00035)
+			surface.add_vertex(point)
 			if j>0:
 				var u := first+(j-1)*count+i
 				var v := first+(j-1)*count+(i+1)%count

@@ -40,7 +40,7 @@ func reach(a: Vector3, b: Vector3, amount: float, effort_share := 1.) -> void:
 	var axis := left.direction_to(right)
 	for i in 2:
 		var target := left if i == 0 else right
-		Arms.reach(_man, i == 1, target, axis if i == 0 else -axis, amount, 1., effort_share)
+		Arms.reach(_man, i == 1, target, axis if i == 0 else -axis, amount, 1., effort_share, .023)
 		if amount >= 1.0:
 			# Measure the point actually bound by the sleeve shader. A
 			# straight elbow at the reach limit can fall short of the target.
