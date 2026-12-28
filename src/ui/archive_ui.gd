@@ -340,7 +340,10 @@ func _update_ribbon() -> void:
 	_ribbon.visible = marked
 	_pin.visible = _journal_ids.has(current_document)
 	_pin.text = "Убрать закладку" if marked else "Заложить лист"
-	_jump.text = "К закладке     ·     Лист %02d" % (at + 1) if at >= 0 else "Закладки пока нет"
+	# Keep the four-button footer inside the 632px left leaf; the long
+	# bookmark caption formerly expanded the whole photo index to 679px.
+	_jump.text = "К закладке · %02d" % (at + 1) if at >= 0 else "Закладки нет"
+	_jump.tooltip_text = "К закладке: лист %02d" % (at + 1) if at >= 0 else "Закладка пока не создана"
 	_jump.disabled = at < 0 or marked
 
 

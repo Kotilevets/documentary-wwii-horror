@@ -123,6 +123,8 @@ func _test_book() -> void:
 	check(book._photo_page.visible and not book._document_page.visible and not book._ribbon.visible
 			and book._photo_button.is_visible_in_tree() and book._photo_back.has_focus(),
 			"the family print occupies its own page")
+	check(book._jump.get_parent().get_combined_minimum_size().x <= 632 and book._journal.size.x <= 632,
+			"bookmark footer and index fit the original left leaf without clipping")
 	check(book._spread.get_global_rect().encloses(book._photo_page.get_global_rect())
 			and not book._photo_page.get_global_rect().intersects(book._journal.get_global_rect())
 			and book._photo_button.size.x<=632 and book._print.size.x>=780, "print and controls fit both leaves")

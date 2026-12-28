@@ -146,6 +146,8 @@ var loaded_from := ""
 ## format, or an unreadable file could not be put aside.
 var _no_save := ""
 var _write_failed := false
+## Keep a single normal shutdown in flight, including a repeated window close.
+var _quitting := false
 ## The part of the game whose frames are counted ("game: frames"); "" - none.
 var _frames_scene := ""
 var _frames := FrameStats.new()
@@ -169,6 +171,8 @@ var _rumble_resume := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# The operating-system window close takes the same orderly exit as menu Quit.
+	get_tree().auto_accept_quit = false
 	log_line("start")
 	log_line("build " + build_stamp())
 	Controls.install_pad()
@@ -266,15 +270,38 @@ func _process(_delta: float) -> void:
 
 ## "Выход" in the main menu.
 func quit_game() -> void:
+	_request_quit(false)
+
+
+## Only on final process shutdown: release the two scene-owned continuous
+## players before Godot destroys its mixer. The ordinary transition/mix,
+## tracks and samples are untouched. A short always-running timer lets the
+## audio server finish releasing playback refs (also while the menu is paused).
+func _request_quit(window_closed: bool) -> void:
+	if _quitting:
+		return
+	_quitting = true
 	_log_frames()
-	log_line("quit")
+	log_line("quit (window closed)" if window_closed else "quit")
+	var scene := get_tree().current_scene
+	var draining := false
+	if is_instance_valid(scene):
+		for title in ["Undertone", "Tension"]:
+			var player := scene.get_node_or_null(title) as AudioStreamPlayer
+			if player == null or player.stream == null:
+				continue
+			player.set_process(false)
+			player.stop()
+			player.stream = null
+			draining = true
+	if draining:
+		await get_tree().create_timer(0.15, true).timeout
 	get_tree().quit()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		_log_frames()
-		log_line("quit (window closed)")
+		_request_quit(true)
 
 
 func act_index(scene_path: String) -> int:

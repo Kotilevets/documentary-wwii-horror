@@ -1,0 +1,61 @@
+{
+  "source_version": "0.2.0-alpha.113",
+  "status": "internal_local_candidate_technical_acceptance",
+  "candidate_branch": "codex/wwii-audit-113",
+  "baseline_version": 112,
+  "baseline_commit": "23bebf4fa21c7991c98898035b0316ad754c5879",
+  "godot_version": "4.7.2",
+  "save_format": 3,
+  "distribution_status": "noncommercial_prototype_rights_pending",
+  "pack": {
+    "path": "build/final113/WWII-Witness-113-final-audit-local.pck",
+    "bytes": 339633492,
+    "sha256": "aeb5182ea762f5fbdad2241353a6a38050096f75d82cdd776bea62944378dc21",
+    "entries": 3233,
+    "audit_problems": 0
+  },
+  "diagnostic_pack_retained": {
+    "path": "build/WWII-Witness-113-audit-local.pck",
+    "bytes": 339632852,
+    "sha256": "60333e612ea5b6afca386b71a0d424c0b7289c9d4a560886559bee4b206ccf02"
+  },
+  "launcher": "tools/launch_audit113.cmd",
+  "profile_root": "%LOCALAPPDATA%/WWII-Witness-Audit113",
+  "player_profile": "player",
+  "test_profiles": [
+    "graphical-smoke",
+    "headless-smoke"
+  ],
+  "qa": {
+    "clean_import": "passed",
+    "scene_integrity": 234,
+    "world_checks": 179,
+    "continuity_checks": 69,
+    "file_io_checks": 20,
+    "ui_lifecycle_checks": 8,
+    "photo_album_headless": 87,
+    "photo_album_graphical": 88,
+    "tape_album_checks": 41,
+    "before71_checks": 41,
+    "python_tests": 14,
+    "normal_menu_quit_final_0_warnings": 6,
+    "simulated_window_close_final_0_warnings": 3,
+    "actual_window_close_final_0_warnings": 1,
+    "graphical_launcher_short_profile_consecutive_clean_runs": 2,
+    "headless_launcher_short_profile_clean_runs": 1,
+    "human_full_playtest": "not_run"
+  },
+  "benchmarks": "docs/benchmark_113.json",
+  "shutdown_evidence": "docs/shutdown_113.json",
+  "temporary_cleanup": {
+    "files": 1064,
+    "bytes": 321002604
+  },
+  "pending": [
+    "full human route and actual controller",
+    "additional target resolutions/settings and frame profiling while moving",
+    "first village cold load risk (8-16 seconds in this test)",
+    "rights and historical review unchanged",
+    "shutdown other scenes or forced engine termination not guaranteed"
+  ]
+}

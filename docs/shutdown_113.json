@@ -1,0 +1,490 @@
+{
+  "pre_fix_paired": [
+    {
+      "version": "112",
+      "mode": "forced",
+      "run": 1,
+      "exit": 0,
+      "normal_quit_marker": false,
+      "objectdb_warning": true,
+      "errors": false,
+      "log": "shutdown113-112-forced-1.log"
+    },
+    {
+      "version": "113",
+      "mode": "forced",
+      "run": 1,
+      "exit": 0,
+      "normal_quit_marker": false,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-113-forced-1.log"
+    },
+    {
+      "version": "113",
+      "mode": "forced",
+      "run": 2,
+      "exit": 0,
+      "normal_quit_marker": false,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-113-forced-2.log"
+    },
+    {
+      "version": "112",
+      "mode": "forced",
+      "run": 2,
+      "exit": 0,
+      "normal_quit_marker": false,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-112-forced-2.log"
+    },
+    {
+      "version": "112",
+      "mode": "forced",
+      "run": 3,
+      "exit": 0,
+      "normal_quit_marker": false,
+      "objectdb_warning": true,
+      "errors": false,
+      "log": "shutdown113-112-forced-3.log"
+    },
+    {
+      "version": "113",
+      "mode": "forced",
+      "run": 3,
+      "exit": 0,
+      "normal_quit_marker": false,
+      "objectdb_warning": true,
+      "errors": false,
+      "log": "shutdown113-113-forced-3.log"
+    },
+    {
+      "version": "112",
+      "mode": "menu",
+      "run": 1,
+      "exit": 0,
+      "normal_quit_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-112-menu-1.log"
+    },
+    {
+      "version": "113",
+      "mode": "menu",
+      "run": 1,
+      "exit": 0,
+      "normal_quit_marker": true,
+      "objectdb_warning": true,
+      "errors": false,
+      "log": "shutdown113-113-menu-1.log"
+    },
+    {
+      "version": "113",
+      "mode": "menu",
+      "run": 2,
+      "exit": 0,
+      "normal_quit_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-113-menu-2.log"
+    },
+    {
+      "version": "112",
+      "mode": "menu",
+      "run": 2,
+      "exit": 0,
+      "normal_quit_marker": true,
+      "objectdb_warning": true,
+      "errors": false,
+      "log": "shutdown113-112-menu-2.log"
+    },
+    {
+      "version": "112",
+      "mode": "menu",
+      "run": 3,
+      "exit": 0,
+      "normal_quit_marker": true,
+      "objectdb_warning": true,
+      "errors": false,
+      "log": "shutdown113-112-menu-3.log"
+    },
+    {
+      "version": "113",
+      "mode": "menu",
+      "run": 3,
+      "exit": 0,
+      "normal_quit_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-113-menu-3.log"
+    }
+  ],
+  "pre_fix_verbose": [
+    {
+      "log": "shutdown113-verbose-112-1.log",
+      "warning": false,
+      "players": [],
+      "leaked_instances": []
+    },
+    {
+      "log": "shutdown113-verbose-112-3.log",
+      "warning": true,
+      "players": [],
+      "leaked_instances": [
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363926604904
+        },
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363943382121
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372363993713772
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372364044045423
+        }
+      ]
+    },
+    {
+      "log": "shutdown113-verbose-112-5.log",
+      "warning": true,
+      "players": [],
+      "leaked_instances": [
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363926604904
+        },
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363943382121
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372363993713772
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372364044045423
+        }
+      ]
+    },
+    {
+      "log": "shutdown113-verbose-113-2.log",
+      "warning": true,
+      "players": [],
+      "leaked_instances": [
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363926604904
+        },
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363943382121
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372363993713772
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372364044045423
+        }
+      ]
+    },
+    {
+      "log": "shutdown113-verbose-113-4.log",
+      "warning": true,
+      "players": [],
+      "leaked_instances": [
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363926604904
+        },
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363943382121
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372363993713772
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372364044045423
+        }
+      ]
+    },
+    {
+      "log": "shutdown113-verbose-113-6.log",
+      "warning": true,
+      "players": [],
+      "leaked_instances": [
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363926604904
+        },
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363943382121
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372363993713772
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372364044045423
+        }
+      ]
+    }
+  ],
+  "causal_probe": [
+    {
+      "log": "shutdown113-causal-control-1.log",
+      "warning": false,
+      "players": [
+        {
+          "player": "Undertone",
+          "stream_unsigned": 9223372363926604904,
+          "playback_unsigned": 9223372363993713772
+        },
+        {
+          "player": "Tension",
+          "stream_unsigned": 9223372363943382121,
+          "playback_unsigned": 9223372364044045423
+        }
+      ],
+      "leaked_instances": []
+    },
+    {
+      "log": "shutdown113-causal-control-3.log",
+      "warning": true,
+      "players": [
+        {
+          "player": "Undertone",
+          "stream_unsigned": 9223372363926604904,
+          "playback_unsigned": 9223372363993713772
+        },
+        {
+          "player": "Tension",
+          "stream_unsigned": 9223372363943382121,
+          "playback_unsigned": 9223372364044045423
+        }
+      ],
+      "leaked_instances": [
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363926604904
+        },
+        {
+          "type": "AudioStreamWAV",
+          "id": 9223372363943382121
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372363993713772
+        },
+        {
+          "type": "AudioStreamPlaybackWAV",
+          "id": 9223372364044045423
+        }
+      ]
+    },
+    {
+      "log": "shutdown113-causal-control-5.log",
+      "warning": false,
+      "players": [
+        {
+          "player": "Undertone",
+          "stream_unsigned": 9223372363926604904,
+          "playback_unsigned": 9223372363993713772
+        },
+        {
+          "player": "Tension",
+          "stream_unsigned": 9223372363943382121,
+          "playback_unsigned": 9223372364044045423
+        }
+      ],
+      "leaked_instances": []
+    },
+    {
+      "log": "shutdown113-causal-control-7.log",
+      "warning": false,
+      "players": [
+        {
+          "player": "Undertone",
+          "stream_unsigned": 9223372363926604904,
+          "playback_unsigned": 9223372363993713772
+        },
+        {
+          "player": "Tension",
+          "stream_unsigned": 9223372363943382121,
+          "playback_unsigned": 9223372364044045423
+        }
+      ],
+      "leaked_instances": []
+    },
+    {
+      "log": "shutdown113-causal-drain-2.log",
+      "warning": false,
+      "players": [
+        {
+          "player": "Undertone",
+          "stream_unsigned": 9223372363926604904,
+          "playback_unsigned": 9223372363993713772
+        },
+        {
+          "player": "Tension",
+          "stream_unsigned": 9223372363943382121,
+          "playback_unsigned": 9223372364044045423
+        }
+      ],
+      "leaked_instances": []
+    },
+    {
+      "log": "shutdown113-causal-drain-4.log",
+      "warning": false,
+      "players": [
+        {
+          "player": "Undertone",
+          "stream_unsigned": 9223372363926604904,
+          "playback_unsigned": 9223372363993713772
+        },
+        {
+          "player": "Tension",
+          "stream_unsigned": 9223372363943382121,
+          "playback_unsigned": 9223372364044045423
+        }
+      ],
+      "leaked_instances": []
+    },
+    {
+      "log": "shutdown113-causal-drain-6.log",
+      "warning": false,
+      "players": [
+        {
+          "player": "Undertone",
+          "stream_unsigned": 9223372363926604904,
+          "playback_unsigned": 9223372363993713772
+        },
+        {
+          "player": "Tension",
+          "stream_unsigned": 9223372363943382121,
+          "playback_unsigned": 9223372364044045423
+        }
+      ],
+      "leaked_instances": []
+    },
+    {
+      "log": "shutdown113-causal-drain-8.log",
+      "warning": false,
+      "players": [
+        {
+          "player": "Undertone",
+          "stream_unsigned": 9223372363926604904,
+          "playback_unsigned": 9223372363993713772
+        },
+        {
+          "player": "Tension",
+          "stream_unsigned": 9223372363943382121,
+          "playback_unsigned": 9223372364044045423
+        }
+      ],
+      "leaked_instances": []
+    }
+  ],
+  "final_retest": [
+    {
+      "mode": "menu",
+      "run": 1,
+      "exit": 0,
+      "normal_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-final-menu-1.log"
+    },
+    {
+      "mode": "menu",
+      "run": 2,
+      "exit": 0,
+      "normal_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-final-menu-2.log"
+    },
+    {
+      "mode": "menu",
+      "run": 3,
+      "exit": 0,
+      "normal_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-final-menu-3.log"
+    },
+    {
+      "mode": "menu",
+      "run": 4,
+      "exit": 0,
+      "normal_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-final-menu-4.log"
+    },
+    {
+      "mode": "menu",
+      "run": 5,
+      "exit": 0,
+      "normal_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-final-menu-5.log"
+    },
+    {
+      "mode": "menu",
+      "run": 6,
+      "exit": 0,
+      "normal_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-final-menu-6.log"
+    },
+    {
+      "mode": "window_notification",
+      "run": 7,
+      "exit": 0,
+      "normal_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-final-window_notification-7.log"
+    },
+    {
+      "mode": "window_notification",
+      "run": 8,
+      "exit": 0,
+      "normal_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-final-window_notification-8.log"
+    },
+    {
+      "mode": "window_notification",
+      "run": 9,
+      "exit": 0,
+      "normal_marker": true,
+      "objectdb_warning": false,
+      "errors": false,
+      "log": "shutdown113-final-window_notification-9.log"
+    }
+  ],
+  "real_window_close": {
+    "exit": 0,
+    "logged_normal_window_close": true,
+    "objectdb_warning": false
+  }
+}

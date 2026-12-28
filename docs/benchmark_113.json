@@ -1,0 +1,354 @@
+{
+  "112": [
+    {
+      "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "display": "Windows",
+      "scenes": [
+        {
+          "average_fps": 1063.33959522206,
+          "draw_calls_median": 6.0,
+          "engine_static_bytes": 167972806,
+          "first_render_ms": 3040.059,
+          "median_frame_ms": 0.407,
+          "p95_frame_ms": 1.782,
+          "p99_frame_ms": 11.484,
+          "quality": 1,
+          "ready_ms": 3024.688,
+          "scene": "menu",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 307.66495969589,
+          "draw_calls_median": 255.0,
+          "engine_static_bytes": 240992696,
+          "first_render_ms": 16326.55,
+          "median_frame_ms": 3.073,
+          "p95_frame_ms": 4.972,
+          "p99_frame_ms": 5.605,
+          "quality": 1,
+          "ready_ms": 5379.653,
+          "scene": "childhood_village",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 379.961666089688,
+          "draw_calls_median": 266.0,
+          "engine_static_bytes": 241124190,
+          "first_render_ms": 3842.913,
+          "median_frame_ms": 2.447,
+          "p95_frame_ms": 4.423,
+          "p99_frame_ms": 4.836,
+          "quality": 1,
+          "ready_ms": 2747.078,
+          "scene": "childhood_river",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 635.687496026953,
+          "draw_calls_median": 11.0,
+          "engine_static_bytes": 277618297,
+          "first_render_ms": 4960.274,
+          "median_frame_ms": 1.456,
+          "p95_frame_ms": 2.149,
+          "p99_frame_ms": 3.026,
+          "quality": 1,
+          "ready_ms": 4030.9,
+          "scene": "homecoming",
+          "window_size": "(1280, 720)"
+        }
+      ]
+    },
+    {
+      "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "display": "Windows",
+      "scenes": [
+        {
+          "average_fps": 970.517825177389,
+          "draw_calls_median": 6.0,
+          "engine_static_bytes": 168267338,
+          "first_render_ms": 3295.845,
+          "median_frame_ms": 0.439,
+          "p95_frame_ms": 2.872,
+          "p99_frame_ms": 10.968,
+          "quality": 1,
+          "ready_ms": 3283.226,
+          "scene": "menu",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 340.733561498622,
+          "draw_calls_median": 255.0,
+          "engine_static_bytes": 227016531,
+          "first_render_ms": 8698.322,
+          "median_frame_ms": 2.674,
+          "p95_frame_ms": 3.743,
+          "p99_frame_ms": 7.411,
+          "quality": 1,
+          "ready_ms": 4315.184,
+          "scene": "childhood_village",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 382.781631585439,
+          "draw_calls_median": 266.0,
+          "engine_static_bytes": 232238881,
+          "first_render_ms": 2690.885,
+          "median_frame_ms": 2.385,
+          "p95_frame_ms": 3.714,
+          "p99_frame_ms": 3.956,
+          "quality": 1,
+          "ready_ms": 2665.87,
+          "scene": "childhood_river",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 619.331397349261,
+          "draw_calls_median": 11.0,
+          "engine_static_bytes": 276038296,
+          "first_render_ms": 4679.462,
+          "median_frame_ms": 1.565,
+          "p95_frame_ms": 1.977,
+          "p99_frame_ms": 2.109,
+          "quality": 1,
+          "ready_ms": 3424.478,
+          "scene": "homecoming",
+          "window_size": "(1280, 720)"
+        }
+      ]
+    },
+    {
+      "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "display": "Windows",
+      "scenes": [
+        {
+          "average_fps": 1034.88719729549,
+          "draw_calls_median": 6.0,
+          "engine_static_bytes": 168254720,
+          "first_render_ms": 2955.182,
+          "median_frame_ms": 0.429,
+          "p95_frame_ms": 1.74,
+          "p99_frame_ms": 11.346,
+          "quality": 1,
+          "ready_ms": 2930.191,
+          "scene": "menu",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 310.217531426759,
+          "draw_calls_median": 255.0,
+          "engine_static_bytes": 231639719,
+          "first_render_ms": 8370.917,
+          "median_frame_ms": 2.605,
+          "p95_frame_ms": 4.96,
+          "p99_frame_ms": 9.253,
+          "quality": 1,
+          "ready_ms": 4231.398,
+          "scene": "childhood_village",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 362.764263689313,
+          "draw_calls_median": 266.0,
+          "engine_static_bytes": 231771101,
+          "first_render_ms": 2751.872,
+          "median_frame_ms": 2.438,
+          "p95_frame_ms": 3.914,
+          "p99_frame_ms": 4.103,
+          "quality": 1,
+          "ready_ms": 2727.177,
+          "scene": "childhood_river",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 639.522489874227,
+          "draw_calls_median": 11.0,
+          "engine_static_bytes": 275338226,
+          "first_render_ms": 4749.203,
+          "median_frame_ms": 1.416,
+          "p95_frame_ms": 2.124,
+          "p99_frame_ms": 2.307,
+          "quality": 1,
+          "ready_ms": 3886.454,
+          "scene": "homecoming",
+          "window_size": "(1280, 720)"
+        }
+      ]
+    }
+  ],
+  "113": [
+    {
+      "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "display": "Windows",
+      "scenes": [
+        {
+          "average_fps": 1020.4313022971,
+          "draw_calls_median": 6.0,
+          "engine_static_bytes": 168260826,
+          "first_render_ms": 3122.796,
+          "median_frame_ms": 0.411,
+          "p95_frame_ms": 1.885,
+          "p99_frame_ms": 11.322,
+          "quality": 1,
+          "ready_ms": 3110.664,
+          "scene": "menu",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 292.719100246534,
+          "draw_calls_median": 255.0,
+          "engine_static_bytes": 231929041,
+          "first_render_ms": 8018.868,
+          "median_frame_ms": 2.954,
+          "p95_frame_ms": 4.634,
+          "p99_frame_ms": 9.188,
+          "quality": 1,
+          "ready_ms": 4373.491,
+          "scene": "childhood_village",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 363.342753330642,
+          "draw_calls_median": 266.0,
+          "engine_static_bytes": 232060239,
+          "first_render_ms": 2788.537,
+          "median_frame_ms": 2.532,
+          "p95_frame_ms": 3.993,
+          "p99_frame_ms": 4.131,
+          "quality": 1,
+          "ready_ms": 2763.257,
+          "scene": "childhood_river",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 616.67488899852,
+          "draw_calls_median": 11.0,
+          "engine_static_bytes": 275769955,
+          "first_render_ms": 4269.062,
+          "median_frame_ms": 1.554,
+          "p95_frame_ms": 1.895,
+          "p99_frame_ms": 1.964,
+          "quality": 1,
+          "ready_ms": 3109.161,
+          "scene": "homecoming",
+          "window_size": "(1280, 720)"
+        }
+      ]
+    },
+    {
+      "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "display": "Windows",
+      "scenes": [
+        {
+          "average_fps": 903.56909793685,
+          "draw_calls_median": 6.0,
+          "engine_static_bytes": 168255692,
+          "first_render_ms": 3143.319,
+          "median_frame_ms": 0.6,
+          "p95_frame_ms": 1.578,
+          "p99_frame_ms": 11.363,
+          "quality": 1,
+          "ready_ms": 3131.29,
+          "scene": "menu",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 319.288200172416,
+          "draw_calls_median": 255.0,
+          "engine_static_bytes": 231640643,
+          "first_render_ms": 9603.58,
+          "median_frame_ms": 2.631,
+          "p95_frame_ms": 3.948,
+          "p99_frame_ms": 9.121,
+          "quality": 1,
+          "ready_ms": 4527.155,
+          "scene": "childhood_village",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 390.194837288753,
+          "draw_calls_median": 266.0,
+          "engine_static_bytes": 231772113,
+          "first_render_ms": 2683.917,
+          "median_frame_ms": 2.521,
+          "p95_frame_ms": 3.048,
+          "p99_frame_ms": 3.152,
+          "quality": 1,
+          "ready_ms": 2654.089,
+          "scene": "childhood_river",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 628.324885854313,
+          "draw_calls_median": 11.0,
+          "engine_static_bytes": 275337702,
+          "first_render_ms": 4369.055,
+          "median_frame_ms": 1.526,
+          "p95_frame_ms": 1.952,
+          "p99_frame_ms": 2.353,
+          "quality": 1,
+          "ready_ms": 3504.313,
+          "scene": "homecoming",
+          "window_size": "(1280, 720)"
+        }
+      ]
+    },
+    {
+      "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "display": "Windows",
+      "scenes": [
+        {
+          "average_fps": 984.176626898641,
+          "draw_calls_median": 6.0,
+          "engine_static_bytes": 168260631,
+          "first_render_ms": 3030.333,
+          "median_frame_ms": 0.466,
+          "p95_frame_ms": 2.075,
+          "p99_frame_ms": 11.31,
+          "quality": 1,
+          "ready_ms": 3016.703,
+          "scene": "menu",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 359.403390371983,
+          "draw_calls_median": 255.0,
+          "engine_static_bytes": 227222898,
+          "first_render_ms": 9209.74,
+          "median_frame_ms": 2.513,
+          "p95_frame_ms": 3.402,
+          "p99_frame_ms": 7.877,
+          "quality": 1,
+          "ready_ms": 4393.58,
+          "scene": "childhood_village",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 378.135372463342,
+          "draw_calls_median": 266.0,
+          "engine_static_bytes": 232547842,
+          "first_render_ms": 2779.465,
+          "median_frame_ms": 2.475,
+          "p95_frame_ms": 4.312,
+          "p99_frame_ms": 4.421,
+          "quality": 1,
+          "ready_ms": 2745.588,
+          "scene": "childhood_river",
+          "window_size": "(1280, 720)"
+        },
+        {
+          "average_fps": 859.779514320105,
+          "draw_calls_median": 11.0,
+          "engine_static_bytes": 276501352,
+          "first_render_ms": 4837.366,
+          "median_frame_ms": 1.095,
+          "p95_frame_ms": 1.543,
+          "p99_frame_ms": 1.701,
+          "quality": 1,
+          "ready_ms": 3955.132,
+          "scene": "homecoming",
+          "window_size": "(1280, 720)"
+        }
+      ]
+    }
+  ]
+}
