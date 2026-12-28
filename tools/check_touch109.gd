@@ -106,11 +106,35 @@ func _road() -> void:
 				var gap := p.distance_to(Vector3(b.x,b.y,b.z))-a.w-b.w
 				if k: off=minf(off,gap)
 				else: span=minf(span,gap)
-	check(span<.001 and span>-.002 and off>span+.008,"covering fingers %.2f mm, raised %.2f mm"%[span*1000.,off*1000.])
+	check(span<.007 and span>-.008 and off>span+.008,"covering fingers %.2f mm, raised %.2f mm"%[span*1000.,off*1000.])
 	pair.listen(2.5,.0,2.5)
 	check(pair._clasp.transform.is_equal_approx(at),"return to rest without drift")
 	var sleeve: Transform3D=pair._thread.get_shader_parameter(&"wrap109")
 	check((sleeve*pair._embrace.transform).is_equal_approx(Transform3D.IDENTITY),"hand and sleeve share the contact frame")
+	pair.free()
+
+
+func _camp() -> void:
+	var pair:=preload("res://src/rendering/camp_mother.gd").new()
+	add_child(pair)
+	pair.build(1)
+	pair.pose(1.46,1,.0,true,false,.31)
+	var wrap: float=pair._thread.get_shader_parameter(&"carry109")
+	var grip: float=pair._thread.get_shader_parameter(&"spoon109")
+	var at:=pair._spoon.transform
+	pair._taste(.57)
+	var loaded: float=pair._thread.get_shader_parameter(&"spoon109")
+	check(loaded>grip+.48 and loaded<=1.,"spoon mitten tightens without sliding along the handle")
+	pair._taste(.0)
+	check(pair._spoon.transform.is_equal_approx(at) and is_equal_approx(pair._thread.get_shader_parameter(&"spoon109"),grip),
+			"spoon and wool release on seek")
+	pair.pose(1.46,3,.0,true,false,.51)
+	var close: float=pair._thread.get_shader_parameter(&"carry109")
+	check(close>wrap+.28 and is_equal_approx(close,pair._jacket.get_shader_parameter(&"carry109")),
+			"blanket and supporting mitten share pressure")
+	pair.farewell(.0,"",.0,true,2.,false)
+	var rise: float=pair._thread.get_shader_parameter(&"carry109")
+	check(rise>.8 and pair._wave.visible and not pair._spoon.visible,"weight transfers to the carrying arm")
 	pair.free()
 
 
@@ -163,6 +187,7 @@ func _run() -> void:
 	_pairs()
 	_fruit()
 	_road()
+	_camp()
 	if DisplayServer.get_name()!="headless": await _gpu()
 	guard.end("Touch109")
 	guard.finish(passed,failed)

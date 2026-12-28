@@ -96,6 +96,64 @@ void fragment(){
 	AO=visibility103(weave_cover103,VERTEX);
 	AO_LIGHT_AFFECT=.63;
 }"""
+# Separate from the roadside costume. The wrap and holding mitten are
+# both authored in torso coordinates. Sample their shared curved seat
+# before the travelling parent tilts, even when animation is reduced.
+const WOOL109 := """
+uniform float carry109;
+uniform float spoon109;
+varying float felt109;
+float knit109(inout vec3 at, float tag) {
+	float cover=.0;
+	bool grip=abs(tag-.21)<.004;
+	bool quilt=abs(tag-.685)<.004 || abs(tag-.29)<.004;
+	if((quilt || grip) && at.x>.06 && at.z>.241){
+		vec3 u=at-vec3(.183,.731,.356);
+		float thumb=length((u.xy-vec2(.01,.038))/vec2(.047,.021));
+		float span=length(u.xy/vec2(.084,.045));
+		float mark=1.-smoothstep(.69,1.22,min(span,thumb));
+		// Follow the crosswise fold. Fall away over the rounded edge
+		// of the blanket instead of casting a shadow through it.
+		float side=(at.x-.105)-.49*(at.y-.731);
+		float edge=.354-2.95*side*side;
+		float gap=at.z-edge;
+		float press=mark*(.42+.58*carry109);
+		if(grip){
+			float inside=1.-smoothstep(.0,.026,gap);
+			at.z+=inside*mark*clamp(-gap,-.003,.022);
+			at.z-=press*(.0018+.0025*inside);
+			at.y+=.00135*press*sign(u.y);
+			cover=.31*press*inside;
+		} else {
+			float front=smoothstep(.238,.311,at.z);
+			at.z-=.0061*press*front;
+			cover=.42*press*front;
+		}
+	}
+	// The child's spoon hand is built around the local shaft. Leave
+	// the wood and the cuff fixed. Tighten only the knitted shell.
+	if(abs(tag-.31)<.004 && at.z>.085 && at.z<.164 && abs(at.x)<.06){
+		vec2 ray=at.xy;
+		float radius=length(ray);
+		float load=spoon109*smoothstep(.008,.025,radius);
+		float bend=smoothstep(.098,.123,at.z)*(1.-smoothstep(.125,.154,at.z));
+		at.xy-=ray*.085*bend*load;
+		at.z+=.0018*load*bend;
+		cover=.24*load*(1.-smoothstep(.0,.012,abs(at.z-.14)));
+	}
+	return cover;
+}
+"""
+
+
+static func _knit109() -> String:
+	return WEAVE.replace("/* panel uniforms */",WOOL109+"\n/* panel uniforms */").replace(
+			"weave_cover103=stage_contact103(VERTEX,NORMAL);","""
+	felt109=knit109(VERTEX,COLOR.a);
+	weave_cover103=stage_contact103(VERTEX,NORMAL)+felt109;
+""").replace("AO_LIGHT_AFFECT=.63;","AO_LIGHT_AFFECT=.63; ALBEDO*=1.-.39*felt109;")
+
+
 const FACE_ADULT := """
 shader_type spatial;
 render_mode sss_mode_skin;
@@ -212,7 +270,7 @@ var _serve_clock := 0.
 func build(quality: int) -> void:
 	_fine = quality>0
 	_thread.shader = Shader.new()
-	_thread.shader.code = WEAVE.replace("/* panel deformation */","breath103(VERTEX,NORMAL);")
+	_thread.shader.code = _knit109().replace("/* panel deformation */","breath103(VERTEX,NORMAL);")
 	add_child(_travellers)
 	_travellers.add_child(_body)
 	_body.add_child(_head)
@@ -470,12 +528,27 @@ func _winter_coat() -> void:
 	var grip := Vector3(.255,.726,.364)
 	var seam := Costume.Body.socket(Transform3D.IDENTITY,Vector3(.097,.957,-.028),grip,.61,1.,null,base.x)
 	_wrap_sleeve(seam,left,grip)
-	_oval(Vector3(.208,.737,.398),Vector3(.095,.043,.039),GLOVE,Vector3(0,.43,-.132))
-	_oval(Vector3(.205,.774,.386),Vector3(.056,.02,.024),GLOVE,Vector3(.08,.33,-.51))
+	# A gathered wrist, a raised row over the knuckles and a separate
+	# thumb gusset. The inner edge curves around the rolled blanket.
+	var palm:=Basis(Vector3.UP,Vector3.LEFT,Vector3.BACK)
+	_form([[-.028,.012,.014,.0],[-.008,.031,.023,-.008],[.014,.035,.025,-.018],
+			[.038,.042,.03,-.014],[.062,.043,.032,.0],[.074,.042,.029,.006],
+			[.087,.041,.028,.012],[.107,.039,.025,.017],[.127,.034,.023,.017],
+			[.141,.025,.017,.013],[.15,.011,.01,.009],[.153,.001,.001,.007]],
+			GLOVE,.13,32,grip,palm)
+	var thumb:=Vector3(.237,.742,.347)
+	var top:=Vector3(.163,.786,.383)
+	_form([[-.009,.013,.012,.0],[.012,.025,.021,.0],[.031,.024,.021,.0],
+			[.05,.019,.018,.002],[.066,.018,.017,.002],[.085,.016,.015,.0],[.096,.011,.011,-.001],[.101,.001,.001,-.002]],
+			GLOVE,.1,24,thumb,Basis(Quaternion(Vector3.UP,thumb.direction_to(top))))
+	# Ribbing follows the wrist section, including the hidden edge.
+	_form([[.002,.032,.024,-.014],[.005,.036,.027,-.015],[.008,.037,.028,-.016],
+			[.011,.036,.027,-.017],[.015,.038,.028,-.017],[.018,.037,.027,-.018]],
+			GLOVE.darkened(.24),.036,32,grip,palm)
 	_end(_body)
 	# The jacket no longer rests across her lap when she stands up.
 	_jacket.shader = Shader.new()
-	_jacket.shader.code = WEAVE.replace("/* panel uniforms */","""
+	_jacket.shader.code = _knit109().replace("/* panel uniforms */","""
 uniform float rise;
 uniform vec3 edge85;
 """).replace("/* panel deformation */","""
@@ -498,7 +571,8 @@ uniform vec3 edge85;
 	# Right mitten. The palm turns up to take the weight of the bowl.
 	_oval(Vector3(-.009,.003,.04),Vector3(.047,.028,.063),GLOVE,Vector3(-.04,-.19,0))
 	_oval(Vector3(.018,-.009,.04),Vector3(.016,.019,.041),GLOVE,Vector3(.18,.33,0))
-	_oval(Vector3(-.049,.028,.039),Vector3(.018,.021,.037),GLOVE,Vector3(-.32,-.4,0))
+	_oval(Vector3(-.036,.016,.03),Vector3(.025,.022,.038),GLOVE,Vector3(-.32,-.4,0),24)
+	_oval(Vector3(-.05,.029,.048),Vector3(.017,.018,.031),GLOVE,Vector3(-.39,-.32,0),22)
 	_oval(Vector3(-.008,.005,.094),Vector3(.044,.024,.034),GLOVE,Vector3(0.,-.2,0.))
 	for i in 3:
 		_form([[-.003,.045,.03,0],[.002,.045,.03,0]],SEAM,0.,24,
@@ -532,15 +606,20 @@ func _sister() -> void:
 			[.1,.03,.03,0]],FRINGE,.54,22)
 	_end(_cuff)
 	_begin()
-	_oval(Vector3(0.,.022,.0),Vector3(.032,.054,.027),KNITTING)
-	_oval(Vector3(.026,.015,.008),Vector3(.014,.028,.017),KNITTING,Vector3(.02,.45,-.58))
+	_form([[-.018,.024,.021,.0],[.004,.028,.022,.0],[.022,.032,.026,.004],
+			[.044,.032,.023,.007],[.062,.027,.02,.004],[.074,.016,.014,-.002],
+			[.079,.001,.001,-.004]],KNITTING,.11,24)
+	_oval(Vector3(.026,.016,.008),Vector3(.016,.03,.017),KNITTING,Vector3(.02,.45,-.58),22)
 	_form([[-.02,.032,.029,0.],[-.008,.034,.031,0.],[.001,.032,.029,0.]],BINDING,.23,18)
 	_end(_wave)
 	_begin()
 	var wood := Color(.244,.128,.063,.97)
 	var grip := Vector3(0.,0.,.125)
-	_oval(grip,Vector3(.032,.031,.037),KNITTING,Vector3(0,.11,.12))
-	_oval(grip+Vector3(.017,.015,-.004),Vector3(.015,.021,.017),KNITTING)
+	_form([[-.036,.003,.004,.0],[-.03,.024,.026,.0],[-.019,.032,.034,.002],
+			[.001,.032,.037,.0],[.014,.031,.035,-.002],[.022,.026,.029,-.004],
+			[.028,.013,.018,-.003],[.029,.001,.001,-.003]],KNITTING,.105,28,grip)
+	_oval(grip+Vector3(.025,.006,.003),Vector3(.017,.023,.021),KNITTING,Vector3(.19,.0,-.34),24)
+	_oval(grip+Vector3(.016,.022,-.011),Vector3(.015,.016,.024),KNITTING,Vector3(.29,.54,.0),24)
 	_rod(Vector3(0,0,.192),Vector3(0,0,.021),.007,wood,.005,11)
 	_oval(Vector3.ZERO,Vector3(.017,.007,.027),wood,Vector3.ZERO,24)
 	_oval(Vector3(0,.003,0),Vector3(.014,.005,.024),wood.darkened(.45),Vector3.ZERO,20)
@@ -609,6 +688,7 @@ func _taste(phase: float, sharing := false) -> void:
 	var bite := smoothstep(.305,.36,phase)*(1.-smoothstep(.695,.765,phase))
 	if sharing:
 		bite = smoothstep(.30,.37,phase)*(1.-smoothstep(.78,.97,phase))
+	_thread.set_shader_parameter(&"spoon109",.31+.46*lift*(1.-withdraw)+.21*bite)
 	_food.visible = bite>.001
 	_food.scale = Vector3.ONE*maxf(.001,bite)
 
@@ -659,6 +739,12 @@ func _drape(t: float, still: bool, departure := .0, roadside := false,
 	_jacket.set_shader_parameter(&"edge85",torso.basis.orthonormalized().transposed()*_coat_spring.middle*.54)
 
 
+func _load109(weight: float) -> void:
+	var load109:=clampf(weight,.0,1.)
+	_jacket.set_shader_parameter(&"carry109",load109)
+	_thread.set_shader_parameter(&"carry109",load109)
+
+
 func pose(t: float, line: int, voice: float, still: bool, holding := false, phase := 0.) -> void:
 	_serve_clock = t
 	var mother_talking := line in [1,3,5,6]
@@ -677,6 +763,7 @@ func pose(t: float, line: int, voice: float, still: bool, holding := false, phas
 	var recoil := smoothstep(.08,.27,phase)-smoothstep(.31,.67,phase) if line==3 else .0
 	_body.position = Vector3(.002*sin(t*1.63)-.012*toward_boy,.004*breath-.006*nod+.012*recoil,
 			.008*show_spoon-.018*recoil)
+	_load109(.46+.36*fear+.12*float(holding)+.03*breath)
 	_support(t,1. if holding else 0.)
 	_head.position = Vector3(-.056,1.172+.001*breath,.013)
 	_head.rotation = Vector3(-.067-.228*watch-.091*nod-.069*fear,.01+watch*.403+PI-.403*toward_boy,-.069+.022*breath+.077*toward_boy)
@@ -870,6 +957,7 @@ func farewell(t: float, who: String, voice: float, still: bool, depart: float, h
 	_body.rotation = Vector3(tilt,turn,-.59*sway)
 	_body.position = offset+Vector3(sway,.426*rise+step_height+breath,.28*rise+.068*pitch)
 	_body.position += pivot-_body.basis*pivot
+	_load109(.47+.39*rise+.1*pitch+.075*moving*cos(TAU*u))
 	_carry()
 	_goodbye(t,depart,still)
 	var glance := .42*smoothstep(2.1,2.82,depart)*(1.-smoothstep(3.7,4.49,depart))
