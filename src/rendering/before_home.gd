@@ -108,9 +108,9 @@ func pose(seconds: float) -> void:
 	for i in 2:
 		var hand := _hands[i]
 		var side := 2.*i-1.
-		var reach := smoothstep(2.08,4.58,t-.37*i)
+		var reach := Hand.lag108(t-.37*i,2.08,4.58,.0 if GameState.flag("reduce_motion") else .036)
 		var back := t-.59*i
-		var leave := smoothstep(9.27,12.7,back)
+		var leave := Hand.lag108(back,9.27,12.7,.0 if GameState.flag("reduce_motion") else .036)
 		var free := 1. - reach + leave
 		var lift := smoothstep(9.2,9.98,back) - smoothstep(10.3,12.65,back)
 		var rest := smoothstep(10.5,14.4,back)

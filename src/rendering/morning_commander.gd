@@ -121,8 +121,10 @@ func _limbs(i: int, u: float, sit: float, receive: float) -> void:
 		yaw = lerpf(yaw,-.35,receive)
 		pitch = .055*receive-.096*sin(PI*receive)
 		roll = .07*receive
+	var settle108 := Wrist108.trail(brace)*(1.-receive)
+	wrist+=Vector3(.0,.13,-.11)*settle108
 	hand.position = wrist
-	hand.rotation = Vector3(pitch,yaw,roll)
+	hand.rotation = Vector3(pitch-.82*settle108,yaw,roll+.45*side*settle108)
 	if i==1:
 		var gift := preload("res://src/rendering/morning_breakfast.gd").GIFT
 		_reader87.crust107(hand.transform,Transform3D(Basis(Vector3.UP,-.10),gift),receive>.0)

@@ -35,9 +35,9 @@ func sample(t: float, opened: float, holding: bool, whistle: float, still: bool,
 	if give>=0. and still:
 		pressure = 0.
 	if give>=0.:
-		var reach := 1. if still else smoothstep(.0,Transfer.WHISTLE_LAND,give)
+		var reach := 1. if still else Hand.lag108(give,.0,Transfer.WHISTLE_LAND,.018)
 		p = target+Vector3(.124,.034,.106)*(1.-reach)
-		part = 1. if still else smoothstep(Transfer.WHISTLE_LAND+.70*Transfer.WHISTLE_SHARE,1.31,give)
+		part = 1. if still else Hand.lag108(give,Transfer.WHISTLE_LAND+.70*Transfer.WHISTLE_SHARE,1.31,.018)
 		visible = part<1.
 	var relax := Vector4(.24,.22,.21,.18)*(1.-pressure)
 	_hand.pose(Vector4(.39,.43,.47,.51)-relax,.17+.26*pressure,.32+.1*(1.-pressure))

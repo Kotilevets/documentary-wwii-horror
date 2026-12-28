@@ -189,6 +189,14 @@ func _process(delta: float) -> void:
 	_pose(_age / SECONDS)
 
 
+## Momentary deceleration after braking the wrist or shedding the
+## carried mass. A soft onset joins the unperturbed motion at rest.
+static func _release108(seconds: float) -> float:
+	if seconds<=.0 or seconds>=.3: return .0
+	return exp(-15.*seconds)*sin(44.*seconds)*smoothstep(.0,.015,seconds) \
+			*(1.-smoothstep(.215,.30,seconds))
+
+
 func _pose(t: float) -> void:
 	if _action == Action.CRAWL:
 		_crawl(t)
@@ -201,7 +209,6 @@ func _pose(t: float) -> void:
 		return
 	var reach := smoothstep(0.0, 0.38, t) * (1.0 - smoothstep(0.48, 1.0, t))
 	var grip := smoothstep(0.31, 0.56, t) * (1.0 - smoothstep(0.73, 1.0, t))
-	var arc := sin(PI * reach)
 	# Sample the gesture clock directly, including seeks and paused
 	# frames. The index leads extension, the little finger leads flexion.
 	var fingers := Vector4.ZERO
@@ -235,8 +242,27 @@ func _pose(t: float) -> void:
 		end = Vector3(0.048, -0.109 * fit, -0.156)
 		fingers = Vector4(0.66, 0.73, 0.79, 0.84) * (1.0 - 0.58 * smoothstep(0.42, 0.72, t))
 		thumb = 0.86 - 0.5 * smoothstep(0.41, 0.67, t)
-	wrist.position = Vector3(0.18, -0.39, -0.11).lerp(end, reach)
+	# Positional drag is smaller than angular drag. Items are children
+	# of the wrist, so the load and all five digits move as one unit.
+	# Contact times, camera and the player's interaction ray stay fixed.
+	var offering := _action==Action.OFFER
+	var loaded := _carried!=null
+	var begin := .03 if offering else .0
+	var brake := .44 if offering else .38
+	var back := .51 if offering else .48
+	var finish := .99 if offering else 1.
+	var weight := .013 if loaded else .008
+	var trailing := HandRig.lag108(t*SECONDS,begin*SECONDS,brake*SECONDS,weight)
+	trailing*=1.-HandRig.lag108(t*SECONDS,back*SECONDS,finish*SECONDS,weight*.83)
+	var lag := reach-trailing
+	var stopping := _release108((t-brake)*SECONDS)
+	var unloading := _release108((t-.42)*SECONDS) if loaded and _action in [Action.EAT,Action.OFFER] else .0
+	var latch := _action in [Action.OPEN_LATCH,Action.CLOSE_LATCH]
+	var free := 1.-grip if latch else 1.
+	var arc := sin(PI * reach)
+	wrist.position = Vector3(0.18, -0.39, -0.11).lerp(end, reach-.21*lag*free)
 	wrist.position += Vector3(0.024 * arc, 0.026 * arc, 0.023 * grip)
+	wrist.position+=free*(Vector3(-.001,.002,-.004)*stopping+Vector3(.0,.005,.001)*unloading)
 	wrist.rotation_degrees = Vector3(-12.0 + 40.0 * reach - 7.0 * grip,
 			13.0 + 10.0 * reach, 24.0 - 20.0 * reach + 9.0 * grip + 33.0 * turn)
 	if _action == Action.EAT:
@@ -244,6 +270,8 @@ func _pose(t: float) -> void:
 	var settle := sin(TAU*reach)*arc
 	wrist.rotate_object_local(Vector3.RIGHT,.045*settle)
 	wrist.rotate_object_local(Vector3.FORWARD,-.061*arc+.054*settle)
+	wrist.rotate_object_local(Vector3.RIGHT,free*(-.395*lag+.061*stopping+.087*unloading))
+	wrist.rotate_object_local(Vector3.FORWARD,free*(.204*lag-.03*stopping+.028*unloading))
 	_right.aim_sleeve(Vector3(0.245+.017*arc, -0.405+.021*grip, -0.058))
 	_right.pose(fingers, thumb, 0.64)
 	if _action in [Action.OPEN_LATCH,Action.CLOSE_LATCH]:
@@ -292,10 +320,14 @@ func _crawl(t: float) -> void:
 func _plant(hand: HandRig, floor_view: Transform3D, phase: float, amount: float, snag: float) -> void:
 	var swing := smoothstep(0.5, 1.0, phase)
 	var lift := sin(PI * swing)
+	# Only the free stroke can trail. The planted half keeps its exact
+	# world-space constraint for both crawl directions and after seeks.
+	var lag := (swing-HandRig.lag108(phase,.5,1.,.026))*lift
 	var advance := 0.291 + (swing - phase) * (2.0 * WireGap.REACH / 3.0)
 	var at := Vector3(0.110 + 0.014 * lift, 0.025 + 0.056 * lift + 0.024 * snag,
 			-advance + 0.035 * snag)
-	var pitch := deg_to_rad(-2.2 + 11.0 * lift + 10.0 * snag)
+	var pitch := deg_to_rad(-2.2 + 11.0 * lift + 10.0 * snag)-lag*.33
+	at.z+=.028*lag
 	var pose := Basis.from_euler(Vector3(pitch, 0.20 + 0.08 * lift, -0.04 - 0.19 * lift))
 	hand.wrist.position = Vector3(0.21, -0.47, -0.07).lerp(floor_view * at, amount)
 	hand.wrist.basis = Basis.IDENTITY.slerp(floor_view.basis * pose, amount)
@@ -329,6 +361,12 @@ func _wrap(t: float, fit: float) -> void:
 			high + 0.041 - 0.044 * roll, -0.255 + 0.026 * roll - 0.012 * tuck)
 	_right.wrist.position = Vector3(0.24, -0.42, -0.115).lerp(target, press)
 	_right.wrist.rotation_degrees = Vector3(-12.0 + 18.0 * roll, 56.0 + 7.0 * pull, 12.0 + 30.0 * roll)
+	# Sample the delayed cloth sweep before the opposite-sleeve and
+	# fingertip constraints. No drag while pinning the loose end.
+	var late := HandRig.lag108(t*Wound.BIND_TIME,.21*Wound.BIND_TIME,.76*Wound.BIND_TIME,.018)
+	var drag := (sin(TAU*2.*late)-pull)*press*(1.-tuck)
+	_right.wrist.rotate_object_local(Vector3.RIGHT,.064*drag)
+	_right.wrist.rotate_object_local(Vector3.FORWARD,-.084*drag)
 	# Release the other fingers as the index finds the end. Keeping
 	# the middle finger flexed here would send it through the sleeve.
 	var open := Vector4(.29,.36,.46,.50)*tuck

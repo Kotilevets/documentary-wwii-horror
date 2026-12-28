@@ -314,8 +314,8 @@ func sample(t: float, share: float, still: bool) -> void:
 	_crumbs.visible = u>.37
 	_arms.visible = not still and u>0. and u<1.
 	if _arms.visible:
-		var enter := smoothstep(0.,.246,u)
-		var out := smoothstep(.815,1.,u)
+		var enter := Hand.lag108(u,0.,.246,.005)
+		var out := Hand.lag108(u,.815,1.,.005)
 		var hold := smoothstep(.025,.278,u)*(1.-smoothstep(.42,.69,u))
 		var pinch := smoothstep(.065,.259,u)*(1.-smoothstep(.818,.935,u))
 		var contact := _gift.transform*Vector3(.017,.0324,-.002)

@@ -12,6 +12,8 @@ var _key: DirectionalLight3D
 var _grip := 0.0
 var _start := 0.0
 var _shine := 0.0
+var _wrist108 := .0
+var _speed108 := .0
 
 
 func _ready() -> void:
@@ -41,6 +43,8 @@ func stop() -> void:
 	_grip = 0.0
 	_start = 0.0
 	_shine = 0.0
+	_wrist108=.0
+	_speed108=.0
 
 
 func present(strain: float, pressure: float, impact: float, leak: float, delta: float) -> void:
@@ -64,12 +68,24 @@ func present(strain: float, pressure: float, impact: float, leak: float, delta: 
 	_start = move_toward(_start, clampf(impact, 0, 1), delta * (14.0 if impact > _start else 3.8))
 	_shine = lerpf(_shine, clampf(leak, 0, 1), 1.0 - exp(-delta * 9.0))
 	var k := minf(1.0, _grip + 0.51 * _start)
+	# Exact step of a damped spring under a held load. The pads take
+	# the impact first. At rest the wrist catches up without drift.
+	var omega := 30.
+	var decay := exp(-omega*delta)
+	var offset108 := _wrist108-k
+	var drive := _speed108+omega*offset108
+	_wrist108=k+(offset108+drive*delta)*decay
+	_speed108=(_speed108-omega*drive*delta)*decay
 	_rig.pose(Vector4(0.36, 0.46, 0.51, 0.65) + k * Vector4(0.43, 0.41, 0.44, 0.34),
 			0.31 + k * 0.52, 0.48 - 0.36 * k)
 	var wrist := _rig.wrist
 	wrist.position = WRIST + Vector3(-0.006, -0.004, -0.005) * k + Vector3(0.002, 0, -0.003) * _start
 	wrist.rotation_degrees = Vector3(4 - 9 * k, (53 if vertical else 48) + 3 * k, 16 + 11 * k)
 	var hinge := wrist.get_bone_global_pose(5)
+	var pivot := hinge*Vector3(.0,-.0079,.0)
+	var contact := wrist.transform*pivot
+	wrist.rotate_object_local(Vector3.RIGHT,(_wrist108-k)*.125)
+	wrist.position=contact-wrist.basis*pivot
 	_rig.touch_surface(hinge*Vector3(.0,-.0079,.0),hinge.basis.y,.37+.63*k)
 	# Keep the cuff concentric around the forearm, including the portion
 	# inside the sleeve. The arm leaves through the bottom of the frame.

@@ -8,7 +8,9 @@ uniform vec3 tint;
 #include "res://src/rendering/shaders/palm106.gdshaderinc"
 #include "res://src/rendering/shaders/nail107.gdshaderinc"
 #include "res://src/rendering/shaders/wrist106.gdshaderinc"
+#include "res://src/rendering/shaders/cast_contact108.gdshaderinc"
 uniform vec3 grip106;
+varying float shadow108;
 varying float free106;
 uniform vec4 bends107[5];
 varying float flex107;
@@ -67,13 +69,18 @@ void vertex() {
 		vec2 angles107=mix(curves107.xy,curves107.zw,opening);
 		flex107=mix(angles107.x,angles107.y,smoothstep(1.3,1.65,UV2.x));
 	}
+	// Separate digits first, then protect the garment and grip surface.
+	shadow108=separate108(VERTEX,NORMAL,UV2);
 	float contact105=limit105(VERTEX,NORMAL,UV,UV2,opening);
 	bridge106=UV2.y<-.5?wrist106(VERTEX,mat3(MODELVIEW_MATRIX)):vec4(.0);
 	rest=VERTEX*1000.;
 	pad88=COLOR.rgb*vec3(pressure,sqrt(pressure),pressure);
 	pad88.rg=max(pad88.rg,vec2(.72,.93)*contact105);
 	pad88.b=max(pad88.b,contact105*(1.-contact105)*1.7);
-	shade88=CUSTOM0.w*(1.-.38*opening);
+	// Preserve the web and palm occlusion. Beyond the knuckle the
+	// spacing is dynamic, including the opposite thumb.
+	float root108=UV2.y>.5?1.-smoothstep(-.19,.47,UV2.x):1.;
+	shade88=CUSTOM0.w*(1.-.38*opening)*root108;
 }
 
 float fleck87(vec3 p) {
@@ -102,7 +109,7 @@ void fragment(){
 	if (UV2.y>.0){
 		float fold=min(abs(t),min(abs(t-1.),abs(t-2.)));
 		float side=pow(abs(x),3.)*(1.-smoothstep(.59,2.7,t));
-		c*=1.-.139*side;
+		c*=1.-.069*side*smoothstep(-.08,.44,t);
 		float red=1.-smoothstep(.012,.28,fold);
 		c*=vec3(1.-red*.014,1.-red*.131,1.-red*.137);
 		c*=mix(vec3(1.),vec3(1.067,.981,.936),smoothstep(2.16,2.83,t));
@@ -119,7 +126,7 @@ void fragment(){
 	}else{
 		float tendon=.5+.5*cos((x+.23)*PI*3.93);
 		c*=1.-.081*(1.-tendon)*max(z,0.)*smoothstep(.157,.76,t);
-		c*=1.-.123*smoothstep(.868,1.,t);
+		c*=1.-.079*smoothstep(.868,1.,t);
 	}
 	// A compressed centre blanches while the displaced rim reddens.
 	// The broad occlusion lingers slightly longer than the pressure.
@@ -128,8 +135,12 @@ void fragment(){
 	c*=1.-.102*crease*dry;
 	float trapped=clamp(.65*contact88+.79*shade88,0.,1.);
 	c*=1.-vec3(.39,.45,.48)*trapped;
-	AO=1.-.69*trapped;
-	AO_LIGHT_AFFECT=.38;
+	float contact108=clamp(shadow108,.0,1.);
+	// Scatter warm light back into the shaded epidermis. Avoid double
+	// darkening if a prop already occludes most of the hemisphere.
+	c*=1.-vec3(.31,.41,.47)*contact108*(1.-.62*trapped);
+	AO=(1.-.69*trapped)*(1.-.72*contact108);
+	AO_LIGHT_AFFECT=.38+.17*contact108;
 	float edge_light=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
 	ALBEDO=c+edge_light*tint*vec3(.039,.017,.010);
 	ROUGHNESS=.623-.274*nail+.044*grain+.07*crease-.058*pad88.r;
@@ -144,7 +155,7 @@ void fragment(){
 		digit_surface107(UV,UV2,plateShape107,nail,force107,hand_age91,hand_seed91,.26,
 				VERTEX,NORMAL,ALBEDO,ROUGHNESS);
 	}
-	SPECULAR=spec;
+	SPECULAR=spec*(1.-.38*contact108);
 	vec3 transport89=hand_transport89(smoothstep(1.89,2.77,t),nail,max(pad88.r,trapped),footprint89(VERTEX));
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);

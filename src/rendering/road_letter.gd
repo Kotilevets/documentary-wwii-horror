@@ -240,7 +240,7 @@ func sample(first: float, second: float, flip: float, clock: float, still: bool)
 	# edge up, slide to the far corner, then open it out to the right.
 	var left := Vector3(-.15,-.071,.0)+offset
 	var right := Vector3(.0,.069*cos(b),.069*sy)+offset
-	var reach := smoothstep(.0,.172,second)
+	var reach := Hand.lag108(second,.0,.172,.0 if still else .006)
 	var settle := smoothstep(.804,.997,second)
 	var corner := Vector3(.128*cos(a),.099,.128*sx)+offset
 	right = right.lerp(corner,reach)+Vector3.UP*.017*sin(reach*PI)

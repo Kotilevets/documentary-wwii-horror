@@ -11,6 +11,7 @@ const FERRY := Map.CROSSING
 const BOAT := Vector3(-0.056,0.0017,-0.044)
 const WRIST := Vector3(-0.115,0.067,-0.111)
 const AXIS := Vector3(-0.365,0.839,-0.404)
+const Wrist108 := preload("res://src/rendering/cast_support108.gd")
 const SKIN87 := Color(.324,.255,.209)
 var _writer87 := preload("res://src/rendering/cast_hand87.gd").new()
 var _reader87 := preload("res://src/rendering/cast_hand87.gd").new()
@@ -459,8 +460,12 @@ func _write(t: float) -> void:
 	var point := rest.lerp(target,gate).lerp(BOAT,again)
 	point.y += 0.11*(gate*(1.0-gate)+again*(1.0-again))
 	var away := 1.0-gate-again
-	_writing.position = point
-	_writing.rotation = Vector3(0.03+0.11*away, -0.16+0.049*sin(1.37*t)*(1.-stop), 0.12*away-.17*question)
+	# The pencil belongs to this transform. Let the moving wrist trail
+	# the lift but never offset the tip while tracing either map mark.
+	var tail108 := Wrist108.trail(gate,.51,1. if t<12.53 else -1.)
+	tail108+=Wrist108.trail(again,.51,1. if t<26.17 else -1.)
+	_writing.position = point+Vector3(.06,.018,.041)*tail108
+	_writing.rotation = Vector3(0.03+0.11*away, -0.16+0.049*sin(1.37*t)*(1.-stop), 0.12*away-.17*question+.96*tail108)
 	_sleeve(0,_body.transform * Vector3(-0.208,0.301,0.016),_writing.transform*WRIST)
 
 
@@ -470,8 +475,9 @@ func _open(t: float) -> void:
 	_reader87.spread(.46*(1.-cross),1.-cross)
 	var rest := Vector3(0.318+0.013*sin(t*1.1),0.002,-0.165)
 	var grip := Map.grip(t)
-	_folding.position = rest.lerp(grip,cross)+Vector3.UP*0.44*cross*(1.0-cross)
-	_folding.rotation = Vector3(0.24,-0.15+cross*(0.12-0.41*(1.0-turn)),0.30*sin(PI*turn))
+	var reach108 := Wrist108.trail(cross,.36,1. if t<7.2 else -1.)
+	_folding.position = rest.lerp(grip,cross+.49*reach108)+Vector3.UP*0.44*cross*(1.0-cross)
+	_folding.rotation = Vector3(0.24,-0.15+cross*(0.12-0.41*(1.0-turn)),0.30*sin(PI*turn)+.88*reach108)
 	_sleeve(1,_body.transform*Vector3(0.21,0.301,0.015),_folding.transform*Vector3(0.026,0.032,-0.135))
 
 

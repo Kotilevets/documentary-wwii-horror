@@ -23,6 +23,8 @@ vec3 drive106(){
 	return vec3(oppose106,dot(tension105,vec4(.19,.21,.29,.31)),contact88.w);
 }
 varying vec3 response88;
+varying vec2 palmChart108;
+varying float join108;
 const float mcp[5] = float[5](34.,37.,35.,28.,32.);
 const float dip[5] = float[5](56.,61.,57.,45.,56.);
 const float last[5] = float[5](17.,18.,17.,15.,20.);
@@ -32,6 +34,42 @@ void vertex(){
 	// Godot supplies the skinned position in the skeleton's local space.
 	vec3 p=VERTEX*1000.;
 	int own=int(round(UV2.y))-1;
+	palmChart108=UV;
+	join108=.0;
+	float socket108=.0;
+	if(own>=0){
+		vec4 root=roots108[own];
+		palmChart108=vec2(root.x+UV.x,UV.y-root.z);
+		join108=smoothstep(1.,own==4?24.:14.,UV.y);
+		if(own==4 && UV.y<23.){
+			// Turn the first part of the thumb into the thenar mound.
+			// Its root wraps around the radial aperture. The distal end
+			// follows the original bones, including hand-authored overrides.
+			float anchor=1.-smoothstep(1.,23.,UV.y);
+			vec3 a=vec3(-.386,.477,-.79);
+			vec3 b=vec3(-.452,.647,.61);
+			vec3 axis=normalize(pads88[12].xyz-root.xyz);
+			// A nonzero tangent at the socket avoids collapsing the
+			// first rows when the thumb abducts to take a wide object.
+			vec3 hub=vec3(-32.,-14.4,-30.)+axis*(UV.y-1.)*.48;
+			vec3 mound=hub+a*UV.x*.79+b*UV2.x*7.6;
+			p=mix(p,mound,anchor);
+			palmChart108=mix(palmChart108,vec2(mound.x,-mound.z),anchor);
+			VERTEX=p*.001;
+		}
+	}
+	if(own<0){
+		socket108=smoothstep(8.,18.,UV.y)*(1.-smoothstep(42.,53.,UV.y))*
+				smoothstep(13.,23.,-UV.x)*(1.-smoothstep(.2,.82,UV2.x));
+	}
+	if(own==4)socket108=1.-smoothstep(11.,25.,UV.y);
+	if(socket108>.0){
+		// Blend on both sides of the same topological edge. Computing
+		// normals from the pre-pose thumb would expose its old steep
+		// inner wall as a bright band at grazing incidence.
+		vec3 moundNormal=normalize(vec3(.48*p.x,p.y-.5,.29*(p.z+30.)));
+		NORMAL=normalize(mix(NORMAL,moundNormal,socket108));
+	}
 	free106=1.;
 	seed106=hand_seed91+.47*sign(determinant(mat3(MODEL_MATRIX)));
 	if(own<0){
@@ -72,7 +110,9 @@ void vertex(){
 		p+=correction92;
 		VERTEX+=correction92*.001;
 	}
-	vec4 other=neighbours88(p,own);
+	float freedom108=own<0?1.:smoothstep(1.,own==4?21.:9.,UV.y);
+	vec2 shade108;
+	vec4 other=contact108(p,NORMAL,own,freedom108,shade108);
 	float soft=1.-.94*smoothstep(.04,.66,UV2.x);
 	float pulp107=.47;
 	if(own>=0 && own<5){
@@ -80,11 +120,8 @@ void vertex(){
 		float crown107=smoothstep(.04,.44,distal107)*(1.-smoothstep(.83,1.,distal107));
 		pulp107=(.44+.56*crown107)*smoothstep(.08,.84,-UV2.x);
 	}
-	float facing=smoothstep(-.07,.72,-dot(NORMAL,other.xyz));
-	float between=(1.-smoothstep(-.4,7.,other.w))*facing;
-	float squeeze=.5*clamp(-other.w,0.,1.44)*soft*facing;
-	vec3 shift=other.xyz*squeeze;
-	vec3 pressure107=vec3(.46*between,.44*between,.0);
+	vec3 shift=split108(p,own,other,freedom108);
+	vec3 pressure107=vec3(shade108.x,.38*shade108.y,.0);
 	vec3 original107=NORMAL;
 	if(own>=0 && seam107.z>=.0){
 		vec4 cuffHit107=wool107(p+shift,cloth107,seam107,.0);
@@ -93,6 +130,13 @@ void vertex(){
 	if(own>=0 && layers107.x>.0){
 		vec4 wrapHit107=wool107(p+shift,wrap107,vec3(.0),layers107.y);
 		if(wrapHit107.w<7.6)shift+=cushion107(wrapHit107,original107,layers107.x,soft,pulp107,pressure107,NORMAL);
+	}
+	if(own>=0 && other.w<3.1 && dot(shift,shift)>.0025){
+		// A second pass covers three fingers meeting at the same place
+		// and a change of nearest link after clearing a cuff.
+		vec3 next=p+shift;
+		shift+=split108(next,own,neighbours88(next,own),freedom108);
+		NORMAL=normalize(mix(NORMAL,-other.xyz,.24*shade108.y));
 	}
 	if(contact88.w>.0){
 		// Last constraint uses the already deformed point. A neighbouring
@@ -120,9 +164,13 @@ float line(float d,float w,float pixel) {
 	return 1.-smoothstep(.0,w+pixel,abs(d));
 }
 void fragment() {
-	vec2 p=UV;
-	int index=int(round(UV2.y));
-	vec2 st=p+vec2(float(index)*70.,UV2.x*2.);
+	// Web and ring indices are shared. Do not interpolate a synthetic
+	// digit ID or draw a false nail across a transition triangle.
+	vec2 p=join108>.0?UV:palmChart108;
+	int index=join108>.0?int(round(UV2.y)):0;
+	// Noise coordinates are continuous across the last palm row and
+	// the first finger row, including their hardware derivatives.
+	vec2 st=palmChart108+vec2(.0,UV2.x*2.);
 	float pixel=max(.016,length(fwidth(st))*.56);
 	float broad=cells(st*.137)-.5;
 	float fine=1.-smoothstep(.18,.73,pixel);
@@ -150,7 +198,8 @@ void fragment() {
 		distal89=smoothstep(.06,.71,v);
 		float nearest=p.y-(p.y<.5*(mcp[i]+dip[i])?mcp[i]:dip[i]);
 		float offset=nearest+.68*u*u+.34*broad;
-		blush=.6*line(nearest,8.,pixel)+.46*smoothstep(.2,.8,v)+.31*line(p.y,6.,pixel);
+		float arch108=back*smoothstep(42.,66.,palmChart108.y)*(.75+.33*cos(.39*palmChart108.x));
+		blush=mix(arch108,.6*line(nearest,8.,pixel)+.46*smoothstep(.2,.8,v)+.31*line(p.y,6.,pixel),join108);
 		fold=.59*line(offset,.58,pixel)+.29*line(offset+1.45,.49,pixel)+.27*line(offset-1.6,.6,pixel);
 		fold*=.44*back+.87*pad;
 		// Fit the distal chart to this rig's sculpted root, free edge and tip.
@@ -186,10 +235,12 @@ void fragment() {
 	NORMAL=normalize(NORMAL-clamp(grad,vec3(-.25),vec3(.25)));
 	// Pressure blanches the loaded surface. A warmer rim surrounds it.
 	tint*=vec3(1.)+vec3(.07,.17,.13)*response88.y+vec3(.055,-.059,-.042)*response88.z;
-	ALBEDO=tint*(1.-.75*response88.x);
+	ALBEDO=tint*(vec3(1.)-vec3(.58,.68,.73)*response88.x);
 	AO=1.-response88.x;
-	AO_LIGHT_AFFECT=.21;
+	AO_LIGHT_AFFECT=.31;
 	ROUGHNESS=mix(.649+.039*rough-.18*damp,.385,nail);
+	vec3 common108=ALBEDO;
+	vec3 baseNormal108=NORMAL;
 	hand_maps91(surface91,joint91,age,nail,VERTEX,NORMAL,ALBEDO,ROUGHNESS);
 	if(index==0){
 		palm_surface106(vec2(surface91.x*36.,joint91.x*104.),UV2.x,drive106(),seed106,age,free106,
@@ -200,6 +251,17 @@ void fragment() {
 		vec2 force107=vec2(max(response88.y,contact88.w*curl107*.74),curl107);
 		digit_surface107(surface91,joint91,plateShape107,nail,force107,age,seed106,soil,
 				VERTEX,NORMAL,ALBEDO,ROUGHNESS);
+	}
+	if(index>0 && join108<1.){
+		vec2 chart=vec2(-palmChart108.x/36.,UV2.x);
+		vec2 phase=vec2((palmChart108.y+24.)/103.,-1.);
+		float matte=.649+.039*rough-.18*damp;
+		hand_maps91(chart,phase,age,.0,VERTEX,baseNormal108,common108,matte);
+		palm_surface106(vec2(chart.x*36.,phase.x*104.),UV2.x,drive106(),seed106,age,free106,
+				VERTEX,baseNormal108,common108,matte);
+		ALBEDO=mix(common108,ALBEDO,join108);
+		ROUGHNESS=mix(matte,ROUGHNESS,join108);
+		NORMAL=normalize(mix(baseNormal108,NORMAL,join108));
 	}
 	SPECULAR=.302+.124*nail+.041*damp;
 	vec3 transport89=hand_transport89(distal89,nail,max(response88.y,response88.x),footprint89(VERTEX));

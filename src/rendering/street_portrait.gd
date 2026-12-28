@@ -30,6 +30,7 @@ uniform vec3 head_up = vec3(0.,1.,0.);
 uniform vec3 head_right = vec3(1.,0.,0.);
 #include "res://src/rendering/shaders/digits105.gdshaderinc"
 #include "res://src/rendering/shaders/finger_contact107.gdshaderinc"
+#include "res://src/rendering/shaders/street_sweep108.gdshaderinc"
 uniform vec3 curl_left = vec3(0.);
 uniform vec3 curl_right = vec3(0.);
 uniform vec3 spread_l87 = vec3(0.);
@@ -49,6 +50,9 @@ void vertex(){
 	palm91=CUSTOM0;
 	seat106=vec4(.0);
 	touch107=vec2(.0);
+	occlusion108=.0;
+	bool bound108=(CUSTOM0.w<-.5 && UV2.x==.015625) || (CUSTOM0.w>.5 && CUSTOM0.z<-.15);
+	blend108=bound108?1.:.0;
 	if(CUSTOM0.w<-.5 && COLOR.a>.65 && COLOR.a<.68){
 		// Fingers have their own hinge solve. A wrist strip carries the
 		// continuation of the vessels, without adding mass at the seam.
@@ -64,7 +68,7 @@ void vertex(){
 		seat106=vec4(drive106,free106*side106);
 		float seat_height106=palm_mm106(CUSTOM0.xz*vec2(36.,104.),CUSTOM0.y,drive106,
 			hand_seed91+.47*side106,complexion87.x,free106);
-		VERTEX+=NORMAL*(.001*seat_height106);
+		if(!bound108)VERTEX+=NORMAL*(.001*seat_height106);
 	}
 	drape85(VERTEX,NORMAL,UV2,head_right,head_up);
 	bool capS=UV2.x==0. && UV2.y< -2.;
@@ -208,13 +212,13 @@ void vertex(){
 		// along the skinned pad normal. Never drive this with frame time.
 		float open88=length(release88);
 		float unload88=smoothstep(.001,.018,open88);
-		VERTEX+=NORMAL*((COLOR.b*255.-128.)/44000.)*unload88;
+		if(!bound108)VERTEX+=NORMAL*((COLOR.b*255.-128.)/44000.)*unload88;
 		COLOR.r*=1.-COLOR.g*(1.-smoothstep(.001,.013,open88));
 		COLOR.gb=COLOR.rr;
 		UV.y=pad87*.066;
 	} else if(COLOR.a>.65 && COLOR.a<.68 && (abs(UV.x)>1.5 || abs(UV.y)>3.5)) {
 		float tag105=abs(UV.y)>3.5?UV.y:UV.x;
-		fingers105(VERTEX,NORMAL,CUSTOM0,tag105,tag105<0.?curl_left:curl_right);
+		fingers105(VERTEX,NORMAL,bound108?vec4(.0):CUSTOM0,tag105,tag105<0.?curl_left:curl_right);
 	} else if(COLOR.a>.881 && COLOR.a<.932){
 		if(UV.y>.99){
 			bool right85=UV.y>1.49;
@@ -228,7 +232,7 @@ void vertex(){
 		UV.y-=right85?5.:4.;
 		VERTEX+=right85?right_tip85:braid_tip84;
 	}
-	if(CUSTOM0.w>.5 && COLOR.a>.65 && COLOR.a<.68 && abs(UV2.x)>.02){
+	if(!bound108 && CUSTOM0.w>.5 && COLOR.a>.65 && COLOR.a<.68 && abs(UV2.x)>.02){
 		float side107=sign(UV2.x);
 		int form107=int(abs(UV2.x)*32.+.5)-1;
 		bool left107=side107<.0;
@@ -250,6 +254,9 @@ void vertex(){
 			float move107=smoothstep(-.1,.62,CUSTOM0.z)*(active107?relax107:1.);
 			VERTEX=mix(VERTEX,free107,move107);
 			touch107.x=max(touch107.x,cloth107*move107);
+		}
+		if(form107==0 || form107==4 || active107){
+			occlusion108=sweep108(VERTEX,NORMAL,CUSTOM0,left107);
 		}
 		if(active107){
 			float fit107=shell107(VERTEX,left107?object_l107:object_r107,form107==5,side107);

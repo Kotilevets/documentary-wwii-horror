@@ -235,24 +235,41 @@ static func _fingers(vertices: PackedVector3Array, normals: PackedVector3Array,
 	const Body := preload("res://src/rendering/stage84.gd")
 	var s := SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var first := 0
 	var skin := Color(.5,.4,.3)
 	var support := opposite107(side)
-	for i in 4:
-		var path := folded_path93(i,side)
-		first += Body.digit(s,first,path,.0103-.0005*i,Vector3.FORWARD,skin,true,i+1,-side,support)
-	Body.digit(s,first,folded_path93(4,side),.0145,Vector3(-.35*side,.49,-.84),skin,true,5,-side,support)
-	s.generate_normals()
+	var paths := []
+	var widths := PackedFloat32Array()
+	for i in 5:
+		paths.append(folded_path93(i,side))
+		widths.append(.0145 if i==4 else .0103-.0005*i)
+	var join := Body.seat108(paths,widths,support)
+	Body.posed_hand108(s,0,paths,widths,Vector3.FORWARD,Vector3(-.35*side,.49,-.84),
+			skin,true,side,support,join)
+	# Keep root indices stable. SurfaceTool.generate_normals() would
+	# reindex in triangle order before we attach the four root rings.
 	var data := s.commit_to_arrays()
+	var face_start := index.size()
 	var offset := vertices.size()
+	for i in 4: join.starts[i]+=offset
+	index.append_array(Body.Knuckles.seam(vertices.slice(0,20),0,join.roots,join.starts))
 	vertices.append_array(data[Mesh.ARRAY_VERTEX])
-	normals.append_array(data[Mesh.ARRAY_NORMAL])
+	normals.resize(vertices.size())
 	chart.append_array(data[Mesh.ARRAY_TEX_UV])
 	phase.append_array(data[Mesh.ARRAY_TEX_UV2])
 	for c: Color in data[Mesh.ARRAY_COLOR]:
 		colors.append(_tone(c.r-.842))
 	for j: int in data[Mesh.ARRAY_INDEX]:
 		index.append(offset+j)
+	# Average across both sides of the actual web, including the palm.
+	for k in range(face_start,index.size(),3):
+		var a := index[k]
+		var b := index[k+1]
+		var c := index[k+2]
+		var n := (vertices[c]-vertices[a]).cross(vertices[b]-vertices[a]).normalized()
+		for q: int in [a,b,c]:
+			normals[q]+=n*(.22 if q<offset else 1.)
+	for k in 20: normals[k]=normals[k].normalized()
+	for k in range(offset,vertices.size()): normals[k]=normals[k].normalized()
 
 
 static func _surface(key: String, sections: Array, steps: int, folded: float, role: int, hand: float,
@@ -303,6 +320,15 @@ static func _surface(key: String, sections: Array, steps: int, folded: float, ro
 				chart.append(Vector2(-folded*sin(a),cos(a)))
 				phase.append(Vector2(clampf((-y-.246)/.119,.0,1.),-1. if y<=-.238 else .0))
 				point = _fold(point, float(row[3]), folded)
+				if y<-.28:
+					# Orient the palm along the metacarpals, ending just
+					# proximal to the web instead of covering the digits.
+					var centre := Vector3(-folded*.165,-.103-folded*.014,-.228+folded*.031)
+					var along := .062 if y<-.35 else (.044 if y<-.31 else .019)
+					var width := .039 if y<-.31 else .036
+					var depth := .017 if y<-.35 else (.022 if y<-.31 else .028)
+					point=centre+Vector3(-folded*along,-.092*along-folded*width*sin(a),
+							-.28*along-depth*cos(a))
 				if y > -0.24:
 					relief = -0.92 + relief * 0.065
 				else:
@@ -328,6 +354,7 @@ static func _surface(key: String, sections: Array, steps: int, folded: float, ro
 			if folded != 0.0:
 				chart.append(chart[int(end) * steps + i])
 				phase.append(phase[int(end) * steps + i])
+		if end==0 and key=="Arm" and (folded!=.0 or hand!=.0): continue
 		for i in range(1, steps - 1):
 			if end == 0:
 				index.append_array(PackedInt32Array([origin, origin + i + 1, origin + i]))

@@ -382,7 +382,11 @@ func _hands(left: bool, right: bool) -> void:
 	_right.sleeve.visible = right
 
 
+var _response108 := .0
+
+
 func sample(blanket: float, cup: float, tie: float, still: bool) -> void:
+	_response108=.0 if still else .006
 	_pull(tie)
 	var inside := tie>=.69 or _on_back
 	_shawl.visible = not inside
@@ -420,7 +424,7 @@ func _pack_shawl(t: float, rolling: bool, still: bool) -> void:
 		_shawl.rotation.x = -.15*sin(over*PI)
 		_shawl.position.y += .007*sin(PI*smoothstep(.697,.766,t))
 	if rolling:
-		var retreat := 1.-smoothstep(.0,.206,t)+smoothstep(.711,1.,t)
+		var retreat := 1.-Hand.lag108(t,.0,.206,_response108)+Hand.lag108(t,.711,1.,_response108)
 		var open := 1.-smoothstep(.122,.224,t)+release
 		_cradle(_right,roll,retreat,open)
 		_cradle(_left,Vector3(-roll.x,roll.y,roll.z),retreat,open)
@@ -469,7 +473,7 @@ func _pack_cup(t: float, taking: bool, still: bool) -> void:
 	if not still:
 		_cup.rotation.z = .077*sin(over*PI)-.041*sin(PI*smoothstep(.683,.75,t))
 	if taking:
-		var retreat := 1.-smoothstep(.0,.185,t)+smoothstep(.7,.993,t)
+		var retreat := 1.-Hand.lag108(t,.0,.185,_response108)+Hand.lag108(t,.7,.993,_response108)
 		var release := 1.-smoothstep(.152,.226,t)+smoothstep(.589,.704,t)
 		var approach := Vector3(.249,.005,.541)*retreat
 		approach.y += .049*sin(PI*retreat)
@@ -487,7 +491,7 @@ func _grab(arm: Hand, at: Vector3, turn: Basis, local: Vector3, release: float) 
 
 
 func _draw(t: float) -> void:
-	var retreat := 1.-smoothstep(.0,.21,t)+smoothstep(.792,1.,t)
+	var retreat := 1.-Hand.lag108(t,.0,.21,_response108)+Hand.lag108(t,.792,1.,_response108)
 	var release := 1.-smoothstep(.15,.24,t)+smoothstep(.732,.823,t)
 	var hand := _pins[1].position
 	# Release the two ends against the wooden stop and let them hang.

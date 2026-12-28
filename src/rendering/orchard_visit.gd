@@ -1,6 +1,7 @@
 extends Node3D
 ## Blocking in the frame of the old pip. The fruit meshes never change
 ## ownership. Both hands follow the same centre during the exchange.
+const Response108 := preload("res://src/player/hand_rig.gd")
 const Person := preload("res://src/rendering/orchard_friend.gd")
 const Hand := preload("res://src/rendering/apple_hand.gd")
 const TreeModel := preload("res://src/rendering/orchard_tree.gd")
@@ -96,9 +97,9 @@ func _visitor(beat: int, t: float, clock: float, mouth: float, look: Vector2) ->
 		return
 	var display := 1. if beat==Beat.TOKEN else 1.-smoothstep(.0,.94,t) if beat==Beat.SECOND else .0
 	if beat==Beat.TOKEN:
-		display = smoothstep(.16,2.56,t)
-	var take := smoothstep(.1,2.16,t) if beat==Beat.GIVE else float(beat>Beat.GIVE)
-	var raise := smoothstep(.33,3.8,t) if beat==Beat.SMILE else float(beat==Beat.END)
+		display = Response108.lag108(t,.16,2.56,.0 if quiet else .031)
+	var take := Response108.lag108(t,.1,2.16,.0 if quiet else .031) if beat==Beat.GIVE else float(beat>Beat.GIVE)
+	var raise := Response108.lag108(t,.33,3.8,.0 if quiet else .031) if beat==Beat.SMILE else float(beat==Beat.END)
 	var wrist := REST.lerp(SHOW,display).lerp(RECEIVE,take).lerp(HEART,raise)
 	var lift := maxf(display,take)
 	wrist.x += .093*sin(lift*PI)
@@ -146,7 +147,7 @@ func _pick(first: bool, t: float, origin: Transform3D, goal: Vector3) -> void:
 	var sided := 1. if first else -1.
 	var hand := left if first else right
 	var apple := fruit if first else second
-	var reach := smoothstep(.25,1.93,t)
+	var reach := Response108.lag108(t,.25,1.93,.0 if quiet else .031)
 	var bend := smoothstep(1.67,2.35,t)
 	var twist := smoothstep(2.13,2.75,t)
 	var pick := smoothstep(2.63,4.84,t)
@@ -164,7 +165,7 @@ func _pick(first: bool, t: float, origin: Transform3D, goal: Vector3) -> void:
 func _share(beat: int, t: float) -> void:
 	var joined := SPOT+palm.transform*palm.center(R2)
 	var move := smoothstep(.75,TOUCH,t) if beat==Beat.GIVE else float(beat>Beat.GIVE)
-	var away := smoothstep(TOUCH+OVERLAP,6.45,t) if beat==Beat.GIVE else float(beat>Beat.GIVE)
+	var away := Response108.lag108(t,TOUCH+OVERLAP,6.45,.0 if quiet else .031) if beat==Beat.GIVE else float(beat>Beat.GIVE)
 	var offer := sin(PI*move)
 	var at := YOURS.lerp(joined,move)+Vector3(.051,.093,.017)*offer
 	var turn := smoothstep(.0,.74,move)
@@ -178,7 +179,7 @@ func _share(beat: int, t: float) -> void:
 	_hold(right,second,at,follow*pose,_grips106.x,leave,elbow,.68*_grips106.x+.32*_load106.x)
 	right.visible = away<1.
 	second.basis = follow*Basis(UP,.74-.64*move)*Basis(Vector3.BACK,-.29+.17*move)*_other.basis
-	var present := smoothstep(.37,2.69,t) if beat==Beat.END else .0
+	var present := Response108.lag108(t,.37,2.69,.0 if quiet else .031) if beat==Beat.END else .0
 	var lower := smoothstep(.05,1.9,t) if beat==Beat.GIVE else float(beat>Beat.GIVE)
 	var mine := MINE+Vector3(-.046,-.158,.02)*lower+Vector3(-.003,.323,.012)*present
 	_hold(left,fruit,mine,Basis(UP,-.58)*Basis(Vector3.BACK,-.29),.91,Vector3.ZERO,Vector3(.268,1.016,-1.892))

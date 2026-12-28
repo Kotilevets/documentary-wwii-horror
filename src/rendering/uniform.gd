@@ -348,10 +348,10 @@ class Pattern:
 			var a := i * TAU / 20
 			var x := sin(a)
 			var z := -cos(a)
-			var pad := Vector3(x * 0.018 + side * 0.002, -0.333 + 0.006 * z, -0.133 + 0.043 * z)
+			var pad := Vector3(x * 0.018 + side * 0.002, -0.303 + 0.002 * z, -0.131 + 0.045 * z)
 			v[i] = pad
 			v[20 * 20 + i] = pad
-			v[20 + i] = Vector3(0.026 * x, -0.316 + 0.006 * z, -0.13 + z * 0.049)
+			v[20 + i] = Vector3(0.024 * x, -0.295 + 0.003 * z, -0.13 + z * 0.049)
 			v[40 + i] = Vector3(0.027 * x, -0.282 + 0.005 * z, -0.112 + z * 0.044)
 			v[60 + i] = Vector3(0.028 * x, -0.246, -0.097 + z * 0.037)
 			for j in 4:
@@ -360,13 +360,16 @@ class Pattern:
 					shade -= 0.06
 				c[20 * j + i] = Color(0, shade, 0)
 		_renormalize(20, 20, 0, 3)
+		var ring108 := PackedVector3Array()
+		var base108 := PackedInt32Array()
 		var lengths := PackedFloat32Array([0.081, 0.088, 0.081, 0.066])
 		for i in 4:
 			var t := float(i)
-			var start := Vector3(0.001 * side, -0.314 + maxf(0, t - 1) * 0.0035, -0.163 + 0.0214 * t)
+			base108.append(v.size())
+			var start := Vector3(0.001 * side, -0.314 + maxf(0, t - 1) * 0.002, -0.163 + 0.0217 * t)
 			var length := lengths[i]
 			var curl := -side * (0.03 - 0.0015 * t)
-			var z := -0.022 + 0.0016 * t
+			var z := -.213*length
 			var r := 0.0118 - 0.00032 * t - (0.001 if i == 3 else 0.0)
 			_digit(PackedVector3Array([
 				start, start + Vector3(side * 0.004, -length * 0.24, 0.31 * z),
@@ -376,6 +379,20 @@ class Pattern:
 				start + Vector3(0.91 * curl, -length * 0.96, z),
 				start + Vector3(curl, -length, 0.96 * z)]),
 				PackedFloat32Array([r, r, r * 0.94, r * 0.98, r * 0.86, r * 0.76, r * 0.47]), side)
+			# The blue channel stays below the threshold for fittings.
+			# Keep the existing alpha ring encoding for the thumb.
+			for j in range(base108[-1],v.size()):
+				var centre := -.163+.0217*t+.213*(v[j].y+.314)
+				var shifted := v[j].z-centre
+				var low := -.024 if i==0 else -.01065
+				var high := .024 if i==3 else .01065
+				v[j].z=centre+clampf(shifted,low,high)
+				c[j].b=.08*(i+1)
+				if j<base108[-1]+8:
+					n[j]=n[j].lerp(Vector3(signf(n[j].x),.0,.0),.26*absf(n[j].x)).normalized()
+			for j in 8: ring108.append(v[base108[-1]+7-j])
+		const Seam := preload("res://src/rendering/knuckle108.gd")
+		idx.append_array(Seam.seam(v.slice(0,20),0,ring108,base108,true))
 		var thumb := v.size()
 		_digit(PackedVector3Array([
 			Vector3(-0.006 * side, -0.266, -0.136), Vector3(-0.016 * side, -0.28, -0.151),

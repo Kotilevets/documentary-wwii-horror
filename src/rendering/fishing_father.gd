@@ -541,8 +541,9 @@ func sample(t: float, speech: float, attention: float, gesture: float, smile: fl
 	_solve(0,_chest.transform*Vector3(-.203,.458,0),_pole.transform*Vector3(.031,.019,.11))
 	var resting := Vector3(-1.063,.741,.552)
 	var raised := Vector3(-1.011,1.054,.391)
-	_hand.position = resting.lerp(raised,point)+Vector3(0,.014*point*sin(2.54*t),.003*breath)
+	var lag108 := preload("res://src/rendering/cast_support108.gd").trail(point)
+	_hand.position = resting.lerp(raised,point+.54*lag108)+Vector3(0,.014*point*sin(2.54*t),.003*breath)
 	_hand.position += Vector3(.032,.024,.056)*tend
 	var ray := Vector3(-.31,-.36,-1.).normalized().lerp(_hand.position.direction_to(QUILL),point)
-	_hand.basis = Basis.looking_at(ray.normalized(),Vector3.UP)*Basis(Vector3.BACK,-.38+.22*point-.16*tend)
+	_hand.basis = Basis.looking_at(ray.normalized(),Vector3.UP)*Basis(Vector3.BACK,-.38+.22*point-.16*tend+.74*lag108)*Basis(Vector3.RIGHT,-.91*lag108)
 	_solve(1,_chest.transform*Vector3(.203,.458,0),_hand.position)

@@ -82,7 +82,7 @@ func _foot(i: int, t: float, hip: Vector3) -> void:
 			actor._thighs[i],actor._boots[i],false)
 
 
-func _arms(wave: float, give: float, offer: Transform3D, release: float, weight: float) -> void:
+func _arms(wave: float, give: float, offer: Transform3D, release: float, weight: float, lag108 := .0) -> void:
 	var rest := smoothstep(FREE,.936,give)
 	actor._fingers87[0].spread(smoothstep(.13,.96,release),release)
 	actor._fingers87[1].spread(.46+.09*wave)
@@ -96,6 +96,9 @@ func _arms(wave: float, give: float, offer: Transform3D, release: float, weight:
 			wrist = edge.lerp(wrist,rest)
 			wrist += Vector3(-.054,.035,-.063)*sin(PI*rest)
 			basis = _page.basis.slerp(basis,rest)
+		else:
+			wrist.z+=.056*lag108
+			basis*=Basis(Vector3.RIGHT,-.28*lag108)
 		actor._hands[i].transform = Transform3D(basis,wrist)
 		actor._solve(shoulder,wrist,Vector3(.69*side,-1.,-.58),.324,.304,
 				actor._sleeves[i],actor._arms[i],true,null,_page if i==0 else null,weight)
@@ -177,7 +180,8 @@ func sample(clock: float, approach: float, give: float, voice: float, still: boo
 	_page.basis *= Basis(Vector3.BACK,load106.w if returning else -load106.w)
 	_page.origin.y -= load106.z
 	_page.origin += Vector3(.046,-.053,.177)*smoothstep(.602,.713,give)
-	_arms(wave,give,offer,1.-(grips.y if returning else grips.x),load106.y if returning else load106.x)
+	_arms(wave,give,offer,1.-(grips.y if returning else grips.x),load106.y if returning else load106.x,
+			(cos(phase-.37)-cos(phase))*stepping)
 	actor._fingers87[0].paper105(actor._hands[0].transform.affine_inverse()*_page)
 	_receive(give,grips.x if returning else grips.y)
 	var glance := smoothstep(.024,.15,give)*(1.-smoothstep(.211,.39,give))

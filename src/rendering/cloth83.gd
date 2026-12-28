@@ -72,7 +72,8 @@ vec3 threads(vec3 cloth,vec2 st,float kind,float faded,float px,vec3 point93,ino
 # Smooth a connected panel in rest space. Winding and normals must agree
 # on both halves of a two-sided garment, including its folded-back edge.
 static func panel(batch, grid: Array, tones: Array, coords: Array, reverse := false, loop := false,
-		hand_chart := PackedColorArray(), pressure := PackedVector2Array()) -> void:
+		hand_chart := PackedColorArray(), pressure := PackedVector2Array(),
+		boundary108 := PackedVector3Array(), hole108 := Rect2i()) -> void:
 	var width: int = grid[0].size()
 	var start: int = batch.count
 	var mapped := not hand_chart.is_empty()
@@ -86,12 +87,20 @@ static func panel(batch, grid: Array, tones: Array, coords: Array, reverse := fa
 			var u := row[right_idx]-row[left_idx]
 			var v := next[i]-prev[i]
 			var normal := (u.cross(v) if reverse else v.cross(u)).normalized()
+			if not boundary108.is_empty():
+				if (hole108.has_area() and j==grid.size()-1) or (not hole108.has_area() and j==0):
+					normal=boundary108[i]
 			if mapped:
 				batch.surface.set_custom(0,hand_chart[j*width+i])
 				if not pressure.is_empty():
 					batch.finger107 = pressure[j*width+i]
+				elif hole108.has_area():
+					# Pin both copies of the chart boundary to the exact same
+					# transform. This marker rounds to zero on the cloth chart.
+					var rim := hole108.grow(1).has_point(Vector2i(i,j)) or j==grid.size()-1
+					batch.finger107 = Vector2(.015625,.0) if rim else Vector2.ZERO
 			batch.point(row[i],normal,coords[j][i],tones[j][i])
-			if i and j:
+			if i and j and not hole108.has_point(Vector2i(i-1,j-1)):
 				var k := start+j*width+i
 				var left := k-1 if reverse else k-width
 				var right := k-width if reverse else k-1
@@ -99,7 +108,7 @@ static func panel(batch, grid: Array, tones: Array, coords: Array, reverse := fa
 					batch.surface.add_index(idx)
 	if mapped:
 		batch.surface.set_custom(0,Color(0,0,0,0))
-		if not pressure.is_empty():
+		if not pressure.is_empty() or hole108.has_area():
 			batch.finger107 = Vector2.ZERO
 
 

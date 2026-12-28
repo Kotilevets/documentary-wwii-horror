@@ -2,6 +2,7 @@ extends RefCounted
 ## Local hand coordinates in metres. +Y follows the middle metacarpal,
 ## +Z points out of the back of the hand. Rings share the skin's indices.
 const Panels := preload("res://src/rendering/cloth83.gd")
+const Join := preload("res://src/rendering/street_join108.gd")
 const Finger := preload("res://src/rendering/phalanges92.gd")
 enum Form { LOOSE, COVER, STOCK, BUNDLE, REACH, BREAD, CUP, PAPER, HUSH, CLASP }
 const LENGTH := [.073,.080,.073,.058]
@@ -286,6 +287,43 @@ static func path(i: int, side: float, form: int) -> PackedVector3Array:
 	return out
 
 
+static func curve108(i: int, side: float, form: int, child: bool, fine: bool, glove: bool) -> Finger:
+	var path87 := path(i,side,form)
+	var r := (.0125 if i==4 else .0104-.00042*i)*(1.08 if glove else 1.)
+	var thumb := i==4
+	var edge := Vector3(.62*side,.0,.78) if thumb else Vector3.BACK
+	if form==Form.BREAD:
+		for j in path87.size():
+			path87[j]=_crust(path87[j],side,child,r*(1.-.084*j))
+	elif form in [Form.CUP,Form.BUNDLE]:
+		# Seat the bone first, keeping a soft layer on the contact side.
+		# Clamping only the vertices can bury the distal joint in the rim.
+		for j in range(1,4):
+			var q := path87[j]
+			var distance := gap(q,form,side,child)
+			var direction := Vector3.BACK
+			if form==Form.BUNDLE:
+				var hand := frame(form,side)
+				var wrap := Basis.from_euler(Vector3(.0,.104,-.148))
+				var size := Vector3(.236,.147,.154)
+				var ellipsoid := wrap.transposed()*(hand*q)
+				direction = hand.basis.transposed()*(wrap*(ellipsoid/(size*size)).normalized())
+			path87[j] += direction*maxf(.0,r*(.83-.088*j)-distance)
+	return Finger.new(path87,r,edge,fine,true)
+
+
+static func anchors108(side: float, form: int, child: bool, curves: Array) -> PackedVector4Array:
+	var result := PackedVector4Array()
+	for digit in 5:
+		var curve: Finger=curves[digit]
+		for k in 4:
+			var id := curve.phase.find(float(k))
+			var p := curve.points[id]
+			if form==Form.BREAD: p=_crust(p,side,child,curve.radii[id]*.85)
+			result.append(Vector4(p.x,p.y,p.z,curve.radii[1]))
+	return result
+
+
 # A shallow extensor groove separates the metacarpals. The thenar and
 # hypothenar pads are different widths, leaving a hollow across the palm.
 static func build(batch, side: float, skin: Color, form: int, distant := false) -> void:
@@ -298,10 +336,15 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 	var hand_chart := PackedColorArray()
 	# Reserve two neighbouring UNORM8 codes in the animated .665 ± .005 band.
 	if not glove: skin.a=169./255.
-	var n := 40 if fine else 18
+	var join108 := Join.new(fine,side)
+	var n := join108.palm_count
+	var curves: Array[Finger]=[]
+	for i in 5:
+		curves.append(curve108(i,side,form,batch.petite,fine,glove))
+	var axes := anchors108(side,form,batch.petite,curves)
 	var rows := [[-.066,.001,.001],[-.061,.014,.014],[-.055,.021,.019],[-.047,.026,.022],[-.035,.028,.021],
 		[-.026,.032,.019],[-.013,.036,.018],[.0,.039,.017],[.011,.039,.015],
-		[.018,.038,.014],[.025,.037,.012],[.032,.034,.008],[.035,.023,.002]]
+		[.016,.038,.014],[.035,.037,.012]]
 	var grid := []
 	var tones := []
 	var coords := []
@@ -335,7 +378,7 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 			var d := gap(p,form,side,batch.petite)
 			var bulge := .0013*pads*smoothstep(-.002,.002,d)*(1.-smoothstep(.002,.009,d))
 			p.x+=bulge*signf(x)*smoothstep(.0,.006,absf(x))
-			line.append(xf*_contact(p,form,side,batch.petite))
+			line.append(_contact(p,form,side,batch.petite))
 			var shade := .135*back*reach*(1.-channel)+.078*pads+.081*knuckle
 			var colour := skin.darkened(shade)
 			if not glove:
@@ -354,9 +397,21 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 		grid.append(line)
 		tones.append(tint)
 		coords.append(chart)
-	Panels.panel(batch,grid,tones,coords,true,true,hand_chart)
+	join108.boundary(grid,side,curves,_contact.bind(form,side,batch.petite))
+	grid[-1]=join108.rim
+	var norms := join108.rim_normals(side)
+	for k in n+1:
+		var bridge: Vector3=grid[-3][k].lerp(grid[-1][k],.48)
+		grid[-2][k]=_contact(bridge,form,side,batch.petite)
+		var d := gap(grid[-1][k],form,side,batch.petite)
+		tones[-1][k]=imprint(skin,form,d,.0,false)
+		norms[k]=xf.basis*norms[k]
+	for row in grid.size():
+		var strip: PackedVector3Array=grid[row]
+		grid[row]=xf*strip
+	Panels.panel(batch,grid,tones,coords,true,true,hand_chart,PackedVector2Array(),norms,join108.hole)
 	for i in 5:
-		_digit(batch,xf,i,side,skin,form,fine,glove)
+		_digit(batch,xf,i,side,skin,form,fine,glove,join108,curves,axes,tones)
 
 
 # The paired condyles sit to either side of the extensor, a little
@@ -383,10 +438,11 @@ static func section107(shape: Vector4, t: float, x: float, z: float, radial: flo
 # Soft rings before and after each hinge keep the knuckles rounded.
 # The shorter half of the terminal ring grows into a flattened nail bed.
 static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, form: int,
-		fine: bool, glove: bool) -> void:
-	var path87 := path(i,side,form)
-	var r := (.0125 if i==4 else .0104-.00042*i)*(1.08 if glove else 1.)
-	var n := Finger.FINE_SIDES if fine else Finger.LOW_SIDES
+		fine: bool, glove: bool, join108: Join, curves: Array[Finger], axes: PackedVector4Array,
+		palm_tints: Array) -> void:
+	var curve: Finger=curves[i]
+	var r: float=curve.radii[1]/.975
+	var n := join108.count
 	var grid := []
 	var tones := []
 	var coords := []
@@ -394,25 +450,6 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 	var hand_chart := PackedColorArray()
 	var pressure := PackedVector2Array()
 	var tag := side*float(form+1)/32.
-	var edge := Vector3(.62*side,.0,.78) if thumb else Vector3.BACK
-	if form==Form.BREAD:
-		for j in path87.size():
-			path87[j]=_crust(path87[j],side,batch.petite,r*(1.-.084*j))
-	elif form in [Form.CUP,Form.BUNDLE]:
-		# Seat the bone first, keeping a soft layer on the contact side.
-		# Clamping only the vertices can bury the distal joint in the rim.
-		for j in range(1,4):
-			var q := path87[j]
-			var distance := gap(q,form,side,batch.petite)
-			var direction := Vector3.BACK
-			if form==Form.BUNDLE:
-				var hand := frame(form,side)
-				var wrap := Basis.from_euler(Vector3(.0,.104,-.148))
-				var size := Vector3(.236,.147,.154)
-				var ellipsoid := wrap.transposed()*(hand*q)
-				direction = hand.basis.transposed()*(wrap*(ellipsoid/(size*size)).normalized())
-			path87[j] += direction*maxf(.0,r*(.83-.088*j)-distance)
-	var curve := Finger.new(path87,r,edge,fine,true)
 	var sections := Finger.sections(fine,thumb,glove,true)
 	for j in curve.phase.size():
 		var t := curve.phase[j]
@@ -438,11 +475,22 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 			var pad := (1.-smoothstep(.0,.8,absf(t-2.69)))*maxf(.0,-z)
 			var crease := shape.w
 			var p := point+curve.offset(j,shape,r)
+			var radial := (p-point).normalized()
+			if j==0:
+				p=join108.edges[i][l]
+			elif thumb and t<1.01:
+				# The buried thumb base is replaced with a thenar saddle.
+				var at: Vector3=join108.edges[i][l]
+				var raised := at.lerp(curve.points[curve.phase.find(1.)]+radial*r,.28+.72*t)
+				p=raised.lerp(p,smoothstep(.64,1.05,t))
+				p.x-=side*.0042*(1.-smoothstep(.0,1.16,t))
+			elif not thumb and t<.44:
+				p=join108.edges[i][l].lerp(p+curve.frames[j].y*.004*(1.-smoothstep(.0,.44,t)),.56+.44*smoothstep(.0,.44,t))
 			var d := gap(p,form,side,batch.petite)
 			# Redistribute part of the displaced pad around its contact
 			# patch. The nail bed and the tiny terminal cap stay stiff.
 			var bulge := .0
-			if load88>.0 and not nail:
+			if j>0 and load88>.0 and not nail:
 				var shoulder := smoothstep(-.002,.001,d)*(1.-smoothstep(.001,.010,d))
 				bulge=radius*load88*shoulder*(.086 if glove else .115+.055*pad)
 				p+=width*x*bulge
@@ -450,17 +498,25 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 				var patch := 1.-smoothstep(.0,.0045,d)
 				var sink := smoothstep(.0,.0036,-d)
 				pressure.append(Vector2(tag,.0 if nail else patch*maxf(sink,.62*load88)))
-			line.append(xf*_contact(p,form,side,batch.petite))
-			var shade := .049*(1.-z)+.19*maxf(.0,absf(x)-.54)+crease
+			var fit := Join.separate(p,point,i,t,axes,radial)
+			var solved := _contact(Vector3(fit.x,fit.y,fit.z),form,side,batch.petite)
+			line.append(xf*(join108.edges[i][l] if j==0 else solved))
+			var shade := (.043*(1.-z)+.063*maxf(.0,absf(x)-.54)+crease)*smoothstep(-.19,.47,t)
+			if not form in [Form.LOOSE,Form.REACH,Form.PAPER,Form.BREAD]:
+				shade+=.315*fit.w
 			var colour := tone.darkened(shade)
 			if not glove:
-				var warm := .065+.08*pad+.057*(1.-smoothstep(.0,.14,minf(absf(t-1.),absf(t-2.))))
+				var warm := (.065+.08*pad+.057*(1.-smoothstep(.0,.14,minf(absf(t-1.),absf(t-2.)))))*smoothstep(-.19,.47,t)
 				colour.g*=1.-warm
 				colour.b*=1.-warm*.78
 			if nail:
 				colour=tone.lightened(.073 if t<2.96 else .156)
 				colour.a=170./255.
-			tint.append(imprint(colour,form,d,bulge*x*x,nail))
+			if j==0 and thumb:
+				var cell := join108.corner(l%n,side)
+				tint.append(palm_tints[cell.y][cell.x])
+			else:
+				tint.append(imprint(colour,form,d,bulge*x*x,nail))
 			var uv := Vector2(a*.009,t*.022)
 			if form==Form.LOOSE:
 				var w := .0 if t<.0 else minf(1.,t/3.)*(.81+.061*i if not thumb else .26)
@@ -474,11 +530,12 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 		grid.append(line)
 		tones.append(tint)
 		coords.append(chart)
-	Panels.panel(batch,grid,tones,coords,true,true,hand_chart,pressure)
-	# Close the two boundaries. Reuse the ring attributes so the cap
+	var norms := join108.roots[i].duplicate()
+	for k in norms.size(): norms[k]=xf.basis*norms[k]
+	Panels.panel(batch,grid,tones,coords,true,true,hand_chart,pressure,norms)
+	# Only the distal cap remains. Reuse the ring attributes so the cap
 	# follows both the free curl and the paper/bread release in the shader.
 	var last: int = batch.count-(n+1)
-	var first: int = batch.count-grid.size()*(n+1)
 	for l in range(1,n-1):
-		for index: int in [first,first+l,first+l+1,last,last+l+1,last+l]:
+		for index: int in [last,last+l+1,last+l]:
 			batch.surface.add_index(index)

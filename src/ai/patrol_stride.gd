@@ -261,6 +261,16 @@ func signal_hand(pose_data: Vector4) -> void:
 ## Return ankle height, forward/back position, pitch and load (1 on ground).
 ## During support, local z grows by precisely the distance advanced. Over the
 ## remaining cycle use Hermite tangents matching that speed at both contacts.
+static func wrist108(phase: float, swing: float, run: float, weight: float, side: float) -> float:
+	var omega := lerpf(5.4,8.7,run)
+	var response := omega*.048
+	# Sinusoidal steady state of a critically damped second-order joint.
+	var lag := 2.*atan(response)
+	var raw := TAU*phase
+	var delayed := cos(raw-lag)/(1.+response*response)
+	return side*weight*clampf(.42*swing*(delayed-cos(raw)),-.145,.145)
+
+
 static func foot(phase: float, stride: float, run: float) -> Vector4:
 	var t := fposmod(phase, 1.0)
 	var planted := lerpf(0.5, 0.341, run)
@@ -290,6 +300,12 @@ static func foot(phase: float, stride: float, run: float) -> Vector4:
 
 func pose(phase: float, stride: float, run: float, swing: float, weight: float, bob: float,
 		brace := Vector4.ZERO) -> void:
+	# A damped offset from arm swing velocity. Closed hands stay fixed
+	# to the prop. The arm and coat are separate draws.
+	var reduced108 := GameState.flag("reduce_motion")
+	for i in 2:
+		var lag := wrist108(phase,swing,run,weight,1. if i==0 else -1.) if not reduced108 else .0
+		_arms[i].set_instance_shader_parameter(&"drape",Vector4(.0,.0,lag,.0))
 	_shield = brace.y
 	if weight <= 0.0 and brace == Vector4.ZERO:
 		_left_base = _left_rest

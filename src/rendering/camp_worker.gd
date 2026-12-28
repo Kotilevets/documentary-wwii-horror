@@ -147,6 +147,7 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 	var breath := Costume.Body.Air.breathe(_body,t,2.76+job*2.03,.44,talk,false,still)
 	var gesture := sin(1.32*time)*.5+.5
 	var engagement := .5-.5*cos(TAU*clampf(elapsed*.34,0.,1.)) if active else 0.
+	var lag108 := .0 if still else .5*(sin(1.32*(time-.064))-sin(1.32*time))
 	var lean := .065+.013*breath+.031*gesture-.041*engagement
 	_body.transform = Transform3D(Basis(Vector3.RIGHT,lean),Vector3(.008*breath,.916+.003*breath,0))
 	var yaw := sin(time*.84)*.128+.21*engagement
@@ -169,7 +170,9 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 		_prop.transform = Transform3D(tilt,_head.position+gaze*Vector3(.14,-.064,.033))
 	else:
 		_prop.position = Vector3(.045*breath,1.019+.064*gesture+.069*engagement,.347+.091*engagement)
-		_prop.basis = Basis(Vector3.UP,.137*breath)
+		# Move the common prop first. Both active grips must follow.
+		_prop.position.y+=.038*lag108
+		_prop.basis = Basis(Vector3.UP,.137*breath)*Basis(Vector3.RIGHT,.32*lag108)
 	for i in 2:
 		var side := -1. if i==0 else 1.
 		var foot := Vector3(.154*side,.092,-.065*side)
@@ -187,7 +190,8 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 			hand = _prop.basis
 		else:
 			wrist = Vector3(-.146-.039*gesture,.857,.353+.052*breath)
-			hand = Basis.from_euler(Vector3(.132,.39,1.32))
+			wrist.x-=.039*lag108
+			hand = Basis.from_euler(Vector3(.132+.66*lag108,.39,1.32-.42*lag108))
 		_hands[i].transform = Transform3D(hand,wrist)
 		var loose := job==Job.RADIO and i==0
 		_fingers87[i].spread(.47+.17*gesture if loose else .076+.12*engagement)

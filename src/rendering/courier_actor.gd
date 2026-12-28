@@ -589,10 +589,12 @@ func _grasp(i: int, pull: float, release: float, fraction: float) -> void:
 	var side := -1. if i==0 else 1.
 	var wrist := _load*Vector3(.117*side,.093,-.088)
 	var rest := Vector3(-.605+.208*side,.086,-.513-.013*side)
-	wrist = wrist.lerp(rest,pull)
+	# Withdraw only after both thumbs have released the binding.
+	var tail108 := Grasp87.Motion108.trail(pull,fraction)
+	wrist = wrist.lerp(rest,pull+.31*tail108)
 	wrist += Vector3(.04*side,.078,0)*sin(PI*pull)
 	var turn := Basis.from_euler(Vector3(.25,-.26*side,-.51*side))
-	_hands[i].transform = Transform3D(_load.basis.slerp(turn,pull),wrist)
+	_hands[i].transform = Transform3D(_load.basis.slerp(turn,pull+tail108),wrist)
 	_fingers87[i].spread(smoothstep(.12,1.,release),smoothstep(.0,.81,release))
 	var shoulder := _body.transform*Vector3(.195*side,.433,0)
 	_solve(shoulder,wrist,Vector3(.79*side,-1.,-.383),.324,.304,_sleeves[i],_arms[i],true,_load,null,fraction)

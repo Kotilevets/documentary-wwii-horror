@@ -134,6 +134,7 @@ static func socket(chest: Transform3D, rest: Vector3, wrist: Vector3,
 	return chest*(rest+shift)
 
 
+const Knuckles := preload("res://src/rendering/knuckle108.gd")
 const Finger := preload("res://src/rendering/phalanges92.gd")
 
 
@@ -142,9 +143,11 @@ const Finger := preload("res://src/rendering/phalanges92.gd")
 ## A single ring spans the bend so there is no sphere at the two joints.
 static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
 		dorsal: Vector3, skin: Color, fine: bool, digit_id := 0, across := 1.,
-		support: RefCounted = null) -> int:
+		support: RefCounted = null, join: RefCounted = null) -> int:
 	var count := Finger.FINE_SIDES if fine else Finger.LOW_SIDES
-	if support!=null:
+	if join!=null:
+		if digit_id<5: join.starts.append(first)
+	elif support!=null:
 		path=path.duplicate()
 		for k in 4:
 			path[k]=support.seat(path[k],radius*(.86-.089*k))
@@ -180,13 +183,19 @@ static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
 			if nail:
 				tone.g*=1.11
 				tone.b*=1.17
+			var point := curve.points[j]+curve.offset(j,shape,radius)
+			if join!=null:
+				var patch: Vector4=join.fit(point,digit_id-1,support)
+				point=Vector3(patch.x,patch.y,patch.z)
+				if j==0 and digit_id<5: join.roots.append(point)
+				var ao := patch.w*(.14+.09*(1.-smoothstep(.0,.97,t)))
+				tone=Color(tone.r*(1.-ao*.81),tone.g*(1.-ao),tone.b*(1.-ao),skin.a)
+			elif support!=null:
+				point=support.seat(point,.00035)
 			surface.set_color(tone)
 			if digit_id>0:
 				surface.set_uv(Vector2(across*x,z))
 				surface.set_uv2(Vector2(t,digit_id))
-			var point := curve.points[j]+curve.offset(j,shape,radius)
-			if support!=null:
-				point=support.seat(point,.00035)
 			surface.add_vertex(point)
 			if j>0:
 				var u := first+(j-1)*count+i
@@ -194,13 +203,32 @@ static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
 				for idx: int in [u,u+count,v,v,u+count,v+count]:
 					surface.add_index(idx)
 	var row := curve.phase.size()
-	# Cap both small ends, also when a finger lies across another hand.
+	# With a stitched palm only the thumb needs a proximal cap.
 	for i in range(1,count-1):
 		var back := first+(row-1)*count
-		for idx: int in [first,first+i,first+i+1,back,back+i+1,back+i]:
-			surface.add_index(idx)
+		if join==null or digit_id==5:
+			for idx: int in [first,first+i,first+i+1]: surface.add_index(idx)
+		for idx: int in [back,back+i+1,back+i]: surface.add_index(idx)
 	surface.set_color(skin)
 	if digit_id>0:
 		surface.set_uv(Vector2.ZERO)
 		surface.set_uv2(Vector2.ZERO)
 	return row*count
+
+
+static func posed_hand108(surface: SurfaceTool, first: int, paths: Array, widths: PackedFloat32Array,
+		back: Vector3, thumb: Vector3, skin: Color, fine: bool, side: float,
+		support: RefCounted, join: Knuckles) -> int:
+	var cursor := first
+	for i in 5:
+		cursor+=digit(surface,cursor,paths[i],widths[i],thumb if i==4 else back,
+				skin,fine,i+1,-side,support,join)
+	return cursor-first
+
+
+static func seat108(paths: Array, widths: PackedFloat32Array, support: RefCounted) -> Knuckles:
+	if support!=null:
+		for i in 5:
+			for k in 4:
+				paths[i][k]=support.seat(paths[i][k],widths[i]*(.86-.089*k))
+	return Knuckles.new(paths,widths)

@@ -162,7 +162,11 @@ func _splinter() -> ArrayMesh:
 	return s.commit()
 
 
+var _response108 := .0
+
+
 func sample(action: String, t: float, still: bool) -> void:
+	_response108=.0 if still else .006
 	visible = action in ["dig","sow","cover","water","mark"]
 	if not visible:
 		return
@@ -213,7 +217,7 @@ func _grip(at: Transform3D, release := 0.) -> void:
 
 
 func _dig(t: float) -> void:
-	var away := 1.-smoothstep(.0,.2,t)+smoothstep(.69,1.,t)
+	var away := 1.-Hand.lag108(t,.0,.2,_response108)+Hand.lag108(t,.69,1.,_response108)
 	var return_stroke := smoothstep(.40,.48,t)
 	var stroke := smoothstep(.20,.40,t)-return_stroke+smoothstep(.48,.68,t)
 	var depth := .071-.038*return_stroke
@@ -228,7 +232,7 @@ func _dig(t: float) -> void:
 func _sow(t: float) -> void:
 	# Open the palm in little pulses. Each pip slides down the actual middle
 	# finger and leaves its tip at the very point where the bed takes over.
-	var away := 1.-smoothstep(.0,.277,t)+smoothstep(.64,.99,t)
+	var away := 1.-Hand.lag108(t,.0,.277,_response108)+Hand.lag108(t,.64,.99,_response108)
 	var pulse := 0.
 	for drop: float in Bed.DROP:
 		pulse += smoothstep(drop-.087,drop,t)*(1.-smoothstep(drop,drop+.045,t))
@@ -256,7 +260,7 @@ func _sow(t: float) -> void:
 
 
 func _cover(t: float) -> void:
-	var away := 1.-smoothstep(.0,.26,t)+smoothstep(.78,1.,t)
+	var away := 1.-Hand.lag108(t,.0,.26,_response108)+Hand.lag108(t,.78,1.,_response108)
 	var lift := smoothstep(.56,.61,t)
 	var push := smoothstep(.26,.56,t)-lift+smoothstep(.61,.77,t)
 	var wrist := _left.wrist
@@ -270,7 +274,7 @@ func _cover(t: float) -> void:
 
 
 func _pour(t: float, still: bool) -> void:
-	var away := 1.-smoothstep(.0,.31,t)+smoothstep(.71,1.,t)
+	var away := 1.-Hand.lag108(t,.0,.31,_response108)+Hand.lag108(t,.71,1.,_response108)
 	var tilt := (.235*smoothstep(.22,.32,t)+1.16*smoothstep(.32,.62,t))*(1.-smoothstep(.69,.85,t))
 	_cup.basis = Basis(Vector3.BACK,tilt)
 	_cup.position = POUR-_cup.basis*RIM+Vector3(.38,-.049,.5)*away

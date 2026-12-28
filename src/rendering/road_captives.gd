@@ -155,14 +155,14 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 	var grasp := smoothstep(1.47,1.71,age)*(1.-smoothstep(3.59,3.83,age))
 	var loaf := _piece.global_transform
 	mother.gesture105(1,t,.28*alarm+.14*(1.-holding),quiet,Palm.Form.REACH)
-	mother.contact(0,loaf*Palm.loaf(false,-1.),holding,grasp)
+	mother.contact(0,loaf*Palm.loaf(false,-1.),holding,grasp,t,quiet,false)
 	mother.obstacle107(0,loaf,_piece.visible)
 	var loads := Vector3(holding*grasp,.0,.0)
 	for j in 2:
 		# A brief overlap avoids a weightless pause at the handoff.
 		var lift := smoothstep(2.84+.22*j,3.36+.19*j,age)
 		var pressure := smoothstep(3.24+.17*j,3.58+.18*j,age)
-		young.contact(j,loaf*Palm.loaf(true,j*2.-1.),lift,pressure)
+		young.contact(j,loaf*Palm.loaf(true,j*2.-1.),lift,pressure,t,quiet,true)
 		young.obstacle107(j,loaf,_piece.visible)
 		loads[j+1]=lift*pressure
 	# Pressure prints and the fraction of weight carried are different.
@@ -212,12 +212,18 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 			frame=global_transform.affine_inverse()*support
 		fabric.set_shader_parameter(&"object_l107" if j==0 else &"object_r107",frame)
 
-	func contact(j: int, target: Transform3D, reach: float, pressure: float) -> void:
+	func contact(j: int, target: Transform3D, reach: float, pressure: float,
+			time := .0, quiet := true, child := false, paper := false) -> void:
 		var current := get_bone_pose(13+j)
 		var goal := global_transform.affine_inverse()*target
 		goal.basis=goal.basis.orthonormalized()
 		var hand := current.interpolate_with(goal,reach)
-		if reach>.0:
+		# As the hand approaches a shared grip, take the spring out of
+		# the pose before contact. Neither bread nor paper may drift.
+		var response: Vector3=fingers105[j].lag108(time,hand,quiet,smoothstep(.03,.86,reach))
+		if not response.is_zero_approx():
+			hand.basis=hand.basis*Basis(Vector3.BACK,response.z)*Basis(Vector3.UP,response.y)*Basis(Vector3.RIGHT,response.x)
+		if reach>.0 or not response.is_zero_approx():
 			var shoulder := get_bone_pose_position(3+2*j)
 			var elbow := get_bone_pose_position(4+2*j)
 			var pole := elbow-shoulder.lerp(current.origin,.5)
@@ -225,6 +231,9 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 			_joint(13+j,hand.origin,hand.basis)
 		load105[j]=pressure*reach
 		var open := 1.-load105[j]
+		var form := Palm.Form.PAPER if paper else Palm.Form.BREAD
+		fabric.set_shader_parameter(&"rays_l108" if j==0 else &"rays_r108",
+				Digits.rays108(form,2.*j-1.,child,hand,Vector3.ZERO,Vector3.ZERO,open))
 		fabric.set_shader_parameter(&"spread_l87" if j==0 else &"spread_r87",hand.basis.x*(.033*open))
 		fabric.set_shader_parameter(&"open_l87" if j==0 else &"open_r87",hand.basis*Vector3(.0,.004,.024)*open)
 

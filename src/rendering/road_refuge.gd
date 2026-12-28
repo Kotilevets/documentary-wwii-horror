@@ -463,27 +463,38 @@ uniform bool small86;
 		# Same cross sections and winding as _form with a quarter turn.
 		# +b.y is the back, +b.z toward the nails. Flip UV on left only.
 		const ROWS := [Vector3(-.019,.024,.021),Vector3(.004,.032,.021),Vector3(.034,.039,.021),
-				Vector3(.056,.042,.019),Vector3(.075,.039,.016),Vector3(.083,.022,.011)]
+				Vector3(.048,.041,.016)]
 		var count := 24 if _fine else 17
+		var rim := PackedVector3Array()
 		_st.set_color(SKIN)
 		for row: Vector3 in ROWS:
-			_st.set_uv2(Vector2((row.x+.019)/.102,-1.))
+			_st.set_uv2(Vector2(inverse_lerp(ROWS[0].x,ROWS[-1].x,row.x),-1.))
 			for i in count:
 				var a := TAU*i/count
 				var chart := Vector2(sin(a),-cos(a))
 				_st.set_uv(Vector2(chart.x*side,chart.y))
-				_st.add_vertex(p+b*Vector3(chart.x*row.y,chart.y*row.z,row.x)*k)
+				var point := p+b*Vector3(chart.x*row.y,chart.y*row.z,row.x)*k
+				if row==ROWS[-1]: rim.append(point)
+				_st.add_vertex(point)
 			if row.x>ROWS[0].x:
 				_skin_ring(count)
 			_first+=count
 		var support := sleeve107(side) if small else null
+		var paths := []
+		var widths := PackedFloat32Array()
 		for i in 5:
 			var path := resting_path93(i,side,shoulder)
 			for j in path.size():
 				path[j] = p+b*path[j]*k
 			var radius := .012 if i==4 else .0098-i*.0004
-			var back := b.x*side+.24*b.y if i==4 else b.y
-			_first += Costume.Body.digit(_st,_first,path,radius*k,back,SKIN,_fine,i+1,-side,support)
+			paths.append(path)
+			widths.append(radius*k)
+		var join := Costume.Body.seat108(paths,widths,support)
+		var rim_at := _first-count
+		_first+=Costume.Body.posed_hand108(_st,_first,paths,widths,b.y,b.x*side+.24*b.y,
+				SKIN,_fine,side,support,join)
+		for idx in Costume.Body.Knuckles.seam(rim,rim_at,join.roots,join.starts):
+			_st.add_index(idx)
 
 	func _gesture() -> void:
 		# The mother's left arm circles her daughter. Her other hand covers

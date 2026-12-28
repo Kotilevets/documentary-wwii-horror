@@ -116,7 +116,13 @@ func _fit_pencil() -> void:
 
 
 func sample(tip: Vector3, clock: float, still: bool) -> void:
-	var yaw := 0. if still else .023*sin(clock*2.9)+.013*sin(clock*6.7)
+	# Frequency response of the grip to two writing strokes.
+	var yaw := .0
+	if not still:
+		for rate: float in [2.9,6.7]:
+			var r := .036*rate
+			var amplitude := .023 if rate<4. else .013
+			yaw+=amplitude*sin(clock*rate-2.*atan(r))/(1.+r*r)
 	# Roll the whole grip about the lead, never sliding the point across ink.
 	right.transform = Transform3D(Basis(Vector3.BACK,yaw-1.13*tip.x-.34*tip.y),tip)
 	_write.aim_sleeve(right.transform.affine_inverse()*Vector3(.312,-.388,.164))

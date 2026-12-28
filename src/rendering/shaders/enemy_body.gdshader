@@ -9,6 +9,7 @@ shader_type spatial;
 #include "res://src/rendering/shaders/arms105.gdshaderinc"
 #include "res://src/rendering/shaders/glove105.gdshaderinc"
 #include "res://src/rendering/shaders/glove107.gdshaderinc"
+#include "res://src/rendering/shaders/glove108.gdshaderinc"
 #include "res://src/rendering/shaders/scapula103.gdshaderinc"
 
 uniform vec3 albedo : source_color = vec3(0.16, 0.16, 0.15);
@@ -57,10 +58,12 @@ void flex_cloth(inout vec3 p, inout vec3 n, vec2 hinge, float radius, float h, f
 	}
 }
 
+varying float occlusion108;
 varying float leather_contact88;
 #include "res://src/rendering/shaders/contact103.gdshaderinc"
 varying float cover103;
 void vertex() {
+	occlusion108=.0;
 	leather_contact88=0.0;
 	rest_position = VERTEX;
 	rest_normal = NORMAL;
@@ -145,6 +148,11 @@ void vertex() {
 		VERTEX.yz = ankle + mix(lower, upper, thigh);
 		NORMAL.yz = pitch(NORMAL.yz, mix(mix(joint.x, joint.y, boot), joint.z, thigh));
 	} else if (fabric == 4.0) {
+		float digit108=round(COLOR.b*12.5);
+		if(rest_position.y<-.246 && COLOR.a>.75 && digit108>.5 && digit108<4.5){
+			vec3 clean108=rest_position;
+			occlusion108=lanes108(clean108,digit108,rest_position,.0,.0);
+		}
 		float flex105=clamp(.5-.5*cos(joint.x+.53),0.,1.);
 		float effort105=abs(grasp.w);
 		vec3 elbowS=vec3(0.,.012,.023);
@@ -225,6 +233,8 @@ void vertex() {
 			vec3 open_hand = p + vec3(0.,0.300,0.120);
 			open_hand.x += side * (0.017 - outer87 * 0.007) * smoothstep(0.044, 0.086, finger);
 			curled = mix(curled, open_hand, grasp.z);
+			if(p.y<-.246 && COLOR.a>.75 && digit108>.5 && digit108<4.5)
+				occlusion108=mix(occlusion108,lanes108(curled,digit108,p,grasp.z,1.),close_hand);
 			if(grasp.w<.0 && p.y<=-.246){
 				float seal107=fit_glove107(curled,stop107,close_hand*(1.-cuff104),side);
 				leather_contact88=seal107*(1.-grasp.z);
@@ -257,6 +267,12 @@ void vertex() {
 				VERTEX += (rotate104(ray,frame104)-current)*cuff104;
 				NORMAL=normalize(mix(mix(NORMAL,normal,close_hand),rotate104(rest_normal,frame104),cuff104));
 			}else NORMAL=normalize(mix(NORMAL,normal,close_hand));
+		}
+		if(rest_position.y<-.218 && grasp.w>=.0 && abs(drape.z)>.00001 && close_hand<1.){
+			float lag108=drape.z*(1.-grasp.y)*smoothstep(.218,.279,-rest_position.y);
+			vec2 hinge108=pivot+pitch(vec2(-.246,-.097)-pivot,joint.x);
+			VERTEX.yz=hinge108+pitch(VERTEX.yz-hinge108,lag108);
+			NORMAL.yz=pitch(NORMAL.yz,lag108);
 		}
 	} else if (fabric == 2.0) {
 		// Coat and sleeves are separate draws. Reuse the glove channels
@@ -584,7 +600,8 @@ void fragment() {
 		SPECULAR=.21;
 		transport89=hand_transport89(smoothstep(1.89,2.77,UV2.x),nail91,.13,close89);
 	}
-	AO=incoming102.x*visibility103(cover103,VERTEX);
+	base*=1.-.153*occlusion108;
+	AO=incoming102.x*visibility103(cover103,VERTEX)*(1.-.53*occlusion108);
 	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.044)*incoming102.y;
 	SSS_STRENGTH=transport89.x;

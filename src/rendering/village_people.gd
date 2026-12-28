@@ -244,6 +244,12 @@ class Walker extends Skeleton3D:
 		var axes := frame.basis.orthonormalized()
 		var drive: Vector3 = fingers105[j].solve(t,target,axes,quiet)
 		fabric.set_shader_parameter(&"curl_left" if j==0 else &"curl_right",drive)
+		if form in [Body.Palm.Form.LOOSE,Body.Palm.Form.REACH]:
+			var swing: Vector3=fingers105[j].lag108(t,frame,quiet,.0)
+			swing.x+=drive.z*12.5
+			fabric.set_shader_parameter(&"swing_l108" if j==0 else &"swing_r108",swing)
+			fabric.set_shader_parameter(&"rays_l108" if j==0 else &"rays_r108",
+					Digits.rays108(form,2.*j-1.,false,frame,drive,swing))
 		palm105[j]=axes if held else Digits.EMPTY
 		fabric.set_shader_parameter(&"ray_l105" if j==0 else &"ray_r105",frame)
 		load105[j]=clampf(.065+drive.x*22.+drive.y*19.+absf(drive.z)*5.,.0,1.)

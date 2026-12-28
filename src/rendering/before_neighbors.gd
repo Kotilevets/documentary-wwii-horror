@@ -350,7 +350,16 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 			shape.fingers[0][2] = Vector3(.013,.005,.123)
 			shape.fingers[0][3] = Vector3(-.005,.011,.124)
 			shape.fingers[0][6] = Vector3(.032,-.032,.024)
+			# The middle finger passes below the bent index. Leave its
+			# root attached and take up the extra flex at the PIP.
+			for j in [1,2]:
+				shape.fingers[j][1].y-=.011 if j==1 else .006
+				shape.fingers[j][2].y-=.013 if j==1 else .008
 		return shape
+
+	func _explain108(t: float) -> float:
+		return (.43*_beat(t,1.82,2.48,2.91,3.66)+.71*_beat(t,4.82,5.77,7.95,8.94)
+				+.87*_beat(t,15.17,16.31,16.89,17.56)+.39*_beat(t,18.8,19.13,19.29,20.01))
 
 	func listen(t: float) -> void:
 		# He tells the story to the man opposite him, then turns to the
@@ -358,8 +367,11 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 		var speaker := who==0
 		var pause := _beat(t,12.53,13.23,14.03,14.84) if speaker else 0.
 		var sweep := _beat(t,4.82,5.77,7.95,8.94)
-		var explain := .43*_beat(t,1.82,2.48,2.91,3.66)+.71*sweep
-		explain += .87*_beat(t,15.17,16.31,16.89,17.56)+.39*_beat(t,18.8,19.13,19.29,20.01)
+		var explain := _explain108(t)
+		# Two samples of the authored gesture, never of the previous
+		# rendered frame. The hand catches up on the held pose.
+		var recoil := clampf(.64*(_explain108(t-.054)-explain)+.22*(_explain108(t-.098)-explain),-.096,.096)
+		if GameState.flag("reduce_motion"): recoil=.0
 		var aside := _beat(t,5.87,6.45,8.81,9.34)+_beat(t,15.54,16.09,17.22,17.79)
 		var look_down := _beat(t,9.8+.43*who,10.41+.43*who,11.64,12.4)
 		var listen_in := _beat(t,12.66+.26*who,13.98+.27*who,16.68,17.64)
@@ -417,6 +429,10 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 					hand += Vector3(.029,.085,.014)*_beat(t,19.21,19.61,19.74,19.99)
 			var wrist := lift*smoothstep(.03,.44,lift)
 			_hands[i].rotation = Vector3(.285-.833*wrist,-.31*s-.21*sweep*wrist,.66*s-1.42*wrist)
+			if speaker and i==1:
+				hand+=Vector3(.019,.112,.049)*recoil
+				_hands[i].rotate_object_local(Vector3.RIGHT,-.87*recoil)
+				_hands[i].rotate_object_local(Vector3.BACK,-.39*recoil)
 			# The near hand follows the moustache as his head turns.
 			if i==0 and pause>0.:
 				var brush := smoothstep(13.23,14.03,t)

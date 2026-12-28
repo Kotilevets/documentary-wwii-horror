@@ -3,6 +3,8 @@
 uniform vec3 hinges105[30];
 uniform mat4 ray_l105;
 uniform mat4 ray_r105;
+uniform vec3 swing_l108=vec3(.0);
+uniform vec3 swing_r108=vec3(.0);
 
 void pivot105(inout vec3 p,inout vec3 n,vec3 anchor,float a){
 	float c=cos(a), s=sin(a);
@@ -19,7 +21,7 @@ void fingers105(inout vec3 p,inout vec3 n,vec4 chart,float tag,vec3 drive){
 	vec3 normal=transpose(axes)*n;
 	float side=sign(tag);
 	vec2 tension=drive.xy/vec2(.018,.014);
-	if(chart.w>.5){
+	if(chart.w>.5 && chart.z>-.15){
 		int digit=clamp(int(chart.w+.5)-1,0,4);
 		bool thumb=digit==4;
 		int first=(abs(tag)>3.5?15:0)+digit*3;
@@ -41,7 +43,7 @@ void fingers105(inout vec3 p,inout vec3 n,vec4 chart,float tag,vec3 drive){
 		mat2 fan=mat2(vec2(c,s),vec2(-s,c));
 		q.xy=base.xy+fan*(q.xy-base.xy);
 		normal.xy=fan*normal.xy;
-	}else{
+	}else if(chart.w<-.5){
 		// Extensors stand out slightly on the back of a loaded hand.
 		float x=fract(q.x/.0184)-.5;
 		float band=smoothstep(-.044,-.009,q.y)*(1.-smoothstep(.007,.032,q.y));
@@ -50,7 +52,15 @@ void fingers105(inout vec3 p,inout vec3 n,vec4 chart,float tag,vec3 drive){
 		q.z+=rise*ridge;
 		normal.x+=rise*ridge*38.*x/.0184;
 	}
-	pivot105(q,normal,vec3(.0,-.041,.0),drive.z*12.5*smoothstep(-.057,-.028,q.y));
+	vec3 lag108=(tag<.0?swing_l108:swing_r108)*smoothstep(-.057,-.028,q.y);
+	pivot105(q,normal,vec3(.0,-.041,.0),lag108.x);
+	vec2 wave108=sin(lag108.yz),cos108=cos(lag108.yz);
+	mat2 roll108=mat2(vec2(cos108.x,-wave108.x),vec2(wave108.x,cos108.x));
+	mat2 side108=mat2(vec2(cos108.y,wave108.y),vec2(-wave108.y,cos108.y));
+	q.xz=roll108*q.xz;
+	normal.xz=roll108*normal.xz;
+	q.xy=side108*(q.xy+vec2(.0,.041))-vec2(.0,.041);
+	normal.xy=side108*normal.xy;
 	p=ray[3].xyz+axes*q;
 	n=normalize(transpose(inverse(axes))*normal);
 }

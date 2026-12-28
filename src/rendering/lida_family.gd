@@ -54,8 +54,8 @@ func sample(t: float, toy: Vector3, give: float, lida: float, boy: float, look: 
 	var progress := (Shop.elapsed106(share)-Shop.TOUCH)/Shop.OVERLAP
 	var grip := Shop.Transfer.pressures(progress)
 	var roll := Basis(Vector3.BACK,-support.w)
-	_lida.offer(_lida.to_local(toy),share,roll,grip.x,support.x)
-	_boy.receive(_boy.to_local(toy),share,roll,grip.y,support.y)
+	_lida.offer(_lida.to_local(toy),share,roll,grip.x,support.x,still)
+	_boy.receive(_boy.to_local(toy),share,roll,grip.y,support.y,still)
 
 
 class Relative extends "res://src/rendering/courier_boy.gd":
@@ -644,14 +644,14 @@ void fragment(){
 			grip105.rod(center105,center105,.044)
 		Costume.Bend.follow(_upper[i],_lower[i],_length,.054 if _adult else .039,false,_body,contact,null,grip105)
 
-	func offer(toy: Vector3, share: float, roll: Basis, close: float, weight: float) -> void:
+	func offer(toy: Vector3, share: float, roll: Basis, close: float, weight: float, quiet := false) -> void:
 		const RELAX := Vector4(.047,.069,.096,.124)
 		var rest := Basis(Vector3.UP,PI+.186)*Basis(Vector3.RIGHT,-.151)
 		_reach(0,Vector3(-.223,.802,.29),rest,RELAX,.242,.112)
-		var raising := smoothstep(.0,.184,share)
+		var raising := Hand.lag108(share,.0,.184,.0 if quiet else .006)
 		var under := smoothstep(.139,.19,share)
 		var withdraw := smoothstep(.809,.901,share)
-		var retreat := smoothstep(.859,.994,share)
+		var retreat := Hand.lag108(share,.859,.994,.0 if quiet else .006)
 		var home := Vector3(.203,.802,.302)
 		var hold := toy+roll*OFFER
 		hold.z -= .091*(1.-under)
@@ -680,12 +680,12 @@ void fragment(){
 		preload("res://src/rendering/grip105.gd").cradle(hand,center,
 				Vector3(.042,.038,.045)/_hand_size,amount,roll)
 
-	func receive(toy: Vector3, share: float, roll: Basis, grip: float, weight: float) -> void:
+	func receive(toy: Vector3, share: float, roll: Basis, grip: float, weight: float, quiet := false) -> void:
 		var base := toy+roll*(Vector3.UP*.034)
 		var brace := smoothstep(.904,.951,share)
 		for i in 2:
 			var s := -1. if i==0 else 1.
-			var taking := smoothstep(.549,.904,share) if i==0 else smoothstep(.45,.674,share)
+			var taking := Hand.lag108(share,.549,.904,.0 if quiet else .006) if i==0 else Hand.lag108(share,.45,.674,.0 if quiet else .006)
 			var close := brace if i==0 else grip
 			var home := Vector3(s*.121,.792,.241)
 			var hold := toy+roll*(SUPPORT*Vector3(s,1.,1.))

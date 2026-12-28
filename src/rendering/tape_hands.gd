@@ -50,7 +50,7 @@ func sample(point: Vector3, reach: float, pinch: float) -> void:
 	if not visible:
 		return
 	var p := smoothstep(.0,1.,pinch)
-	var away := 1.-smoothstep(.0,1.,reach)
+	var away := 1.-Hand.lag108(reach,.0,1.,.0 if GameState.flag("reduce_motion") else .022)
 	var lift := sin(PI*away)
 	var open := smoothstep(.0,.31,away)
 	var yaw := clampf(lerpf(.37,.603,p)-point.x*1.29,.16,.78)

@@ -17,6 +17,7 @@ const FLESH := preload("res://src/player/hand_skin87.gdshader")
 const Maps91 := preload("res://src/rendering/hand_maps91.gd")
 const RECEIVER := preload("res://src/player/hand_contact88.gdshader")
 const SIDES := 40
+const PALM108 := 56
 static var _shared_skin: ArrayMesh
 static var _shared_wool: ArrayMesh
 
@@ -399,7 +400,12 @@ func pose(curl: Vector4, thumb: float, spread: float) -> void:
 		_rotate(joint,-2.-flex,fan,-digit*3.1*f)
 		_rotate(joint+1,-middle,0.,0.)
 		_rotate(joint+2,-distal,0.,0.)
-	_rotate(13, -7.0 - 38.0 * thumb, 54.0 - 27.0 * thumb, 53.0 + 19.0 * thumb)
+	# In a closed fist the thumb rolls over the index before the
+	# middle finger reaches it. Keep a pinch, hook or authored prop
+	# grip independent. Do not rely on soft tissue for a bone overlap.
+	var fist := smoothstep(.71,.92,minf(thumb,minf(curl.x,.5*(curl.y+curl.z))))
+	_rotate(13, -7.0 - 38.0 * thumb + 12.*fist, 54.0 - 27.0 * thumb - 4.*fist,
+			53.0 + 19.0 * thumb + 4.*fist)
 	_rotate(14, -17.0 - 34.0 * thumb, -12.0 - 17.0 * thumb, 0.0)
 	_rotate(15, -7.0 - 28.0 * thumb, 0.0, 0.0)
 
@@ -508,6 +514,28 @@ static func _vertex(surface: SurfaceTool, point: Vector3, value: float) -> void:
 	surface.add_vertex(point * 0.001)
 
 
+## A critically damped unit step sampled against a smooth motion, in seconds.
+## Reconstruct the filter from the gesture clock on each seek. The catch at
+## the end of the move brings the hand exactly onto its authored support.
+static func lag108(t: float, start: float, finish: float, response := .024) -> float:
+	if t<=start: return .0
+	if t>=finish: return 1.
+	var u := (t-start)/(finish-start)
+	var now := smoothstep(.0,1.,u)
+	if response<=.0: return now
+	var tau := minf(response,.15*(finish-start))
+	# Integrate the impulse h(s)=s*exp(-s) over short bins. With s
+	# in units of tau the result is independent of render frequency.
+	var area := .0
+	var tail := 1.
+	for i in 12:
+		var s := float(i+1)*.625
+		var remaining := (1.+s)*exp(-s)
+		area+=(tail-remaining)*smoothstep(start,finish,t-(s-.3125)*tau)
+		tail=remaining
+	return lerpf(area/(1.-tail),now,smoothstep(.55,1.,u))
+
+
 func _hand_mesh() -> ArrayMesh:
 	var surface := _surface(0.74)
 	# The palm pivots independently of the sleeve. Round off its hidden
@@ -518,9 +546,7 @@ func _hand_mesh() -> ArrayMesh:
 		Vector3(-12, 21, 16), Vector3(-6, 23, 16),
 		Vector3(3, 25, 16), Vector3(10, 25, 15), Vector3(18, 27, 16),
 		Vector3(26, 30, 17), Vector3(33, 32, 17), Vector3(42, 34, 16),
-		Vector3(51, 35, 15), Vector3(57, 34, 14), Vector3(62, 33, 14),
-		Vector3(66, 32, 13), Vector3(69, 31, 12), Vector3(73, 29, 10),
-		Vector3(76, 24, 7), Vector3(78, 13, 4), Vector3(79, 0.1, 0.1)
+		Vector3(51, 35, 15)
 	]
 	_weights(surface, 0, 0, 0.0)
 	var palm: Array[Vector3] = []
@@ -531,8 +557,21 @@ func _hand_mesh() -> ArrayMesh:
 		for k in steps:
 			palm.append(low.lerp(high,float(k)/steps))
 	palm.append(rings.back())
-	for r: Vector3 in palm:
+	var socket_start := 0
+	var socket_end := 0
+	var rim := PackedVector3Array()
+	var palm_ids := PackedInt32Array()
+	var first := 0
+	for row in palm.size():
+		var r := palm[row]
+		if r.x==18.: socket_start=row
+		if r.x==42.: socket_end=row
 		for j in 56:
+			if r.x>18. and r.x<42. and j>26 and j<35:
+				palm_ids.append(-1)
+				continue
+			palm_ids.append(first)
+			first+=1
 			var angle := TAU * j / 56.0
 			var x := r.y * cos(angle)
 			var y := r.z * signf(sin(angle)) * pow(absf(sin(angle)), 0.64)
@@ -567,14 +606,107 @@ func _hand_mesh() -> ArrayMesh:
 			z += 8.0 * pow(absf(x / 34.0), 2.0) * smoothstep(44.0, 74.0, r.x)
 			surface.set_uv(Vector2(x,r.x))
 			surface.set_uv2(Vector2(sin(angle),.0))
+			if row==palm.size()-1: rim.append(Vector3(x,y,z))
 			_vertex(surface, Vector3(x, y, z), value)
-	_strip(surface, 0, palm.size(), 56)
-	_close(surface,(palm.size()-1)*56,56)
-	var first := palm.size() * 56
+	# Reserve the thenar aperture for the thumb. All other rings
+	# stay continuous up to the knuckles instead of ending in a cap.
+	for row in palm.size()-1:
+		for i in PALM108:
+			if row>=socket_start and row<socket_end and i>=26 and i<35: continue
+			var a := row*PALM108+i
+			var b := row*PALM108+(i+1)%PALM108
+			_quad108(surface,palm_ids[a],palm_ids[b],palm_ids[a+PALM108],palm_ids[b+PALM108])
+	var roots := PackedInt32Array()
+	var ends := PackedVector3Array()
 	for digit in 5:
-		first = _finger(surface, first, digit)
+		roots.append(first)
+		first = _finger(surface, first, digit,ends)
+	_web108(surface,roots,ends,rim,first)
+	_thumb108(surface,socket_start,socket_end,roots[4],palm_ids)
 	surface.generate_normals()
 	return surface.commit()
+
+
+static func _quad108(surface: SurfaceTool, a: int, b: int, c: int, d: int) -> void:
+	for index: int in [a,b,c,b,d,c]:
+		surface.add_index(index)
+
+
+static func _thumb108(surface: SurfaceTool, start: int, end: int, root: int,
+		palm_ids: PackedInt32Array) -> void:
+	# The increasing ring angle goes from the radial side to the nail.
+	# The matching aperture travels round the side of the thenar mound.
+	var hole := PackedInt32Array()
+	for j in range(28,26,-1): hole.append(end*PALM108+j)
+	for row in range(end,start,-1): hole.append(row*PALM108+26)
+	for j in range(26,35): hole.append(start*PALM108+j)
+	for row in range(start,end): hole.append(row*PALM108+35)
+	for j in range(35,28,-1): hole.append(end*PALM108+j)
+	assert(hole.size()==SIDES)
+	for i in SIDES:
+		var k := (i+1)%SIDES
+		_quad108(surface,palm_ids[hole[i]],palm_ids[hole[k]],root+i,root+k)
+
+
+static func _web108(surface: SurfaceTool, roots: PackedInt32Array, ends: PackedVector3Array,
+		rim: PackedVector3Array, first: int) -> void:
+	# Three saddles share the two adjoining finger rings. Dorsal and
+	# volar skirts then follow the outside of this four-lobed boundary.
+	const S := SIDES/2
+	const H := 4
+	for d in 3:
+		for j in range(-H,H):
+			var a := roots[d]+posmod(j,SIDES)
+			var b := roots[d]+posmod(j+1,SIDES)
+			var c := roots[d+1]+S-j
+			_quad108(surface,a,c,b,c-1)
+	var contour := PackedInt32Array()
+	var where := PackedFloat32Array()
+	var offset := PackedInt32Array()
+	# Correspondence along the perimeter of the last palm ring. The
+	# four narrow troughs between lobes retain their volume under curl.
+	for arc in [[3,0,4,.0,4.],[3,4,16,4.,9.],[2,4,16,10.,13.5],[1,4,16,14.5,18.],
+			[0,4,16,19.,24.],[0,16,24,24.,32.],[0,24,36,32.,37.],
+			[1,24,36,38.,41.5],[2,24,36,42.5,46.],[3,24,36,47.,52.],[3,36,40,52.,56.]]:
+		var digit: int = arc[0]
+		for j in range(arc[1],arc[2]+1):
+			var index := roots[digit]+j
+			if j==SIDES or (not contour.is_empty() and contour[-1]==index): continue
+			contour.append(index)
+			offset.append(digit*SIDES+j)
+			where.append(lerpf(arc[3],arc[4],inverse_lerp(arc[1],arc[2],j)))
+	var n := contour.size()
+	for row in 3:
+		var u := .25*(row+1)
+		for i in n:
+			var j := floori(where[i])
+			var back := rim[j].lerp(rim[(j+1)%PALM108],where[i]-j)
+			var knuckle := ends[offset[i]]
+			var p := back.lerp(knuckle,u)
+			var dorsal := clampf(knuckle.y/7.,-1.,1.)
+			# Preserve the arch over the metacarpal heads and carry it
+			# toward the tendon. The palm side forms a shallow concavity.
+			p.y+=sin(PI*u)*dorsal*(2.45 if dorsal>.0 else .7)
+			var digit := floori(float(offset[i])/SIDES)
+			_weights(surface,0,1+3*digit,.58*u*u)
+			surface.set_uv(Vector2(p.x,-p.z))
+			surface.set_uv2(Vector2(lerpf(back.y/15.,dorsal,u),.0))
+			_vertex(surface,p,.536+.049*dorsal)
+			if row==0:
+				var k := (i+1)%n
+				var a := roots[0]-PALM108
+				var start := roundi(where[i])
+				var finish := roundi(where[k]) if k>0 else PALM108
+				if start!=finish:
+					_quad108(surface,a+start,a+finish%PALM108,first+i,first+k)
+				else:
+					surface.add_index(a+start)
+					surface.add_index(first+k)
+					surface.add_index(first+i)
+	_strip(surface,first,3,n)
+	for i in n:
+		var k := (i+1)%n
+		_quad108(surface,first+2*n+i,first+2*n+k,contour[i],contour[k])
 
 
 static func _close(surface: SurfaceTool, first: int, n: int) -> void:
@@ -612,6 +744,10 @@ static func _rings92(mid: float, distal: float, tip: float) -> Array[Vector2]:
 		var db := _slope92(a,b,keys[k+2]) if k+2<keys.size() else (b.y-a.y)/(b.x-a.x)
 		var near_joint := minf(absf(a.x-mid),absf(a.x-distal))<=4.
 		var step_mm := .74 if near_joint or a.x>=distal else 2.6
+		# Resolve the MCP weight ramp from the first shared web edge.
+		# Two coarse rows here left the first exposed section spanning
+		# both sides of the saddle on a flexed hand.
+		if a.x==1.: step_mm=.84
 		var n := ceili((b.x-a.x)/step_mm)
 		for j in n:
 			var u := float(j)/n
@@ -629,7 +765,7 @@ static func _hinge92(delta: float, span: float, volar: float) -> float:
 	return lerpf(t*t*(3.-2.*t),t,.84*volar)
 
 
-func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
+func _finger(surface: SurfaceTool, first: int, digit: int, ends: PackedVector3Array) -> int:
 	var base: Vector3 = BASE[digit]
 	var lengths: Vector3 = LENGTH[digit]
 	var width: float = WIDTH[digit]
@@ -638,6 +774,7 @@ func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
 	var distal := mid+lengths.y
 	var tip := lengths.z
 	var rings := _rings92(mid,distal,tip)
+	while rings[0].x<.99: rings.pop_front()
 	var radial := .034 if digit==4 else .012*(1.5-digit)
 	for r in rings:
 		var d := r.x
@@ -671,6 +808,8 @@ func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
 			var wall := (1.-palm)*(.033 if distal_joint else .043)
 			lateral += wall*x*(1.-z*z)*(head+.45*phalanx)*(1.+radial*x*3.)
 			var across := width*r.y*lateral
+			if digit!=4:
+				across*=.834+.166*smoothstep(1.,13.,d)
 			var u := across/width
 			var crease := joint+.68*u*u
 			var fold := exp(-pow(crease/.91,2.))
@@ -703,12 +842,10 @@ func _finger(surface: SurfaceTool, first: int, digit: int) -> int:
 					value += .024*blend-.018*cuticle
 			surface.set_uv(Vector2(across,d))
 			surface.set_uv2(Vector2(z,float(digit+1)))
-			_vertex(surface,base+Vector3(across,y,-d),value)
+			var point := base+Vector3(across,y,-d)
+			if d==1.: ends.append(point)
+			_vertex(surface,point,value)
 	_strip(surface,first,rings.size(),SIDES)
-	for j in range(1,SIDES-1):
-		surface.add_index(first)
-		surface.add_index(first+j+1)
-		surface.add_index(first+j)
 	_close(surface,first+(rings.size()-1)*SIDES,SIDES)
 	return first+rings.size()*SIDES
 

@@ -53,6 +53,8 @@ var _fine := true
 var _cast91 := Portrait91.Cast.NEIGHBOUR
 var _curves107 := PackedVector4Array()
 var _origin107 := Vector3.ZERO
+const Motion108 := preload("res://src/rendering/cast_support108.gd")
+var contact108 := Motion108.new()
 
 
 func digit(a: Vector3, b: Vector3, c: Vector3, d: Vector3, radius: float, nail: Vector3,
@@ -289,6 +291,7 @@ func spread(four: float, thumb := -1.) -> void:
 		var amount := opposed if digit_id==4 else release
 		openings93[digit_id] = phase93(digit_id,amount)
 		loads93[digit_id] = 1.-smoothstep(.0,stop,openings93[digit_id])
+	mat.set_shader_parameter(&"rays108",contact108.sample(openings93))
 	mat.set_shader_parameter(&"timing93",Vector4(openings93[0],openings93[1],openings93[2],openings93[3]))
 	mat.set_shader_parameter(&"loads93",Vector4(loads93[0],loads93[1],loads93[2],loads93[3]))
 	# The outer metacarpals contribute most to cupping. A page is
@@ -320,6 +323,7 @@ func _surface(part: float) -> Array:
 	_s.generate_normals()
 	var data := _s.commit_to_arrays()
 	_s = null
+	contact108.join_skin(data,part==.0)
 	return data
 
 
@@ -544,7 +548,9 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 		bends.y = hinge_angles.y
 	_curves107[digit_id] = bends
 	for t: float in (RAIL92 if _fine else FAST92):
-		rail.append(pip.point(t-1.) if t<1.5 else dip.point(t-2.))
+		# The reconstructed joint point can drift by a few nanometres
+		# between the morphs. Keep every socket bit-identical.
+		rail.append(a if t==.0 else (pip.point(t-1.) if t<1.5 else dip.point(t-2.)))
 		along.append(t)
 	var ray := c.direction_to(d)
 	var steps := 9 if _fine else 6
@@ -552,6 +558,7 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 		var u := float(j)/steps
 		rail.append(d+ray*(r*.76*sin(PI*.5*u)))
 		along.append(3.+.36*u)
+	contact108.record(digit_id,loose,rail,along,r)
 	var up: Vector3 = row[5].slide(ray).normalized()
 	if up.length_squared()<.2:
 		up = ray.cross(Vector3.UP if absf(ray.y)<.8 else Vector3.RIGHT).normalized()
@@ -800,8 +807,10 @@ func write() -> void:
 			Vector3(-28,32,-13),11.9,Vector3(0,.19,1),Vector3(-3,4,0))
 	for i in 3:
 		var f := float(i)
-		digit(Vector3(-88-f*8,63-f*12,-48-f*10),Vector3(-48-f*12,43-f*10,-17-f*12),
-				Vector3(-32-f*13,23-f*5,-12-f*12),Vector3(-17-f*18,14-f*2,-19-f*13),
+		# Let the thumb and index pinch from above while the middle
+		# finger supports the pencil from below. Keep all tips fixed.
+		digit(Vector3(-88-f*8,63-f*12,-48-f*10),Vector3(-51-f*12,40-f*10,-20-f*12),
+				Vector3(-35-f*13,19-f*5,-19-f*12),Vector3(-17-f*18,14-f*2,-19-f*13),
 				11.9-f*.9,Vector3(-.28,-.35,1.),Vector3(-2,4,0))
 	digit(Vector3(-62,57,-70),Vector3(-31,48,-53),Vector3(-9,40,-34),
 			Vector3(-2,30,-24),14.,Vector3(1,.1,.1),Vector3(3,2,-1))
