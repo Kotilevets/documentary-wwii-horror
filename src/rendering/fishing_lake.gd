@@ -54,6 +54,11 @@ func build(screen: SubViewportContainer, still: bool, quality: int) -> void:
 		if child is DirectionalLight3D:
 			child.look_at(Vector3(.38,-.59,.91))
 			child.light_energy = 2.28
+			# Keep the boat and the brim of the cap in the first cascade.
+			child.directional_shadow_split_1 = .089
+			child.shadow_normal_bias = .52
+			child.directional_shadow_blend_splits = quality>0
+			child.light_angular_distance = .55 if quality>0 else 0.
 	var bounce := OmniLight3D.new()
 	bounce.position = Vector3(.1,1.74,-.65)
 	bounce.omni_range = 4.35

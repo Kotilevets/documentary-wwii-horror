@@ -1,5 +1,7 @@
 // Static identity for the human Head material only. Endpoints, features
 // and distances are in local millimetres. See patrol_roster.gd.
+#define STREET102
+#include "res://src/rendering/shaders/locks85.gdshaderinc"
 uniform vec4 physique = vec4(0.0);
 uniform vec4 features = vec4(0.0);
 uniform vec4 grooming = vec4(0.0);
@@ -150,12 +152,19 @@ vec3 person_surface(vec3 base, vec3 point, float detail, float noise, float pore
 		// before running back across the temple and the nape.
 		float side101=smoothstep(-83.,-38.,p.z);
 		float flow101=mix(x-.35*p.y+.41*noise,p.z-.11*p.y+.35*noise,side101);
+		float edge101=1.-smoothstep(.0,6.5,abs(h));
+		if (edge101>.001) {
+			// Only the exposed fringe flexes, never the helmet or the
+			// hairline itself. Displace the shaft coordinate in mm.
+			float stiffness102=.32+.12*sin(flow101*1.61);
+			vec3 bend102=strand102(vec2(stiffness102,edge101),237./255.,vec3(0.));
+			flow101+=clamp(dot(bend102,vec3(53.,-12.,45.)),-.22,.22);
+		}
 		float span101=fwidth(flow101);
 		float shaft101=sin(flow101*7.98+.47*sin(.27*p.y)+.61*noise);
 		float bunch101=cos(flow101*2.32+.19*pores);
 		float filter101=1.-smoothstep(.21,1.01,span101);
 		float group101=1.-smoothstep(.66,2.72,span101);
-		float edge101=1.-smoothstep(.0,6.5,abs(h));
 		cover=clamp(cover+edge101*(.14*shaft101*filter101+.11*bunch101*group101),.0,1.);
 		lock += detail*(.031*shaft101*filter101+.025*bunch101*group101);
 		base = mix(base, albedo*max(lock, 0.012), cover);

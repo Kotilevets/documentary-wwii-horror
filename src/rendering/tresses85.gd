@@ -1,9 +1,15 @@
 extends RefCounted
 ## Local displacements in metres. The animated head is the moving frame.
-## One spring for short locks and two tethered particles per plait. No
+## Driven oscillators per fibre, two tethered particles per plait. No
 ## wall clock, shared state or random impulses on a camera cut.
 const TURN := Vector3(.0,.0,-.074)
 const MAX_STEP := 1./120.
+# Store accelerations, not displacements. Each strand integrates this
+# short history with its own response in locks85.gdshaderinc.
+const BIN102 := 1./32.
+const TAPS102 := [&"loadA102",&"loadB102",&"loadC102",&"loadD102",&"loadE102",&"loadF102"]
+var _loads102: Array[Vector3] = [Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO]
+var _phase102 := .0
 var _time := -INF
 var _head := Transform3D.IDENTITY
 var _velocity := Vector3.ZERO
@@ -18,7 +24,35 @@ var braided := false
 var road := false
 
 
+func _history102(dt: float, acceleration: Vector3) -> void:
+	var left := dt/BIN102
+	while left>1.e-8:
+		var part := minf(left,1.-_phase102)
+		_loads102[0] += acceleration*part
+		_phase102 += part
+		left -= part
+		if _phase102>.99999999:
+			for i in range(TAPS102.size()-1,0,-1):
+				_loads102[i] = _loads102[i-1]
+			_loads102[0] = Vector3.ZERO
+			_phase102 = .0
+
+
+func packet102(i: int, axes := Basis.IDENTITY) -> Vector4:
+	var p := axes*_loads102[i]
+	if i==0 and _phase102>1.e-8:
+		p /= _phase102
+	return Vector4(p.x,p.y,p.z,_phase102 if i==0 else .0)
+
+
+func bind102(material: ShaderMaterial, axes := Basis.IDENTITY) -> void:
+	for i in TAPS102.size():
+		material.set_shader_parameter(TAPS102[i],packet102(i,axes))
+
+
 func _rest() -> void:
+	_loads102.fill(Vector3.ZERO)
+	_phase102 = .0
 	_velocity = Vector3.ZERO
 	_spin = Vector3.ZERO
 	_lock_speed = Vector3.ZERO
@@ -99,6 +133,7 @@ func advance(clock: float, frame: Transform3D, still: bool, breeze: float,
 	var gust := sin(clock*1.73+frame.origin.x*.57+frame.origin.z*.28)
 	var air := inv*Vector3(1.46+1.23*gust,.28*gust,.43*sin(2.06*clock))*breeze
 	var draft := (linear*.37+gravity+air-angular.cross(TURN)*.29).limit_length(10.)
+	_history102(dt,draft)
 	var force := (linear*.54+gravity*.73+air*.45).limit_length(12.)
 	var steps := ceili(dt/MAX_STEP)
 	var h := dt/steps

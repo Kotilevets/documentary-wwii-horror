@@ -5,6 +5,7 @@ const ANKLE := 0.125
 const SHIN := 0.375
 const THIGH := 0.405
 const HINGE := Vector3(0, -0.125, 0)
+const Shoulders := preload("res://src/rendering/shoulders102.gd")
 var _coat: MeshInstance3D
 var _band: Node3D
 var _breath := 0.0
@@ -22,6 +23,7 @@ var _fittings: Array[Transform3D] = []
 var _pivot := Vector3.ZERO
 var _carry := Transform3D.IDENTITY
 var _left_base: Transform3D
+var _left_rest: Transform3D
 var _signal_flex := 0.0
 var _right_rest: Transform3D
 var _right_base: Transform3D
@@ -49,6 +51,7 @@ func bind(visual: Node3D) -> void:
 	for sleeve in _shoulders:
 		_shoulder_y.append(sleeve.position.y)
 	_left_base = _arms[0].transform
+	_left_rest = _left_base
 	_right_rest = _arms[1].transform
 	_right_base = _right_rest
 	for sleeve in _arms:
@@ -88,12 +91,13 @@ func face(angles: Vector2, tilt := 0.0) -> void:
 ## point beyond the visor. The glove is part of the continuous sleeve.
 func _cover(target: Vector3) -> void:
 	var shoulder := _right_base * SHOULDER
+	var weight := 1.0 if equipped else _shield
+	shoulder += weight * (_carry.basis * Shoulders.reach(1.,_carry.basis.transposed()*(target-shoulder)))
 	var above := ELBOW - SHOULDER
 	var below := PALM - ELBOW
 	var pole := _carry.basis * Vector3(0.66, -0.52, -1.0)
 	var solution := _solve(above, below, shoulder, target, pole)
 	# With equipment, grasp() interpolates from the held pose exactly once.
-	var weight := 1.0 if equipped else _shield
 	var basis := _right_base.basis.slerp(solution[0], weight)
 	_arms[1].transform = Transform3D(basis, shoulder - basis * SHOULDER)
 	var hinge := lerpf(_right_elbow, solution[1], weight)
@@ -127,6 +131,9 @@ func grasp(frame: Transform3D, free: float, idle: Gait.PatrolIdle = null) -> voi
 		var joint := SHOULDER * Vector3(side, 1.0, 1.0)
 		var source := _right_base if i == 1 else _left_base
 		var shoulder := source * joint
+		var lifted := _carry.basis * Shoulders.reach(side,_carry.basis.transposed()*(wrist-shoulder))
+		# Blend socket translations alongside the arm orientations.
+		shoulder = (sleeve.transform * joint).lerp(shoulder + lifted, weight)
 		var above := ELBOW - joint
 		var below := WRIST - ELBOW
 		var pole := _carry.basis * Vector3(0.64 * side, -1.0, 0.44)
@@ -154,7 +161,12 @@ static func _solve(above: Vector3, below: Vector3, shoulder: Vector3, target: Ve
 	var along := (d * d + a * a - b * b) / (2.0 * d)
 	var upper := axis * along + pole.slide(axis).normalized() * sqrt(maxf(0.0, a * a - along * along))
 	var lower := axis * d - upper
-	var angle := upper.angle_to(lower) - above.angle_to(below)
+	# The sleeve bends around local X. Its shoulder sits 14 mm to the
+	# side of the elbow, so only the YZ projections rotate in the hinge.
+	var top := Vector2(above.y,above.z)
+	var bottom := Vector2(below.y,below.z)
+	var cosine := (upper.dot(lower)-above.x*below.x)/maxf(.000001,top.length()*bottom.length())
+	var angle := acos(clampf(cosine,-1.,1.))-top.angle_to(bottom)
 	var bent := below.rotated(Vector3.RIGHT, angle)
 	var aim := _frame(upper, lower) * _frame(above, bent).transposed()
 	return [aim, angle]
@@ -178,7 +190,8 @@ func breathe(delta: float, standing: bool, run: float) -> void:
 	_carry = Transform3D(Basis.IDENTITY, Vector3.UP * (0.6 * rise))
 	for i in _shoulders.size():
 		_shoulders[i].position.y = _shoulder_y[i] + rise
-	_left_base = _arms[0].transform
+	_left_base = _left_rest
+	_left_base.origin.y += rise
 	_right_base = _right_rest
 	_right_base.origin.y += rise
 	if _hand.w > 0.0:
@@ -190,19 +203,27 @@ func breathe(delta: float, standing: bool, run: float) -> void:
 func signal_hand(pose_data: Vector4) -> void:
 	_hand = pose_data
 	var arm := _right_base
-	var weight := pose_data.w
+	var weight := 1.0 if equipped and pose_data.w > 0.0 else pose_data.w
+	var elbow := lerpf(_right_elbow, pose_data.y, weight)
 	if weight > 0.0:
-		if equipped:
-			weight = 1.0
 		var pivot := SHOULDER
 		var anchor := arm * pivot
 		# The raised stop signal opens away from the face.
 		var outward := 0.72 * smoothstep(1.0, 1.43, pose_data.y)
 		var aim := Basis(Vector3.UP, -outward) * Basis(Vector3.RIGHT, pose_data.x) * Basis(Vector3.BACK, pose_data.z)
 		arm.basis = arm.basis.slerp(aim, weight)
+		# Use the authored palm path as the target and the original
+		# elbow as the pole, keeping the hand signal readable.
+		var upper := arm.basis * (ELBOW - pivot)
+		var palm := upper + arm.basis * (PALM - ELBOW).rotated(Vector3.RIGHT, elbow)
+		var shift := weight * (_carry.basis * Shoulders.reach(1.,_carry.basis.transposed()*palm))
+		if not shift.is_zero_approx() and upper.cross(palm-shift).length_squared()>.000001:
+			var solve := _solve(ELBOW-pivot,PALM-ELBOW,shift,palm,upper)
+			arm.basis = solve[0]
+			elbow = solve[1]
+			anchor += shift
 		arm.origin = anchor - arm.basis * pivot
 	_arms[1].transform = arm
-	var elbow := lerpf(_right_elbow, pose_data.y, weight)
 	_signal_flex = elbow
 	_arms[1].set_instance_shader_parameter(&"joint", Vector4(elbow, 0, 0, 0))
 
@@ -241,7 +262,7 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 		brace := Vector4.ZERO) -> void:
 	_shield = brace.y
 	if weight <= 0.0 and brace == Vector4.ZERO:
-		_left_base = _arms[0].transform
+		_left_base = _left_rest
 		_right_base = _right_rest
 		_right_elbow = 0.0
 		for i in 2:
@@ -323,10 +344,10 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 			_band.position += shift
 	_left_base = _arms[0].transform
 	_right_base = _arms[1].transform
-	if _hand.w > 0.0:
-		signal_hand(_hand)
 	var chest := Transform3D(shoulders, pivot - shoulders * pivot + sink)
 	for i in _chest.size():
 		_chest[i].transform = chest * _centres[i]
 	var turn_head := Basis(Vector3.UP, yaw * 0.19 + brace.z) * Basis(Vector3.RIGHT, -lean)
 	_carry = Transform3D(turn_head, pivot - turn_head * pivot + sink)
+	if _hand.w > 0.0:
+		signal_hand(_hand)

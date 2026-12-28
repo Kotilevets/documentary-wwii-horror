@@ -76,12 +76,14 @@ class Relative extends "res://src/rendering/courier_boy.gd":
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
 #include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 p;
 instance uniform vec4 skirt85;
 instance uniform vec3 waist86;
 void vertex(){
 	p=VERTEX*1000.;
+	clavicle102(VERTEX,NORMAL);
 	if(skirt85.w>.0 && ((COLOR.a>.434 && COLOR.a<.454) || (COLOR.a>.37 && COLOR.a<.39))){
 		float loose85=1.-smoothstep(.20*skirt85.w,.50*skirt85.w,VERTEX.y);
 		bool seated86=skirt85.w<1.5;
@@ -269,6 +271,11 @@ void fragment(){
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
+	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
+		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
+	AO=incoming102.x;
+	AO_LIGHT_AFFECT=.32;
+	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.004),skin);
@@ -477,9 +484,13 @@ void fragment(){
 		_begin()
 		_form([[.27,.065,.056,0],[.329,.034,.036,.0],[.36,.022,.024,.012],
 			[.39,.014,.017,.018],[.452,.009,.012,.02]],Color(SKIN,.066),.0,40)
-		_form([[-.037,.122,.092,.0],[.04,.119,.099,.003],[.146,.116,.094,.008],[.221,.124,.088,.006],[.281,.138,.078,.0],[.302,.116,.071,.0],[.313,.057,.058,.0]],TEAL,.44,48)
-		_form([[.302,.072,.077,.0],[.314,.066,.069,.0],[.323,.053,.054,.0]],TRIM)
-		_form([[.313,.067,.07,.0],[.318,.063,.065,.0]],OCHRE)
+		# The top of the sleeve tucks below the slope of the shoulder,
+		# with the narrow neckband sitting above both deltoids.
+		_form([[-.037,.122,.092,.0],[.04,.119,.099,.003],[.146,.116,.094,.008],
+			[.221,.124,.088,.006],[.267,.138,.081,.003],[.286,.141,.078,.002],
+			[.304,.123,.074,.0],[.316,.088,.067,.0],[.324,.056,.055,.0]],TEAL,.44,48)
+		_form([[.311,.079,.077,.0],[.323,.068,.069,.0],[.332,.053,.054,.0]],TRIM)
+		_form([[.322,.069,.07,.0],[.327,.063,.065,.0]],OCHRE)
 		var pin := Vector3(.061,.184,.088)
 		_oval(pin,Vector3(.034,.034,.006),TRIM,Vector3(.0,.48,.0),26)
 		_rod(pin+Vector3(.0,-.015,.009),pin+Vector3(.0,.022,.009),.0014,MILK)
@@ -573,8 +584,8 @@ void fragment(){
 		if _at_table:
 			hand.touch_surface(hand.wrist.transform.affine_inverse()*Vector3(.0,.761,.0),
 					hand.wrist.basis.inverse()*Vector3.UP,.76)
-		var rest := Vector3(s*(.174 if _adult else .12),.359 if _adult else .271,.023)
-		var start := Costume.Body.socket(_body.transform,rest,wrist,_length+_fore)
+		var rest := Vector3(s*.174,.359,.023) if _adult else Vector3(s*.117,.256,.014)
+		var start := Costume.Body.socket(_body.transform,rest,wrist,_length+_fore,1.,_body)
 		var axis := start.direction_to(wrist)
 		var d := maxf(.001,start.distance_to(wrist))
 		var along := (d*d+_length*_length-_fore*_fore)/(2.*d)

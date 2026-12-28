@@ -259,7 +259,8 @@ func _oil_lamp() -> void:
 	key.shadow_enabled = GameState.graphics_quality() > 0
 	key.shadow_bias = 0.022
 	key.shadow_normal_bias = 0.4
-	key.shadow_blur = 1.55
+	key.shadow_blur = 1.26
+	key.light_size = .043 if key.shadow_enabled else 0.
 	_light(LAMP+Vector3(-0.15,0.42,-0.05),0.37,1.75,Color("ffc892"))
 
 

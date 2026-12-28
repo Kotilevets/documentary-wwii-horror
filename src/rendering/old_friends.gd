@@ -436,7 +436,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 			wrist.set_bone_pose_rotation(13+i,previous.slerp(target,grip))
 			p += direction*Hand.LENGTH[4][i]*.00116
 			parent = aim
-		var start := Costume.Body.socket(_chest.transform,Vector3(-SHOULDER.x,SHOULDER.y,.0),wrist.position,.627)
+		var start := Costume.Body.socket(_chest.transform,Vector3(-SHOULDER.x,SHOULDER.y,.0),wrist.position,.627,1.,_chest)
 		var elbow := _joint(start,wrist.position,.329,.298,Vector3(-.44,-1.,.32))
 		_limb(_arms[0],start,elbow,.329)
 		_limb(_arms[1],elbow,wrist.position,.298)
@@ -454,7 +454,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		wrist.origin += Vector3(.0,.063,.0)*sin(PI*over)
 		_right.wrist.transform = wrist.scaled_local(Vector3(-1.16,1.16,1.16))
 		_right.pose(Vector4(.176,.177,.212,.211),.21,.43)
-		var start := Costume.Body.socket(_chest.transform,SHOULDER,wrist.origin,.627)
+		var start := Costume.Body.socket(_chest.transform,SHOULDER,wrist.origin,.627,1.,_chest)
 		var pole := Vector3(-.176,-1.,-.24).lerp(Vector3(-.16,.22,-1.),around)
 		var elbow := _joint(start,wrist.origin,.329,.298,pole)
 		_limb(_arms[2],start,elbow,.329)

@@ -260,6 +260,12 @@ static func folded(tool: SurfaceTool, first: int, start: Vector3, pivot: Vector3
 			var slack := sqrt(excess*(2.-excess))*h*.076/width
 			var wrinkle := .019*sin(6.*angle+2.7*y/width)+slack*weight*sin(t*21.+1.16*x)
 			var r := width*float(row[1])*(1.+wrinkle)
+			if not leg and y < -h:
+				# Keep the elbow arc fixed. The sleeve over the deltoid
+				# is fuller away from the inside of the folded arm.
+				var cap := smoothstep(-d-width,-d,y)*(1.-smoothstep(-.85*d,-h,y))
+				var outer := .5-.5*z
+				r *= 1.+cap*(.027+.068*outer)
 			var bend := .19*weight*weight*minf(1.,angle_bent)
 			var point := center+r*(lateral*x+inner*(z-bend*z*z))
 			if z>.36 and absf(y)<h:

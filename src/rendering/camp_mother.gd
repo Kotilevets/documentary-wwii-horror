@@ -28,6 +28,7 @@ render_mode cull_disabled, sss_mode_skin;
 #endif
 #include "res://src/rendering/shaders/scatter89.gdshaderinc"
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
 #include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 p;
 void vertex(){ p = VERTEX*1000.; }
@@ -156,6 +157,11 @@ void fragment(){
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
+	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
+		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
+	AO=incoming102.x;
+	AO_LIGHT_AFFECT=.32;
+	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.005),c);
@@ -447,7 +453,9 @@ func _winter_coat() -> void:
 		_oval(Vector3(-.061+.093*side,1.019,.023),Vector3(.061,.043,.12),
 				SEAM,Vector3(.32,.21*side,.29*side))
 	var left := Vector3(.34,.772,.07)
-	_wrap_sleeve(Vector3(.097,.957,-.028),left,Vector3(.255,.726,.364))
+	var grip := Vector3(.255,.726,.364)
+	var seam := Costume.Body.socket(Transform3D.IDENTITY,Vector3(.097,.957,-.028),grip,.61,1.,null,base.x)
+	_wrap_sleeve(seam,left,grip)
 	_oval(Vector3(.208,.737,.398),Vector3(.095,.043,.039),GLOVE,Vector3(0,.43,-.132))
 	_oval(Vector3(.205,.774,.386),Vector3(.056,.02,.024),GLOVE,Vector3(.08,.33,-.51))
 	_end(_body)
@@ -458,6 +466,7 @@ uniform float rise;
 uniform vec3 edge85;
 void vertex(){
 	p=VERTEX*1000.;
+	clavicle102(VERTEX,NORMAL);
 	VERTEX.z-=max(0.,VERTEX.z-.10)*.75*rise*(1.-smoothstep(.525,.66,VERTEX.y));
 	if(VERTEX.y<.667){
 		VERTEX+=skirt86(atan(VERTEX.x+.061,VERTEX.z+.025),(.667-VERTEX.y)/.245);
@@ -465,6 +474,7 @@ void vertex(){
 	}
 }""")
 	(_body.get_child(-1) as MeshInstance3D).material_override = _jacket
+	Costume.Body.bind_jacket(_body,_body.get_child(-1) as MeshInstance3D)
 	_begin()
 	_sleeve(Vector3.ZERO,Vector3.UP*.32,false)
 	_end(_upper_sleeve)
@@ -547,7 +557,7 @@ func _support(t: float, grip: float) -> void:
 	var contact := BOWL-_body.position-turn*Vector3(-.008,.031,.087)
 	# Pass in front of the blanket instead of through it.
 	wrist = wrist.lerp(contact,grip)+Vector3(-.065,.012,.094)*sin(grip*PI)
-	var shoulder := Costume.Body.socket(Transform3D.IDENTITY,SHOULDER,wrist,.61)
+	var shoulder := Costume.Body.socket(Transform3D.IDENTITY,SHOULDER,wrist,.61,1.,_body,-.061)
 	var axis := shoulder.direction_to(wrist)
 	var span := shoulder.distance_to(wrist)
 	var along := (.32*.32-.29*.29+span*span)/(2.*span)
@@ -772,7 +782,7 @@ func _carry() -> void:
 	# Right forearm takes the weight under the girl's knees, not in front
 	# of the blanket. The left arm is already built around her back.
 	var wrist := Vector3(-.171,.568,.239)
-	var shoulder := Costume.Body.socket(Transform3D.IDENTITY,SHOULDER,wrist,.61)
+	var shoulder := Costume.Body.socket(Transform3D.IDENTITY,SHOULDER,wrist,.61,1.,_body,-.061)
 	var axis := shoulder.direction_to(wrist)
 	var span := shoulder.distance_to(wrist)
 	var along := (.32*.32-.29*.29+span*span)/(2.*span)

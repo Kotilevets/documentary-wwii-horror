@@ -22,7 +22,7 @@ void vertex(){
 		UV.y-=right85?1.5:1.;
 		VERTEX+=plait85(UV.y,right85?right_mid85:left_mid85,right85?right_tip85:left_tip85);
 	}else{
-		VERTEX+=lock85*lock_weight85(COLOR.a);
+		VERTEX+=strand102(UV2,COLOR.a,lock85);
 	}
 }
 void fragment(){
@@ -40,6 +40,7 @@ static var _material: ShaderMaterial
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _uv := PackedVector2Array()
+var _binding102 := PackedVector2Array()
 var _paint := PackedColorArray()
 var _indices := PackedInt32Array()
 var _style: Style
@@ -114,6 +115,8 @@ static func move_locks(head: Node3D, clock: float, still := false, breeze := .0)
 		axis = (inverse*Vector3.RIGHT).normalized()
 	spring.advance(clock,frame,still or GameState.flag("reduce_motion"),breeze,shoulder,axis)
 	item.set_instance_shader_parameter(&"lock85",spring.locks)
+	for i in Dynamics.TAPS102.size():
+		item.set_instance_shader_parameter(Dynamics.TAPS102[i],spring.packet102(i))
 	if spring.braided:
 		item.set_instance_shader_parameter(&"left_mid85",spring.mid[0])
 		item.set_instance_shader_parameter(&"left_tip85",spring.tip[0])
@@ -125,8 +128,11 @@ func sew(batch, style: Style, tint: Color, size: float) -> void:
 	_phase96 = float(_street_seed96(batch))*.0381
 	_grow(style,tint,batch.fine,true)
 	var origin: int = batch.count
+	var mapped: bool = "strand102" in batch
 	for i in _points.size():
+		if mapped: batch.strand102 = _binding102[i]
 		batch.point(_points[i]*size,_normals[i],_uv[i],_paint[i])
+	if mapped: batch.strand102 = Vector2.ZERO
 	for index in _indices:
 		batch.surface.add_index(origin+index)
 
@@ -139,6 +145,7 @@ func bake(style: Style, tint: Color, fine: bool) -> ArrayMesh:
 	a[Mesh.ARRAY_NORMAL] = _normals
 	a[Mesh.ARRAY_COLOR] = _paint
 	a[Mesh.ARRAY_TEX_UV] = _uv
+	a[Mesh.ARRAY_TEX_UV2] = _binding102
 	a[Mesh.ARRAY_INDEX] = _indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
@@ -233,10 +240,35 @@ func _put(p: Vector3, n: Vector3, chart: Vector2, shade: float, free := .0, alig
 	_points.append(.001*p)
 	_normals.append(n.normalized())
 	_uv.append(.001*chart)
+	_binding102.append(Vector2.ZERO)
 	var c := _shade*clampf(shade,.21,1.98)
 	# Twelve quantized levels in the existing hair mask.
 	c.a = (226.+roundf(free*11.))/255.
 	_paint.append(c)
+
+
+# Keep the same spring on both sides and throughout the strip.
+# x stays below the garment tag range. y measures root-to-tip travel.
+func _mark102(first: int, columns: int, rows: int, key: float) -> void:
+	var span := .0
+	for j in range(1,rows):
+		span += _points[first+j*columns].distance_to(_points[first+(j-1)*columns])
+	var variation := fposmod(key*.618033989+_phase96*.13,1.)
+	var stiffness := .03+.42*(.54*variation+.46*(1.-smoothstep(.018,.093,span)))
+	for row in rows:
+		var pair := Vector2(stiffness,float(row)/(rows-1))
+		var start := first+row*columns
+		var levels := roundf(_paint[start].a*255.)-226.
+		if _short:
+			# Use the tightest clearance across the entire row, including
+			# quantization. The cap grips the strand above the rim.
+			for col in columns:
+				var gap := 48.+_offset-_points[start+col].y*1000.
+				levels = minf(levels,floorf(maxf(.0,gap)*11./4.5))
+		for col in columns:
+			_binding102[start+col] = pair
+			if _short:
+				_paint[start+col].a = (226.+levels)/255.
 
 
 func _join(origin: int, columns: int, rows: int) -> void:
@@ -478,6 +510,7 @@ func _ribbon(points: PackedVector3Array, width: float, shade: float, seed_i: int
 			# Leave a gap between the integer slots (also after UV packing).
 			var chart := Vector2(1000.*(1.5+slot+.498*u),800.*t)
 			_put(p+across*radius*u+n*ridge+tangent*offset101,norm,chart,shade*(.642+.385*sin(t*PI)+.085*cos(phase98+u)),free)
+	_mark102(first,columns,points.size(),seed_i+signf(points[0].x)*.38)
 	_join(first,columns,points.size())
 
 
@@ -658,7 +691,7 @@ func _tip101(path: PackedVector3Array, phase: float, id: int, side: float) -> vo
 		p += along*(length101*u*u)
 		p += cross_axis*(side*v*(2.+1.38*sin(phase+u*4.+side)))
 		var radius := width*(1.-.894*smoothstep(.23,1.,u))
-		var free := smoothstep(.0,.91,at/11.)
+		var free := smoothstep(.0,.91,at/11.)*smoothstep(.0,.52,u)
 		if _short:
 			free *= .49*(1.-smoothstep(23.,48.,path[at].y-_offset))
 		else:
@@ -666,6 +699,7 @@ func _tip101(path: PackedVector3Array, phase: float, id: int, side: float) -> vo
 		for edge: float in [-1.,1.]:
 			var chart := Vector2(780.+2.6*id+side*.58+edge*.46,148.*u)
 			_put(p+edge*radius*cross_axis,n+.128*edge*cross_axis,chart,1.01+.32*sin(phase+side)+.14*v,free)
+	_mark102(first,2,7,2.*id+side*.5+227.)
 	_join(first,2,7)
 
 
@@ -794,4 +828,5 @@ func _threads98() -> void:
 			for side: float in [-1.,1.]:
 				var chart := Vector2(555.+3.*i+side*.52,389.+u*193.)
 				_put(p+side*half*cross_axis,n+.12*side*cross_axis,chart,shade,mobile)
+		_mark102(first,2,steps+1,i+375.)
 		_join(first,2,steps+1)

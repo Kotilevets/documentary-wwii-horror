@@ -1,6 +1,6 @@
 # Карта сцен Godot 4
 
-Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **201**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **180**.
+Вход из [project.godot](../project.godot) → [src/ui/main_menu.tscn](../src/ui/main_menu.tscn). Всего файлов `.tscn` — **205**. Игровых и переиспользуемых — **21**. Стендов, проверок и инструментов — **184**.
 
 Обновление — `python tools/scene_map.py`. Сверка без записи — `python tools/scene_map.py --check`. Список строится по файлам проекта, пропуская скрытые пути, `addons` и каталоги с `.gdignore`. Числа, входная сцена, именованные слои и таблицы сцен читаются с диска. Описание сборки в коде и значений после запуска требует ручной сверки в [генераторе](../tools/scene_map.py).
 
@@ -130,7 +130,7 @@
 | [tests/playthrough_runner.tscn](../tests/playthrough_runner.tscn) · [код](../tests/playthrough_runner.gd) | `PlaythroughRunner (Node)` | 2 | `RunGuard` |
 | [tests/test_runner.tscn](../tests/test_runner.tscn) · [код](../tests/test_runner.gd) | `TestRunner (Node)` | 2 | `RunGuard` |
 
-### Проверки и инструменты в tools (166)
+### Проверки и инструменты в tools (170)
 
 | Файл | Корень | Узлов |
 | --- | --- | ---: |
@@ -207,6 +207,7 @@
 | [tools/check_letter.tscn](../tools/check_letter.tscn) · [код](../tools/check_letter.gd) | `RoadLetter (Node)` | 1 |
 | [tools/check_lida.tscn](../tools/check_lida.tscn) · [код](../tools/check_lida.gd) | `Lida (Node)` | 1 |
 | [tools/check_lids97.tscn](../tools/check_lids97.tscn) · [код](../tools/check_lids97.gd) | `Lids97 (Node3D)` | 2 |
+| [tools/check_light102.tscn](../tools/check_light102.tscn) · [код](../tools/check_light102.gd) | `Light102 (Node3D)` | 2 |
 | [tools/check_likeness94.tscn](../tools/check_likeness94.tscn) · [код](../tools/check_likeness94.gd) | `Likeness94 (Node3D)` | 2 |
 | [tools/check_lips93.tscn](../tools/check_lips93.tscn) · [код](../tools/check_lips93.gd) | `Lips93 (Node3D)` | 2 |
 | [tools/check_lips99.tscn](../tools/check_lips99.tscn) · [код](../tools/check_lips99.gd) | `Lips99 (Node3D)` | 2 |
@@ -266,6 +267,7 @@
 | [tools/check_sentries.tscn](../tools/check_sentries.tscn) · [код](../tools/check_sentries.gd) | `Sentries (Node)` | 1 |
 | [tools/check_shelter.tscn](../tools/check_shelter.tscn) · [код](../tools/check_shelter.gd) | `ShelterField (Node)` | 1 |
 | [tools/check_shepherd.tscn](../tools/check_shepherd.tscn) · [код](../tools/check_shepherd.gd) | `Shepherd (Node)` | 1 |
+| [tools/check_shoulders102.tscn](../tools/check_shoulders102.tscn) · [код](../tools/check_shoulders102.gd) | `Shoulders102 (Node3D)` | 2 |
 | [tools/check_signal.tscn](../tools/check_signal.tscn) · [код](../tools/check_signal.gd) | `SignalPost (Node)` | 1 |
 | [tools/check_skin101.tscn](../tools/check_skin101.tscn) · [код](../tools/check_skin101.gd) | `Skin101 (Node3D)` | 2 |
 | [tools/check_skin95.tscn](../tools/check_skin95.tscn) · [код](../tools/check_skin95.gd) | `Skin95 (Node3D)` | 2 |
@@ -274,9 +276,11 @@
 | [tools/check_socket93.tscn](../tools/check_socket93.tscn) · [код](../tools/check_socket93.gd) | `Socket93 (Node3D)` | 2 |
 | [tools/check_soft94.tscn](../tools/check_soft94.tscn) · [код](../tools/check_soft94.gd) | `Soft94 (Node3D)` | 2 |
 | [tools/check_speech85.tscn](../tools/check_speech85.tscn) · [код](../tools/check_speech85.gd) | `Speech85 (Node3D)` | 2 |
+| [tools/check_stage102.tscn](../tools/check_stage102.tscn) · [код](../tools/check_stage102.gd) | `StageChecks (Node)` | 2 |
 | [tools/check_stage84.tscn](../tools/check_stage84.tscn) · [код](../tools/check_stage84.gd) | `StageChecks (Node)` | 2 |
 | [tools/check_stage86.tscn](../tools/check_stage86.tscn) · [код](../tools/check_stage86.gd) | `Stage86 (Node3D)` | 2 |
 | [tools/check_steps.tscn](../tools/check_steps.tscn) · [код](../tools/check_steps.gd) | `Steps (Node)` | 1 |
+| [tools/check_strands102.tscn](../tools/check_strands102.tscn) · [код](../tools/check_strands102.gd) | `Strands102 (Node3D)` | 2 |
 | [tools/check_strands98.tscn](../tools/check_strands98.tscn) · [код](../tools/check_strands98.gd) | `Strands98 (Node3D)` | 2 |
 | [tools/check_street70.tscn](../tools/check_street70.tscn) · [код](../tools/check_street70.gd) | `StreetChecks (Node)` | 2 |
 | [tools/check_street_digits92.tscn](../tools/check_street_digits92.tscn) · [код](../tools/check_street_digits92.gd) | `StreetDigits92 (Node)` | 2 |

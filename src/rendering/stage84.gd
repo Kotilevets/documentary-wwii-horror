@@ -2,6 +2,8 @@ extends RefCounted
 ## The two sides of the chest have separate moving shoulder sockets.
 ## Forearms still terminate at the authored contact on the held object.
 
+const Shoulder := preload("res://src/rendering/shoulders102.gd")
+
 enum Region84 { OTHER, TRUNK, UPPER, FOREARM, THIGH, LEG, TROUSER }
 
 
@@ -18,17 +20,22 @@ static func panel(rows: Array, span: float, widest: float) -> Region84:
 		return Region84.TROUSER
 	if widest>=.091 and span>.448:
 		return Region84.THIGH
+	# A rolled shirt can stop well above the elbow. Conversely, the
+	# orchard shirt has a full elbow cap and is longer than some legs.
+	var tip := float(rows.back()[1])
+	var cap := float(rows.front()[0])<-.036 and float(rows.front()[1])<.24*widest
+	if cap and span<.46 and ((tip>.68*widest and span>.217) or (tip<.032 and span>.36)):
+		return Region84.UPPER
 	if span>.448 or float(rows.front()[0])>.012:
 		return Region84.LEG
-	var large_end := float(rows.back()[1])<.032
-	if large_end and span>.25 and (span>.36 or widest<.06):
+	if tip<.032 and span>.25 and (span>.36 or widest<.06):
 		return Region84.UPPER
 	if span>.243 and widest<.081:
 		return Region84.FOREARM
 	return Region84.OTHER
 
 
-static func fit(kind: Region84, p: Vector3, h: float, x: float, z: float, face: float) -> Vector3:
+static func fit(kind: Region84, p: Vector3, h: float, x: float, z: float, face: float, size := 1.) -> Vector3:
 	# A front opening must still meet its buttons. Move the sides and
 	# shoulder blades independently of that narrow strip of fabric.
 	if kind==Region84.TRUNK:
@@ -41,7 +48,14 @@ static func fit(kind: Region84, p: Vector3, h: float, x: float, z: float, face: 
 		var chest := maxf(face*z,0.)
 		var blades := _pad(side,.54,.32)
 		p.x *= 1.+(.018*ribs-.042*waist-.041*armhole+.024*slope)*side
-		p.y -= .0128*side*side*slope
+		# Follow the trapezius from the neck to the acromion. The
+		# clavicle turns slightly forward before the sleeve seam.
+		var lateral := smoothstep(.28,.94,side)
+		var collar := .869+.038*lateral-.016*sin(PI*lateral)
+		var ridge := _pad(h,collar,.054)-.53*_pad(h,collar+.052,.044)
+		var weight := smoothstep(.14,.44,side)*size
+		p.y += size*slope*(.009*blades-.013*side*side)
+		p.z += face*weight*(.006*ridge*chest-.004*rear*_pad(h,.897,.079)*blades)
 		p.z += face*(.0055*chest*ribs*blades-.009*blades*armhole*rear+.0042*rear*waist)
 		p.z += face*.0033*rear*_pad(x,0.,.147)*ribs
 	elif kind!=Region84.OTHER:
@@ -51,8 +65,13 @@ static func fit(kind: Region84, p: Vector3, h: float, x: float, z: float, face: 
 		if kind==Region84.UPPER:
 			# Softer sleeve cap over the deltoid. Small hollow between
 			# biceps and triceps, taper in the crook of the elbow.
-			width = -.128*_pad(h,.177,.196)-.081*_pad(h,.661,.17)
-			deep = -.067*_pad(h,.21,.23)+.032*_pad(h,.489,.16)-.066*_pad(h,.77,.13)
+			# The upper sleeve is spun around its axis by the elbow
+			# solver. Keep the cap convex at any roll, then taper at
+			# the insertion on the humerus, clear of the bent joint.
+			var cap := _pad(h,.219,.196)
+			var insertion := _pad(h,.455,.155)
+			width = .042*cap-.059*insertion-.081*_pad(h,.661,.17)
+			deep = .034*cap-.043*insertion+.032*_pad(h,.52,.16)-.066*_pad(h,.77,.13)
 		elif kind==Region84.FOREARM:
 			width = .011*_pad(h,.35,.15)-.099*_pad(h,.669,.18)
 			deep = .041*_pad(h,.39,.188)-.073*_pad(h,.69,.19)
@@ -78,22 +97,31 @@ static func _pad(x: float, center: float, radius: float) -> float:
 	return a*a
 
 
+static func bind_jacket(rig: Node3D, jacket: MeshInstance3D) -> void:
+	# Sleeves, hands and props may use the same ShaderMaterial as the
+	# jacket. Only this draw receives the two moving shoulder fields.
+	rig.set_meta(&"_stage_jacket102",jacket)
+
+
 static func socket(chest: Transform3D, rest: Vector3, wrist: Vector3,
-		reach: float, front := 1.) -> Vector3:
-	# Protract the shoulder blade on a reach. Leave the far end of
-	# the chain under the control of the rod, parcel, pencil or apple.
+		reach: float, front := 1., rig: Node3D = null, center := .0) -> Vector3:
+	# Solve in the chest's moving frame before the elbow. The fisherman
+	# faces -Z, while the seated and standing actors normally face +Z.
 	var local := chest.affine_inverse()*wrist-rest
-	var ratio := local.length()/reach
-	var advance := smoothstep(.27,.91,front*local.z/reach)
-	var high := smoothstep(-.5,.4,local.y/reach)
-	var extension := smoothstep(.776,1.067,ratio)
-	var scale := reach/.615
-	var shoulder := rest
-	shoulder.x -= signf(rest.x)*scale*(.007+.012*advance)
-	shoulder.y += scale*(-.004+.008*high+.007*extension)
-	shoulder.z += front*scale*(.004+.014*advance)
-	shoulder += local.normalized()*(.022*extension*scale)
-	return chest*shoulder
+	var axis := Vector3(1.,1.,-front)
+	var scale := reach/.62
+	var side := signf(rest.x-center)
+	var extension := smoothstep(.776,1.067,local.length()/reach)
+	var shift := axis*Shoulder.reach(side,axis*local,scale)
+	shift += Vector3(-side*.005,-.003,front*.003)*scale
+	shift += local.normalized()*(.021*extension*scale)
+	shift = shift.limit_length(.049*scale)
+	if rig and rig.has_meta(&"_stage_jacket102"):
+		var jacket := rig.get_meta(&"_stage_jacket102") as MeshInstance3D
+		var key := &"left102" if side<0. else &"right102"
+		jacket.set_instance_shader_parameter(key,Vector4(shift.x,shift.y,shift.z,rest.y))
+		jacket.set_instance_shader_parameter(&"frame102",Vector2(center,absf(rest.x-center)))
+	return chest*(rest+shift)
 
 
 const Finger := preload("res://src/rendering/phalanges92.gd")

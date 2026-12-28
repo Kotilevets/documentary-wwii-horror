@@ -25,6 +25,7 @@ static func sew(surface: SurfaceTool, first: int, rows: Array, tint: Color,
 		return 0
 	var torso := widest > .115
 	var shape := Body.panel(rows,height,widest)
+	var build := clampf(widest/.208,.58,1.2)
 	var count := steps if fine else maxi(12, roundi(.65*steps))
 	if quilted:
 		# Four vertices per channel, including the compressed stitch line.
@@ -74,7 +75,7 @@ static func sew(surface: SurfaceTool, first: int, rows: Array, tint: Color,
 					relief += room*(.0028-.0052*channel)
 				var hem := .0021*room*sin(5.*angle+3.1*h+phase)
 				var p := Vector3((width+relief)*x, y+hem, offset+(depth+relief)*z)
-				p = Body.fit(shape,p,h,x,z,front)
+				p = Body.fit(shape,p,h,x,z,front,build)
 				# Baked occlusion in folds also works in the low lighting path.
 				var gain := clampf(1.+23.*relief-.19*channel,.62,1.14)
 				surface.set_color(Color(tint.r*gain,tint.g*gain,tint.b*gain,tint.a))

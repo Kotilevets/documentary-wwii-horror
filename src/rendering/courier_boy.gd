@@ -80,6 +80,11 @@ void fragment(){
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
+	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
+		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
+	AO=incoming102.x;
+	AO_LIGHT_AFFECT=.32;
+	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.005),c);
@@ -92,6 +97,7 @@ const KNIT := """
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
 #include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 p;
 instance uniform float jacket86;
@@ -100,6 +106,7 @@ instance uniform vec3 fringe85;
 instance uniform vec3 coat85;
 void vertex(){
 	p=VERTEX*1000.;
+	clavicle102(VERTEX,NORMAL);
 	// The muffler lies forward of the chest. Its stripe and tassels
 	// use the identical field so the sewn edges cannot separate.
 	if(jacket86>.5 && COLOR.a>.285 && COLOR.a<.47 && VERTEX.x<0. && VERTEX.z>.065){
@@ -199,6 +206,8 @@ func _end(parent: Node3D) -> void:
 	m.mesh = _st.commit()
 	m.material_override = _thread
 	parent.add_child(m)
+	if parent==_body and not parent.has_meta(&"_stage_jacket102"):
+		Costume.Body.bind_jacket(parent,m)
 
 
 func _skin_ring(steps: int) -> void:
@@ -391,7 +400,7 @@ func _pose_arm(i: int, reach: float) -> void:
 	var aim := Vector3(-.065,.891,.412)
 	var wrist := rest.lerp(aim,reach)
 	wrist.y += .095*sin(PI*reach)
-	start = Costume.Body.socket(_body.transform,Vector3(.117*side,.308,.007),wrist,.401)
+	start = Costume.Body.socket(_body.transform,Vector3(.117*side,.308,.007),wrist,.401,1.,_body)
 	var axis := start.direction_to(wrist)
 	var span := wrist.distance_to(start)
 	var along := (.211*.211-.19*.19+span*span)/(2.*span)

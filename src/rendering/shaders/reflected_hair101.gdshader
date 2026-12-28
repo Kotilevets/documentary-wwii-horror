@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled, fog_disabled;
 instance uniform vec3 lock85=vec3(0.);
 
 void vertex(){
-	VERTEX+=lock85*lock_weight85(COLOR.a);
+	VERTEX+=strand102(UV2,COLOR.a,lock85);
 }
 
 void fragment(){

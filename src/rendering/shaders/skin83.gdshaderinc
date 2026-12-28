@@ -173,3 +173,4 @@ vec3 living_skin(vec3 base, vec2 mm, float front, float zone, float seam, float 
 
 #include "res://src/rendering/shaders/scatter89.gdshaderinc"
 #include "res://src/rendering/shaders/head_maps91.gdshaderinc"
+#include "res://src/rendering/shaders/face_light102.gdshaderinc"

@@ -66,7 +66,8 @@ func build(screen: SubViewportContainer) -> void:
 	morning.shadow_enabled = GameState.graphics_quality()>0
 	morning.shadow_bias = .022
 	morning.shadow_normal_bias = .27
-	morning.shadow_blur = 2.8
+	morning.shadow_blur = 1.87
+	morning.light_size = .105 if morning.shadow_enabled else 0.
 	_light(Vector3(-.27,.56,.96),.32,1.12,Color("eadfd9"))
 	add_child(coat)
 	_fabric(false)

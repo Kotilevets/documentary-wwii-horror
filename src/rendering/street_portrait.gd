@@ -24,6 +24,7 @@ uniform vec3 spread_r87 = vec3(0.);
 uniform vec3 open_l87 = vec3(0.);
 uniform vec3 open_r87 = vec3(0.);
 uniform vec3 braid_tip84 = vec3(0.);
+#define STREET102
 #include "res://src/rendering/shaders/locks85.gdshaderinc"
 uniform vec3 left_mid85 = vec3(0.);
 uniform vec3 right_mid85 = vec3(0.);
@@ -107,7 +108,7 @@ void vertex(){
 			UV.y-=right85?1.5:1.;
 			VERTEX+=plait85(UV.y,right85?right_mid85:left_mid85,right85?right_tip85:braid_tip84);
 		}else{
-			VERTEX+=lock85*lock_weight85(COLOR.a);
+			VERTEX+=strand102(UV2,COLOR.a,lock85);
 		}
 	} else if(COLOR.a>.98 && UV.y>3.9 && UV.y<5.2){
 		bool right85=UV.y>4.5;

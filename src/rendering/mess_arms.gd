@@ -40,6 +40,9 @@ static func reach(man: Runner, right: bool, grip: Vector3, along: Vector3, weigh
 	var centre := local * grip
 	var hand := _hand(side, local.basis * along, shoulder + 0.19 * pole - centre)
 	var offset := hand * Vector3(side * 0.037, 0.057, 0.037)
+	# Hold the grip frame fixed while the sleeve follows the shoulder.
+	var chest := stride._carry.basis
+	shoulder += weight * (chest * Stride.Shoulders.reach(side,chest.transposed()*(centre+offset-shoulder)))
 	var delta := centre + offset - shoulder
 	var above := Stride.ELBOW - joint
 	var below := Stride.WRIST - Stride.ELBOW

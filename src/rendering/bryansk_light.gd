@@ -69,7 +69,12 @@ static func outdoors(env: Environment, sun: DirectionalLight3D, days: Array, leg
 	sun.shadow_enabled = tier>0
 	sun.shadow_blur = 1.18 if mood!=RAIN else 2.3
 	sun.shadow_bias = .039
-	sun.shadow_normal_bias = 1.19
+	# Reserve the first split for conversations even with the long
+	# view distance. Blend it into the road before the walker LOD changes.
+	sun.shadow_normal_bias = .79 if tier==2 else .96
+	sun.directional_shadow_split_1 = .045 if tier==2 else .063
+	sun.directional_shadow_split_2 = .163 if tier==2 else .21
+	sun.directional_shadow_blend_splits = tier==2
 	sun.directional_shadow_max_distance = 99. if tier==2 else 71.
 	var sky := Sky.new()
 	sky.radiance_size = Sky.RADIANCE_SIZE_128

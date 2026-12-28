@@ -110,6 +110,11 @@ void fragment(){
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
+	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
+		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
+	AO=incoming102.x;
+	AO_LIGHT_AFFECT=.32;
+	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.004),c);
@@ -119,8 +124,10 @@ const CLOTH := """
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
 varying vec3 p;
-void vertex(){p=VERTEX*1000.;}
+void vertex(){p=VERTEX*1000.;
+	clavicle102(VERTEX,NORMAL);}
 float stripe(float v,float width){
 	float dx=max(.35,fwidth(v));
 	float d=abs(fract(v/43.+.5)-.5)*43.;
@@ -233,6 +240,8 @@ func _finish(parent: Node3D) -> void:
 	item.mesh = _surface.commit()
 	item.material_override = _garment
 	parent.add_child(item)
+	if parent==_chest and not parent.has_meta(&"_stage_jacket102"):
+		Costume.Body.bind_jacket(parent,item)
 
 
 func _join(count: int) -> void:
@@ -419,7 +428,7 @@ func _sleeves() -> void:
 # ending at the wrist specified by the hand-off. No independent tween.
 func _reach(side: int, wrist: Vector3) -> void:
 	var s := -1. if side==0 else 1.
-	var start := Costume.Body.socket(_chest.transform,Vector3(s,1.,1.)*SHOULDER,wrist,.627)
+	var start := Costume.Body.socket(_chest.transform,Vector3(s,1.,1.)*SHOULDER,wrist,.627,1.,_chest)
 	var axis := start.direction_to(wrist)
 	var d := maxf(.001,start.distance_to(wrist))
 	var along := (d*d+.329*.329-.298*.298)/(2.*d)

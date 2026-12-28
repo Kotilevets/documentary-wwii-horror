@@ -159,6 +159,8 @@ static func shape(batch, rows: Array, tone: Color, n: int, seam: int, part: Cut,
 			var pos := Vector3((row[1]+radius)*x+off,h,row[3]-(row[2]+radius)*z)
 			if part==Cut.JACKET:
 				pos = batch.trunk(pos)
+			elif part==Cut.SLEEVE:
+				pos = preload("res://src/rendering/shoulders102.gd").deltoid(pos,signf(seed),batch.frame_width)
 			line.append(pos)
 			tint.append(tone.darkened(clampf(shade+(.22 if j==seam else .0),-.14,.54)))
 			pattern.append(Vector2(a*scale,y))

@@ -29,7 +29,7 @@ static func trunk(p: Vector3, build: float, small: bool) -> Vector3:
 	# A shallow channel over the spine, with two planes over the scapulae.
 	var ridge := smoothstep(.052,.109,z)*(1.-smoothstep(.034,.151,absf(p.y-.37)))
 	p.z += ridge*(-.01+.016*sin(PI*clampf(absf(p.x)/.19,0.,1.)))
-	return p
+	return preload("res://src/rendering/shoulders102.gd").torso(p,build,small)
 
 
 static func neck(batch, skin: Color) -> void:

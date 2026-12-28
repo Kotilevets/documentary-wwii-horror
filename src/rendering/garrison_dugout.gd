@@ -302,7 +302,7 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 	func _arm(i: int, wrist: Vector3) -> void:
 		# The elbow stays outside the knee through the whole gesture.
 		var side := -1. if i==0 else 1.
-		var start := _body.transform*Vector3(.209*side,.301,.016)
+		var start := _shoulder102(Vector3(.209*side,.301,.016),wrist,.59)
 		var axis := start.direction_to(wrist)
 		var d := start.distance_to(wrist)
 		var along := (d*d+.31*.31-.28*.28)/(2.*d)

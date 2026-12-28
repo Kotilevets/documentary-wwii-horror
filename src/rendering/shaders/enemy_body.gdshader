@@ -480,9 +480,16 @@ void fragment() {
 		SPECULAR = 0.30;
 	}
 	float close89=footprint89(VERTEX);
+	vec2 incoming102=vec2(1.,0.);
 	vec3 transport89=vec3(0.,0.,.012);
 	if (fabric == 1.0) {
 		float exposed89=grooming.x>.0 ? 1.-smoothstep(-3.,.0,hairline(p*1000.)) : 1.;
+		if(COLOR.b>.204 && COLOR.b<.32){
+			float response102=SPECULAR;
+			incoming102=face_light102(p.xy*1000.,COLOR.b,smoothstep(.044,.086,-p.z),
+				complexion87.x,close89*exposed89,eyes.z,finish,response102);
+			SPECULAR=response102;
+		}
 		transport89=face_transport89(p.xy*1000.,COLOR.b,smoothstep(.044,.086,-p.z),complexion87.x,close89*exposed89);
 	}
 	if (fabric == 7.0 && COLOR.g < .78 && abs(UV2.y) > .5) {
@@ -494,6 +501,9 @@ void fragment() {
 		SPECULAR=.21;
 		transport89=hand_transport89(smoothstep(1.89,2.77,UV2.x),nail91,.13,close89);
 	}
+	AO=incoming102.x;
+	AO_LIGHT_AFFECT=.32;
+	BACKLIGHT=vec3(.044)*incoming102.y;
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(.38,.38,.38,transport89.y);
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;

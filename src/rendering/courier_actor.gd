@@ -29,6 +29,7 @@ const WET := """
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
 #include "res://src/rendering/shaders/forearm91.gdshaderinc"
 #include "res://src/rendering/shaders/stage_fabric86.gdshaderinc"
 varying vec3 local;
@@ -36,6 +37,7 @@ instance uniform float coat86;
 uniform vec3 leg86[4];
 void vertex(){
 	local=VERTEX;
+	clavicle102(VERTEX,NORMAL);
 	bool seated86=coat86>1.5;
 	float pin86=seated86?.164:.064;
 	if(coat86>.5 && VERTEX.y<pin86){
@@ -156,6 +158,11 @@ void fragment(){
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
+	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
+		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
+	AO=incoming102.x;
+	AO_LIGHT_AFFECT=.32;
+	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.006),c);
@@ -229,6 +236,8 @@ func _end(parent: Node3D) -> void:
 	m.mesh = _st.commit()
 	m.material_override = _thread
 	parent.add_child(m)
+	if parent==_body and not parent.has_meta(&"_stage_jacket102"):
+		Costume.Body.bind_jacket(parent,m)
 
 
 func _skin_ring(steps: int) -> void:
@@ -452,7 +461,7 @@ func _solve(a: Vector3, b: Vector3, pole: Vector3, n: float, m: float,
 	# The neighbours reuse the rig away from a table. Only run this
 	# correction on arms, including their unconstrained seated gestures.
 	if first in _sleeves:
-		a = Costume.Body.socket(_body.transform,_body.transform.affine_inverse()*a,b,n+m)
+		a = Costume.Body.socket(_body.transform,_body.transform.affine_inverse()*a,b,n+m,1.,_body)
 	var axis := a.direction_to(b)
 	var span := a.distance_to(b)
 	var reach := (n*n-m*m+span*span)/(2.*span)

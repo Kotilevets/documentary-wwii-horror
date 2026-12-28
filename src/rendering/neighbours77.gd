@@ -88,9 +88,13 @@ void fragment() {
 			shine=.29;
 		}
 	}
+	float coverage102=footprint89(VERTEX);
+	vec2 incoming102=vec2(1.,0.);
 	if(COLOR.a<.65){
 		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss,shine);
 		street_head91(UV,COLOR,vec3(-1.),VERTEX,base,NORMAL,gloss,shine);
+		incoming102=face_light102(UV,COLOR.g,1.-smoothstep(.2,.6,COLOR.a),
+			complexion87.x,coverage102,gaze.z,gloss,shine);
 	}
 	if(abs(COLOR.a-173./255.)<.0017){
 		base=collar_skin96(COLOR.rgb,UV.x/.079,674.-UV.y*1000.,complexion87.x);
@@ -103,11 +107,13 @@ void fragment() {
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
-	// Soft open-sky fill for the speaker at arm's length. The effect
-	// falls away before a distant patrol can be picked out in the dark.
+	// Keep the authored fill on the costume only.
 	float near_face=1.-smoothstep(2.4,6.1,-VERTEX.z);
 	float bounce=max(0.,dot(NORMAL,normalize(vec3(-.69,.55,.44))));
-	EMISSION=base*(.027+.101*rim*rim*rim+near_face*(.031+.138*bounce))*sky_fill95(COLOR,UV);
+	EMISSION=COLOR.a<.65 ? vec3(0.) : base*(.027+.101*rim*rim*rim+near_face*(.031+.138*bounce));
+	AO=incoming102.x;
+	AO_LIGHT_AFFECT=.32;
+	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW);
 	if (COLOR.a>.881 && COLOR.a<.932){

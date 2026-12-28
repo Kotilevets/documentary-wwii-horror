@@ -81,7 +81,10 @@ func _light() -> void:
 	sun.light_energy = 2.45
 	sun.shadow_enabled = _rich
 	sun.shadow_bias = .019
-	sun.shadow_normal_bias = .72
+	sun.shadow_normal_bias = .53
+	sun.directional_shadow_split_1 = .18
+	sun.directional_shadow_blend_splits = _rich
+	sun.light_angular_distance = .68 if _rich else 0.
 	sun.directional_shadow_max_distance = 23
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.shadow_blur = 1.8

@@ -165,7 +165,8 @@ func _light() -> void:
 	sun.shadow_bias = .012
 	sun.shadow_normal_bias = .55
 	sun.directional_shadow_max_distance = 5.
-	sun.shadow_blur = 1.68
+	sun.shadow_blur = 1.32
+	sun.light_angular_distance = .78 if GameState.graphics_quality()>0 else 0.
 	sun.look_at(Vector3(1,-.62,-.3))
 	for i in 2:
 		var lamp := OmniLight3D.new()

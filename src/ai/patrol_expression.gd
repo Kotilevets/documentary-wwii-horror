@@ -18,6 +18,8 @@ var _ocular_clock := .0
 var _tracking := Vector2.ZERO
 var _phase := .0
 const Acting := preload("res://src/rendering/performance84.gd")
+const Hair102 := preload("res://src/rendering/tresses85.gd")
+var _locks102 := Hair102.new()
 var _strain := Acting.Mood.Motion.new()
 
 
@@ -34,6 +36,8 @@ func _rest() -> void:
 	var face := _head.material_override as ShaderMaterial
 	if face:
 		Acting.Contact.reset(face)
+		_locks102.advance(.0,_head.global_transform if _head.is_inside_tree() else _head.transform,true,.0)
+		_locks102.bind102(face)
 	_ocular_clock = .0
 	_next = _rng.randf_range(0.65, 3.8)
 	_duration = 0.0
@@ -78,6 +82,10 @@ func advance(delta: float, guard: Enemy, goal: Vector2, head: Vector2, inhale: f
 	# A held vowel can have a constant aperture while its soft tissue
 	# settles. Only the joint write above can be skipped in that case.
 	var face := _head.material_override as ShaderMaterial
+	if face:
+		var frame := _head.global_transform if _head.is_inside_tree() else _head.transform
+		_locks102.advance(_ocular_clock,frame,GameState.flag("reduce_motion"),.25)
+		_locks102.bind102(face)
 	if face and (mouth>.0001 or face.has_meta(Acting.Contact.STATE)):
 		Acting.Contact.drive(face,_ocular_clock,Vector4.ZERO,mouth,16.)
 	var focused := guard._attention.occupied() or guard.is_inspecting() or guard.is_listening()

@@ -84,6 +84,11 @@ void fragment(){
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
+	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
+		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
+	AO=incoming102.x;
+	AO_LIGHT_AFFECT=.32;
+	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(tone,vec3(0.005));
@@ -91,6 +96,7 @@ void fragment(){
 """
 var _head := Node3D.new()
 var _body := Node3D.new()
+var _coat_rig102 := Skeleton3D.new()
 var _writing := Node3D.new()
 var _folding := Node3D.new()
 var _face := ShaderMaterial.new()
@@ -244,13 +250,56 @@ func _flap(parent: Node3D, p: Vector3, extent: Vector3, shade: float) -> MeshIns
 	return _part(parent,piece,p,shade)
 
 
+# The padded jacket uses the original triplanar canvas material. Build
+# weights once on the first continuous panel, leaving the leather strap,
+# raised collar, buttons and separate neck mesh on the fixed chest.
+func _skin_coat102(panel: MeshInstance3D) -> void:
+	_coat_rig102.name = &"QuiltedSupport102"
+	for bone: String in ["Chest","ShoulderL","ShoulderR"]:
+		_coat_rig102.add_bone(bone)
+	_body.add_child(_coat_rig102)
+	var data := panel.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	bones.resize(points.size()*4)
+	weights.resize(points.size()*4)
+	for i in points.size():
+		var p := points[i]
+		var w := .73*smoothstep(.071,.213,absf(p.x))*smoothstep(.174,.306,p.y)
+		w *= 1.-smoothstep(.343,.387,p.y)
+		# The front strap crosses x=-.128 at y=.298, turning toward
+		# the left sleeve. Keep its stitching close to the padding.
+		var strap_x := -.128-.71*(p.y-.298)
+		var strap := 1.-smoothstep(.019,.061,absf(p.x-strap_x))
+		w *= 1.-.94*strap*smoothstep(.018,.092,p.z)
+		bones[4*i+1] = 1 if p.x<0. else 2
+		weights[4*i] = 1.-w
+		weights[4*i+1] = w
+	data[Mesh.ARRAY_BONES] = bones
+	data[Mesh.ARRAY_WEIGHTS] = weights
+	var bound := ArrayMesh.new()
+	bound.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	panel.mesh = bound
+	panel.skeleton = panel.get_path_to(_coat_rig102)
+	panel.extra_cull_margin = .045
+
+
+func _shoulder102(rest: Vector3, wrist: Vector3, reach: float) -> Vector3:
+	var start := Costume.Body.socket(_body.transform,rest,wrist,reach)
+	var delta := _body.transform.affine_inverse()*start-rest
+	_coat_rig102.set_bone_pose_position(1 if rest.x<0. else 2,delta)
+	return start
+
+
 func _coat() -> void:
 	# Loose belted winter jacket. Raised stitched channels run along the
 	# front panels, leaving a heavier cloth placket for the buttons.
-	_loft(_body,[[-0.24,0.231,0.142,-0.008],[-0.071,0.196,0.14,-0.011],[0.012,0.184,0.126,-0.006],
+	var coat := _loft(_body,[[-0.24,0.231,0.142,-0.008],[-0.071,0.196,0.14,-0.011],[0.012,0.184,0.126,-0.006],
 			[0.064,0.18,0.13,-0.004],[0.078,0.197,0.145,0],[0.172,0.203,0.159,0.007],
 			[0.255,0.222,0.160,0.002],[0.301,0.23,0.146,-0.007],[0.332,0.232,0.133,-0.009],
 			[0.359,0.219,0.118,-0.006],[0.38,0.144,0.095,0],[0.39,0.067,0.058,0.015]],-0.515,0.98,68)
+	_skin_coat102(coat)
 	_loft(_body,[[.34,.079,.083,.012],[.391,.065,.069,.018],[.429,.058,.061,.021],
 			[.454,.054,.059,.022],[.482,.049,.054,.025]],.61)
 	_loft(_body,[[0.322,0.101,0.097,0.02],[0.37,0.105,0.101,0.013],[0.415,0.108,0.101,0.008],
@@ -327,7 +376,7 @@ func _window(t: float, a: float, b: float, c: float, d: float) -> float:
 
 
 func _sleeve(index: int, shoulder: Vector3, wrist: Vector3) -> void:
-	shoulder = Costume.Body.socket(_body.transform,_body.transform.affine_inverse()*shoulder,wrist,.59)
+	shoulder = _shoulder102(_body.transform.affine_inverse()*shoulder,wrist,.59)
 	# Solve the two pivots first, then wrap one sleeve over the joint.
 	var side := -1.0 if index==0 else 1.0
 	var axis := (wrist-shoulder).normalized()

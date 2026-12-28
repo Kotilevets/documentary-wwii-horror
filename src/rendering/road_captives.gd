@@ -32,16 +32,19 @@ void fragment() {
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(.38,.38,.38,transport89.y);
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
+	float coverage102=footprint89(VERTEX);
+	vec2 incoming102=vec2(1.,0.);
+	SPECULAR=.0;
 	if(COLOR.a<.65){
 		float gloss87=.96,shine87=.17;
 		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss87,shine87);
 		street_head91(UV,COLOR,vec3(1.),VERTEX,ALBEDO,NORMAL,gloss87,shine87);
+		incoming102=face_light102(UV,COLOR.g,1.-smoothstep(.2,.6,COLOR.a),
+			complexion87.x,coverage102,gaze.z,gloss87,shine87);
 		ROUGHNESS=gloss87;
-		SPECULAR=shine87;
+		SPECULAR=.72*shine87;
 	}
-	EMISSION=ALBEDO*(.057+.15*rim*rim*rim)*sky_fill95(COLOR,UV);
-	// Preserve the matte monochrome print outside the hair.
-	SPECULAR=.0;
+	EMISSION=COLOR.a<.65 ? vec3(0.) : ALBEDO*(.057+.15*rim*rim*rim);
 	if(COLOR.a>.881 && COLOR.a<.932){
 		vec3 coat97=strand_frame97(UV,VERTEX,NORMAL,TANGENT,BINORMAL);
 		ROUGHNESS=coat97.x;
@@ -50,6 +53,9 @@ void fragment() {
 		ANISOTROPY_FLOW=vec2(1.,0.);
 		EMISSION=vec3(0.);
 	}
+	AO=incoming102.x;
+	AO_LIGHT_AFFECT=.32;
+	BACKLIGHT=vec3(.044)*incoming102.y;
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
 }
@@ -214,6 +220,8 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 	func _arm(j: int, palm: Vector3, raising := .0, open := .0) -> void:
 		var s := j*2.-1.
 		var shoulder := hips+spine*Vector3(.174*s,.485,.0)
+		var target := spine.transposed()*(palm-shoulder)
+		shoulder += spine*preload("res://src/rendering/shoulders102.gd").reach(s,target,.637/.62)
 		var pole := Vector3(.62*s,-.91,.54).lerp(Vector3(.58*s,-.53,.1),raising)
 		var elbow := _elbow(j,shoulder,palm,pole)
 		var grip := Basis(Quaternion(Vector3.UP,elbow.direction_to(palm)))

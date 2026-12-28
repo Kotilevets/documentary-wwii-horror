@@ -266,6 +266,7 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 	var _locks: MeshInstance3D
 	const ELBOW := Vector3(-.355,.159,.165)
 	const NEAR_SHOULDER := Vector3(-.047,.434,-.009)
+	var _near_seam := NEAR_SHOULDER
 
 	func sit(quality: int) -> void:
 		# Only the two face rigs are shared here, not the serving and
@@ -483,6 +484,9 @@ void vertex(){
 		var shoulder := Vector3(-.317,.448,.026)
 		var elbow := ELBOW
 		var wrist := Vector3(-.089,.124,.344)
+		# Both figures share the draw. Give each rib cage its own
+		# centre and fit the sewn sleeve to the fixed hand contact.
+		shoulder = Costume.Body.socket(Transform3D.IDENTITY,shoulder,wrist,.61,1.,null,-.174)
 		_sleeve(shoulder,elbow,false)
 		_end(_body)
 		_jacket.shader = Shader.new()
@@ -521,7 +525,8 @@ void vertex(){
 		_st.set_uv(Vector2.ZERO)
 		var left := Vector3(.274,.364,-.037)
 		var grip := Vector3(.347,.254,.178)
-		_wrap_sleeve(NEAR_SHOULDER,left,grip)
+		_near_seam = Costume.Body.socket(Transform3D.IDENTITY,NEAR_SHOULDER,grip,.61,1.,null,-.174)
+		_wrap_sleeve(_near_seam,left,grip)
 		_palm(grip,Vector3(.248,.282,.289),false,-1.,true)
 		_end(_embrace)
 		_thread = _thread.duplicate()
@@ -534,6 +539,7 @@ void vertex(){
 			var bend := Vector3(.168+.116*side,.094,.142)
 			# Stack the girl's left hand on the right, with the mother's above.
 			var end := Vector3(.114+.041*side,.069+.014*side,.284)
+			start = Costume.Body.socket(Transform3D.IDENTITY,start,end,.42,1.,null,.185)
 			_first += Costume.Bend.folded(_st,_first,start,bend,end,.046,PLAIN,_fine)
 			_palm(end,Vector3(-.014,.072+.014*side,.331),true,-side)
 
@@ -580,6 +586,6 @@ void vertex(){
 		# Pivot about the sewn seams. The forearm lifts just clear of
 		# the smaller hands, then rests on them again.
 		_turn_about(_clasp,ELBOW,Vector3(-.087*pat,.032*pat,.026*pat))
-		_turn_about(_embrace,NEAR_SHOULDER,Vector3(.044*answer,-.067*alarm-.033*child,.09*alarm+.041*child))
+		_turn_about(_embrace,_near_seam,Vector3(.044*answer,-.067*alarm-.033*child,.09*alarm+.041*child))
 		_drape(t,strength==.0,.0,true)
 		_road_cloth(t,strength==.0)

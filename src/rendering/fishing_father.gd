@@ -24,9 +24,11 @@ const CLOTH := """
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/rendering/shaders/costume83.gdshaderinc"
+#include "res://src/rendering/shaders/stage_shoulder102.gdshaderinc"
 #include "res://src/rendering/shaders/forearm91.gdshaderinc"
 varying vec3 rest;
-void vertex() { rest = VERTEX; }
+void vertex() { rest = VERTEX;
+	clavicle102(VERTEX,NORMAL); }
 float fleck(vec3 p){
 	return fract(sin(dot(floor(p),vec3(31.8,21.5,51.34)))*14451.178)-.5;
 }
@@ -140,6 +142,11 @@ void fragment(){
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(1.,.217,.093,transport89.y);
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
+	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
+		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
+	AO=incoming102.x;
+	AO_LIGHT_AFFECT=.32;
+	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
 	SPECULAR=shine87;
 	ALBEDO=max(vec3(.004),tone);
@@ -205,6 +212,8 @@ func _end(parent: Node3D) -> void:
 	m.mesh = _st.commit()
 	m.material_override = _thread
 	parent.add_child(m)
+	if parent==_chest and not parent.has_meta(&"_stage_jacket102"):
+		Costume.Body.bind_jacket(parent,m)
 
 
 func _skin_ring(steps: int) -> void:
@@ -424,7 +433,7 @@ func _cast(t: float) -> void:
 
 func _solve(i: int, start: Vector3, wrist: Vector3) -> void:
 	# The elbow bends below the shoulder and a little outside the knee.
-	start = Costume.Body.socket(_chest.transform,_chest.transform.affine_inverse()*start,wrist,.604,-1.)
+	start = Costume.Body.socket(_chest.transform,_chest.transform.affine_inverse()*start,wrist,.604,-1.,_chest)
 	var length := wrist.distance_to(start)
 	var axis := start.direction_to(wrist)
 	var out := -1.0 if i==0 else 1.0

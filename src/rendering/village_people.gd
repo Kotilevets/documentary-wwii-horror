@@ -28,16 +28,19 @@ void fragment() {
 	SSS_STRENGTH=transport89.x;
 	SSS_TRANSMITTANCE_COLOR=vec4(.38,.38,.38,transport89.y);
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
+	float coverage102=footprint89(VERTEX);
+	vec2 incoming102=vec2(1.,0.);
+	SPECULAR=.0;
 	if(COLOR.a<.65){
 		float gloss87=.91,shine87=.17;
 		surface87(UV,1.-smoothstep(.2,.6,COLOR.a),COLOR.g,VERTEX,VIEW,NORMAL,gloss87,shine87);
 		street_head91(UV,COLOR,vec3(1.),VERTEX,ALBEDO,NORMAL,gloss87,shine87);
+		incoming102=face_light102(UV,COLOR.g,1.-smoothstep(.2,.6,COLOR.a),
+			complexion87.x,coverage102,gaze.z,gloss87,shine87);
 		ROUGHNESS=gloss87;
-		SPECULAR=shine87;
+		SPECULAR=.72*shine87;
 	}
-	EMISSION=ALBEDO*(.031+.15*grazing*grazing*grazing)*sky_fill95(COLOR,UV);
-	// Preserve the matte monochrome print outside the hair.
-	SPECULAR=.0;
+	EMISSION=COLOR.a<.65 ? vec3(0.) : ALBEDO*(.031+.15*grazing*grazing*grazing);
 	if(COLOR.a>.881 && COLOR.a<.932){
 		vec3 coat97=strand_frame97(UV,VERTEX,NORMAL,TANGENT,BINORMAL);
 		ROUGHNESS=coat97.x;
@@ -46,6 +49,9 @@ void fragment() {
 		ANISOTROPY_FLOW=vec2(1.,0.);
 		EMISSION=vec3(0.);
 	}
+	AO=incoming102.x;
+	AO_LIGHT_AFFECT=.32;
+	BACKLIGHT=vec3(.044)*incoming102.y;
 	if(COLOR.a<.65 && COLOR.g>.64) EMISSION+=silver90(corneal90(UV,gaze.xy,gaze.z,COLOR.g,
 		mat3(MODEL_MATRIX)*mat3(head_right,head_up,cross(head_right,head_up)),mat3(INV_VIEW_MATRIX)*VIEW));
 }
@@ -290,6 +296,7 @@ class Walker extends Skeleton3D:
 		var world := global_transform if is_inside_tree() else transform
 		tresses.advance(time if wind_clock==INF else wind_clock,world*head,GameState.flag("reduce_motion"),1.,shoulder,axis)
 		fabric.set_shader_parameter(&"lock85",head.basis*tresses.locks)
+		tresses.bind102(fabric,head.basis)
 		if tresses.braided:
 			fabric.set_shader_parameter(&"left_mid85",head.basis*tresses.mid[0])
 			fabric.set_shader_parameter(&"braid_tip84",head.basis*tresses.tip[0])
@@ -317,6 +324,10 @@ class Walker extends Skeleton3D:
 		set_bone_pose_scale(id,Vector3(1.,start.distance_to(tip)/length,1.))
 
 	func _bend(id: int,start: Vector3,end: Vector3,pole: Vector3,length: float) -> void:
+		if id==3 or id==5:
+			var chest := get_bone_pose(0).basis.orthonormalized()
+			var target := chest.transposed()*(end-start)
+			start += chest*preload("res://src/rendering/shoulders102.gd").reach(-1. if id==3 else 1.,target)
 		var line := start.direction_to(end)
 		var offset := sqrt(maxf(.0004,length*length-.25*start.distance_squared_to(end)))
 		var bend := .5*(start+end)+pole.slide(line).normalized()*offset
@@ -457,8 +468,10 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 	var petite := false
 	var attachment := 0
 	var lid_motion87 := Vector2.ZERO
+	var strand102 := Vector2.ZERO
 	var finger_side := .0
 	var cloth_tag := .0
+	var yoke_weighted := false
 
 	func trunk(p: Vector3) -> Vector3:
 		return Body.trunk(p,frame_width,petite)
@@ -486,12 +499,23 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			at.x *= 1.-.166*low
 			at.z *= 1.-.151*low
 			at.y += .007*low
+		elif attachment==0:
+			# Only the cloth beside the armhole follows the rising
+			# shoulder. Restore the root weight on the very next point.
+			var w := .19*smoothstep(.109,.176,absf(at.x))
+			w *= 1.-smoothstep(.015,.086,absf(at.y-.456))
+			if w>0.:
+				_blend(0,3 if at.x<0. else 5,w)
+			elif yoke_weighted:
+				_blend(0,0,0.)
+			yoke_weighted = w>0.
 		elif attachment>=3 and attachment<=12:
 			var y := at.y
 			if attachment in [3,5]:
 				if y>-.119:
 					var outside := at.x*(-1. if attachment==3 else 1.)
 					var arc := smoothstep(-.065,.054,y-.59*outside)
+					arc *= 1.-.21*smoothstep(-.041,.033,outside)
 					_blend(attachment,0,arc)
 				else:
 					var elbow := smoothstep(.218,.402,-y-.17*at.z)
@@ -508,6 +532,8 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			at += Body.REST[attachment]
 		if attachment==0 and absf(c.a-173./255.)<.0017:
 			uv.x /= maxf(.01,frame_width)
+		if attachment==1 and c.a>.881 and c.a<.932:
+			tag = strand102
 		surface.set_uv2(lid_motion87 if attachment==1 and c.a<.65 else tag)
 		super.point(at,normal,uv,c)
 

@@ -61,6 +61,8 @@ func _hands() -> void:
 # The same construction puts the knees in front as the hips sink.
 func _bend(a: Vector3, b: Vector3, towards: Vector3, length_a: float, length_b: float,
 		first: Node3D, second: Node3D, desk: bool) -> void:
+	if desk:
+		a = _shoulder102(_body.transform.affine_inverse()*a,b,length_a+length_b)
 	var axis := a.direction_to(b)
 	var span := a.distance_to(b)
 	var along := (span*span + length_a*length_a - length_b*length_b)/(2.*span)
