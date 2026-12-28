@@ -86,6 +86,12 @@ func dress(rig: Skeleton3D, mat: ShaderMaterial, clock: float, quiet: bool) -> v
 		axis = axis.normalized()
 		mat.set_shader_parameter(PIVOT[j],rig.get_bone_pose_position(bone+1))
 		mat.set_shader_parameter(TURN[j],Vector4(axis.x,axis.y,axis.z,amount))
+		if j<2:
+			var shoulder := rig.get_bone_pose_rotation(bone)*rig.get_bone_pose_rotation(0).inverse()
+			var spin := Vector3(shoulder.x,shoulder.y,shoulder.z)
+			var unit := spin.normalized()
+			mat.set_shader_parameter(&"cap_l104" if j==0 else &"cap_r104",
+					Vector4(unit.x,unit.y,unit.z,spin.length_squared()))
 
 
 const PIVOT := [&"left_elbow85",&"right_elbow85",&"left_knee85",&"right_knee85"]

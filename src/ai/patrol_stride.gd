@@ -87,7 +87,7 @@ func face(angles: Vector2, tilt := 0.0) -> void:
 			_head[i].rotate_object_local(Vector3.BACK, 0.044 * tilt)
 			_head[i].translate_object_local(Vector3(0, 0.004, 0.006) * tilt)
 	if not _head.is_empty() and _head[0].name == &"Head":
-		preload("res://src/rendering/throat97.gd").uniform103(_head[0],_coat)
+		preload("res://src/rendering/throat97.gd").uniform103(_head[0],_coat,self)
 	if _shield > 0.0 and _hand.w == 0.0:
 		_cover(frame * (_pivot + Vector3(-0.006, 0.064, -0.212)))
 
@@ -158,6 +158,22 @@ func grasp(frame: Transform3D, free: float, idle: Gait.PatrolIdle = null) -> voi
 		sleeve.set_instance_shader_parameter(&"grasp", Vector4(side, smoothstep(0.72, 1.0, weight), spread, 0))
 
 
+# The sleeves are independent draw calls. Pass the solved upper-arm axes
+# back to the coat, in its own frame, after the last hand constraint.
+static func pull104(chest: Basis, sleeve: Basis, side: float) -> Vector2:
+	var pivot := SHOULDER * Vector3(side,1.,1.)
+	var arm := chest.transposed() * (sleeve * (ELBOW-pivot).normalized())
+	return Vector2(clampf(-arm.z*1.12,0.,1.),clampf(1.+arm.y,0.,1.))
+
+
+func sync_yoke104() -> void:
+	var chest := _coat.basis.orthonormalized()
+	var left := pull104(chest,_arms[0].basis,-1.)
+	var right := pull104(chest,_arms[1].basis,1.)
+	# On the coat this otherwise unused slot defaults to (0,0,0,1).
+	_coat.set_instance_shader_parameter(&"glove_basis",Vector4(left.x,left.y,right.x,1.+right.y))
+
+
 static func _solve(above: Vector3, below: Vector3, shoulder: Vector3, target: Vector3, pole: Vector3) -> Array:
 	var a := above.length()
 	var b := below.length()
@@ -189,7 +205,7 @@ func breathe(delta: float, standing: bool, run: float, talking := .0) -> void:
 	# current speed. Keep phase continuous across the ends of strides.
 	_breath += delta * lerpf(1.54 * manner.z, 3.42, run)
 	var quiet := GameState.flag("reduce_motion")
-	var air := preload("res://src/rendering/respiration103.gd").cycle(
+	var air := preload("res://src/rendering/respiration103.gd").solve(self,
 			(_breath-_phase103)/1.57,_phase103,run,talking,false,quiet)
 	_coat.set_instance_shader_parameter(&"grasp",Vector4(air.x,air.y,0.,0.))
 	rise103 = .0 if quiet else clampf(2.98*air.x-1.,-1.,1.)

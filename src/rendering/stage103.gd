@@ -16,8 +16,9 @@ const COMMAND := Vector4(0.,-.105,.209,.301)
 static func breathe(rig: Node3D, t: float, phase: float, effort: float, voice: float,
 		child: bool, still: bool, profile := ADULT, hold := .0) -> float:
 	var quiet := still or GameState.flag("reduce_motion")
-	var air := Resp.cycle(t,phase,effort,voice,child,quiet)*(1.-hold)
 	var small := profile==WRAP or profile==DAUGHTER
+	var slot := &"_dependent104" if small else &"_respiratory104"
+	var air := Resp.solve(rig,t,phase,effort,voice,child,quiet,slot)*(1.-hold)
 	if not small:
 		rig.set_meta(&"_air103",air)
 	var key := &"_wrap103" if profile==WRAP else &"_stage_jacket102"
@@ -26,6 +27,10 @@ static func breathe(rig: Node3D, t: float, phase: float, effort: float, voice: f
 		if profile==COMMAND:
 			panel.set_blend_shape_value(0,air.x)
 			panel.set_blend_shape_value(1,air.y)
+			if rig.has_meta(&"_sling104"):
+				var sling := rig.get_meta(&"_sling104") as MeshInstance3D
+				sling.set_blend_shape_value(0,air.x)
+				sling.set_blend_shape_value(1,air.y)
 		elif profile==DAUGHTER:
 			panel.set_instance_shader_parameter(&"daughter103",air)
 		else:

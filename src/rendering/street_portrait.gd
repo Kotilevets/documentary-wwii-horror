@@ -11,6 +11,9 @@ static var _heads: Dictionary = {}
 const MOTION := """
 #include "res://src/rendering/shaders/skin83.gdshaderinc"
 #include "res://src/rendering/shaders/drape85.gdshaderinc"
+#include "res://src/rendering/shaders/sleeve104.gdshaderinc"
+uniform vec4 cap_l104=vec4(0.);
+uniform vec4 cap_r104=vec4(0.);
 #include "res://src/rendering/shaders/body103.gdshaderinc"
 #include "res://src/rendering/shaders/scapula103.gdshaderinc"
 uniform vec3 ribs103=vec3(0.,0.,1.);
@@ -38,6 +41,21 @@ varying float cover103;
 void vertex(){
 	palm91=CUSTOM0;
 	drape85(VERTEX,NORMAL,UV2,head_right,head_up);
+	bool capS=UV2.x==0. && UV2.y< -2.;
+	if(COLOR.a>.68 && (capS || UV2.x==4. || UV2.x==5.)){
+		bool leftS=capS?UV2.y> -3.75:UV2.x==4.;
+		vec3 topS=leftS?shoulder_l86:shoulder_r86;
+		vec3 axisS=(leftS?left_elbow85:right_elbow85)-topS;
+		if(dot(axisS,axisS)>.001){
+			if(capS){
+				vec3 baseS=waist85+grain85*(scale86*vec3(leftS?-.171:.171,.454,0.));
+				cap104(VERTEX,NORMAL,topS,baseS,leftS?cap_l104:cap_r104,fract(-UV2.y));
+				armhole104(VERTEX,NORMAL,topS,normalize(axisS),ribs103.z);
+			}
+			if(capS || UV2.y<.5)
+				muscle104(VERTEX,NORMAL,topS,normalize(axisS),leftS?left_arm85.w:right_arm85.w);
+		}
+	}
 	if(COLOR.a>.68 && dot(grain85[0],grain85[0])>.5 &&
 			((UV2.x==0. && UV2.y>2.) || floor(UV2.x+.5)==3.)){
 		vec3 chest_p103=transpose(grain85)*(VERTEX-waist85);
@@ -47,8 +65,12 @@ void vertex(){
 		armS=transpose(grain85)*armS;
 		blade103(chest_p103,chest_n103,vec3(.0,.454,.0),.186*ribs103.z,
 			-1.,-armS.z/.26,(armS.y+.29)/.28);
+		if(UV2.x==0. && dot(armS,armS)>.001)
+			pull104(chest_p103,chest_n103,.186*clamp(ribs103.z,.72,1.18),vec2(-armS.z/.26,(armS.y+.29)/.28));
 		VERTEX=waist85+grain85*chest_p103;
 		NORMAL=grain85*chest_n103;
+		if(UV2.x==0. && dot(armS,armS)>.001)
+			armhole104(VERTEX,NORMAL,chest_p103.x<.0?shoulder_l86:shoulder_r86,grain85*normalize(armS),ribs103.z);
 	}
 	if (COLOR.a < .65) {
 		// Exact travel, including depth, is carried independently of the

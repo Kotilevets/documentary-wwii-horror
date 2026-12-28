@@ -77,6 +77,8 @@ func _bend(a: Vector3, b: Vector3, towards: Vector3, length_a: float, length_b: 
 		var tangent := axis.cross(up)
 		var h := clampf((.078-centre.y)/maxf(.00001,radius*up.y),-1.,1.)
 		joint = centre + radius*(up*h+tangent*signf(pole.dot(tangent))*sqrt(1.-h*h))
+	if desk:
+		joint = Costume.Bend.Tailor.clear_ribs(a,joint,b,_body.transform,.071,.007)
 	for pair in [[first,a,joint,length_a],[second,joint,b,length_b]]:
 		var bone: Node3D = pair[0]
 		var line: Vector3 = pair[2]-pair[1]

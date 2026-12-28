@@ -229,7 +229,7 @@ class Walker extends Skeleton3D:
 	var breath103 := Vector2.ZERO
 
 	func breathe103(t: float, phase: float, effort: float, speech: float, child: bool, still: bool, amplitude := 1.) -> float:
-		breath103 = preload("res://src/rendering/respiration103.gd").cycle(t,phase,effort,speech,child,still)*amplitude
+		breath103 = preload("res://src/rendering/respiration103.gd").solve(self,t,phase,effort,speech,child,still)*amplitude
 		fabric.set_shader_parameter(&"ribs103",Vector3(breath103.x,breath103.y,collar_width97))
 		return .0 if still else 1.76*breath103.x-.61*amplitude
 
@@ -325,6 +325,8 @@ class Walker extends Skeleton3D:
 			preload("res://src/rendering/throat97.gd").street(fabric,get_bone_pose(0),collar_width97)
 		set_bone_pose_position(id,at)
 		set_bone_pose_rotation(id,axes.get_rotation_quaternion())
+		if id==1:
+			preload("res://src/rendering/throat97.gd").walker104(fabric,self,get_bone_pose(1),breath103)
 
 	func _segment(id: int,start: Vector3,tip: Vector3,length: float) -> void:
 		_joint(id,start,Basis(Quaternion(Vector3.DOWN,start.direction_to(tip))))
@@ -523,12 +525,14 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 			var y := at.y
 			if attachment in [3,5]:
 				if y>-.119:
-					tag.y = -3.+y
 					var outside := at.x*(-1. if attachment==3 else 1.)
 					# Let the sleeve cap roll over the humeral head. Holding
 					# the lateral crown to the yoke buckles it on a raised arm.
-					var arc := smoothstep(-.086,.096,y-.35*outside)
-					arc *= .52-.39*smoothstep(-.057,.029,outside)
+					var arc := smoothstep(-.085,.088,y-.37*outside)
+					arc *= .62-.51*smoothstep(-.058,.047,outside)
+					# The sign of the posed X coordinate is unreliable for
+					# crossed arms. Encode both side and exact yoke weight.
+					tag.y = (-3. if attachment==3 else -4.)-arc
 					_blend(attachment,0,arc)
 				else:
 					var elbow := smoothstep(.218,.402,-y-.17*at.z)

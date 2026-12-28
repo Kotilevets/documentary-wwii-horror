@@ -309,6 +309,7 @@ class Briefing extends "res://src/rendering/dugout_commander.gd":
 		var spread := sqrt(maxf(.0,.31*.31-along*along))
 		var out := Vector3(side*.72,-.793,-.61).slide(axis).normalized()
 		var elbow := start+axis*along+out*spread
+		elbow = Costume.Bend.Tailor.clear_ribs(start,elbow,wrist,_body.transform,.071)
 		for pair in [[_upper[i],start,elbow,.31],[_lower[i],elbow,wrist,.28]]:
 			var part: Node3D = pair[0]
 			var delta: Vector3 = pair[2]-pair[1]

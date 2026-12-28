@@ -111,6 +111,12 @@ void fragment(){
 	float edge=pow(1.-clamp(dot(NORMAL,VIEW),.0,1.),2.);
 	float x=p.x+p.z*.48;
 	float y=p.y;
+	// A stripe follows the knit across the bend, independent of the
+	// changing elbow frame. Props and waist panels have no rib contact.
+	if(rib_side103.w>.0 && UV2.y>.0) {
+		x=UV2.x;
+		y=UV2.y;
+	}
 	float soft=1.-smoothstep(1.6,4.7,fwidth(x)+fwidth(y));
 	ROUGHNESS=.79;
 	SPECULAR=.245;
@@ -523,8 +529,15 @@ void fragment(){
 		h = _fore
 		_begin()
 		_form([[0,r*.81,r*.81,0],[.039,r*.885,r*.86,0],[h*.69,r*.688,r*.701,0],[h*.81,r*.72,r*.703,0],[h*.87,r*.54,r*.52,0]],c,.48,32)
-		_form([[h*.806,r*.698,r*.71,0],[h*.95,r*.598,r*.61,0],[h,r*.531,r*.48,0],[h,.005,.005,0]],trim,.19,32)
-		_form([[h*.872,r*.691,r*.69,0],[h*.899,r*.676,r*.673,0]],MAUVE if _adult else OCHRE,.05,30)
+		# Fold the outer ribbing back into the lining around the palm.
+		# The hidden wrist bulge overlaps the rotating hand at full tilt.
+		_form([[h*.794,r*.725,r*.712,0],[h*.816,r*.757,r*.738,0],
+				[h*.944,r*.608,r*.61,0],[h-.004,r*.583,r*.549,0],
+				[h,r*.545,r*.51,0],[h+.001,r*.473,r*.41,0],
+				[h-.004,r*.404,r*.339,0],[h-.014,r*.403,r*.327,0]],trim,.19,36)
+		_form([[h-.018,r*.357,r*.317,0],[h-.004,r*.414,r*.34,0],
+				[h+.004,r*.391,r*.31,0],[h+.012,r*.229,r*.173,0],[h+.014,.002,.002,0]],SKIN,.0,32)
+		_form([[h*.872,r*.705,r*.697,0],[h*.899,r*.677,r*.673,0]],MAUVE if _adult else OCHRE,.05,30)
 		_end(lower)
 
 
@@ -608,6 +621,8 @@ void fragment(){
 			# A raised wrist clears the near edge even with a dropped elbow.
 			var lift := smoothstep(.026,.06,wrist.y-clearance)*(1.-rim)
 			elbow.y = lerpf(maxf(elbow.y,clearance),elbow.y,.55*lift)
+		elbow = Costume.Bend.Tailor.clear_ribs(start,elbow,wrist,_body.transform,.054 if _adult else .039,
+				.761 if _at_table else -INF)
 		_limb(_upper[i],start,elbow,_length)
 		_limb(_lower[i],elbow,wrist,_fore)
 		var contact := -INF

@@ -18,7 +18,7 @@ void vertex() {
 		// In the mirror the boy faces +Z. Move the buttons with the
 		// front panel while retaining each button's size and local axes.
 		vec3 flip103=vec3(1.,1.,-1.);
-		vec3 rest103=(panel103.w>1.5 ? panel103.xyz : VERTEX)*flip103+vec3(0.,.653,-.018);
+		vec3 rest103=(panel103.w>1.5 ? panel103.xyz : VERTEX+panel103.xyz)*flip103+vec3(0.,.653,-.018);
 		vec3 point103=rest103;
 		vec3 normal103=NORMAL*flip103;
 		chest103(point103,normal103,mirror_air103);

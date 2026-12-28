@@ -254,14 +254,19 @@ func _flap(parent: Node3D, p: Vector3, extent: Vector3, shade: float) -> MeshIns
 
 
 # The padded jacket uses the original triplanar canvas material. Build
-# weights once on the first continuous panel, leaving the leather strap,
-# raised collar, buttons and separate neck mesh on the fixed chest.
+# weights once for both the canvas and the continuous sling. The raised
+# collar, buttons and separate neck mesh stay on the fixed chest.
 func _skin_coat102(panel: MeshInstance3D) -> void:
 	_coat_rig102.name = &"QuiltedSupport102"
 	for bone: String in ["Chest","ShoulderL","ShoulderR"]:
 		_coat_rig102.add_bone(bone)
 	_body.add_child(_coat_rig102)
-	var data := panel.mesh.surface_get_arrays(0)
+	_bind_quilt104(panel,panel.mesh.surface_get_arrays(0),false)
+	_body.set_meta(&"_canvas103",true)
+	Costume.Body.bind_jacket(_body,panel)
+
+
+func _bind_quilt104(panel: MeshInstance3D, data: Array, sling: bool) -> void:
 	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 	var tones: PackedColorArray = data[Mesh.ARRAY_COLOR]
 	var bones := PackedInt32Array()
@@ -282,7 +287,8 @@ func _skin_coat102(panel: MeshInstance3D) -> void:
 		var collar := 1.-smoothstep(.095,.153,Vector2(p.x,p.z-.011).length())
 		var contact := .24*collar*smoothstep(.31,.38,p.y)
 		contact += .17*strap*smoothstep(.036,.103,p.z)*smoothstep(.201,.262,p.y)
-		tones[i] = tones[i].darkened(contact)
+		if not sling:
+			tones[i] = tones[i].darkened(contact)
 		bones[4*i+1] = 1 if p.x<0. else 2
 		weights[4*i] = 1.-w
 		weights[4*i+1] = w
@@ -290,8 +296,6 @@ func _skin_coat102(panel: MeshInstance3D) -> void:
 	data[Mesh.ARRAY_BONES] = bones
 	data[Mesh.ARRAY_WEIGHTS] = weights
 	Costume.Body.Air.cut_command(panel,data)
-	_body.set_meta(&"_canvas103",true)
-	Costume.Body.bind_jacket(_body,panel)
 	panel.skeleton = panel.get_path_to(_coat_rig102)
 	panel.extra_cull_margin = .045
 
@@ -317,22 +321,24 @@ func _coat() -> void:
 			[0.432,0.097,0.099,0.011],[0.437,0.07,0.065,0.016]],-0.296,0.72)
 	for i in 3:
 		_oval(_body,Vector3(0,0.35+i*0.024,0.019),Vector3(0.111,0.029,0.112),-0.36+0.024*i).rotation.z = (i-1)*0.09
-	var strap := [Vector3(-0.174,0.367,0.084),Vector3(-0.128,0.298,0.14),
-			Vector3(-0.054,0.209,0.178),Vector3(0.053,0.085,0.162),Vector3(0.17,-0.05,0.069)]
-	for i in 4:
-		var a: Vector3 = strap[i]
-		var b: Vector3 = strap[i+1]
-		var centre := _flap(_body,(a+b)*0.5,Vector3(0.042,a.distance_to(b)+0.004,0.006),0.208)
-		var run := (b-a).normalized()
-		var width := Vector3.BACK.cross(run).normalized()
-		centre.basis = Basis(width,-run,width.cross(-run))
-		for side: float in [-1,1]:
-			var shift := width*0.017*side+centre.basis.z*0.003
-			_pin(_body,a+shift,b+shift,0.0008,0.421)
-		if i==2:
-			for end: float in [-1,1]:
-				_flap(centre,Vector3(0.021*end,0.009,0.005),Vector3(0.004,0.050,0.005),0.79)
-				_flap(centre,Vector3(0,0.009+end*0.023,0.005),Vector3(0.040,0.004,0.005),0.79)
+	var buckle := Node3D.new()
+	buckle.name = "Buckle104"
+	_body.add_child(buckle)
+	var belt := MeshInstance3D.new()
+	belt.name = "Sling104"
+	_body.add_child(belt)
+	var leather := StandardMaterial3D.new()
+	leather.vertex_color_use_as_albedo = true
+	leather.roughness = .69
+	leather.cull_mode = BaseMaterial3D.CULL_DISABLED
+	belt.material_override = leather
+	var strap_data := preload("res://src/rendering/strap104.gd").cut(buckle)
+	_bind_quilt104(belt,strap_data,true)
+	_body.set_meta(&"_sling104",belt)
+	for end: float in [-1,1]:
+		_flap(buckle,Vector3(.021*end,.0,.005),Vector3(.004,.050,.005),.79)
+		_flap(buckle,Vector3(.0,end*.023,.005),Vector3(.040,.004,.005),.79)
+	_pin(buckle,Vector3(.0,-.021,.009),Vector3(.0,.004,.009),.0019,.79)
 	for s: float in [-1,1]:
 		var collar := _oval(_body,Vector3(s*0.084,0.336,0.108),Vector3(0.051,0.117,0.032),-0.447)
 		collar.rotation = Vector3(-0.357,0.33*s,-0.61*s)
@@ -362,7 +368,9 @@ func _coat() -> void:
 				[0.034,0.073,0.071,0],[0.059,0.063,0.062,0],[0.077,0.071,0.066,0],
 				[0.138,0.069,0.067,0],[0.158,0.061,0.061,0],[0.175,0.067,0.065,0],
 				[0.233,0.053,0.054,0],[0.245,0.049,0.05,0],[0.249,0.03,0.034,0]],-0.518,0.81)
-		_pin(forearm,Vector3(0,0.225,0),Vector3(0,0.268,0),0.055,-0.372,0.048,24)
+		_loft(forearm,[[.219,.052,.053,.0],[.226,.056,.056,.0],[.257,.051,.051,.0],
+				[.266,.049,.048,.0],[.27,.045,.044,.0],[.27,.036,.031,.0],
+				[.265,.032,.027,.0],[.259,.03,.025,.0]],-.372,.0,32)
 		_loft(forearm,[[.248,.035,.032,0],[.263,.034,.029,0],[.274,.031,.026,0],
 				[.282,.028,.024,0],[.292,.022,.018,0],[.299,.006,.005,0]],.61,.0,28)
 		for y: float in [0.226,0.26]:
@@ -406,6 +414,7 @@ func _sleeve(index: int, shoulder: Vector3, wrist: Vector3) -> void:
 
 	var elbow := centre + height*(cos(turn)*down + sin(turn)*outward)
 	elbow.y = maxf(0.078,elbow.y)
+	elbow = Costume.Bend.Tailor.clear_ribs(shoulder,elbow,wrist,_body.transform,.071,.007)
 	for pair in [[_upper[index],shoulder,elbow,0.31],[_lower[index],elbow,wrist,0.28]]:
 		var bone: Node3D = pair[0]
 		var run: Vector3 = pair[2]-pair[1]

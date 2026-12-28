@@ -42,6 +42,8 @@ void breath103(inout vec3 point, inout vec3 n) {
 	n.xz /= 1.+stretch;
 	n.y = (n.y-dot(n.xz,along.xz))/(1.+along.y);
 	n = normalize(n);
+	float axis104=cut.x+(point.y-.81)*lean;
+	ribs104(point,n,point-vec3(axis104,cut.y,depth),span,cut.z,facing,lean,air);
 }
 
 void clavicle102(inout vec3 point, inout vec3 normal_in) {

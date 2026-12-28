@@ -382,7 +382,7 @@ func _arms() -> void:
 				[.208,.068,.064,0],[.245,.067,.073,0],[.274,.061,.065,0]],LINEN,1.,30)
 		_form([[.198,.071,.071,0],[.208,.085,.084,0],[.219,.088,.089,0],[.23,.085,.085,0],
 				[.266,.082,.085,0],[.279,.078,.081,0],[.287,.073,.076,0],
-				[.294,.053,.051,0]],CUFF,.53,40)
+				[.294,.052,.05,0],[.294,.045,.041,0],[.284,.043,.04,0]],CUFF,.53,40)
 		_form([[.226,.088,.089,0],[.233,.09,.091,0],[.243,.09,.091,0],
 				[.255,.087,.089,0],[.259,.083,.086,0]],LINEN,.27,40)
 		_st.set_uv2(Vector2(0,-1))
@@ -450,6 +450,7 @@ func _solve(i: int, start: Vector3, wrist: Vector3) -> void:
 	var distance := (length*length+.324*.324-.28*.28)/(2.*length)
 	var spread := sqrt(maxf(0.,.324*.324-distance*distance))
 	var elbow := start+axis*distance+pole.slide(axis).normalized()*spread
+	elbow = Costume.Bend.Tailor.clear_ribs(start,elbow,wrist,_chest.transform,.076)
 	for pair in [[_upper[i],start,elbow,.324],[_lower[i],elbow,wrist,.28]]:
 		var part: Node3D = pair[0]
 		var run: Vector3 = pair[2]-pair[1]

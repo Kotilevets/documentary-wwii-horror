@@ -5,6 +5,7 @@ shader_type spatial;
 #include "res://src/rendering/shaders/skin83.gdshaderinc"
 #include "res://src/rendering/shaders/stage_hands91.gdshaderinc"
 #include "res://src/rendering/shaders/body103.gdshaderinc"
+#include "res://src/rendering/shaders/sleeve104.gdshaderinc"
 #include "res://src/rendering/shaders/scapula103.gdshaderinc"
 
 uniform vec3 albedo : source_color = vec3(0.16, 0.16, 0.15);
@@ -140,6 +141,8 @@ void vertex() {
 		VERTEX.yz = ankle + mix(lower, upper, thigh);
 		NORMAL.yz = pitch(NORMAL.yz, mix(mix(joint.x, joint.y, boot), joint.z, thigh));
 	} else if (fabric == 4.0) {
+		float loaded104=sin(.5*joint.x);
+		muscle104(VERTEX,NORMAL,vec3(0.,.260,.0),vec3(0.,-1.,0.),loaded104*loaded104);
 		vec2 pivot = vec2(0.012, 0.023);
 		flex_cloth(VERTEX, NORMAL, pivot, 0.070, 0.102, joint.x);
 		float hinge = joint.x * (1.0 - smoothstep(-0.054, 0.071, VERTEX.y));
@@ -161,7 +164,9 @@ void vertex() {
 			float tip87 = smoothstep(0.047, 0.071, run87);
 			float bend = side * min(2.93, run87 * 27.1 + 0.39 * hinge87 + 0.31 * tip87);
 			float r = 0.036 + p.x * side + 0.029 * smoothstep(0.035, 0.087, finger);
-			r = max(r, 0.024 + 0.002 * hinge87);
+			// The finger closure limit must not flatten the inner cuff.
+			float cuff104=smoothstep(-.272,-.247,p.y)*step(.75,COLOR.a);
+			r = mix(max(r,0.024+0.002*hinge87),r,cuff104);
 			vec3 curled = vec3(side * r * cos(bend), -side * r * sin(bend) - min(s, 0.0) - 0.012, p.z + 0.134);
 			if (COLOR.a < 0.75) {
 				// The thumb comes over the top, opposite the fingertips.
@@ -174,7 +179,7 @@ void vertex() {
 			}
 			// The prop frame runs along Z. Shorten the inward surface
 			// and spread the compressed leather along the stock.
-			float load88=close_hand*(1.0-grasp.z)*smoothstep(0.224,0.271,-p.y);
+			float load88=close_hand*(1.0-grasp.z)*smoothstep(0.224,0.271,-p.y)*(1.-cuff104);
 			float radius88=length(curled.xy);
 			float squeeze88=load88*(1.0-smoothstep(0.024,0.031,radius88));
 			curled.xy+=curled.xy/max(0.001,radius88)*clamp(0.026-radius88,0.0,0.003)*squeeze88;
@@ -191,23 +196,23 @@ void vertex() {
 			normal.xy = pitch(normal.xy, -bend);
 			normal += 2.0 * cross(q.xyz, cross(q.xyz, normal) + q.w * normal);
 			VERTEX = mix(VERTEX, joint.yzw + goal, close_hand);
-			if (p.y > -0.250 && COLOR.a > 0.75) {
-				// The two rotated radii can cancel when turning the hand.
-				// Restore the cross-section at the cuff, including its piping.
+			if (cuff104>.0) {
 				float rz = mix(-0.093, -0.075, clamp((p.y+0.238)/0.047,0.0,1.0));
 				vec3 ray = vec3(p.x,0.,p.z-rz);
 				vec3 turned = ray + 2.0*cross(q.xyz,cross(q.xyz,ray)+q.w*ray);
 				vec3 current = mix(vec3(ray.x,pitch(ray.yz,hinge)), turned, close_hand);
-				float target = length(ray);
-				VERTEX += current * clamp(target/max(0.001,length(current))-1.0,0.0,0.75);
-			}
-			NORMAL = normalize(mix(NORMAL, normal, close_hand));
+				vec4 frame104=wrist104(hinge,q,close_hand);
+				VERTEX += (rotate104(ray,frame104)-current)*cuff104;
+				NORMAL=normalize(mix(mix(NORMAL,normal,close_hand),rotate104(rest_normal,frame104),cuff104));
+			}else NORMAL=normalize(mix(NORMAL,normal,close_hand));
 		}
 	} else if (fabric == 2.0) {
 		// Coat and sleeves are separate draws. Reuse the glove channels
 		// on the coat only; the shared shader already has 16 instance slots.
 		chest103(VERTEX,NORMAL,grasp.xy);
-		blade103(VERTEX,NORMAL,vec3(.0,.452,.0),.209,-1.,.32+.14*grasp.x,.2*grasp.x);
+		vec2 load104=VERTEX.x<.0?glove_basis.xy:glove_basis.zw-vec2(.0,1.);
+		blade103(VERTEX,NORMAL,vec3(.0,.452,.0),.209,-1.,load104.x,load104.y);
+		pull104(VERTEX,NORMAL,.209,load104);
 		// In the visual's vertical plane, drape the front over the nearer
 		// knee. The rear clears the trailing calf even as its heel rises.
 		float level = VERTEX.y + 0.975;

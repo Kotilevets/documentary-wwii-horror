@@ -1,5 +1,6 @@
 #ifndef SCAPULA_103_INCLUDED
 #define SCAPULA_103_INCLUDED
+#include "res://src/rendering/shaders/thorax104.gdshaderinc"
 // A shallow rotating ridge over the back of the rib cage. The blade
 // slides outwards on a forward reach and tilts on arm elevation.
 // Inputs are the posed garment in chest coordinates and its half-width.
@@ -8,9 +9,12 @@ void blade103(inout vec3 vS, inout vec3 nS, vec3 centreS, float spanS,
 	if(spanS<.07 || spanS>.35) return;
 	vec3 relS=(vS-centreS)/spanS;
 	float rearS=-frontS*relS.z;
-	if(rearS<.12 || abs(relS.x)<.11) return;
 	float outS=clamp(glideS,0.,1.);
 	float upS=clamp(liftS,0.,1.);
+	if(rearS<.12){
+		pec104(vS,nS,relS,spanS,frontS,outS,upS);
+		return;
+	}
 	float uS=abs(relS.x)-(.52+.128*outS);
 	float hS=relS.y+.28-.086*upS;
 	float slopeS=.16+.18*upS-.10*outS;

@@ -15,6 +15,8 @@ var _last_keys := -2.
 func attach(visual: Node3D, shell: InvestigatorShell) -> void:
 	name = "InterviewPose"
 	_coat = visual.get_node("Coat")
+	# Both bent sleeves are baked into the seated investigator's mesh.
+	_coat.set_instance_shader_parameter(&"glove_basis",Vector4(.21,.06,.24,1.08))
 	_parts.append(visual.get_node("Head"))
 	_parts.append(visual.get_node("Cap"))
 	for feature in shell._face:
@@ -42,6 +44,7 @@ func _refresh() -> void:
 		_elapsed = maxf(_elapsed, 1.0)
 		_last_keys = -2.
 		_reading = 0.
+		if has_meta(&"_cervical104"): remove_meta(&"_cervical104")
 		_coat.set_instance_shader_parameter(&"grasp",Vector4.ZERO)
 		_pose(-0.177, 0.0, 0.0)
 
@@ -54,7 +57,8 @@ func read_line() -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	var settle := smoothstep(0.0, 0.8, _elapsed)
-	var air := preload("res://src/rendering/respiration103.gd").cycle(_elapsed,.47,.12,_reading,false,false)
+	var air := preload("res://src/rendering/respiration103.gd").solve(self,_elapsed,.47,.12,_reading,false,false)
+	set_meta(&"_air103",air*settle)
 	_coat.set_instance_shader_parameter(&"grasp",Vector4(air.x*settle,air.y*settle,0.,0.))
 	var breath := 1.76*air.x-.61
 	# The keys are below and to his left. Turn back before the next question.
@@ -73,7 +77,7 @@ func _pose(pitch: float, yaw: float, breath: float, roll := .0) -> void:
 	var bend := Transform3D(turn, neck - turn * neck + Vector3.UP * 0.003 * breath)
 	for i in _parts.size():
 		_parts[i].transform = bend * _rest[i]
-	preload("res://src/rendering/throat97.gd").uniform103(_parts[0],_coat)
+	preload("res://src/rendering/throat97.gd").uniform103(_parts[0],_coat,self if is_processing() else null)
 	_focus(breath)
 
 

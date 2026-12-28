@@ -438,6 +438,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 			parent = aim
 		var start := Costume.Body.socket(_chest.transform,Vector3(-SHOULDER.x,SHOULDER.y,.0),wrist.position,.627,1.,_chest)
 		var elbow := _joint(start,wrist.position,.329,.298,Vector3(-.44,-1.,.32))
+		elbow = Costume.Bend.Tailor.clear_ribs(start,elbow,wrist.position,_chest.transform,.068)
 		_limb(_arms[0],start,elbow,.329)
 		_limb(_arms[1],elbow,wrist.position,.298)
 		Costume.Bend.follow(_arms[0],_arms[1],.329,.068,false,_chest)
@@ -457,6 +458,7 @@ class Sitter extends "res://src/rendering/orchard_friend.gd":
 		var start := Costume.Body.socket(_chest.transform,SHOULDER,wrist.origin,.627,1.,_chest)
 		var pole := Vector3(-.176,-1.,-.24).lerp(Vector3(-.16,.22,-1.),around)
 		var elbow := _joint(start,wrist.origin,.329,.298,pole)
+		elbow = Costume.Bend.Tailor.clear_ribs(start,elbow,wrist.origin,_chest.transform,.068)
 		_limb(_arms[2],start,elbow,.329)
 		_limb(_arms[3],elbow,wrist.origin,.298)
 		Costume.Bend.follow(_arms[2],_arms[3],.329,.068,false,_chest)

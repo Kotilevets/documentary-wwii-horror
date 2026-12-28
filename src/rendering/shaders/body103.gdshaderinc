@@ -1,3 +1,4 @@
+#include "res://src/rendering/shaders/thorax104.gdshaderinc"
 // Local torso space, pelvis at zero and the sternum facing -Z.
 // Each compact profile returns displacement and its vertical derivative.
 vec2 lobe103(float y,float mid,float radius){
@@ -22,4 +23,5 @@ void chest103(inout vec3 p,inout vec3 n,vec2 air){
 	n.y=(n.y-n.x*p.x*lateral.y-n.z*(p.z*deep.y-forward.y))/(1.+lift.y);
 	n=normalize(n);
 	p+=vec3(p.x*lateral.x,lift.x,p.z*deep.x-forward.x);
+	ribs104(p,n,p-vec3(0.,.096,0.),.435,.186,-1.,.0,air);
 }

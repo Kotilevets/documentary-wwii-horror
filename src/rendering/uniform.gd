@@ -230,7 +230,7 @@ class Pattern:
 
 	func sleeve(folded: float, side: float) -> void:
 		if side != 0.0:
-			_sleeve_head(side)
+			_sleeve_head(side,folded!=.0)
 		# Investigator's sleeves share the skin shader. Keep its threshold
 		# distinct from the palms and clear the armband at y=0.11..0.21.
 		if folded != 0.0:
@@ -257,7 +257,7 @@ class Pattern:
 
 	# Lead the high point of each sleeve inwards beneath the shoulder seam.
 	# The top limit remains .33 metres, the pivot used by the walking rig.
-	func _sleeve_head(side: float) -> void:
+	func _sleeve_head(side: float,folded: bool) -> void:
 		for i in 20:
 			var a := i * TAU / 20
 			var x := sin(a)
@@ -267,19 +267,26 @@ class Pattern:
 					0.248 - 0.004 * outer, 0.085 * front + 0.003)
 			v[16 * 20 + i] = Vector3(0.077 * x - 0.008 * side,
 					0.277 - 0.009 * outer, 0.087 * front + 0.002)
-			v[17 * 20 + i] = Vector3(0.071 * x - 0.013 * side,
-					0.301 - 0.014 * outer, 0.081 * front)
-			v[18 * 20 + i] = Vector3(0.057 * x - 0.017 * side,
-					0.317 - 0.009 * outer, 0.068 * front)
-			var crown := Vector3(0.044 * x - 0.021 * side,
-					0.325 - 0.005 * outer, 0.053 * front)
+			v[17 * 20 + i] = Vector3(0.070 * x - 0.013 * side,
+					0.300 - 0.011 * outer, 0.079 * front)
+			v[18 * 20 + i] = Vector3(0.051 * x - 0.021 * side,
+					0.318 - 0.007 * outer, 0.061 * front)
+			var crown := Vector3(0.023 * x - 0.026 * side,
+					0.327 - 0.003 * outer, 0.028 * front)
 			v[19 * 20 + i] = crown
 			v[21 * 20 + i] = crown
 			n[21 * 20 + i] = Vector3(0.114 * side, 1, 0).normalized()
+			if folded:
+				# Static folded sleeves use the portrait material, so bake
+				# in the contraction normally driven by the elbow shader.
+				for j in range(10,15):
+					var p := v[j*20+i]
+					var t := clampf((p.y-.118)/.109,-1.,1.)
+					v[j*20+i] += Vector3(.006*x,0.,.007*front)*pow(1.-t*t,2.)
 		var pivot := Vector3(-.014 * side,.259,0.)
 		for i in range(13*20,19*20):
 			v[i] = pivot + Shoulders.deltoid(v[i]-pivot,side,1.)
-		_renormalize(20, 20, 12, 19)
+		_renormalize(20, 20, 9 if folded else 12, 19)
 
 
 	# A series of short tapered sections follows each curled finger.

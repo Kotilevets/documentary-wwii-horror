@@ -61,6 +61,7 @@ static func reach(man: Runner, right: bool, grip: Vector3, along: Vector3, weigh
 		var bent: Vector4 = arm.get_instance_shader_parameter(&"joint")
 		flex = lerpf(bent.x, flex, weight)
 	arm.transform = Transform3D(basis, shoulder - basis * joint)
+	stride.sync_yoke104()
 	# Express the grip relative to the *solved* sleeve. During release
 	# the fingers then follow the moving forearm instead of staying put.
 	var back := aim.transposed()

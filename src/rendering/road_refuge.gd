@@ -575,7 +575,7 @@ uniform bool small86;
 		Hair.move_locks(_head,t,false,.32)
 		preload("res://src/rendering/throat97.gd").bind_pose(_skin,_head,null,Vector3(-.163,.512,.026),.057,.058,.068)
 		Hair.move_locks(_little,t,false,.32)
-		preload("res://src/rendering/throat97.gd").bind_pose(_eyes,_little,null,Vector3(.176,.386,.073),.045,.047,.059)
+		preload("res://src/rendering/throat97.gd").bind_pose(_eyes,_little,null,Vector3(.176,.386,.073),.045,.047,.059,true,&"_dependent104")
 		var spring: Hair.Dynamics = _locks.get_meta(&"dynamics85")
 		for i in 2:
 			_bows[i].position = spring.tip[i]

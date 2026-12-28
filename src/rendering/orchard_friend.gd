@@ -444,6 +444,7 @@ func _reach(side: int, wrist: Vector3) -> void:
 	var spread := sqrt(maxf(.0,.329*.329-along*along))
 	var pole := Vector3(.66*s,-1.,-.66)
 	var elbow := start+axis*along+pole.slide(axis).normalized()*spread
+	elbow = Costume.Bend.Tailor.clear_ribs(start,elbow,wrist,_chest.transform,.068)
 	for j in 2:
 		var a := start if j==0 else elbow
 		var b := elbow if j==0 else wrist

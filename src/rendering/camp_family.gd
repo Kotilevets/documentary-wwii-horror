@@ -116,16 +116,8 @@ class Whistler extends "res://src/rendering/courier_boy.gd":
 
 	func _hold(i: int, lift: float) -> void:
 		var side := -1. if i==0 else 1.
-		var start := _body.transform*Vector3(.117*side,.308,.007)
 		var palm := _palms[i]
 		palm.rotation = Vector3(.055-.47*lift,-.91*side,.59*side)
 		var grip := toy.position+Vector3(.028*side,-.039,.002*side)
 		var wrist := grip-palm.basis*Vector3(0,0,.05)
-		palm.position = wrist
-		var axis := start.direction_to(wrist)
-		var span := start.distance_to(wrist)
-		var along := (.211*.211-.19*.19+span*span)/(2.*span)
-		var pole := Vector3(side*.36,-1.,-.15).slide(axis).normalized()
-		var joint := start+axis*along+pole*sqrt(maxf(0.,.211*.211-along*along))
-		_upper[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,start.direction_to(joint))),start)
-		_lower[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,joint.direction_to(wrist))),joint)
+		fit_sleeve104(i,wrist,Vector3(side*.36,-1.,-.15))

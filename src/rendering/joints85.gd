@@ -2,7 +2,9 @@ extends Skeleton3D
 ## Join the two lofted panels that meet at a moving elbow or knee. Both
 ## rigid caps disappear. Rings spanning the bend share actual vertices.
 ## The two existing pivot nodes still control the wrist, grip and feet.
+const Tailor := preload("res://src/rendering/sleeve104.gd")
 const STEPS := 8
+var cap104: Tailor
 var near := .0
 var far := .0
 var radius := .0
@@ -21,10 +23,12 @@ static func follow(upper: Node3D, lower: Node3D, length: float, width: float, ba
 		rig = new()
 		rig.name = &"Flexure85"
 		upper.add_child(rig)
-		rig.call("_make_panel",upper,lower,length,width,bare)
+		rig.call("_make_panel",upper,lower,length,width,bare,body!=null)
 	var chest := Transform3D.IDENTITY
 	if body and body!=upper.get_parent():
 		chest = body.transform
+	if body:
+		Tailor.align(upper,lower,chest)
 	rig.call("_follow",upper,lower,length,chest,desk,parcel)
 	if body:
 		preload("res://src/rendering/contacts103.gd").sleeve(body,upper,lower,width,
@@ -93,11 +97,11 @@ class Loft85:
 			return
 		arr[Mesh.ARRAY_INDEX] = keep
 		var parts := ArrayMesh.new()
-		parts.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+		parts.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr,[],{},Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if drop_after else 0)
 		mesh.mesh = parts
 
 
-func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare: bool) -> void:
+func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare: bool, shirt: bool) -> void:
 	var a := upper.get_child(0) as MeshInstance3D
 	var b := lower.get_child(0) as MeshInstance3D
 	if not a or not b or not a.mesh is ArrayMesh or not b.mesh is ArrayMesh:
@@ -157,6 +161,16 @@ func _make_panel(upper: Node3D, lower: Node3D, length: float, width: float, bare
 	_tool = null
 	arm.trim(a,true)
 	fore.trim(b,false)
+	if shirt:
+		cap104 = Tailor.new()
+		if bare:
+			# The rolled shirt and its cuff remain on the upper pivot.
+			var roll := Loft85.new()
+			if roll.read(a.mesh,0):
+				var count := roll.rings[0].size()
+				cap104.bind(a.mesh,count,roll.rings.size()*count)
+		else:
+			cap104.bind(joined.mesh,arm.rings[0].size(),first)
 
 
 func _bone(k: int) -> void:
@@ -216,6 +230,8 @@ func _follow(upper: Node3D, lower: Node3D, length: float,
 		var axes := frame.scaled_local(Vector3(scale_r,lerpf(a.length(),b.length(),t),scale_r))
 		_frames[k] = Transform3D(axes,center-axes.y*origin)
 		set_bone_pose(k,_frames[k])
+	if cap104:
+		cap104.fit(upper.transform,body)
 	sleeve.solve(_frames,upper.transform,lower.transform,body,desk,parcel)
 
 

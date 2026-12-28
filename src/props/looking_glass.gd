@@ -50,7 +50,7 @@ func _still() -> void:
 	imprint = 0.0
 	if _jumper:
 		_jumper.transform = Transform3D.IDENTITY
-		_neck103()
+		_neck103(false)
 		_face.set_shader_parameter(&"mirror_air103",Vector2.ZERO)
 	_glass.set_shader_parameter(&"print_amount", 0.0)
 	if _face:
@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 	_glass.set_shader_parameter(&"print_amount", imprint)
 	_face.set_shader_parameter(&"fear", turn)
 	_watch += delta
-	var air := preload("res://src/rendering/respiration103.gd").cycle(_watch,1.58,turn,.0,true,GameState.flag("reduce_motion"))
+	var air := preload("res://src/rendering/respiration103.gd").solve(self,_watch,1.58,turn,.0,true,GameState.flag("reduce_motion"))
 	_face.set_shader_parameter(&"mirror_air103",air)
 	var inhale := air.x
 	_jumper.position = Vector3(0.,.0026*inhale+.004*turn,.0012*inhale)
@@ -223,9 +223,18 @@ func _mount() -> void:
 	yoke.set_instance_shader_parameter(&"wool",.185)
 	yoke.set_instance_shader_parameter(&"panel103",Vector4(0.,0.,0.,1.))
 	_oval(Vector3(0, -0.544, -0.043), Vector3(0.161, 0.28, 0.105), 0.159)
+	var sleeve_rows := [[-.613,.034,.046,-.038],[-.58,.045,.055,-.035],
+			[-.492,.049,.06,-.033],[-.455,.047,.058,-.031],[-.419,.052,.063,-.032],
+			[-.366,.056,.066,-.031],[-.315,.057,.068,-.029],[-.28,.06,.071,-.026],
+			[-.25,.059,.07,-.023],[-.227,.053,.064,-.021],[-.212,.042,.05,-.019],
+			[-.202,.028,.034,-.017],[-.197,.013,.017,-.016]]
+	var sleeve_mesh := Shape._surface("BoySleeve",sleeve_rows,24,.0,0,.0)
 	for side in [-1, 1]:
 		_oval(Vector3(0.048 * side, -0.151, 0.018), Vector3(0.066, 0.036, 0.080), 0.245,_jumper).rotation.z = 0.46 * side
-		_oval(Vector3(0.171 * side, -0.411, -0.038), Vector3(0.054, 0.208, 0.068), 0.167,_jumper).rotation.z = 0.121 * side
+		var sleeve := _piece(_jumper,sleeve_mesh,_face,Vector3(.116*side,0.,0.))
+		sleeve.rotation.z = .139*side
+		sleeve.set_instance_shader_parameter(&"wool",.17)
+		sleeve.set_instance_shader_parameter(&"panel103",Vector4(.15*side,0.,0.,1.))
 		_oval(Vector3(0.046 * side, -0.21, 0.051), Vector3(0.021, 0.073, 0.022), 0.20,_jumper).rotation.z = -side * 0.55
 	for i in 3:
 		var at := Vector3(0, -0.25 - i * 0.052, 0.084)
@@ -233,11 +242,12 @@ func _mount() -> void:
 		button.set_instance_shader_parameter(&"panel103",Vector4(at.x,at.y,at.z,2.))
 
 
-func _neck103() -> void:
+func _neck103(active := true) -> void:
+	if not active and has_meta(&"_cervical104"): remove_meta(&"_cervical104")
 	# The former wool-coloured ellipsoid obscured the moving throat.
 	# Sink the actual head loop into the inner edge of the jumper.
 	preload("res://src/rendering/throat97.gd").bind_pose(_face,_head,_jumper,
-			Vector3(.0,-.15,-.002),.050,.051,.083)
+			Vector3(.0,-.15,-.002),.050,.051,.083,true,&"_respiratory104",self if active else null)
 
 
 func _hair() -> void:

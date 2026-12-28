@@ -106,6 +106,10 @@ static func shape(batch, rows: Array, tone: Color, n: int, seam: int, part: Cut,
 	var tones := []
 	var coords := []
 	var scale: float = rows[0][1]
+	if part==Cut.SLEEVE:
+		# The opening now starts at the inner return of the cuff.
+		# Keep the original fabric repeat along the full forearm.
+		scale = .037*batch.frame_width
 	var hem: float = rows[0][0]
 	for j in rows.size():
 		var row: Array = rows[j]
@@ -143,6 +147,10 @@ static func shape(batch, rows: Array, tone: Color, n: int, seam: int, part: Cut,
 				var elbow := 1.-smoothstep(.027,.14,absf(y+.31 if part==Cut.SLEEVE else y+.412))
 				var roll := smoothstep(.012,.065,y-hem)*(1.-smoothstep(.059,.145,y-hem))
 				var tension := minf(1.,.26+.73*elbow+.53*roll)
+				if part==Cut.SLEEVE:
+					tension *= smoothstep(-.527,-.477,y)*(1.-smoothstep(-.116,.015,y))
+					shade += .18*(1.-smoothstep(-.527,-.52,y))
+					shade += .12*(1.-smoothstep(.0,.004,absf(y+.535)))
 				var gather := sin(96.*y+1.7*sin(a+seed)+1.08*x*z)+.38*sin(171.*y-a*3.)
 				h += tension*(.009*sin(a+seed)+.006*x*z)
 				radius += (.0047*gather+.0022*sin(5.*a+seed))*tension
@@ -152,9 +160,10 @@ static func shape(batch, rows: Array, tone: Color, n: int, seam: int, part: Cut,
 						# Sew the repair into the weighted sleeve grid.
 						radius += .002
 						shade += .28
-					off = -.043*signf(seed)*smoothstep(-.052,.073,y)
-					var crown := smoothstep(.012,.065,y)
-					h += (.009-.014*crown-.013*x*signf(seed)*(1.-crown))*smoothstep(-.097,.05,y)
+					off = -.029*signf(seed)*smoothstep(-.055,.071,y)
+					# A convex crown under the yoke with the high point
+					# towards the neck. Keep the last rings monotonic.
+					h += (.005-.087*x*signf(seed)*float(row[1]))*smoothstep(-.089,.049,y)
 				radius = maxf(radius,-.54*minf(row[1],row[2]))
 			var pos := Vector3((row[1]+radius)*x+off,h,row[3]-(row[2]+radius)*z)
 			if part==Cut.JACKET:

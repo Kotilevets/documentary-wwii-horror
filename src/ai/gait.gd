@@ -277,6 +277,7 @@ func _turn_head(delta: float, reset := false) -> void:
 		for arm in _patrol._arms:
 			arm.set_instance_shader_parameter(&"grasp", Vector4.ZERO)
 		_rubbing = false
+	_patrol.sync_yoke104()
 
 
 ## Move the neutral height without accumulating the stride's vertical bob.

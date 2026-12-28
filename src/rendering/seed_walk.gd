@@ -133,19 +133,10 @@ func stride(t: float, voice: float, gait: float, down: float, smile: float) -> v
 
 func _support(i: int, point: Vector3) -> void:
 	var side := float(2*i-1)
-	var shoulder := child._body.transform*Vector3(.117*side,.308,.007)
 	var mitten := child._palms[i]
 	mitten.rotation = Vector3(-.03,-.74*side,.27*side)
 	var wrist := point-mitten.basis*Vector3(0,0,.043)
-	var axis := shoulder.direction_to(wrist)
-	var span := shoulder.distance_to(wrist)
-	var along := (.211*.211-.19*.19+span*span)/(2.*span)
-	var pole := Vector3(.093*side,-1.,-.51).slide(axis).normalized()
-	var elbow := shoulder+axis*along+pole*sqrt(maxf(0.,.211*.211-along*along))
-	mitten.position = wrist
-	child._upper[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,shoulder.direction_to(elbow))),shoulder)
-	child._lower[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,elbow.direction_to(wrist))),elbow)
-	preload("res://src/rendering/joints85.gd").follow(child._upper[i],child._lower[i],.211,.047,false,child._body)
+	child.fit_sleeve104(i,wrist,Vector3(.093*side,-1.,-.51))
 
 
 func back() -> void:

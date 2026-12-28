@@ -403,22 +403,32 @@ func _arm(i: int) -> void:
 
 func _pose_arm(i: int, reach: float) -> void:
 	var side := -1. if i==0 else 1.
-	var start := _body.transform*Vector3(.117*side,.308,.007)
 	var rest := _body.transform*Vector3(.087*side,.046,.165)
 	var aim := Vector3(-.065,.891,.412)
 	var wrist := rest.lerp(aim,reach)
 	wrist.y += .095*sin(PI*reach)
-	start = Costume.Body.socket(_body.transform,Vector3(.117*side,.308,.007),wrist,.401,1.,_body)
+	fit_sleeve104(i,wrist,Vector3(side*.07,-1,-.72))
+	_palms[i].rotation = Vector3(.26-.43*reach,-.56*side-.34*reach,side*(.45-.19*reach))
+
+
+# The whistle, seed walk and gift have different hand targets. Solve
+# their sleeves on the same shoulder, including when a pose is revisited.
+func fit_sleeve104(i: int, wrist: Vector3, pole: Vector3) -> void:
+	var side := -1. if i==0 else 1.
+	var start := Costume.Body.socket(_body.transform,Vector3(.117*side,.308,.007),wrist,.401,1.,_body)
 	var axis := start.direction_to(wrist)
-	var span := wrist.distance_to(start)
+	var span := maxf(.001,wrist.distance_to(start))
 	var along := (.211*.211-.19*.19+span*span)/(2.*span)
-	var pole := Vector3(side*.07,-1,-.72).slide(axis).normalized()
-	var joint := start+axis*along+pole*sqrt(maxf(0.,.211*.211-along*along))
-	_upper[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,start.direction_to(joint))),start)
-	_lower[i].transform = Transform3D(Basis(Quaternion(Vector3.UP,joint.direction_to(wrist))),joint)
+	var joint := start+axis*along+pole.slide(axis).normalized()*sqrt(maxf(0.,.211*.211-along*along))
+	joint = Costume.Bend.Tailor.clear_ribs(start,joint,wrist,_body.transform,.047)
+	for pair in [[_upper[i],start,joint,.211],[_lower[i],joint,wrist,.19]]:
+		var part: Node3D = pair[0]
+		var run: Vector3 = pair[2]-pair[1]
+		var frame := Basis(Quaternion(Vector3.UP,run.normalized()))
+		frame.y = run/float(pair[3])
+		part.transform = Transform3D(frame,pair[1])
 	Costume.Bend.follow(_upper[i],_lower[i],.211,.047,false,_body)
 	_palms[i].position = wrist
-	_palms[i].rotation = Vector3(.26-.43*reach,-.56*side-.34*reach,side*(.45-.19*reach))
 
 
 func gift() -> Vector3:
