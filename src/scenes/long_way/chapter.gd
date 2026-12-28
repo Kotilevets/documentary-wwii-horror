@@ -37,6 +37,7 @@ var current: Dictionary
 var mode := ""
 var previous := ""
 var page_origin := ""
+var pause_origin := "field"
 var body := CharacterBody3D.new()
 var camera := Camera3D.new()
 var layer := CanvasLayer.new()
@@ -477,6 +478,8 @@ func _cue(key: String, volume: float) -> void:
 
 
 func _set_mode(to: String) -> void:
+	if to == "pause" and mode in ["field", "intro", "end"]:
+		pause_origin = mode
 	if mode=="listen" and to!="listen":
 		ear.release_focus(self)
 	mode = to
@@ -1000,7 +1003,7 @@ func _activate(id: int) -> void:
 				panel.queue_redraw()
 		"pause":
 			match id:
-				0: _set_mode("field")
+				0: _set_mode(pause_origin)
 				1: _set_mode("map")
 				2: _history()
 				3:
@@ -1032,7 +1035,8 @@ func _back() -> void:
 		"listen": _set_mode("field")
 		"map","notes","scrap","history","confirm","caught": _activate(0)
 		"field","intro": _set_mode("pause")
-		"talk","pause": _set_mode("field")
+		"talk": _set_mode("field")
+		"pause": _set_mode(pause_origin)
 		"end": _set_mode("pause")
 		"recall": _set_mode("end")
 

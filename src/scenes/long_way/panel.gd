@@ -44,6 +44,10 @@ func button_at(point: Vector2) -> int:
 	return -1
 
 
+static func interaction_hint() -> String:
+	return Controls.key_name(Controls.key_of("interact")) + " / A"
+
+
 func _buttons(labels: Array, x: int, y: int, w: int, dy := 59) -> void:
 	var i := 0
 	for label in labels:
@@ -126,9 +130,9 @@ func _draw() -> void:
 					_slab(1230,729,610,59,.88)
 					_text(Vector2(1268,768),"Пробел   /   X     Прислушаться по подсказке",23,SKY)
 				_slab(1230,793,610,197,.83)
-				_text(Vector2(1268,849),"W A S D   идти      E   действие      M   карта",24,IVORY)
+				_text(Vector2(1268,849),"Действие: " + interaction_hint() + "     План: M / Y",24,IVORY)
 				_text(Vector2(1268,897),"Shift   бег      Ctrl   пригнуться      Esc   пауза",24,ASH)
-				_text(Vector2(1268,945),"Геймпад      A   действие      Y   карта",23,ASH)
+				_text(Vector2(1268,945),"W A S D / стик    |    Enter / A    |    Esc / B",23,ASH)
 		"loading":
 			_slab(0,0,1920,1080,1.0)
 			_text(Vector2(110,922),"14 октября 1942 года   /   Гарнизон" if h.approach else ("Октябрь 1942 года   /   Ночная дорога" if h.road else "Сентябрь 1942 года   /   В избе"),30,ASH)
@@ -190,7 +194,7 @@ func _field(h) -> void:
 			sign_text="›   "
 		var title: String = sign_text+h.site()+"   ·   %d м"%ceili(d)
 		if d<4.2:
-			title = "E    /    A     "+h.site()
+			title = interaction_hint()+"     "+h.site()
 		var w := paper.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x+51.
 		_slab(x-w*.5,y-37,w,56,.85)
 		_text(Vector2(x-w*.5,y),title,24,AMBER if d<4.2 else IVORY,w,true)
@@ -199,10 +203,10 @@ func _field(h) -> void:
 			_line(Vector2(x,y+36),Vector2(x+8,y+28),AMBER,3)
 	if h.near_scrap():
 		_slab(670,749,580,59,.85)
-		_text(Vector2(670,788),"E    /    A      Осмотреть находку",26,AMBER,580,true)
+		_text(Vector2(670,788),interaction_hint()+"      Осмотреть находку",26,AMBER,580,true)
 	if h.state.get("done",false):
 		_slab(554,591,812,62,.94)
-		_text(Vector2(554,632),"E    /    A     Закончить главу",25,SKY,812,true)
+		_text(Vector2(554,632),interaction_hint()+"     Закончить главу",25,SKY,812,true)
 	if h.held_low:
 		_slab(1618,972,236,56,.76)
 		_text(Vector2(1636,1011),"Пригнувшись",23,SKY)

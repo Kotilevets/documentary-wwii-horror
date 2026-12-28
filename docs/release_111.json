@@ -1,0 +1,49 @@
+{
+  "product_working_name": "WWII Witness",
+  "source_version": "0.2.0-alpha.111",
+  "status": "internal_local_candidate_exported_and_smoke_tested",
+  "candidate_branch": "codex/wwii-audit-111",
+  "baseline_version": 110,
+  "baseline_commit": "6086ebbc006dd7766c5d74f02a5ca7b81d3837cc",
+  "godot_version": "4.7.2",
+  "save_format": 3,
+  "route_contract": "route_contract_v109.json",
+  "checkpoint_field": "checkpoint_id",
+  "distribution_status": "noncommercial_prototype_rights_pending",
+  "candidate_artifacts": [
+    {
+      "path": "build/WWII-Witness-111-audit-local.pck",
+      "kind": "pck",
+      "bytes": 339675564,
+      "sha256": "740f268848ce009956f4dc2fc7a7906ca65e804079e91e331f7c5379e5eadfed",
+      "private_local_only": true
+    }
+  ],
+  "local_launcher": "tools/launch_audit111.cmd",
+  "local_test_profile": "build/audit111-profile",
+  "local_build_override": "build/override.cfg",
+  "qa": {
+    "clean_import": "passed",
+    "scene_integrity": 234,
+    "released_save_fixtures": 10,
+    "route_positions": 654,
+    "file_io_checks": 20,
+    "world_checks": 179,
+    "continuity_checks": 69,
+    "python_tests": 14,
+    "stable_checkpoint_resolution": "passed",
+    "pause_origin": "passed",
+    "rebound_interact_prompt": "passed",
+    "pack_entries": 3234,
+    "pack_problems": 0,
+    "headless_pack_menu": "passed_exit_0_stamped_rerun_clean",
+    "manual_full_playthrough": "not_run",
+    "first_headless_shutdown": "one ObjectDB warning; not reproduced on stamped rerun"
+  },
+  "pending": [
+    "full human route and comfort playtest",
+    "physical gamepad and target hardware metrics",
+    "historical source verification",
+    "commercial permissions and rights review unchanged from release_110.json"
+  ]
+}

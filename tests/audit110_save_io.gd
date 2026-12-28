@@ -42,6 +42,15 @@ func _run() -> void:
 	state.load_progress()
 	_check(state.way == legacy, "marked route resumes same position")
 
+	var lost_profile := saved.duplicate(true)
+	lost_profile.way.checkpoint_id = "lost-step"
+	_check(_put(TEST_PATH, lost_profile), "removed checkpoint fixture created")
+	var lost_bytes := FileAccess.get_file_as_string(TEST_PATH)
+	state.load_progress()
+	state.save()
+	_check(state.way.is_empty() and not state.save_warning().is_empty() and FileAccess.get_file_as_string(TEST_PATH) == lost_bytes,
+			"missing stable checkpoint protects original profile")
+
 	var future := profile.duplicate(true)
 	future.way.route_layout = "hamlet-future"
 	_check(_put(TEST_PATH, future), "future route fixture created")
@@ -70,6 +79,12 @@ func _run() -> void:
 	_check(marked is Dictionary and marked.state.get("route_layout") == "return80-v109",
 			"bookmark carries route identity")
 	_check(mark.read(memories) == old_bookmark, "marked bookmark resumes same position")
+	var lost: Dictionary = marked.state.duplicate(true)
+	lost.checkpoint_id = "removed-step"
+	_check(_put(mark.path(), {"memories":memories,"state":lost}), "removed bookmark fixture created")
+	var old_bytes := FileAccess.get_file_as_string(mark.path())
+	_check(mark.read(memories).is_empty() and not mark.write(memories, old_bookmark) and FileAccess.get_file_as_string(mark.path()) == old_bytes,
+			"missing stable bookmark protects original bytes")
 	var future_bookmark := old_bookmark.duplicate(true)
 	future_bookmark.route_layout = "return80-future"
 	_check(_put(mark.path(), {"memories":memories,"state":future_bookmark}), "future bookmark fixture created")

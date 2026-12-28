@@ -31,6 +31,8 @@ const FORMAT_VERSION := 3
 ## this optional field; its positional contract is frozen in the verifier.
 ## Keep legacy v0-v3 saves readable, and never write over an unknown layout.
 const ROUTE_LAYOUT_FIELD := "route_layout"
+const CHECKPOINT_FIELD := "checkpoint_id"
+const ROUTE_BOOKS := {"way":"hamlet", "road":"path78", "approach":"approach79", "return":"return80"}
 const ROUTE_LAYOUTS := {"way": "hamlet-v109", "road": "path78-v109",
 		"approach": "approach79-v109", "return": "return80-v109"}
 ## Where the playtest builder puts its stamp: override.cfg next to the pack
@@ -1675,11 +1677,72 @@ static func route_layout_matches(value: Variant, key: String) -> bool:
 		is_same(value[ROUTE_LAYOUT_FIELD], ROUTE_LAYOUTS[key]))
 
 
+## Stable step keys are the original, unique clip IDs of the primary branch.
+## A completed route uses a distinct terminal key. We never guess by proximity.
+static var _route_episodes_cache := {}
+
+
+static func route_episodes(key: String) -> Array:
+	if not ROUTE_BOOKS.has(key):
+		return []
+	if not _route_episodes_cache.has(key):
+		var book: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/" + ROUTE_BOOKS[key] + ".json"))
+		_route_episodes_cache[key] = book.get("episodes", []) if book is Dictionary else []
+	return _route_episodes_cache[key]
+
+
+static func checkpoint_id(state: Dictionary, episodes: Array) -> String:
+	var leg := int(state.get("leg", -1))
+	var step := int(state.get("step", -1))
+	if leg == episodes.size() and step == 0 and not episodes.is_empty():
+		return "@complete"
+	if leg < 0 or leg >= episodes.size() or step < 0 or step >= episodes[leg].steps.size():
+		return ""
+	return str(episodes[leg].steps[step].get("clip", ""))
+
+
+## The chapter index still owns its choices/scraps. Only a uniquely located
+## step inside that SAME chapter can be mapped; never transfer choices to
+## another episode or treat a removed step as a completed one.
+static func resolve_checkpoint(state: Dictionary, episodes: Array) -> Dictionary:
+	if not state.has(CHECKPOINT_FIELD):
+		return state.duplicate(true) # released position-only profiles
+	var marker: Variant = state[CHECKPOINT_FIELD]
+	if not marker is String or marker.is_empty() or episodes.is_empty():
+		return {}
+	if typeof(state.get("leg")) not in [TYPE_INT, TYPE_FLOAT] or typeof(state.get("step")) not in [TYPE_INT, TYPE_FLOAT]:
+		return {}
+	if int(state.leg) != state.leg or int(state.step) != state.step or state.step < 0:
+		return {}
+	var leg := int(state.leg)
+	var result := state.duplicate(true)
+	if marker == "@complete":
+		return result if leg == episodes.size() and state.step == 0 else {}
+	if leg < 0 or leg >= episodes.size():
+		return {}
+	var found := -1
+	for chapter in episodes.size():
+		var steps: Array = episodes[chapter].steps
+		for i in steps.size():
+			if steps[i].get("clip") != marker:
+				continue
+			if chapter != leg or found != -1:
+				return {}
+			found = i
+	if found < 0 or (state.get("done", false) == true and found != int(state.step)):
+		return {}
+	result.step = found
+	return result
+
+
 static func route_for_disk(state: Dictionary, key: String) -> Dictionary:
 	if state.is_empty() or not route_layout_matches(state, key):
 		return state.duplicate(true)
 	var stamped := state.duplicate(true)
 	stamped[ROUTE_LAYOUT_FIELD] = ROUTE_LAYOUTS[key]
+	var marker := checkpoint_id(state, route_episodes(key))
+	if not marker.is_empty():
+		stamped[CHECKPOINT_FIELD] = marker
 	return stamped
 
 
@@ -1687,8 +1750,9 @@ static func incompatible_routes(profile: Dictionary) -> Array[String]:
 	var invalid: Array[String] = []
 	for key in ["way", "road", "approach"]:
 		var value: Variant = profile.get(key)
-		if value is Dictionary and value.has(ROUTE_LAYOUT_FIELD) and not route_layout_matches(value, key):
-			invalid.append(key)
+		if value is Dictionary and not value.is_empty():
+			if not route_layout_matches(value, key) or (value.has(CHECKPOINT_FIELD) and clean_way(value, key != "way", key == "approach").is_empty()):
+				invalid.append(key)
 	return invalid
 
 
@@ -1696,13 +1760,20 @@ static func clean_way(value: Variant, forest := false, third := false) -> Dictio
 	var route_key := "approach" if third else ("road" if forest else "way")
 	if not route_layout_matches(value, route_key) or not value.has_all(["leg","step","seed","choices","scraps"]):
 		return {}
+	if value.has(CHECKPOINT_FIELD):
+		value = resolve_checkpoint(value, route_episodes(route_key))
+		if value.is_empty():
+			return {}
 	for key in ["leg","step","seed"]:
 		if typeof(value[key]) not in [TYPE_FLOAT,TYPE_INT] or value[key]<0 or value[key]>2147483647 or value[key]!=int(value[key]):
 			return {}
 	var n := int(value.leg)
-	var count := 9 if third else (8 if forest else 10)
-	var stops := 7 if not forest and n==1 else 8
-	if n>count or value.step >= (1 if n==count else stops):
+	var episodes := route_episodes(route_key)
+	var count := episodes.size()
+	if count != (9 if third else (8 if forest else 10)) or n > count:
+		return {} # episode-level decisions still use the released order
+	var stops: int = 1 if n == count else episodes[n].steps.size()
+	if value.step >= stops:
 		return {}
 	for key in ["choices","scraps"]:
 		if not value[key] is String or value[key].length()!=count:
@@ -1740,7 +1811,18 @@ static func clean_way(value: Variant, forest := false, third := false) -> Dictio
 	if n<count:
 		# A skipped prologue can be a prefix of up to three answers.
 		# After that, all previous chapters of this act must be resolved.
-		var choices_at := [4,3,4,4,4,4,3,4,5] if third else ([4,3,4,3,3,4,3,4] if forest else [1,1,4,2,1,2,2,1,2,2])
+		var choices_at: Array[int] = []
+		for episode in episodes:
+			var choice_at := -1
+			for pos in episode.steps.size():
+				var step: Dictionary = episode.steps[pos]
+				if step.has("options"):
+					if choice_at != -1:
+						return {}
+					choice_at = pos
+			if choice_at == -1:
+				return {}
+			choices_at.append(choice_at)
 		for i in count:
 			if not forest and n>=3 and i<3:
 				if i>0 and clean.choices[i-1]=="-" and clean.choices[i]!="-":
@@ -1748,7 +1830,7 @@ static func clean_way(value: Variant, forest := false, third := false) -> Dictio
 				continue
 			# The tracks puzzle opens on the same step as the choice.
 			# Old saves after cancelling it can already contain that answer.
-			if not forest and n==5 and i==5 and clean.step==2:
+			if not forest and n==5 and i==5 and clean.step==choices_at[5]:
 				continue
 			var answered: bool = i<n or i==n and clean.step>choices_at[i]
 			if answered!=(clean.choices[i]!="-"):

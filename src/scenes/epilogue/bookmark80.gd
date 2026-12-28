@@ -14,6 +14,10 @@ static func fresh(seed_value: int = 0) -> Dictionary:
 static func clean(raw: Variant) -> Dictionary:
 	if not GameState.route_layout_matches(raw, "return"):
 		return {}
+	if raw.has(GameState.CHECKPOINT_FIELD):
+		raw = GameState.resolve_checkpoint(raw, GameState.route_episodes("return"))
+		if raw.is_empty():
+			return {}
 	for key in ["leg","step","seed"]:
 		if typeof(raw.get(key)) not in [TYPE_INT,TYPE_FLOAT] or raw[key]!=int(raw[key]):
 			return {}
@@ -73,7 +77,7 @@ static func write(memories: Array, state: Dictionary) -> bool:
 		var previous := JSON.new()
 		if previous.parse(FileAccess.get_file_as_string(path())) == OK and previous.data is Dictionary:
 			var old: Variant = previous.data.get("state")
-			if old is Dictionary and old.has(GameState.ROUTE_LAYOUT_FIELD) and not GameState.route_layout_matches(old, "return"):
+			if old is Dictionary and not old.is_empty() and (not GameState.route_layout_matches(old, "return") or (old.has(GameState.CHECKPOINT_FIELD) and clean(old).is_empty())):
 				return false
 	var tmp := path()+".tmp"
 	var file := FileAccess.open(tmp,FileAccess.WRITE)
