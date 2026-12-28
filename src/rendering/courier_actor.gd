@@ -38,6 +38,8 @@ varying float weave_cover103;
 varying vec3 local;
 instance uniform float coat86;
 instance uniform vec3 tissue106;
+uniform vec4 index109=vec4(.0);
+uniform vec4 thumb109=vec4(.0);
 uniform vec3 leg86[4];
 void vertex(){
 	local=VERTEX;
@@ -60,6 +62,16 @@ void vertex(){
 		VERTEX+=scarf86(vec2(.5+(VERTEX.x-.06-.042*v86)/.053,v86),false);
 	}
 	weave_cover103=stage_contact103(VERTEX,NORMAL);
+	if(tissue106.z<-.5 && index109.w>.0 && VERTEX.y>.19 && COLOR.a>.20 && COLOR.a<.48){
+		vec4 tip=distance(index109.xyz,VERTEX)-index109.w<distance(thumb109.xyz,VERTEX)-thumb109.w?index109:thumb109;
+		vec3 rel=VERTEX-tip.xyz;
+		float radius=length(rel);
+		vec3 away=rel/max(radius,.00001);
+		float gap=radius-tip.w;
+		float press=smoothstep(.04,.68,-dot(NORMAL,away));
+		VERTEX+=away*press*.52*clamp(.001-gap,.0,.006);
+		weave_cover103=max(weave_cover103,.91*press*(1.-smoothstep(.0,.018,gap)));
+	}
 }
 void fragment(){
 	NORMAL=cloth_normal86(VERTEX,NORMAL,.41*step(.5,coat86));
@@ -110,6 +122,8 @@ varying vec3 q;
 varying float lip;
 #include "res://src/rendering/shaders/contact103.gdshaderinc"
 varying float cover103;
+uniform vec4 pad109=vec4(.0);
+varying float brush109;
 void vertex(){
 	q=VERTEX*1000.;
 	stage_lid100(VERTEX,UV,UV2,blink,glance,.066);
@@ -130,6 +144,22 @@ void vertex(){
 		speaking_pose(VERTEX,NORMAL,blinkPose100,jaw,blink,glance);
 	}
 	cover103=COLOR.b>.20 && COLOR.b<.32 ? neck_contact103(VERTEX,collar_frame97,open_collar97) : 0.;
+	brush109=.0;
+	if(pad109.w>.0 && COLOR.b>.2 && COLOR.b<.58){
+		vec3 rel=VERTEX-pad109.xyz;
+		float radius=length(rel);
+		vec3 away=rel/max(radius,.00001);
+		float gap=radius-pad109.w;
+		float whisker=step(.51,COLOR.b);
+		float compression=1.-smoothstep(-.0038,.001,gap);
+		float force=mix(.39,.73,whisker);
+		// The hair bends away first. The softer cheek yields beneath
+		// it and follows the finger slightly in the stroke direction.
+		VERTEX+=away*force*clamp(.00012-gap,.0,.0048);
+		VERTEX.x+=(.00049+.00049*whisker)*compression;
+		NORMAL=normalize(mix(NORMAL,-away,.24*compression));
+		brush109=(1.-smoothstep(.0,.015,gap))*(.41+.59*compression);
+	}
 }
 void fragment(){
 	EMISSION=vec3(0.);
@@ -171,7 +201,9 @@ void fragment(){
 	SSS_TRANSMITTANCE_DEPTH=transport89.z;
 	vec2 incoming102=face_light102(anchor87.xy,COLOR.b,smoothstep(47.,87.,-anchor87.z),
 		complexion87.x,footprint89(VERTEX),blink,finish87,shine87);
-	AO=incoming102.x*visibility103(cover103,VERTEX);
+	AO=incoming102.x*visibility103(cover103,VERTEX)*(1.-.72*brush109);
+	c*=vec3(1.)-vec3(.39,.47,.49)*brush109;
+	shine87*=1.-.44*brush109;
 	AO_LIGHT_AFFECT=.32+.27*smoothstep(.0,.32,cover103);
 	BACKLIGHT=vec3(.112,.029,.016)*incoming102.y;
 	ROUGHNESS=finish87;
@@ -654,3 +686,8 @@ func sample(t: float, arrive: float, give: float, speech: float, look: float, st
 	_skin.set_shader_parameter("blink",blink)
 	var gaze := Vector2(-.8*sight,-.9-1.33*(1.-absf(sight))+.23*breath)
 	_skin.set_shader_parameter("glance",gaze+Motion.fixation(t,.92)*.81)
+	_pair109()
+
+
+func _pair109() -> void:
+	Grasp87.Touch.pair(_fingers87[0],_hands[0].transform,_fingers87[1],_hands[1].transform)

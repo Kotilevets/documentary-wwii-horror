@@ -165,6 +165,10 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 		young.contact(j,loaf*Palm.loaf(true,j*2.-1.),lift,pressure,t,quiet,true)
 		young.obstacle107(j,loaf,_piece.visible)
 		loads[j+1]=lift*pressure
+	# The corner above the child's left hand is the woman's grip.
+	# Transmit the bent centres after both independent wrists have moved.
+	mother.neighbour109(young)
+	young.neighbour109(mother)
 	# Pressure prints and the fraction of weight carried are different.
 	# Normalise only over closed contacts. No phantom load on approach.
 	var right := loads.z*smoothstep(3.55,3.62,age)
@@ -196,6 +200,16 @@ func pose(seconds: float, since_landing: float, alarm := 0., speech := 0.) -> vo
 class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 	var hips := Vector3.ZERO
 	var spine := Basis.IDENTITY
+	var offered109 := PackedVector4Array()
+
+	func neighbour109(other: Prisoner) -> void:
+		var relative := global_transform.affine_inverse()*other.global_transform
+		var radius := relative.basis.x.length()
+		var points := PackedVector4Array()
+		for v in other.offered109:
+			var q: Vector3=relative*Vector3(v.x,v.y,v.z)
+			points.append(Vector4(q.x,q.y,q.z,radius*v.w))
+		fabric.set_shader_parameter(&"partner109",points)
 
 	func extend_rig() -> void:
 		for key in ["PalmL","PalmR"]:
@@ -232,8 +246,9 @@ class Prisoner extends "res://src/rendering/village_people.gd".Walker:
 		load105[j]=pressure*reach
 		var open := 1.-load105[j]
 		var form := Palm.Form.PAPER if paper else Palm.Form.BREAD
-		fabric.set_shader_parameter(&"rays_l108" if j==0 else &"rays_r108",
-				Digits.rays108(form,2.*j-1.,child,hand,Vector3.ZERO,Vector3.ZERO,open))
+		var rays := Digits.rays108(form,2.*j-1.,child,hand,Vector3.ZERO,Vector3.ZERO,open)
+		if j==0: offered109=rays
+		fabric.set_shader_parameter(&"rays_l108" if j==0 else &"rays_r108",rays)
 		fabric.set_shader_parameter(&"spread_l87" if j==0 else &"spread_r87",hand.basis.x*(.033*open))
 		fabric.set_shader_parameter(&"open_l87" if j==0 else &"open_r87",hand.basis*Vector3(.0,.004,.024)*open)
 

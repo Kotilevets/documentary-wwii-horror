@@ -238,7 +238,6 @@ func pose(time: float, action: float, elder_speech := 0., younger_speech := 0.) 
 	_edge_shades[0].set_shader_parameter(&"fingers88",Vector4(92.,66.,.145,upper_reach*top_load))
 	_edge_shades[1].set_shader_parameter(&"fingers88",Vector4(-93.,-133.,-.127,support87*low_load))
 	_older.garment.dress(_older,_older.fabric,time,still)
-	_younger.load105.x=.17
 	_younger.gesture105(1,time,.21+.17*reach,still,Captives.Palm.Form.REACH)
 	_younger.garment.dress(_younger,_younger.fabric,time,still)
 
@@ -298,9 +297,24 @@ class Brother extends "res://src/rendering/road_captives.gd".Prisoner:
 		# Place the raised fingertip at the lips, even during the glance.
 		var head := get_bone_pose(1)
 		var lips := head*Vector3(.0,-.069,-.141)
-		var upright := head.basis*Basis(Vector3.FORWARD,.25)
+		# Present the side of the finger pad. Keep the existing aim
+		# socket while the visible fingertips follow the fitted lip roll.
+		var tilt := Basis(Vector3.FORWARD,.25)
+		var upright := head.basis*tilt*Basis(Vector3.UP,-1.89)
 		var palm := lips-upright*Vector3(.028,.101,.0)
-		hold(0,(hips+spine*Vector3(.037,.176,-.212)).lerp(palm,hush),hush,head.basis)
+		hold(0,(hips+spine*Vector3(.037,.176,-.212)).lerp(palm,hush),hush,upright*tilt.transposed())
+		var tip := get_bone_pose(13)*Vector3(.028,.101,.0)
+		var rim: Vector3=piece.mesh.get_meta(&"lip109")
+		if rim.z>-.06: rim=Vector3(.0,-.056,-.128)
+		var surface := head*Vector3(.0,rim.y,rim.z)
+		var press := smoothstep(.83,1.,hush)
+		fabric.set_shader_parameter(&"lip109",Vector4(surface.x,surface.y,surface.z,press))
+		fabric.set_shader_parameter(&"index109",tip)
+		var raised := get_bone_pose(13)
+		raised.origin+=(surface-head.basis.z*.0067-tip)*press
+		fabric.set_shader_parameter(&"rays_l108",Digits.rays108(Captives.Palm.Form.HUSH,
+				-1.,true,raised,Vector3.ZERO,Vector3.ZERO))
+		load105.x=.17+.49*press
 		hold(1,hips+spine*Vector3(-.071,.219+.008*wave,-.213),.55)
 
 

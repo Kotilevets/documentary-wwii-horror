@@ -9,6 +9,7 @@ uniform vec3 tint;
 #include "res://src/rendering/shaders/nail107.gdshaderinc"
 #include "res://src/rendering/shaders/wrist106.gdshaderinc"
 #include "res://src/rendering/shaders/cast_contact108.gdshaderinc"
+#include "res://src/rendering/shaders/cast_touch109.gdshaderinc"
 uniform vec3 grip106;
 varying float shadow108;
 varying float free106;
@@ -71,7 +72,10 @@ void vertex() {
 	}
 	// Separate digits first, then protect the garment and grip surface.
 	shadow108=separate108(VERTEX,NORMAL,UV2);
+	vec2 touch=touch109(VERTEX,NORMAL,UV2);
+	shadow108=1.-(1.-shadow108)*(1.-.84*touch.x);
 	float contact105=limit105(VERTEX,NORMAL,UV,UV2,opening);
+	contact105=max(contact105,touch.y);
 	bridge106=UV2.y<-.5?wrist106(VERTEX,mat3(MODELVIEW_MATRIX)):vec4(.0);
 	rest=VERTEX*1000.;
 	pad88=COLOR.rgb*vec3(pressure,sqrt(pressure),pressure);
@@ -126,6 +130,11 @@ void fragment(){
 	}else{
 		float tendon=.5+.5*cos((x+.23)*PI*3.93);
 		c*=1.-.081*(1.-tendon)*max(z,0.)*smoothstep(.157,.76,t);
+		float saddle=x-.20-3.8*(t-.56)*(t-.56)+.08*(1.-pressure88.w);
+		float band=smoothstep(.18,.46,t)*(1.-smoothstep(.59,.87,t))*max(-z,.0);
+		float fold109=band*line87(saddle,.013,.024+aa);
+		c*=vec3(1.)-vec3(.11,.18,.19)*fold109*dry;
+		crease+=fold109*(.42+.58*grip106.x);
 		c*=1.-.079*smoothstep(.868,1.,t);
 	}
 	// A compressed centre blanches while the displaced rim reddens.

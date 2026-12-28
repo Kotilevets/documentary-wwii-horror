@@ -12,6 +12,8 @@ uniform float soil : hint_range(0.,1.) = .33;
 uniform float damp : hint_range(0.,1.) = .0;
 #include "res://src/player/pads88.gdshaderinc"
 #include "res://src/player/contact107.gdshaderinc"
+#include "res://src/player/pair109.gdshaderinc"
+#include "res://src/player/flex109.gdshaderinc"
 uniform mat4 frame88;
 uniform vec4 contact88;
 uniform vec4 hinges92[10];
@@ -25,6 +27,7 @@ vec3 drive106(){
 varying vec3 response88;
 varying vec2 palmChart108;
 varying float join108;
+varying vec3 relief109;
 const float mcp[5] = float[5](34.,37.,35.,28.,32.);
 const float dip[5] = float[5](56.,61.,57.,45.,56.);
 const float last[5] = float[5](17.,18.,17.,15.,20.);
@@ -36,24 +39,21 @@ void vertex(){
 	int own=int(round(UV2.y))-1;
 	palmChart108=UV;
 	join108=.0;
+	relief109=vec3(.0);
 	float socket108=.0;
+	vec3 thumbNormal109=NORMAL;
 	if(own>=0){
 		vec4 root=roots108[own];
 		palmChart108=vec2(root.x+UV.x,UV.y-root.z);
 		join108=smoothstep(1.,own==4?24.:14.,UV.y);
-		if(own==4 && UV.y<23.){
+		if(own==4 && UV.y<24.){
 			// Turn the first part of the thumb into the thenar mound.
 			// Its root wraps around the radial aperture. The distal end
 			// follows the original bones, including hand-authored overrides.
-			float anchor=1.-smoothstep(1.,23.,UV.y);
-			vec3 a=vec3(-.386,.477,-.79);
-			vec3 b=vec3(-.452,.647,.61);
+			float anchor=1.-smoothstep(1.,24.,UV.y);
 			vec3 axis=normalize(pads88[12].xyz-root.xyz);
-			// A nonzero tangent at the socket avoids collapsing the
-			// first rows when the thumb abducts to take a wide object.
-			vec3 hub=vec3(-32.,-14.4,-30.)+axis*(UV.y-1.)*.48;
-			vec3 mound=hub+a*UV.x*.79+b*UV2.x*7.6;
-			p=mix(p,mound,anchor);
+			vec3 mound;
+			p=socket109(p,UV,UV2.x,axis,oppose106,mound,thumbNormal109);
 			palmChart108=mix(palmChart108,vec2(mound.x,-mound.z),anchor);
 			VERTEX=p*.001;
 		}
@@ -62,12 +62,13 @@ void vertex(){
 		socket108=smoothstep(8.,18.,UV.y)*(1.-smoothstep(42.,53.,UV.y))*
 				smoothstep(13.,23.,-UV.x)*(1.-smoothstep(.2,.82,UV2.x));
 	}
-	if(own==4)socket108=1.-smoothstep(11.,25.,UV.y);
+	if(own==4)socket108=1.-smoothstep(9.,24.,UV.y);
 	if(socket108>.0){
 		// Blend on both sides of the same topological edge. Computing
 		// normals from the pre-pose thumb would expose its old steep
 		// inner wall as a bright band at grazing incidence.
 		vec3 moundNormal=normalize(vec3(.48*p.x,p.y-.5,.29*(p.z+30.)));
+		if(own==4)moundNormal=normalize(mix(moundNormal,thumbNormal109,.77*smoothstep(1.,16.,UV.y)));
 		NORMAL=normalize(mix(NORMAL,moundNormal,socket108));
 	}
 	free106=1.;
@@ -79,6 +80,8 @@ void vertex(){
 		}
 		vec2 chart106=vec2(-UV.x,(UV.y+24.)*(104./103.));
 		vec3 shift106=NORMAL*palm_mm106(chart106,UV2.x,drive106(),seed106,age,free106);
+		relief109.z=pad109(UV,UV2.x,oppose106,free106);
+		shift106+=NORMAL*relief109.z;
 		p+=shift106;
 		VERTEX+=shift106*.001;
 		// Locate the four tendons in the undeformed palm chart. Keep
@@ -92,6 +95,14 @@ void vertex(){
 		p.y+=bulge;
 		VERTEX.y+=bulge*.001;
 		NORMAL=normalize(NORMAL+vec3(.39*dorsal*dot(d,ridges),.0,.0));
+	}
+	if(own!=4){
+		vec2 heads;
+		vec3 raised=heads109(palmChart108,UV2.x,heads);
+		p+=raised;
+		VERTEX+=raised*.001;
+		relief109.xy=heads;
+		relief109.z+=dot(raised,NORMAL);
 	}
 	// Restore the dorsal ridge on bent joints in posed space. The
 	// centre of each knuckle follows the measured bone bisector, even
@@ -107,6 +118,11 @@ void vertex(){
 		// central extensor stays broader than the two shoulders.
 		float flank107=smoothstep(.03,.31,UV2.x)*(1.-smoothstep(.45,.94,UV2.x));
 		vec3 correction92=bend92.xyz*bulge92+NORMAL*(.16*bend92.w*flank107*fall92*fall92);
+		float roll109=fall92*fall92*min(1.,bend92.w/1.53)*smoothstep(.0,.68,UV2.x);
+		float flank109=hill106(vec2(abs(UV.x)-3.58,delta92+.74),vec2(2.84,5.6));
+		float hood109=roll109*(.29+.51*flank109);
+		correction92+=NORMAL*hood109;
+		relief109+=vec3(.37*roll109,.52*roll109*flank109,hood109);
 		p+=correction92;
 		VERTEX+=correction92*.001;
 	}
@@ -131,6 +147,11 @@ void vertex(){
 		vec4 wrapHit107=wool107(p+shift,wrap107,vec3(.0),layers107.y);
 		if(wrapHit107.w<7.6)shift+=cushion107(wrapHit107,original107,layers107.x,soft,pulp107,pressure107,NORMAL);
 	}
+	if(pressure109>.0){
+		vec3 next=p+shift;
+		shift+=yield109(next,own,visitor109(next),original107,soft,pulp107,pressure107,NORMAL);
+	}
+	if(body109.w!=.0)shift+=body_stop109(p+shift,original107,soft,pulp107,pressure107,NORMAL);
 	if(own>=0 && other.w<3.1 && dot(shift,shift)>.0025){
 		// A second pass covers three fingers meeting at the same place
 		// and a change of nearest link after clearing a cuff.
@@ -217,6 +238,8 @@ void fragment() {
 	float dry=.44*pore+.27*rough;
 	vec3 tint=complexion*skin*(.984+.083*broad+.086*dry);
 	tint*=vec3(1.+.059*blush,1.-.104*blush,1.-.054*blush);
+	tint*=vec3(1.)+vec3(.061,.144,.123)*relief109.x+vec3(.018,-.073,-.082)*relief109.y;
+	height+=.75*relief109.z;
 	tint=mix(tint,tint*vec3(1.127,1.088,1.15),pad);
 	tint*=1.-(.079+.042*age)*fold;
 	tint*=1.-soil*(.073+.25*max(.0,rough)+.24*rim);

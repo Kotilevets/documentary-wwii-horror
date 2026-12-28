@@ -31,6 +31,7 @@ uniform vec3 head_right = vec3(1.,0.,0.);
 #include "res://src/rendering/shaders/digits105.gdshaderinc"
 #include "res://src/rendering/shaders/finger_contact107.gdshaderinc"
 #include "res://src/rendering/shaders/street_sweep108.gdshaderinc"
+#include "res://src/rendering/shaders/street_touch109.gdshaderinc"
 uniform vec3 curl_left = vec3(0.);
 uniform vec3 curl_right = vec3(0.);
 uniform vec3 spread_l87 = vec3(0.);
@@ -216,6 +217,10 @@ void vertex(){
 		COLOR.r*=1.-COLOR.g*(1.-smoothstep(.001,.013,open88));
 		COLOR.gb=COLOR.rr;
 		UV.y=pad87*.066;
+	} else if(abs(CUSTOM0.w)>.5 && abs(UV.y)==5.){
+		occlusion108=clasp_skin109(VERTEX,NORMAL,UV.y<.0?ray_l105:ray_r105,sign(UV.y));
+	} else if(abs(CUSTOM0.w)>.5 && abs(UV.y)==7.){
+		occlusion108=hush109(VERTEX,NORMAL,-cross(head_right,head_up),head_up,speech,false);
 	} else if(COLOR.a>.65 && COLOR.a<.68 && (abs(UV.x)>1.5 || abs(UV.y)>3.5)) {
 		float tag105=abs(UV.y)>3.5?UV.y:UV.x;
 		fingers105(VERTEX,NORMAL,bound108?vec4(.0):CUSTOM0,tag105,tag105<0.?curl_left:curl_right);
@@ -245,7 +250,7 @@ void vertex(){
 		touch107=vec2(fingertip107(VERTEX,NORMAL,CUSTOM0,load107,UV2.y,bend107),bend107);
 		// A planted grip must not leave the book to avoid the wearer's
 		// cuff. Fade free-hand clearance out as both hands take weight.
-		if(form107==0 || form107==4 || form107>=8 || active107){
+		if(form107==0 || form107==4 || form107==8 || active107){
 			vec3 free107=VERTEX;
 			float width107=clamp(ribs103.z,.78,1.12);
 			float cloth107=coat107(free107,grain85,waist85,scale86,width107);
@@ -259,6 +264,7 @@ void vertex(){
 			occlusion108=sweep108(VERTEX,NORMAL,CUSTOM0,left107);
 		}
 		if(active107){
+			if(form107==5)occlusion108=max(occlusion108,exchange109(VERTEX,NORMAL,CUSTOM0.z));
 			float fit107=shell107(VERTEX,left107?object_l107:object_r107,form107==5,side107);
 			touch107.x=max(touch107.x,fit107);
 		}
@@ -290,6 +296,12 @@ void vertex(){
 			vec3 root103=vec3(.059*side103*width103,.391,.0);
 			cover103=.76*capsule103(pos103,norm103,root103,root103-vec3(0.,.211,.0),.108*width103);
 		}
+	}
+	if(COLOR.a<.65 && COLOR.g>.18 && COLOR.g<.39 && UV.y< -20. && UV.y> -82. && abs(UV.x)<42.){
+		cover103=max(cover103,hush109(VERTEX,NORMAL,-cross(head_right,head_up),head_up,speech,true));
+	}else if(COLOR.a>.68 && (UV2.x==4. || UV2.x==5. || (UV2.x==.0 && UV2.y>2.) || floor(UV2.x+.5)==3.)){
+		if(UV2.x!=4.)cover103=max(cover103,weave109(VERTEX,NORMAL,true));
+		if(UV2.x!=5.)cover103=max(cover103,weave109(VERTEX,NORMAL,false));
 	}
 }
 vec3 portrait_skin(vec3 colour,vec4 paint,vec2 uv) {

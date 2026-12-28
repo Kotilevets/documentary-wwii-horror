@@ -56,6 +56,12 @@ func sample(t: float, toy: Vector3, give: float, lida: float, boy: float, look: 
 	var roll := Basis(Vector3.BACK,-support.w)
 	_lida.offer(_lida.to_local(toy),share,roll,grip.x,support.x,still)
 	_boy.receive(_boy.to_local(toy),share,roll,grip.y,support.y,still)
+	# The near hand takes the toy from Lida first. Only after she
+	# withdraws does the boy bring his second hand under the base.
+	if share < .866:
+		Relative.Hand.pair109(_lida._hands[1],_boy._hands[1])
+	else:
+		Relative.Hand.pair109(_boy._hands[0],_boy._hands[1])
 
 
 class Relative extends "res://src/rendering/courier_boy.gd":

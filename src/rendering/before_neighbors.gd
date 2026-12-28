@@ -280,6 +280,7 @@ func _stove() -> void:
 class Neighbor extends "res://src/rendering/courier_actor.gd":
 	const COATS := [Color(.295,.154,.086,.26),Color(.076,.127,.148,.26),Color(.084,.077,.068,.26)]
 	var who: int
+	var stroke109:=Grasp87.Touch.new()
 
 	func dress(index: int) -> void:
 		who = index
@@ -295,6 +296,7 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 	func _portrait() -> void:
 		var skull := MeshInstance3D.new()
 		skull.mesh = Portrait.make(Shape.SECTIONS.Head,[4,1,2][who],who==0)
+		if who==0: stroke109.fit(skull.mesh)
 		Portrait.bind_skin(_skin, [Portrait.Cast.NEIGHBOUR, Portrait.Cast.FATHER, Portrait.Cast.SOLDIER][who],
 				"gatehouse_neighbor" if who==2 else "")
 		Portrait.Cornea.track(_head,_skin)
@@ -341,20 +343,28 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 	func _beat(t: float, a: float, b: float, c: float, d: float) -> float:
 		return smoothstep(a,b,t)-smoothstep(c,d,t)
 
+	const TOUCH109 := Vector3(.026,-.008,.153)
+
 	func _grip87(i: int) -> Grasp87:
 		var shape := Grasp87.new()
 		shape.open(float(2*i-1))
 		if i==0 and who==0:
-			# Fingertip over the moustache at the pause in his story.
-			shape.fingers[0][1] = Vector3(.033,.002,.107)
-			shape.fingers[0][2] = Vector3(.013,.005,.123)
-			shape.fingers[0][3] = Vector3(-.005,.011,.124)
-			shape.fingers[0][6] = Vector3(.032,-.032,.024)
-			# The middle finger passes below the bent index. Leave its
-			# root attached and take up the extra flex at the PIP.
-			for j in [1,2]:
-				shape.fingers[j][1].y-=.011 if j==1 else .006
-				shape.fingers[j][2].y-=.013 if j==1 else .008
+			# Brush the cheek with a long, gently flexed index. Fold the
+			# other three fingers back towards the palm below the eye.
+			shape.fingers[0][1] = Vector3(.032,.0,.111)
+			shape.fingers[0][2] = Vector3(.030,-.002,.135)
+			shape.fingers[0][3] = TOUCH109
+			shape.fingers[0][6] = Vector3(.004,-.043,-.024)
+			for j: int in [1,2,3]:
+				var root: Vector3=shape.fingers[j][0]
+				var size:=1.-.092*(j-1)
+				shape.fingers[j][1] = root+size*Vector3(.0,-.018,.037)
+				shape.fingers[j][2] = root+size*Vector3(.001,-.043,.044)
+				shape.fingers[j][3] = root+size*Vector3(.002,-.059,.033)
+				shape.fingers[j][6] = size*Vector3(.001,.007,.031)
+			for j in 4:
+				shape.tips[j]=shape.fingers[j][3]
+				shape.free_tips[j]=shape.fingers[j][3]+shape.fingers[j][6]
 		return shape
 
 	func _explain108(t: float) -> float:
@@ -434,14 +444,39 @@ class Neighbor extends "res://src/rendering/courier_actor.gd":
 				_hands[i].rotate_object_local(Vector3.RIGHT,-.87*recoil)
 				_hands[i].rotate_object_local(Vector3.BACK,-.39*recoil)
 			# The near hand follows the moustache as his head turns.
+			var brush := smoothstep(13.23,14.03,t)
 			if i==0 and pause>0.:
-				var brush := smoothstep(13.23,14.03,t)
-				var contact := _head.transform*Vector3(.012+.057*brush,-.022-.009*brush,-.127+.024*brush)
-				var turn := Basis.from_euler(Vector3(-.93,.48,-.41))
+				var normal:=(_head.basis.inverse().transposed()*stroke109.normal_at(brush)).normalized()
+				var contact := _head.transform*stroke109.target(brush)
+				# Sweep diagonally along the moustache. Roll onto the edge
+				# of the index while the curled fingertips clear the chin.
+				var direction:=Vector3.UP*cos(.53)-_head.basis.x.normalized()*sin(.53)
+				var rise:=direction.slide(normal).normalized()
+				var length:=(rise-normal*.49).normalized()
+				var lateral:=length.cross(normal).normalized()
+				var turn:=Basis(lateral,length.cross(lateral),length)*Basis(Vector3.BACK,2.1)
 				_hands[i].basis = _hands[i].basis.slerp(turn,pause)
-				hand = hand.lerp(contact-turn*Vector3(-.012,.013,.124),pause)
+				var gap:=.0067-.0013*sin(brush*PI)
+				hand = hand.lerp(contact+normal*gap-turn*TOUCH109,pause)
 				hand += Vector3(-.047,0,.128)*sin(PI*pause)
+			# The listener folds his hands on his lap. The second hand
+			# settles across the back of the first, thumb by the cuff.
+			var fold:=_beat(t,12.41+.48*i,13.55+.58*i,16.51-.26*i,17.55-.18*i) if who==1 else .0
+			if fold>.0:
+				var seat:=Vector3(-.077,.609,.349)
+				var flat:=Basis.from_euler(Vector3(.083,.16,-.071))
+				if i==1:
+					seat+=flat*Vector3(.133,.072,.020)
+					flat*=Basis.from_euler(Vector3(.115,-1.40,.061))
+				hand=hand.lerp(seat,fold)+Vector3.UP*(.023+.058*i)*sin(PI*fold)
+				_hands[i].basis=_hands[i].basis.slerp(flat,fold)
 			_hands[i].position = hand
-			_fingers87[i].spread((.54+.088*breath-.39*lift)*(1.-pause if i==0 else 1.))
+			var curl:=(.54+.088*breath-.39*lift)*(1.-pause if i==0 else 1.)
+			_fingers87[i].spread(lerpf(curl,.23-.13*i,fold))
 			_solve(shoulder,hand,Vector3(.65*s,-1.,-.74),.324,.304,_sleeves[i],_arms[i],false)
+			if i==0 and speaker:
+				stroke109.brush(_fingers87[0],_hands[0].transform,_head.transform,_skin,brush,pause)
+		_pair109()
+		if who==1:
+			Grasp87.Touch.sleeve(_thread,_arms[0].transform,_hands[1].transform,_fingers87[1])
 		_hem86(t,GameState.flag("reduce_motion"),true)

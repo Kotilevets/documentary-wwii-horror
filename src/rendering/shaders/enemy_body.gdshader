@@ -10,6 +10,7 @@ shader_type spatial;
 #include "res://src/rendering/shaders/glove105.gdshaderinc"
 #include "res://src/rendering/shaders/glove107.gdshaderinc"
 #include "res://src/rendering/shaders/glove108.gdshaderinc"
+#include "res://src/rendering/shaders/glove109.gdshaderinc"
 #include "res://src/rendering/shaders/scapula103.gdshaderinc"
 
 uniform vec3 albedo : source_color = vec3(0.16, 0.16, 0.15);
@@ -224,6 +225,7 @@ void vertex() {
 			float valley106=1.-across106*across106;
 			curled.x+=side*leather106*(.0022*valley106-.00135-.00032*across106);
 			curled.z-=.00115*leather106*across106;
+			leather109(curled,p,side,digit108,1.-step(.75,COLOR.a),load88);
 			float radius88=length(curled.xy);
 			float squeeze88=load88*(1.0-smoothstep(shaft107-.002,shaft107+.005,radius88));
 			if(grasp.w==.0)curled.xy+=curled.xy/max(0.001,radius88)*clamp(0.026-radius88,0.0,0.003)*squeeze88;
@@ -232,6 +234,10 @@ void vertex() {
 			// The idle pose seats a relaxed glove by its palm, fingers out.
 			vec3 open_hand = p + vec3(0.,0.300,0.120);
 			open_hand.x += side * (0.017 - outer87 * 0.007) * smoothstep(0.044, 0.086, finger);
+			if(grasp.w==.0 && grasp.z>.0 && dot(drape.xyw,drape.xyw)>.00001 && p.y<-.247){
+				float load109=touch109(open_hand,drape.xyw,side,grasp.z);
+				leather_contact88=max(leather_contact88,load109*close_hand);
+			}
 			curled = mix(curled, open_hand, grasp.z);
 			if(p.y<-.246 && COLOR.a>.75 && digit108>.5 && digit108<4.5)
 				occlusion108=mix(occlusion108,lanes108(curled,digit108,p,grasp.z,1.),close_hand);
@@ -573,7 +579,9 @@ void fragment() {
 		float u107=-p.y+.0016*sin(251.*p.z);
 		float crease107=min(abs(u107-.349),abs(u107-.377));
 		float pleat107=(1.-smoothstep(.0006,.0033,crease107))*detail*grasp.y*(1.-grasp.z);
-		base *= 1.0 - 0.44 * leather_contact88 - .112*pleat107;
+		float crown109=1.-smoothstep(.002,.019,abs(u107-.316));
+		float burnish109=crown109*smoothstep(.0,.009,p.x*grasp.x)*detail*grasp.y*(1.-grasp.z);
+		base *= 1.0 - 0.44 * leather_contact88 - .112*pleat107 + .07*burnish109;
 		float sheen = 0.065 * nap * detail + 0.041 * sin(245.0 * p.y + p.z * 41.0);
 		finish = 0.64 + sheen - 0.15 * patrol_wetness;
 		SPECULAR = 0.30;

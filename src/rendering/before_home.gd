@@ -136,6 +136,7 @@ func pose(seconds: float) -> void:
 		_settle(hand,contact_amount,press)
 		hand.aim_sleeve(Vector3(-.29,.215+.055*slide+.004*breath,-.525+.059*offer))
 		hand.sleeve.scale = Vector3(1.16,1.16,1.07)
+	Hand.pair109(_hands[0],_hands[1])
 	_camera.position = Vector3(.039-.025*lean,.212-.015*lean+.0017*sin(2.15*t),.567-.02*lean)
 	_camera.look_at(Vector3(.004,.051,.035+.081*lean))
 	_coal.light_energy = .41+.05*sin(5.2*t)+.023*sin(11.13*t)

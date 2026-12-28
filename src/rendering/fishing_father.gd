@@ -547,3 +547,4 @@ func sample(t: float, speech: float, attention: float, gesture: float, smile: fl
 	var ray := Vector3(-.31,-.36,-1.).normalized().lerp(_hand.position.direction_to(QUILL),point)
 	_hand.basis = Basis.looking_at(ray.normalized(),Vector3.UP)*Basis(Vector3.BACK,-.38+.22*point-.16*tend+.74*lag108)*Basis(Vector3.RIGHT,-.91*lag108)
 	_solve(1,_chest.transform*Vector3(.203,.458,0),_hand.position)
+	_point87.Touch.pair(_point87,_hand.transform,_rod87,_pole.transform)

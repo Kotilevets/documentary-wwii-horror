@@ -41,6 +41,11 @@ var _bread107 := PackedVector4Array()
 var _bread_size107 := .0
 var _other107 := Transform3D.IDENTITY
 var _layers107 := Vector2.ZERO
+var _partner109: WeakRef
+var _peer109 := Transform3D.IDENTITY
+var _pressure109 := .0
+var _body109 := Vector4.ZERO
+var _body_frame109 := Transform3D.IDENTITY
 
 
 ## Static vignette. Place the returned node at the centre of the base of
@@ -109,6 +114,7 @@ func mount(root: Node3D, other: HandRig = null) -> void:
 	skin.skeleton = ^".."
 	skin.skin = binds
 	wrist.skeleton_updated.connect(_sample_pads)
+	wrist.tree_exiting.connect(_release109)
 	skin.custom_aabb = AABB(Vector3(-0.13, -0.13, -0.18), Vector3(0.23, 0.20, 0.25))
 	sleeve = _part(root, _shared_wool)
 	sleeve.name = "Sleeve"
@@ -136,6 +142,11 @@ func tint_skin(tint: Color, maturity := .35, dirt := .12) -> void:
 		if not _bread107.is_empty(): custom.set_shader_parameter(&"crust107",_bread107)
 		custom.set_shader_parameter(&"wrap107",_other107)
 		custom.set_shader_parameter(&"layers107",_layers107)
+		if _partner109 and _partner109.get_ref():
+			_bind109(_partner109.get_ref() as HandRig,_peer109,_pressure109)
+		if _body109.w!=.0:
+			custom.set_shader_parameter(&"body109",_body109)
+			custom.set_shader_parameter(&"bodyFrame109",_body_frame109)
 		_send_contact()
 
 
@@ -262,6 +273,76 @@ func guard_wrap107(other: Transform3D, amount: float, winding: float) -> void:
 	skin.material_override.set_shader_parameter(&"layers107",_layers107)
 
 
+## Bind AFTER both poses, including direct bone overrides. All distances in
+## the shader are local millimetres. Keep the full reflection and scale of
+## each partner, even for an adult and child in different scene branches.
+static func pair109(a: HandRig, b: HandRig, amount := 1.) -> void:
+	if a: a._release109()
+	if b: b._release109()
+	if not a or not b or a==b or amount<=.0: return
+	for h: HandRig in [a,b]:
+		if not is_instance_valid(h.wrist) or not h.wrist.is_inside_tree() or not h.wrist.visible \
+				or not is_instance_valid(h.skin) or not h.skin.visible: return
+		if absf(h.wrist.global_basis.determinant())<.0000001: return
+	var frame := b.wrist.global_transform.affine_inverse()*a.wrist.global_transform
+	frame.origin*=1000.
+	# Include the heel and curled thumb as well as straight fingertips.
+	const AREA := AABB(Vector3(-106,-125,-163),Vector3(184,198,219))
+	if not (frame*AREA).intersects(AREA): return
+	a._sample_pads()
+	b._sample_pads()
+	var inverse := frame.affine_inverse()
+	var first := a._bounds109()
+	var second := b._bounds109()
+	if not (frame*first).intersects(second.grow(18.)) \
+			or not (inverse*second).intersects(first.grow(18.)): return
+	a._bind109(b,frame,minf(amount,1.))
+	b._bind109(a,inverse,minf(amount,1.))
+
+
+func _bounds109() -> AABB:
+	var region := AABB(Vector3(-40,-24,-81),Vector3(76,44,100))
+	for tip in _pads:
+		var p := Vector3(tip.x,tip.y,tip.z)
+		var half := Vector3.ONE*(tip.w+3.)
+		region=region.expand(p-half).expand(p+half)
+	return region
+
+
+func _bind109(other: HandRig, frame: Transform3D, strength: float) -> void:
+	_partner109=weakref(other)
+	_pressure109=strength
+	_peer109=frame
+	var mat := skin.material_override as ShaderMaterial
+	mat.set_shader_parameter(&"peerPads109",other._pads)
+	mat.set_shader_parameter(&"peer109",frame)
+	mat.set_shader_parameter(&"pressure109",strength)
+
+
+func _release109() -> void:
+	if not _partner109: return
+	var other := _partner109.get_ref() as HandRig
+	_partner109=null
+	_pressure109=.0
+	if is_instance_valid(skin):
+		skin.material_override.set_shader_parameter(&"pressure109",.0)
+	if other and other._partner109 and other._partner109.get_ref()==self:
+		other._release109()
+
+
+## Independent of held objects. Negative load selects a yielding garment.
+## Centre and half-axes in local metres, like touch_oval().
+func touch_body109(center: Vector3, radii: Vector3, amount: float, fabric := false,
+		axes := Basis.IDENTITY) -> void:
+	var load109 := clampf(amount,.0,1.) if radii[radii.min_axis_index()]>.0 else .0
+	var r := radii*1000.
+	_body109=Vector4(r.x,r.y,r.z,-load109 if fabric else load109)
+	if load109>.0:
+		_body_frame109=Transform3D(axes,center*1000.).affine_inverse()
+		skin.material_override.set_shader_parameter(&"bodyFrame109",_body_frame109)
+	skin.material_override.set_shader_parameter(&"body109",_body109)
+
+
 func _send_contact() -> void:
 	_fit105()
 	skin.material_override.set_shader_parameter(&"contact88",_shape)
@@ -358,20 +439,28 @@ func bandage() -> MeshInstance3D:
 		Vector3(-13, 36, 34), Vector3(-13, 30, 26)
 	]
 	var surface := _surface(0.94)
+	const ROW := 88
 	for i in rings.size():
 		var r: Vector3 = rings[i]
-		for j in 28:
-			var theta := TAU * j / 28.0
+		for j in ROW:
+			var theta := TAU * j / ROW
 			var z := -r.x + sin(theta + float(i) * 0.4) * 2.4
 			_vertex(surface, Vector3(r.y * cos(theta), r.z * sin(theta), z), 0.55 if i % 3 == 0 else 0.76)
-	_strip(surface, 0, rings.size(), 28)
+	_strip(surface, 0, rings.size(), ROW)
 	surface.generate_normals()
-	return _part(sleeve, surface.commit())
+	var part := _part(sleeve,surface.commit())
+	var mat := ShaderMaterial.new()
+	mat.shader=preload("res://src/player/gauze109.gdshader")
+	part.material_override=mat
+	return part
 
 
 ## MCP, PIP and DIP joints curl in sequence. The little finger rotates
 ## into the palm. The thumb opposes the other fingers across the palm.
 func pose(curl: Vector4, thumb: float, spread: float) -> void:
+	_release109()
+	if _body109.w!=.0:
+		touch_body109(Vector3.ZERO,Vector3.ZERO,.0)
 	if _layers107.x>.0:
 		_layers107 = Vector2.ZERO
 		skin.material_override.set_shader_parameter(&"layers107",_layers107)
@@ -381,6 +470,8 @@ func pose(curl: Vector4, thumb: float, spread: float) -> void:
 		_send_contact()
 	if is_instance_valid(_player):
 		set_wetness(_player.sleeve_wetness)
+	var together := minf(thumb,minf(curl.x,.5*(curl.y+curl.z)))
+	var fist := smoothstep(.63,.995,together)
 	for digit in 4:
 		var f := clampf(curl[digit], 0.0, 1.0)
 		var joint := 1 + 3 * digit
@@ -397,17 +488,27 @@ func pose(curl: Vector4, thumb: float, spread: float) -> void:
 		var flex := (53.5+2.35*digit)*f
 		var middle := 4.+(75.5+2.45*digit)*hinge
 		var distal := 2.35+(middle-4.)*(.46+.102*smoothstep(.22,.96,f))
+		# Bring the pads back towards the palm at full closure. Keep the
+		# broader arc when carrying a handle or extending a single digit.
+		var seat := minf(fist,smoothstep(.63,.995,f))
+		flex+=(19.-.65*digit)*seat
+		middle+=6.*seat
+		distal+=10.*seat
 		_rotate(joint,-2.-flex,fan,-digit*3.1*f)
 		_rotate(joint+1,-middle,0.,0.)
 		_rotate(joint+2,-distal,0.,0.)
-	# In a closed fist the thumb rolls over the index before the
-	# middle finger reaches it. Keep a pinch, hook or authored prop
-	# grip independent. Do not rely on soft tissue for a bone overlap.
-	var fist := smoothstep(.71,.92,minf(thumb,minf(curl.x,.5*(curl.y+curl.z))))
-	_rotate(13, -7.0 - 38.0 * thumb + 12.*fist, 54.0 - 27.0 * thumb - 4.*fist,
-			53.0 + 19.0 * thumb + 4.*fist)
-	_rotate(14, -17.0 - 34.0 * thumb, -12.0 - 17.0 * thumb, 0.0)
-	_rotate(15, -7.0 - 28.0 * thumb, 0.0, 0.0)
+	# Swing outside the curling index first. Only after the fingers have
+	# cleared the thumb does the first ray roll across their outer pads.
+	# A lone pinch, an extended index and authored bone overrides stay free.
+	var arc := smoothstep(.32,.748,together)
+	var close := smoothstep(.67,.994,together)
+	var saddle := Vector3(-7.-38.*thumb,54.-27.*thumb,53.+19.*thumb)
+	var hinge := Vector3(-17.-34.*thumb,-12.-17.*thumb,-7.-28.*thumb)
+	saddle=saddle.lerp(Vector3(-48.6,69.,40.5).lerp(Vector3(-47.,75.6,41.6),close),arc)
+	hinge=hinge.lerp(Vector3(-47.,-14.9,-42.4).lerp(Vector3(-57.56,4.89,-40.62),close),arc)
+	_rotate(13,saddle.x,saddle.y,saddle.z)
+	_rotate(14,hinge.x,hinge.y,.0)
+	_rotate(15,hinge.z,.0,.0)
 
 
 ## A transverse handle in wrist space. Each joint takes the tangent
@@ -748,6 +849,7 @@ static func _rings92(mid: float, distal: float, tip: float) -> Array[Vector2]:
 		# Two coarse rows here left the first exposed section spanning
 		# both sides of the saddle on a flexed hand.
 		if a.x==1.: step_mm=.84
+		if mid==32. and a.x<24.: step_mm=minf(step_mm,1.05)
 		var n := ceili((b.x-a.x)/step_mm)
 		for j in n:
 			var u := float(j)/n

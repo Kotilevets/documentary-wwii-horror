@@ -184,6 +184,7 @@ func sample(clock: float, approach: float, give: float, voice: float, still: boo
 			(cos(phase-.37)-cos(phase))*stepping)
 	actor._fingers87[0].paper105(actor._hands[0].transform.affine_inverse()*_page)
 	_receive(give,grips.x if returning else grips.y)
+	actor._pair109()
 	var glance := smoothstep(.024,.15,give)*(1.-smoothstep(.211,.39,give))
 	glance += .47*smoothstep(.525,.623,give)*(1.-smoothstep(.68,.91,give))
 	var nod := .039*sin(PI*smoothstep(.28,.497,give))

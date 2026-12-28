@@ -527,3 +527,4 @@ func pose(t: float, speech: float, still: bool) -> void:
 	_face.set_shader_parameter(&"glance",pupil)
 	_write(t)
 	_open(t)
+	_writer87.Touch.pair(_writer87,_writing.transform,_reader87,_folding.transform)

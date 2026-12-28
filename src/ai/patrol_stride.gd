@@ -32,6 +32,7 @@ var _right_base: Transform3D
 var _right_elbow := 0.0
 var _hand := Vector4.ZERO
 var _shield := 0.0
+var _free_lag109 := Vector2.ZERO
 var equipped := false
 # Local pivots of the fitted sleeve and its shader, in metres.
 const SHOULDER := Vector3(-0.014, 0.259, 0.0)
@@ -131,6 +132,12 @@ func grasp(frame: Transform3D, free: float, idle: Gait.PatrolIdle = null) -> voi
 				hand = sleeve.transform.translated_local(Vector3(0, -0.300, -0.120))
 			hand = idle.palm(side, hand, _head[0].transform)
 			spread = idle.reach if equipped else 1.0
+			# pose() resets the three channels before each new solve.
+			# Drape.z remains dedicated to free-swing lag, which is zero
+			# on a fully solved open hand. Keep the existing instance count.
+			var stop := idle.support109(side,hand,_head[0].transform)
+			if not stop.is_zero_approx():
+				sleeve.set_instance_shader_parameter(&"drape",Vector4(stop.x,stop.y,_free_lag109[i],stop.z))
 		var offset := Vector3(0.037 * side, 0.054, 0.030).lerp(Vector3(0, 0.054, 0.023), spread)
 		var wrist := hand * offset
 		var joint := SHOULDER * Vector3(side, 1.0, 1.0)
@@ -305,6 +312,7 @@ func pose(phase: float, stride: float, run: float, swing: float, weight: float, 
 	var reduced108 := GameState.flag("reduce_motion")
 	for i in 2:
 		var lag := wrist108(phase,swing,run,weight,1. if i==0 else -1.) if not reduced108 else .0
+		_free_lag109[i]=lag
 		_arms[i].set_instance_shader_parameter(&"drape",Vector4(.0,.0,lag,.0))
 	_shield = brace.y
 	if weight <= 0.0 and brace == Vector4.ZERO:

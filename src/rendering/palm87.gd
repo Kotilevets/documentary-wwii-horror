@@ -292,7 +292,20 @@ static func curve108(i: int, side: float, form: int, child: bool, fine: bool, gl
 	var r := (.0125 if i==4 else .0104-.00042*i)*(1.08 if glove else 1.)
 	var thumb := i==4
 	var edge := Vector3(.62*side,.0,.78) if thumb else Vector3.BACK
-	if form==Form.BREAD:
+	if form==Form.CLASP:
+		# Both palms meet at an oblique angle. Spread the fingers over
+		# the other palm instead of curling a fist through the wrist.
+		if thumb:
+			path87[1]=Vector3(-.034*side,-.007,-.009)
+			path87[2]=Vector3(-.045*side,.013,-.012)
+			path87[3]=Vector3(-.046*side,.034,-.016)
+		else:
+			var segment := Vector3(.478,.303,.219)*float(LENGTH[i])
+			for j in 3:
+				var angle: float=[.17,.086,.238][j]
+				var spread := (i-1.5)*.045*side
+				path87[j+1]=path87[j]+Vector3(spread,cos(angle),-sin(angle)).normalized()*segment[j]
+	elif form==Form.BREAD:
 		for j in path87.size():
 			path87[j]=_crust(path87[j],side,child,r*(1.-.084*j))
 	elif form in [Form.CUP,Form.BUNDLE]:
@@ -369,6 +382,15 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 			z += back*channel*(.0027*reach+.0041*knuckle)
 			var pads := smoothstep(.0,.017,-z)*(1.-smoothstep(.0,.042,absf(y+.009)))
 			z += pads*(.005-.011*smoothstep(.002,.021,absf(x-.004*side)))
+			# The thenar eminence runs obliquely from the carpus to the
+			# radial border. Return to the hollow along the thenar crease.
+			var radial := -x*side-.017-.34*(y+.017)
+			var heel109 := smoothstep(-.05,-.029,y)*(1.-smoothstep(-.008,.018,y))
+			var pad109 := heel109*smoothstep(.001,.013,-z)
+			var crease109 := exp(-pow(absf(radial+.011)/.004,2.))
+			var lift109 := exp(-pow(absf(radial)/.011,2.))
+			z+=pad109*(.0017*crease109-.0036*lift109)
+			x-=side*heel109*.0014*smoothstep(.019,.034,-side*x)
 			if form==Form.COVER:
 				z += .027*smoothstep(.024,.068,-y)-.008*reach
 			elif form==Form.BREAD and not batch.petite:
@@ -379,7 +401,7 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 			var bulge := .0013*pads*smoothstep(-.002,.002,d)*(1.-smoothstep(.002,.009,d))
 			p.x+=bulge*signf(x)*smoothstep(.0,.006,absf(x))
 			line.append(_contact(p,form,side,batch.petite))
-			var shade := .135*back*reach*(1.-channel)+.078*pads+.081*knuckle
+			var shade := .135*back*reach*(1.-channel)+.078*pads+.081*knuckle+.097*pad109*crease109
 			var colour := skin.darkened(shade)
 			if not glove:
 				colour.g*=1.-.093*knuckle
@@ -393,6 +415,8 @@ static func build(batch, side: float, skin: Color, form: int, distant := false) 
 				if active: uv.y=side*9.
 				elif form==Form.LOOSE: uv.x=side*2.
 				elif form==Form.REACH: uv.y=side*4.
+				elif form==Form.CLASP: uv.y=side*5.
+				elif form==Form.HUSH: uv.y=side*7.
 			chart.append(uv)
 		grid.append(line)
 		tones.append(tint)
@@ -523,6 +547,10 @@ static func _digit(batch, xf: Transform3D, i: int, side: float, tone: Color, for
 				uv.x=side*(2.+w)
 			elif form==Form.REACH:
 				uv.y=side*4.
+			elif form==Form.CLASP:
+				uv.y=side*5.
+			elif form==Form.HUSH:
+				uv.y=side*7.
 			elif form in [Form.PAPER,Form.BREAD]:
 				var w := smoothstep(-.07,2.86,t)
 				uv=Vector2((-.24*side if thumb else (i-1.5)*.121*side)*w,side*(9.+w*(.57 if thumb else 1.)))

@@ -169,6 +169,7 @@ func sample(t: float, sitting: float, speech: float, attention: float, nod: floa
 			-.79*(1.-walk)+.042*step-.024+.018*sin(.79*t)-.045*receive,.024*step+.016*rise-.028*receive)
 	for i in 2:
 		_limbs(i,u,sit,receive)
+	_writer87.Touch.pair(_writer87,_writing.transform,_reader87,_folding.transform)
 	_head.position = _body.transform*Vector3(0,.533,.036)
 	_head.position += Vector3(0,-.015*bow-.019*(1.-look),.024*(1.-look)+.014*bow)
 	var target := BOWL.lerp(BOY,look).lerp(Vector3(.10,.029,-.05),glance)-_head.position

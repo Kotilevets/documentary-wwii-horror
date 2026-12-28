@@ -263,6 +263,12 @@ class Travellers extends "res://src/rendering/camp_mother.gd":
 	var _embrace := Node3D.new()
 	var _clasp := Node3D.new()
 	var _mother_hand106: ShaderMaterial
+	var _upper_pads109 := PackedVector4Array()
+	var _lower_pads109 := PackedVector4Array()
+	const WRIST109 := Vector3(-.089,.125,.331)
+	const COVER109 := Vector3(.081,.093,.313)
+	const REST109 := Vector3(.347,.251,.123)
+	const ARM109 := Vector3(.217,.275,.211)
 	var _bows: Array[Node3D] = []
 	var _locks: MeshInstance3D
 	const ELBOW := Vector3(-.355,.159,.165)
@@ -473,7 +479,13 @@ uniform bool small86;
 				var a := TAU*i/count
 				var chart := Vector2(sin(a),-cos(a))
 				_st.set_uv(Vector2(chart.x*side,chart.y))
-				var point := p+b*Vector3(chart.x*row.y,chart.y*row.z,row.x)*k
+				var local := Vector3(chart.x*row.y,chart.y*row.z,row.x)
+				# The heel fills the arc between the wrist crease and
+				# the first metacarpal, fading before the finger web.
+				var saddle := smoothstep(.08,.83,chart.x*side)*(1.-smoothstep(.0,.54,chart.y))
+				var belly := smoothstep(-.018,.012,row.x)*(1.-smoothstep(.032,.051,row.x))
+				local+=Vector3(.0051*side,-.0046,.0014)*saddle*belly
+				var point := p+b*local*k
 				if row==ROWS[-1]: rim.append(point)
 				_st.add_vertex(point)
 			if row.x>ROWS[0].x:
@@ -490,25 +502,52 @@ uniform bool small86;
 			paths.append(path)
 			widths.append(radius*k)
 		var join := Costume.Body.seat108(paths,widths,support)
+		if not shoulder and (not small or side<0.):
+			# The child's upper hand is the one on camera right.
+			var pads := PackedVector4Array()
+			for i in 4:
+				for j in [0,1,3]:
+					var at: Vector3=paths[i][j]
+					pads.append(Vector4(at.x,at.y,at.z,widths[i]*(1.-.091*j)))
+			if small: _lower_pads109=pads
+			else: _upper_pads109=pads
 		var rim_at := _first-count
 		_first+=Costume.Body.posed_hand108(_st,_first,paths,widths,b.y,b.x*side+.24*b.y,
 				SKIN,_fine,side,support,join)
 		for idx in Costume.Body.Knuckles.seam(rim,rim_at,join.roots,join.starts):
 			_st.add_index(idx)
 
+	static func shelter109() -> String:
+		# Use the same coordinates on both sides of the cloth. The shell
+		# has its own material, so other camp scenes pay no shader cost.
+		return WEAVE.replace("/* panel uniforms */",
+				'#include "res://src/rendering/shaders/refuge109.gdshaderinc"').replace(
+				"weave_cover103=stage_contact103(VERTEX,NORMAL);","""
+	shade109=.0;
+#ifdef REFUGE_HANDS91
+	if(abs(COLOR.a-.12)<.004 && abs(UV2.y)>.5) {
+		if(adult109 && VERTEX.x>.143) shade109=shoulder109(VERTEX,NORMAL);
+		else shade109=partner109(VERTEX,NORMAL);
+	} else if(!adult109 && VERTEX.x>.15) shade109=cloth109(VERTEX);
+#else
+	if(VERTEX.x>.13) shade109=cloth109(VERTEX);
+#endif
+	weave_cover103=stage_contact103(VERTEX,NORMAL)+shade109;
+""").replace("AO_LIGHT_AFFECT=.63;","AO_LIGHT_AFFECT=.63; ALBEDO*=1.-.34*shade109;")
+
 	func _gesture() -> void:
 		# The mother's left arm circles her daughter. Her other hand covers
 		# the child's clasped hands, both lying on their knees.
 		var shoulder := Vector3(-.317,.448,.026)
 		var elbow := ELBOW
-		var wrist := Vector3(-.089,.124,.344)
+		var wrist := WRIST109
 		# Both figures share the draw. Give each rib cage its own
 		# centre and fit the sewn sleeve to the fixed hand contact.
 		shoulder = Costume.Body.socket(Transform3D.IDENTITY,shoulder,wrist,.61,1.,null,-.174)
 		_sleeve(shoulder,elbow,false)
 		_end(_body)
 		_jacket.shader = Shader.new()
-		_jacket.shader.code = WEAVE.replace("/* panel deformation */","""
+		_jacket.shader.code = shelter109().replace("/* panel deformation */","""
 	breath103(VERTEX,NORMAL);
 	if(VERTEX.y<.146 && VERTEX.x<.028 && abs(COLOR.a-.26)<.006){
 		VERTEX+=skirt86(atan(VERTEX.x+.174,VERTEX.z-.016),(.146-VERTEX.y)/.21);
@@ -526,7 +565,7 @@ uniform bool small86;
 		# mother's sleeves on one material and reuse its maps for the child.
 		_thread = ShaderMaterial.new()
 		_thread.shader = Shader.new()
-		_thread.shader.code = "#define REFUGE_HANDS91\n"+WEAVE
+		_thread.shader.code = "#define REFUGE_HANDS91\n"+shelter109()
 		preload("res://src/rendering/hand_maps91.gd").bind(_thread)
 		_thread.set_shader_parameter(&"hand_age91",Portrait.AGE87[Portrait.Cast.MOTHER])
 		_thread.set_shader_parameter(&"hand_seed91",float(Portrait.Cast.MOTHER))
@@ -534,18 +573,18 @@ uniform bool small86;
 		_begin()
 		_st.set_uv(Vector2.ZERO)
 		_sleeve(elbow,wrist,true)
-		_palm(wrist,Vector3(.08,.112,.346),false,1.)
+		_palm(wrist,COVER109,false,1.)
 		_oval(elbow+Vector3(-.032,.037,.054),Vector3(.024,.04,.019),SEAM)
 		for j in 7:
 			_oval(elbow+Vector3(-.033,.013+.008*j,.067),Vector3(.014,.008,.01),PLAIN)
 		_end(_clasp)
 		_begin()
 		_st.set_uv(Vector2.ZERO)
-		var left := Vector3(.274,.364,-.037)
-		var grip := Vector3(.347,.254,.178)
+		var left := Vector3(.393,.293,-.064)
+		var grip := REST109
 		_near_seam = Costume.Body.socket(Transform3D.IDENTITY,NEAR_SHOULDER,grip,.61,1.,null,-.174)
-		_wrap_sleeve(_near_seam,left,grip)
-		_palm(grip,Vector3(.248,.282,.289),false,-1.,true)
+		_wrap_sleeve(_near_seam,left,grip-grip.direction_to(ARM109)*.011)
+		_palm(grip,ARM109,false,-1.,true)
 		_end(_embrace)
 		_thread = _thread.duplicate()
 		_thread.set_shader_parameter(&"hand_age91",Portrait.AGE87[Portrait.Cast.GIRL])
@@ -560,6 +599,9 @@ uniform bool small86;
 			start = Costume.Body.socket(Transform3D.IDENTITY,start,end,.42,1.,null,.185)
 			_first += Costume.Bend.folded(_st,_first,start,bend,end,.046,PLAIN,_fine)
 			_palm(end,Vector3(-.014,.072+.014*side,.331),true,-side)
+		_mother_hand106.set_shader_parameter(&"adult109",true)
+		_mother_hand106.set_shader_parameter(&"pads109",_lower_pads109)
+		_thread.set_shader_parameter(&"pads109",_upper_pads109)
 
 	func _turn_about(part: Node3D,pivot: Vector3,angles: Vector3) -> void:
 		var rot := Basis.from_euler(angles)
@@ -612,5 +654,12 @@ uniform bool small86;
 		# the smaller hands, then rests on them again.
 		_turn_about(_clasp,ELBOW,Vector3(-.087*pat,.032*pat,.026*pat))
 		_turn_about(_embrace,_near_seam,Vector3(.044*answer,-.067*alarm-.033*child,.09*alarm+.041*child))
+		_mother_hand106.set_shader_parameter(&"wrap109",_embrace.transform)
+		_mother_hand106.set_shader_parameter(&"clasp109",_clasp.transform)
+		_thread.set_shader_parameter(&"clasp109",_clasp.transform.affine_inverse())
+		for mat: ShaderMaterial in [_thread,_jacket]:
+			mat.set_shader_parameter(&"wrap109",_embrace.transform.affine_inverse())
+			mat.set_shader_parameter(&"hold109",hold)
+		_mother_hand106.set_shader_parameter(&"hold109",hold)
 		_drape(t,strength==.0,.0,true)
 		_road_cloth(t,strength==.0)

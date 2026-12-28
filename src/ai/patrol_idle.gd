@@ -149,6 +149,23 @@ func _talk(man: Enemy, delta: float, quiet: bool) -> void:
 
 ## Palm centre in the current head frame or two sliding gloves in front
 ## of the breast. The extra arc keeps a rising cuff outside the coat.
+## Position of the opposing surface in open-glove space. A sentinel
+## above one metre selects the sliding midplane, not a spherical stop.
+func support109(side: float, hand: Transform3D, head: Transform3D) -> Vector3:
+	if reach<=.0: return Vector3.ZERO
+	var local := hand.affine_inverse()
+	if action==&"rub":
+		var other := local*palm(-side,hand,head).origin
+		return Vector3(2.,other.y,other.z)
+	if side<.0: return Vector3.ZERO
+	match action:
+		&"wipe", &"yawn":
+			return local*(head*Vector3(.0,-.035,-.047))
+		&"collar":
+			return local*(Vector3(.083,1.431,-.071)+Vector3(.0,.071,.0)*lift)
+	return Vector3.ZERO
+
+
 func palm(side: float, rest: Transform3D, head: Transform3D) -> Transform3D:
 	var target: Transform3D
 	if side < 0.0 and action in [&"collar", &"wipe", &"shake"]:
@@ -175,7 +192,7 @@ func palm(side: float, rest: Transform3D, head: Transform3D) -> Transform3D:
 	elif action == &"rub":
 		var stroke := sin(11.9 * age - 0.46 * sin(age * 3.7)) * side * _pulse(0.74, 1.04, 2.82, 3.07)
 		var slide := Vector3(0, 0.029, -0.034) * stroke
-		target = Transform3D(Basis(Vector3.RIGHT, 2.26), Vector3(side * 0.023, 1.29, -0.334) + slide)
+		target = Transform3D(Basis(Vector3.RIGHT, 2.26), Vector3(side * 0.01885, 1.29, -0.334) + slide)
 	elif action == &"helmet":
 		target = head * Transform3D(Basis(Vector3.UP, 0.51) * Basis(Vector3.RIGHT, 2.84),
 				Vector3(0.145, 0.007 + 0.016 * tilt, -0.099))

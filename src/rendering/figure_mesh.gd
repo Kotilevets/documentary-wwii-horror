@@ -327,8 +327,12 @@ static func _surface(key: String, sections: Array, steps: int, folded: float, ro
 					var along := .062 if y<-.35 else (.044 if y<-.31 else .019)
 					var width := .039 if y<-.31 else .036
 					var depth := .017 if y<-.35 else (.022 if y<-.31 else .028)
+					# The resting thumb crosses the radial edge obliquely.
+					var thenar := smoothstep(.09,.76,-folded*sin(a))*smoothstep(-.62,.29,cos(a))
+					thenar *= 1.-smoothstep(.033,.065,along)
 					point=centre+Vector3(-folded*along,-.092*along-folded*width*sin(a),
 							-.28*along-depth*cos(a))
+					point+=Vector3(-.001*folded,.005,-.0042)*thenar
 				if y > -0.24:
 					relief = -0.92 + relief * 0.065
 				else:

@@ -354,6 +354,9 @@ class Pattern:
 			v[20 + i] = Vector3(0.024 * x, -0.295 + 0.003 * z, -0.13 + z * 0.049)
 			v[40 + i] = Vector3(0.027 * x, -0.282 + 0.005 * z, -0.112 + z * 0.044)
 			v[60 + i] = Vector3(0.028 * x, -0.246, -0.097 + z * 0.037)
+			var saddle := smoothstep(.0,.72,-z)*smoothstep(.05,.81,-x*side)
+			v[40+i]+=Vector3(-.0047*side,.003,-.0028)*saddle
+			v[20+i]+=Vector3(-.0029*side,.001,-.001)*saddle
 			for j in 4:
 				var shade := 0.35 - 0.15 * x * side + 0.081 * absf(z)
 				if j == 1:

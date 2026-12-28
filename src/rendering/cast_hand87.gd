@@ -54,6 +54,7 @@ var _cast91 := Portrait91.Cast.NEIGHBOUR
 var _curves107 := PackedVector4Array()
 var _origin107 := Vector3.ZERO
 const Motion108 := preload("res://src/rendering/cast_support108.gd")
+const Touch := preload("res://src/rendering/cast_touch109.gd")
 var contact108 := Motion108.new()
 
 
@@ -356,6 +357,18 @@ func _palm(part: int) -> void:
 	var radial := signf(side.dot(outer))
 	var n := 52 if _fine else 30
 	var rows := 19 if _fine else 12
+	# Measure the shafts in the actual palm plane. A pointing index has
+	# less dorsal prominence than the three fingers tucked under it.
+	var heads := PackedVector3Array()
+	for k in 4:
+		var a: Vector3 = fingers[k][0]
+		var b: Vector3 = fingers[k][1]
+		if part==1: b+=fingers[k][6]*.2
+		var bend := maxf(.0,-a.direction_to(b).dot(normal))
+		bend = clampf(.13+.64*bend+.29*float(part!=1)*_pads[k].weight,.0,1.)
+		heads.append(Vector3((a-end).dot(side),(a-end).dot(ray),bend))
+	var opposition := .0 if part==2 else .48+.52*_pads[4].weight
+	var breadth := base.distance_to(end)
 	for j in rows+1:
 		var u := float(j)/rows
 		var v := lerpf(-.312,1.147,u)
@@ -386,13 +399,31 @@ func _palm(part: int) -> void:
 			var fan := 1.-smoothstep(.0,.54,absf(edge-.52))
 			var ball := cup*fan*(1.-smoothstep(.54,.91,u))
 			var heel := cup*(1.-fan)*smoothstep(.29,.72,u)
-			var squeeze := ball*(.42+.58*float(_support!=Support.AIR))
+			var squeeze := ball*(.42+.58*float(_support!=Support.AIR))*smoothstep(.17,.37,u)
 			var high := (.00183*squeeze if part!=2 else .0)
 			high += .00119*heel if part!=1 else .0
 			_s.set_color(Color(.0,.32*cup,.38*ball,fan))
 			var valley := cup*(.27+.54*heel)
 			_s.set_custom(0,Color(.0,.0,.0,valley))
-			_s.add_vertex(p+side*(x*w*span)+normal*(y-high)+ray*curve)
+			var q := p+side*(x*w*span)+normal*(y-high)+ray*curve
+			# The contracted thenar pad moves obliquely toward the
+			# hollow of the palm. Keep its curved boundary recessed.
+			var border := edge-.20-3.8*(u-.56)*(u-.56)+.08*opposition
+			var stem := smoothstep(.18,.46,u)*(1.-smoothstep(.59,.87,u))
+			var belly := stem*exp(-pow((border-.37)/.37,2.))*smoothstep(.0,.63,-z)
+			var crease := stem*exp(-pow(border/.115,2.))*maxf(.0,-z)
+			q-=normal*((.0016+.0028*opposition)*belly-(.00056+.00042*opposition)*crease)
+			q+=(ray*.0021-side*radial*.0026)*belly*opposition
+			# Roll the metacarpal heads under the extensor sheet.
+			# Soften the intervening hollows as the hand opens.
+			if z>.0 and u>.48:
+				var crown := .0
+				for head in heads:
+					var d := (x*w*span-head.x)/.0095
+					var along := ((v-1.)*breadth+curve-head.y+.004+.004*head.z)/.014
+					crown+=exp(-d*d-along*along)*(.00083+.0035*head.z)
+				q+=normal*(crown*smoothstep(.03,.61,z)*smoothstep(.48,.65,u)*(1.-late))
+			_s.add_vertex(q)
 		if j>0: _ring(n)
 		_n += n
 	_cap(n,begin)
@@ -615,6 +646,16 @@ func _tube(row: Array, loose: bool, digit_id: int) -> void:
 			lateral += x*flare*(.059 if first else .043)*(1.-.86*side107)
 			h += back92*(.086*crest*(.44+.56*heads)+.061*webbing*heads)
 			h += palm92*flexion*(.041*fold-.028*ridges)
+			if digit_id==4:
+				# The first metacarpal broadens toward the saddle.
+				var saddle := exp(-pow((t-.05)/.46,2.))
+				lateral+=x*saddle*(.124 if loose else .208)
+				h-=palm92*saddle*(.18 if loose else .31)
+			elif t<.58:
+				var flex := maxf(.0,-a.direction_to(b).dot(back.normalized()))
+				var hood := exp(-pow((t-.016)/.31,2.))*(.23+.77*flex)
+				h+=back92*hood*(.074+.092*heads)
+				lateral+=x*hood*.076
 			# The crown and cuticle follow the visible material boundary.
 			# Blend into the lateral folds before the plate reaches the tip.
 			if t>2.21 and z>.0:

@@ -242,6 +242,16 @@ class Walker extends Skeleton3D:
 		else:
 			frame=get_bone_pose(4+2*j)*frame
 		var axes := frame.basis.orthonormalized()
+		if form==Body.Palm.Form.CLASP:
+			# The elbow solvers share a grip centre. Turn the hands into
+			# opposed frames on that centre, leaving both wrist ends free.
+			var side := 2.*j-1.
+			var along := Vector3(.74,-.62,.23).normalized()*side
+			var back := Vector3(.33,.56,-.77).slide(along).normalized()*side
+			var axis := Basis(along.cross(back),along,back)
+			var centre := get_bone_pose(4+2*j)*(Vector3.DOWN*.31)
+			fabric.set_shader_parameter(&"clasp109",Transform3D(axis,centre))
+			fabric.set_shader_parameter(&"grip_scale109",height)
 		var drive: Vector3 = fingers105[j].solve(t,target,axes,quiet)
 		fabric.set_shader_parameter(&"curl_left" if j==0 else &"curl_right",drive)
 		if form in [Body.Palm.Form.LOOSE,Body.Palm.Form.REACH]:
@@ -518,6 +528,7 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 	var finger_side := .0
 	var finger107 := Vector2.ZERO
 	var cloth_tag := .0
+	var lip109 := Vector3.ZERO
 	var yoke_weighted := false
 
 	func trunk(p: Vector3) -> Vector3:
@@ -529,6 +540,8 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 
 	func point(at: Vector3, normal: Vector3, uv: Vector2, c: Color) -> void:
 		var tag := Vector2.ZERO
+		if attachment==1 and c.a<.65 and c.g>.18 and c.g<.39 and absf(uv.x)<3. and absf(uv.y+42.)<7.:
+			if at.z<lip109.z: lip109=at
 		if cloth_tag!=.0:
 			tag = Vector2(cloth_tag+at.x,at.y)
 		elif attachment==0 and at.y<.078:
@@ -616,6 +629,7 @@ class Pattern extends "res://src/rendering/camp_photographer.gd".Joinery:
 
 	func finish_cut() -> ArrayMesh:
 		var mesh := surface.commit()
+		mesh.set_meta(&"lip109",lip109)
 		mesh.set_meta(&"cut86",profile)
 		mesh.set_meta(&"neck_width97",frame_width)
 		return mesh

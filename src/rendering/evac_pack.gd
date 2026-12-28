@@ -402,6 +402,8 @@ func sample(blanket: float, cup: float, tie: float, still: bool) -> void:
 	_pack_cup(cup,taking,still)
 	if tying:
 		_draw(tie)
+	if rolling or tying:
+		Hand.pair109(_left,_right)
 
 
 func _arc(t: float, still: bool) -> float:
@@ -459,6 +461,12 @@ func _cradle(arm: Hand, center: Vector3, retreat: float, open: float) -> void:
 			wrist.set_bone_pose_rotation(1+digit*3+j,(axis.inverse()*aim).get_rotation_quaternion())
 			axis = aim
 			p += look*Hand.LENGTH[digit][j]*.001
+	# The rolled shawl is 164 mm across. Use a rounded contact at
+	# this end, keeping the soft roll independent of the cord grip.
+	var local := wrist.transform.affine_inverse()
+	var rim := center+Vector3(.044,_shawl.position.y-center.y,.0)
+	arm.touch_body109(local*rim,Vector3(.041,.052*_shawl.scale.y,.052),
+			1.-open,true,local.basis)
 	arm.aim_sleeve(wrist.position+Vector3(.156,-.095,.497))
 
 

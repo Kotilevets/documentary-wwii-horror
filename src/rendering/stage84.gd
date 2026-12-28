@@ -176,6 +176,16 @@ static func digit(surface: SurfaceTool, first: int, path: Array, radius: float,
 				shape.x *= 1.+.098*fold105
 				shape.y *= 1.-.094*fold105+.027*flex105*maxf(.0,z)
 				shape.w += .028*fold105
+			if join!=null and not nail:
+				if digit_id==5:
+					var root := 1.-smoothstep(.04,1.28,t)
+					shape.x*=1.+.22*root
+					shape.y*=1.+root*(.16-.095*z)
+					shape.w+=.039*_pad(t,.81,.21)*maxf(.0,-z)
+				else:
+					var crown := _pad(t,.053,.51)
+					shape.y+=crown*maxf(.0,z)*(.052+.136*bends.x)
+					shape.x*=1.+.042*crown
 			var gain := .96+.057*z-shape.w
 			if nail:
 				gain = 1.21 if t>=2.96 else 1.115

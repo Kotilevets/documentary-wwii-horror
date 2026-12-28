@@ -272,6 +272,14 @@ func _pose(t: float) -> void:
 	wrist.rotate_object_local(Vector3.FORWARD,-.061*arc+.054*settle)
 	wrist.rotate_object_local(Vector3.RIGHT,free*(-.395*lag+.061*stopping+.087*unloading))
 	wrist.rotate_object_local(Vector3.FORWARD,free*(.204*lag-.03*stopping+.028*unloading))
+	var bite := .0
+	if _action==Action.EAT:
+		# The bread must leave the visible frame at the lips. Follow the
+		# camera-space lower face under the same cosmetic scale as the rig.
+		bite=smoothstep(.198,.417,t)*(1.-smoothstep(.464,.73,t))
+		var bow := Basis.from_euler(Vector3(103.,20.,-25.)*(PI/180.))
+		wrist.basis=wrist.basis.slerp(bow,bite)
+		wrist.position=wrist.position.lerp(Vector3(.025,-.186,-.082),bite)
 	_right.aim_sleeve(Vector3(0.245+.017*arc, -0.405+.021*grip, -0.058))
 	_right.pose(fingers, thumb, 0.64)
 	if _action in [Action.OPEN_LATCH,Action.CLOSE_LATCH]:
@@ -283,6 +291,10 @@ func _pose(t: float) -> void:
 		if _carried.visible:
 			var amount := 1.-smoothstep(.325,.451,t) if outgoing else smoothstep(.23,.481,t)
 			_cup_item(_carried,amount)
+	if bite>.0:
+		var mouth := wrist.transform.affine_inverse()
+		_right.touch_body109(mouth*Vector3(.0,-.091,.006),Vector3(.057,.044,.066),
+				bite,false,mouth.basis)
 
 
 func _cup_item(item: Node3D, amount: float) -> void:
@@ -315,6 +327,7 @@ func _crawl(t: float) -> void:
 	# Work inside the left arm's mirrored space, without mirroring its bones.
 	var flip := _mirror.transform
 	_plant(_left, flip * floor_view * flip, fposmod(t * 3.0 + 0.5, 1.0), amount, snag)
+	HandRig.pair109(_right,_left,amount)
 
 
 func _plant(hand: HandRig, floor_view: Transform3D, phase: float, amount: float, snag: float) -> void:
@@ -387,6 +400,15 @@ func _wrap(t: float, fit: float) -> void:
 		var axis := _right.wrist.transform.affine_inverse()*wrap
 		_right.touch_axis(axis.origin,axis.basis.z,.038,tuck)
 	_right.guard_wrap107(wrap,press,wind)
+	HandRig.pair109(_right,_left,press)
+	if _gauze.visible:
+		# Receiver and fingertips use exactly the same posed chains,
+		# including the last index override when the loose end is tucked.
+		_right._sample_pads()
+		var cloth := _gauze.material_override as ShaderMaterial
+		cloth.set_shader_parameter(&"intoHand109",_right.wrist.transform.affine_inverse()*wrap*_gauze.transform)
+		cloth.set_shader_parameter(&"pads88",_right._pads)
+		cloth.set_shader_parameter(&"pull109",press)
 
 
 func _build_left() -> void:

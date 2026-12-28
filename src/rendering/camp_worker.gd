@@ -197,3 +197,4 @@ func work(t: float, line: int, elapsed: float, still: bool) -> void:
 		_fingers87[i].spread(.47+.17*gesture if loose else .076+.12*engagement)
 		var shoulder := _body.transform*Vector3(.193*side,.432,0)
 		_solve(shoulder,wrist,Vector3(.55*side,-1.,-.18),.324,.304,_sleeves[i],_arms[i],true)
+	_pair109()

@@ -260,4 +260,7 @@ func sample(beat: int, t: float, clock: float, mouth: float, look: Vector2) -> v
 				_pick(false,t-1.12,_other,OTHER)
 		Beat.PAIR,Beat.GIVE,Beat.SMILE,Beat.END:
 			_share(beat,t)
+	# Both grips share the same apple. Re-evaluate the distance even
+	# when the fruit rig caches an unchanged curl across camera cuts.
+	Response108.pair109(right.hand,palm.hand,float(beat==Beat.GIVE and right.visible and palm.visible))
 	_shots(beat,t,look)
