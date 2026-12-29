@@ -20,6 +20,7 @@ var _next: Button
 var _chapter: Label
 var _narrator: Label
 var _controls: Control
+var _reveal_hint: Label
 var _idle := 0.0
 var _skip: Button
 var _curtain: ColorRect
@@ -216,6 +217,8 @@ func _back() -> void:
 func _show_controls() -> void:
 	_idle = 0.0
 	_controls.modulate.a = 1.0
+	if _reveal_hint != null:
+		_reveal_hint.modulate.a = 0.0
 
 
 func _fade_controls(delta: float) -> void:
@@ -223,13 +226,14 @@ func _fade_controls(delta: float) -> void:
 		return
 	_idle += delta
 	_controls.modulate.a = 1.0 - smoothstep(3.5,4.4,_idle)
+	_reveal_hint.modulate.a = 0.88 * (1.0 - _controls.modulate.a)
 
 
 func _input(event: InputEvent) -> void:
 	if not _ready_for_input or _leaving or _departing:
 		return
 	var pad: bool = event is InputEventJoypadButton and event.pressed
-	if prologue and (event is InputEventMouseMotion or event.is_pressed() or event is InputEventScreenDrag):
+	if prologue and (event is InputEventMouseMotion or event.is_pressed() or event is InputEventScreenDrag or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.25)):
 		var dim := _controls.modulate.a < 0.45
 		_show_controls()
 		# A click on the film must never activate an invisible skip button.
@@ -401,6 +405,9 @@ func _build() -> void:
 		_controls = Control.new()
 		_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_strip.add_child(_controls)
+		_reveal_hint = _label(_strip, "Движение мыши / кнопка — показать управление", 620, 982, 680, 42, 23)
+		_reveal_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_reveal_hint.modulate.a = 0.0
 	var line := ColorRect.new()
 	line.color = Color(RULE, .5)
 	line.position = Vector2(90, 941)

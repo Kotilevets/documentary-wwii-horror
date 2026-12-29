@@ -25,7 +25,7 @@ var _back: Button
 func _ready() -> void:
 	add_theme_constant_override("separation", 0)
 	add_child(MenuStyle.label("Управление", 40, MenuStyle.BRIGHT))
-	add_child(_row_label("действие", "клавиша", "геймпад", MenuStyle.OFF))
+	add_child(_row_label("действие", "клавиша", "геймпад", MenuStyle.DIM))
 	for row in Controls.ACTIONS:
 		var action: String = row[0]
 		var line := HBoxContainer.new()

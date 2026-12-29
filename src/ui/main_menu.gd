@@ -153,7 +153,10 @@ func _prologue_closed() -> void:
 	var start := 3 if _prologue.skip_stories else 0
 	_prologue = null
 	if enter:
-		_open_way(start)
+		var loading := preload("res://src/ui/way_loading.gd").new()
+		loading.name = "WayLoading"
+		get_tree().root.add_child(loading)
+		loading.open(GameState.LONG_WAY, _enter_loaded_way.bind(start), _cancel_way_loading)
 	else:
 		_show(_main)
 		_new_game.grab_focus()
@@ -201,13 +204,23 @@ func start_act(i: int, continue_at_entrance := false, resume_chapters := false) 
 	TraumaEcho.forget_all()
 
 
-func _open_way(first := -1) -> void:
+func _enter_loaded_way(packed: PackedScene, first: int) -> bool:
+	return _open_way(first, packed)
+
+
+func _cancel_way_loading() -> void:
+	_show(_main)
+	_new_game.grab_focus()
+
+
+func _open_way(first := -1, packed: PackedScene = null) -> bool:
 	var scene := GameState.LONG_WAY
 	if first<0 and GameState.way.get("leg",0)==10:
 		scene = GameState.ACTS[0].scene
-	if get_tree().change_scene_to_file(scene)!=OK:
+	var err := get_tree().change_scene_to_packed(packed) if packed != null else get_tree().change_scene_to_file(scene)
+	if err != OK:
 		_show(_main)
-		return
+		return false
 	if first>=0:
 		GameState.start_fresh(0)
 		GameState.way = {"leg":first,"step":0,"seed":randi_range(1,2147483646),
@@ -217,6 +230,7 @@ func _open_way(first := -1) -> void:
 	LevelBase._resume_after_intro = false
 	LevelBase._retry_opening = false
 	TraumaEcho.forget_all()
+	return true
 
 
 func _continue_game() -> void:

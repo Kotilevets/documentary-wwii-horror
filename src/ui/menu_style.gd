@@ -3,9 +3,9 @@ extends RefCounted
 ## Look of the menus: black and white, flat text buttons, the focused one
 ## white with a dash before it. No colour (CLAUDE.md, 2).
 
-const DIM := Color(0.5, 0.5, 0.49)
+const DIM := Color(0.76, 0.76, 0.74)
 const BRIGHT := Color(0.95, 0.95, 0.93)
-const OFF := Color(0.26, 0.26, 0.26)
+const OFF := Color(0.49, 0.49, 0.48)
 
 
 static func button(text: String, size: int = 34) -> Button:

@@ -87,9 +87,10 @@ func _run() -> void:
 				v.clock = float(v.stories[i].duration)-.01
 				v._process(.03)
 		check(v._departing and not v._strip.visible,"fade before the search")
-		for i in 180:
+		var deadline := Time.get_ticks_msec()+60000
+		while Time.get_ticks_msec()<deadline:
 			await tree.process_frame
-			if tree.current_scene!=null and tree.current_scene!=menu:
+			if tree.current_scene!=null and tree.current_scene!=menu and tree.root.get_node_or_null("WayLoading")==null:
 				break
 		check(not tree.paused and tree.current_scene.scene_file_path==GameState.LONG_WAY and GameState.way.leg==(3 if skip else 0), "entry into the playable prologue or act I")
 		check(GameState.archive==collected and GameState.memories.is_empty(), "viewing never fabricates evidence")

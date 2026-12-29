@@ -1,0 +1,47 @@
+{
+  "source_version": "0.2.0-alpha.114",
+  "status": "internal_local_qa_candidate",
+  "candidate_branch": "codex/wwii-audit-114",
+  "baseline_version": 113,
+  "baseline_commit": "87ff48821f05c34f56cb5bcc21fe67d5685a3129",
+  "godot_version": "4.7.2",
+  "save_format": 3,
+  "distribution_status": "noncommercial_prototype_rights_pending",
+  "pack": {
+    "path": "build/final114/WWII-Witness-114-final-audit-local.pck",
+    "bytes": 339637000,
+    "sha256": "0da60642620ae985953c989f4a2eb4d47e0f8efa0a92e49c7e0865607d1b971b",
+    "entries": 3235,
+    "audit_problems": 0
+  },
+  "launcher": "tools/launch_audit114.cmd",
+  "profile_root": "%LOCALAPPDATA%/WWII-Witness-Audit114",
+  "player_profile": "player",
+  "qa": {
+    "clean_import": "passed",
+    "scene_integrity": 234,
+    "world_checks": 179,
+    "continuity_checks": 69,
+    "file_io_checks": 20,
+    "ui_lifecycle_checks": 8,
+    "qa114_ux_headless": 6,
+    "photo_album": 87,
+    "tape_album": 41,
+    "before71": 41,
+    "python_tests": 14,
+    "prologue76": 31,
+    "source_graphical_720p": 10,
+    "exact_pck_graphical_720p": 11,
+    "exact_pck_graphical_1080p_controls": 2
+  },
+  "screenshots": [
+    "build/qa114-pack-1280x720",
+    "build/qa114-pack-1920x1080"
+  ],
+  "pending": [
+    "scene construction remains synchronous (~10s observed); no speedup claimed",
+    "independent QA follow-up",
+    "full human playthrough and physical controller",
+    "rights review unchanged"
+  ]
+}

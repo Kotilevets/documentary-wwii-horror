@@ -2,6 +2,10 @@
 
 [Руководство по разработке](docs/DEVELOPMENT.md) · [Карта сцен](docs/SCENE_MAP.md) · [Состояние проекта](progress.md)
 
+## Candidate 114 / 0.2.0-alpha.114
+
+[QA corrections and validation](docs/AUDIT_114.md) | [Local release manifest](docs/release_114.json) | Isolated launcher: `tools/launch_audit114.cmd`.
+
 ## Candidate 113 / 0.2.0-alpha.113
 
 [Technical acceptance, benchmarks and shutdown diagnostics](docs/AUDIT_113.md) | [Local release manifest](docs/release_113.json) | Isolated launcher: `tools/launch_audit113.cmd`.
